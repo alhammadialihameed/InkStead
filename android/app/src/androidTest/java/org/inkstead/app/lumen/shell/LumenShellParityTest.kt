@@ -57,6 +57,8 @@ class LumenShellParityTest {
     private fun library(shot: ReadingShot) {
         val repo = fixture.repository
         val lib = repo.library
+        // The native core records recent paths in the app-private index.
+        lib.attachIndex(fixture.dir.resolve("index").apply { mkdirs() }.absolutePath)
         val looks = checkNotNull(LooksBridge.support?.service(lib))
         val folders = listOf("Physics 201" to "blue", "Thesis" to "purple", "Journal" to "green", "Studio sketches" to "orange", "Recipes" to "pink")
         folders.forEachIndexed { index, (name, color) ->
@@ -93,7 +95,12 @@ class LumenShellParityTest {
             checkpoint("home")
             compose.onNodeWithTag("home-allNotes").performClick()
         }
-        compose.waitForTag("recent-${note.name}")
+        // Recent and the grid load separately. A short screen may initially compose only one.
+        val entries = listOf("recent-${note.name}", "item-${note.name}")
+        fun visibleEntry() = entries.firstOrNull { tag ->
+            compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitUntil(10_000) { visibleEntry() != null }
         compose.onNodeWithTag("topSearch").assertIsDisplayed()
         compose.onNodeWithTag("lumenLargeTitle").assertIsDisplayed()
         compose.onAllNodesWithTag("newButton").assertCountEquals(1)
@@ -105,7 +112,7 @@ class LumenShellParityTest {
             compose.onNodeWithTag("closeDrawer").performClick()
             compose.waitForIdle()
         }
-        compose.onNodeWithTag("recent-${note.name}").performScrollTo().performClick()
+        compose.onNodeWithTag(checkNotNull(visibleEntry())).performScrollTo().performClick()
         compose.waitForTag("noteTitle")
         compose.onNodeWithTag("wsStrip").assertDoesNotExist()
         checkpoint("document")
