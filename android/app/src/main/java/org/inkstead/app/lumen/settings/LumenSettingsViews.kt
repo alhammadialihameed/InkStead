@@ -264,6 +264,7 @@ fun lumenDeveloperTitle(): String = stringResource(R.string.lumen_settings_devel
 fun LumenLockCover(onUnlock: () -> Unit, onQuickNote: (() -> Unit)?) {
     val lockedTitle = stringResource(R.string.applock_locked_title)
     val ink = LocalInkColors.current
+    org.inkstead.app.encryption.LockCoverBarIcons(AppLockTokens.screen(ink))
     Box(
         modifier = Modifier
             .fillMaxSize()

@@ -338,6 +338,10 @@ final class LibraryStore {
             if ProcessInfo.processInfo.arguments.contains("-demo.epubReader") {
                 DemoContent.seedEpubReader(backend)
             }
+            // The ePub reader's right-to-left book (LumenEpubUITests).
+            if ProcessInfo.processInfo.arguments.contains("-demo.epubArabic") {
+                DemoContent.seedEpubArabic(backend)
+            }
             #endif
             // Performance runs: the same 50 pages of handwriting on every
             // device (docs/perf/measuring.md). Debug builds only: it writes a

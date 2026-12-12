@@ -14,9 +14,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -103,6 +101,10 @@ object LumenMotion {
     /** The breathe loop (kit glow.mo-live): from 45 % light at 96 % size to full, forward and back. */
     const val BREATHE_LOW_ALPHA: Float = 0.45f
     const val BREATHE_LOW_SCALE: Float = 0.96f
+
+    /** The size that goes with the loop's [light]: 0.96 at its lowest, 1 at full. */
+    fun breatheScale(light: Float): Float =
+        BREATHE_LOW_SCALE + (1f - BREATHE_LOW_SCALE) * (light - BREATHE_LOW_ALPHA) / (1f - BREATHE_LOW_ALPHA)
 }
 
 /**
@@ -116,19 +118,6 @@ fun rememberLumenBreathe(live: Boolean): () -> Float {
     val loop = rememberInfiniteTransition(label = "lumenBreathe")
     val light = loop.animateFloat(LumenMotion.BREATHE_LOW_ALPHA, 1f, Motion.breathe.loopSpec(), label = "lumenBreatheLight")
     return { light.value }
-}
-
-/** Scales and fades with the breathe loop: for the glow's light, never for content. */
-@Composable
-fun Modifier.lumenBreathe(live: Boolean): Modifier {
-    val light = rememberLumenBreathe(live)
-    return graphicsLayer {
-        val l = light()
-        alpha = l
-        val s = LumenMotion.BREATHE_LOW_SCALE + (1f - LumenMotion.BREATHE_LOW_SCALE) * (l - LumenMotion.BREATHE_LOW_ALPHA) / (1f - LumenMotion.BREATHE_LOW_ALPHA)
-        scaleX = s
-        scaleY = s
-    }
 }
 
 /** A toast rising from the bottom edge (Motion.toast); the reduced crossfade, or at once in e-ink. */

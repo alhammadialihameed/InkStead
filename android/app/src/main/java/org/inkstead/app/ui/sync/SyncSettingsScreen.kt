@@ -90,6 +90,14 @@ import org.inkstead.app.library.SyncMethod
 import org.inkstead.app.library.SyncPick
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncWays
+import org.inkstead.app.lumen.sync.LumenSyncAddDeviceRow
+import org.inkstead.app.lumen.sync.LumenSyncDeviceRow
+import org.inkstead.app.lumen.sync.LumenSyncKeyMissingCard
+import org.inkstead.app.lumen.sync.LumenSyncOffCard
+import org.inkstead.app.lumen.sync.LumenSyncRow
+import org.inkstead.app.lumen.sync.LumenSyncStatusCard
+import org.inkstead.app.lumen.sync.lumenSyncOn
+import org.inkstead.app.lumen.sync.syncWord
 import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.ui.ConfirmDialog
@@ -99,6 +107,8 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.LumenCard
+import org.inkstead.inkdesign.LumenTileHue
 import org.inkstead.inkdesign.QrPairingTokens
 import org.inkstead.app.library.isInsecureTransport
 
@@ -129,6 +139,9 @@ fun SyncSettingsScreen(
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val snackbar = remember { SnackbarHostState() }
+    val lumen = lumenSyncOn()
+    // The Lumen cards are white, so they stand on the grouped canvas (as Lumen Settings).
+    val canvas = if (lumen) ink.surfaceGrouped else ink.surface
     val scope = rememberCoroutineScope()
     var page by rememberSaveable { mutableStateOf(startPage) }
     var recovery by remember { mutableStateOf<String?>(null) }
@@ -169,14 +182,14 @@ fun SyncSettingsScreen(
                     InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("syncBack"))
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = ink.surface,
+                    containerColor = canvas,
                     titleContentColor = ink.onSurface,
                     navigationIconContentColor = ink.onSurface,
                 ),
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = ink.surface,
+        containerColor = canvas,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -189,7 +202,7 @@ fun SyncSettingsScreen(
                 when (page) {
                     // ADR 0002: this device's keys are gone from the Keystore; the recovery code brings it back in.
                     SyncPage.Main -> if (status.secretsMissing) {
-                        KeysMissing(onRecover = { page = SyncPage.Recover })
+                        if (lumen) LumenSyncKeyMissingCard(onRecover = { page = SyncPage.Recover }) else KeysMissing(onRecover = { page = SyncPage.Recover })
                     } else if (status.isOn) {
                         SyncOn(
                             repository = repository,
@@ -262,7 +275,7 @@ private fun SyncOff(
     var method by rememberSaveable { mutableStateOf(startPick?.method ?: SyncMethod.Server) }
 
     // design/sync.md: "Sync is off", the ways to sync for a first device, then the other device.
-    Card {
+    if (lumenSyncOn()) LumenSyncOffCard() else Card {
         Row(Modifier.padding(Spacing.s4).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
             Icon(painterResource(R.drawable.ic_device), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
             Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
@@ -327,9 +340,9 @@ private fun SyncOff(
     }
     SectionTitle(stringResource(R.string.sync_other_device))
     Card {
-        NavRow(R.drawable.ic_device, stringResource(R.string.sync_join_title), stringResource(R.string.sync_join_detail), onJoin, "syncJoin")
+        NavRow(R.drawable.ic_device, stringResource(R.string.sync_join_title), stringResource(R.string.sync_join_detail), onJoin, "syncJoin", LumenTileHue.Blue)
         HorizontalDivider(color = ink.outline)
-        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_recover_title), stringResource(R.string.sync_recover_detail), onRecover, "syncRecover")
+        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_recover_title), stringResource(R.string.sync_recover_detail), onRecover, "syncRecover", LumenTileHue.Navy)
     }
 }
 
@@ -370,11 +383,16 @@ private fun SyncOn(
     }
 
     val settings = org.inkstead.app.ui.LocalAppSettings.current
+    val lumen = lumenSyncOn()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth >= 720.dp
         Column {
             // The status card (flow 7, the status board): state, last sync, devices in step, the way, the diagram.
-            SyncStatusHero(status, devices, now, wide)
+            if (lumen) {
+                LumenSyncStatusCard(status, devices, now, wide, onSyncNow = { repository.syncNow() }, onAddDevice = onAddDevice)
+            } else {
+                SyncStatusHero(status, devices, now, wide)
+            }
 
             val ordered = SyncWays.ordered(devices)
             val devicesPart: @Composable (Modifier) -> Unit = { m ->
@@ -390,14 +408,23 @@ private fun SyncOn(
                         }
                         ordered.forEachIndexed { i, device ->
                             if (i > 0) HorizontalDivider(color = ink.outline)
-                            DeviceListRow(device, now, onClick = { selectedDevice = device }) {
-                                if (!device.thisDevice) {
-                                    InkButton(stringResource(R.string.sync_revoke), { revoke = device }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("revoke-${device.id}"))
+                            if (lumen) {
+                                // Revoke is in the details a tap opens, so a long name keeps its room on a phone.
+                                LumenSyncDeviceRow(device, now, onClick = { selectedDevice = device })
+                            } else {
+                                DeviceListRow(device, now, onClick = { selectedDevice = device }) {
+                                    if (!device.thisDevice) {
+                                        InkButton(stringResource(R.string.sync_revoke), { revoke = device }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("revoke-${device.id}"))
+                                    }
                                 }
                             }
                         }
                         if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
-                        NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
+                        if (lumen) {
+                            LumenSyncAddDeviceRow(onAddDevice, Modifier.testTag("syncAddDeviceRow"))
+                        } else {
+                            NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
+                        }
                     }
                     if (org.inkstead.app.library.AddDeviceWay.onlyThisDevice(devices)) {
                         Text(
@@ -423,11 +450,11 @@ private fun SyncOn(
                             )
                             HorizontalDivider(color = ink.outline)
                         }
-                        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery")
+                        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery", LumenTileHue.Navy)
                         HorizontalDivider(color = ink.outline)
-                        NavRow(R.drawable.ic_server, stringResource(R.string.sync_move_server), stringResource(R.string.sync_move_server_detail), { moveServer = true }, "syncMoveServer")
+                        NavRow(R.drawable.ic_server, stringResource(R.string.sync_move_server), stringResource(R.string.sync_move_server_detail), { moveServer = true }, "syncMoveServer", LumenTileHue.Slate)
                         HorizontalDivider(color = ink.outline)
-                        NavRow(R.drawable.ic_info, stringResource(R.string.diag_title), stringResource(R.string.sync_diagnostics_detail), onDiagnostics, "syncDiagnostics")
+                        NavRow(R.drawable.ic_info, stringResource(R.string.diag_title), stringResource(R.string.sync_diagnostics_detail), onDiagnostics, "syncDiagnostics", LumenTileHue.Gray)
                     }
                 }
             }
@@ -455,6 +482,7 @@ private fun SyncOn(
                 detail = stringResource(R.string.collab_share_library_detail),
                 onClick = onShareLibrary,
                 tag = "syncShareLibrary",
+                hue = LumenTileHue.Cobalt,
             )
         }
     }
@@ -644,8 +672,8 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
             if (failure != null && !failure.isInsecureTransport() && !connecting && !added && waiting == null) {
                 val text = when (org.inkstead.app.library.SyncErrors.kind(failure.message)) {
                     org.inkstead.app.library.SyncErrors.Kind.CodeExpired -> stringResource(R.string.join_code_expired)
-                    org.inkstead.app.library.SyncErrors.Kind.WrongWords -> stringResource(R.string.join_words_wrong)
-                    org.inkstead.app.library.SyncErrors.Kind.NoSuchWords -> stringResource(R.string.join_words_none)
+                    org.inkstead.app.library.SyncErrors.Kind.WrongWords -> syncWord(R.string.join_words_wrong)
+                    org.inkstead.app.library.SyncErrors.Kind.NoSuchWords -> syncWord(R.string.join_words_none)
                     org.inkstead.app.library.SyncErrors.Kind.Other ->
                         org.inkstead.app.library.SyncErrors.clean(failure.message)?.let { stringResource(R.string.sync_failed, it) }
                             ?: stringResource(R.string.sync_failed_unknown)
@@ -714,7 +742,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                                     )
                                 }
                                 Text(
-                                    stringResource(R.string.join_point_at),
+                                    syncWord(R.string.join_point_at),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = CameraControlsTokens.label(JoinDark),
                                     textAlign = TextAlign.Center,
@@ -748,7 +776,7 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
                     Column(Modifier.padding(Spacing.s4)) {
                         val url = SyncText.normalizeServer(server)
                         val valid = words.map { repository.isPairingWord(it) }
-                        Text(stringResource(R.string.join_words_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                        Text(syncWord(R.string.join_words_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                         Spacer(Modifier.height(Spacing.s3))
                         // Numbered in two columns, left to right as the other device shows them.
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -785,10 +813,10 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     }
     val right: @Composable (Modifier) -> Unit = { m ->
         Column(m) {
-            Text(stringResource(R.string.join_eyebrow), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            Text(syncWord(R.string.join_eyebrow), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s2))
             Text(
-                stringResource(R.string.join_title),
+                syncWord(R.string.join_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = ink.onSurface,
                 modifier = Modifier.semantics { heading() },
@@ -797,13 +825,13 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
             Text(stringResource(R.string.join_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s4))
             val read = connecting || waiting != null || added
-            TickStep(1, stringResource(R.string.join_step1), stringResource(R.string.join_step1_detail), done = true)
+            TickStep(1, syncWord(R.string.join_step1), stringResource(R.string.join_step1_detail), done = true)
             if (typing) {
-                TickStep(2, stringResource(R.string.join_step2_words), stringResource(R.string.join_step2_words_detail), done = read)
+                TickStep(2, syncWord(R.string.join_step2_words), stringResource(R.string.join_step2_words_detail), done = read)
             } else {
-                TickStep(2, stringResource(R.string.join_step2), stringResource(R.string.join_step2_detail), done = read)
+                TickStep(2, stringResource(R.string.join_step2), syncWord(R.string.join_step2_detail), done = read)
             }
-            TickStep(3, stringResource(R.string.join_step3), stringResource(R.string.join_step3_detail), done = added)
+            TickStep(3, stringResource(R.string.join_step3), syncWord(R.string.join_step3_detail), done = added)
             Spacer(Modifier.height(Spacing.s3))
             DeviceNameField(name, { name = it }, "joinDeviceName")
             if (!typing) {
@@ -965,6 +993,10 @@ private fun RecoverPage(repository: InkRepository, onRecovered: () -> Unit, onFa
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
+    if (lumenSyncOn()) {
+        LumenCard(Modifier.fillMaxWidth()) { content() }
+        return
+    }
     Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column { content() }
     }
@@ -981,8 +1013,15 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun NavRow(@DrawableRes icon: Int, title: String, detail: String?, onClick: () -> Unit, tag: String) {
+private fun NavRow(@DrawableRes icon: Int, title: String, detail: String?, onClick: () -> Unit, tag: String, hue: LumenTileHue = LumenTileHue.Blue) {
     val ink = LocalInkColors.current
+    if (lumenSyncOn()) {
+        LumenSyncRow(icon, hue, onClick, Modifier.testTag(tag)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
