@@ -85,13 +85,27 @@ final class AITests: XCTestCase {
         XCTAssertNoThrow(try service.updateIndex())
     }
 
+    #if canImport(InksteadCore)
+    func testUnreadableLogIsNotAnEmptyLog() throws {
+        let (_, service) = try library()
+        XCTAssertTrue(try service.logEntries().isEmpty)
+        // A regular file in place of the log directory makes the lookup fail even as root.
+        let directory = folder.appendingPathComponent("Library/.inkstead/ai")
+        if FileManager.default.fileExists(atPath: directory.path) {
+            try FileManager.default.moveItem(at: directory, to: folder.appendingPathComponent("saved-ai"))
+        }
+        try Data().write(to: directory)
+        XCTAssertThrowsError(try service.logEntries())
+    }
+    #endif
+
     func testOffEngineSendsNothing() throws {
         let (library, service) = try library()
         let note = try library.createNote(in: "", title: "Biology")
         XCTAssertThrowsError(try service.prepareSummary(path: note.path, pages: nil, format: nil, key: nil)) { error in
             guard case .notAvailable = error as? AIFailure else { return XCTFail("\(error)") }
         }
-        XCTAssertTrue(service.logEntries().isEmpty)
+        XCTAssertTrue(try service.logEntries().isEmpty)
     }
 
     /// An external plan needs consent, and "Cancel" sends nothing.
@@ -114,7 +128,7 @@ final class AITests: XCTestCase {
         ) { error in
             XCTAssertEqual(error as? AIFailure, .noConsent)
         }
-        XCTAssertTrue(service.logEntries().isEmpty)
+        XCTAssertTrue(try service.logEntries().isEmpty)
         try service.setEngineConfig(nil, AIEngineConfig())
     }
 

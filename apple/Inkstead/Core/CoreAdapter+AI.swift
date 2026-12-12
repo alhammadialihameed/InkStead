@@ -461,8 +461,8 @@ final class CoreAIService: AIService {
         return try ai { try assistant.saveChat(chat: chat.chat, title: title, notFound: notFound) }
     }
 
-    func logEntries() -> [AILogEntry] {
-        assistant.logEntries().map {
+    func logEntries() throws -> [AILogEntry] {
+        try ai { try assistant.tryLogEntries() }.map {
             AILogEntry(
                 time: $0.time, timeMs: $0.timeMs, connection: $0.connection, url: $0.url, feature: $0.feature,
                 tokensIn: $0.tokensIn, tokensOut: $0.tokensOut, audioSeconds: $0.audioSeconds, bytes: $0.bytes,

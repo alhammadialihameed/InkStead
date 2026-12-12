@@ -342,7 +342,7 @@ protocol AIService: AISwitchService, AIViewsService, AICardsService, AIAskServic
     func summaryNote(_ plan: AIPlanBackend, sourcePath: String, title: String) throws -> String
     func saveChat(_ chat: AIChatBackend, title: String, notFound: String) throws -> String
 
-    func logEntries() -> [AILogEntry]
+    func logEntries() throws -> [AILogEntry]
     func clearLog() throws
 
     /// Local models, downloaded from the signed model list into app data
