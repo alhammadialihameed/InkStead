@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import CoreText
 import Observation
 import PencilKit
 import SwiftUI
@@ -80,6 +81,13 @@ enum SlideSplitter {
         return false
     }
 
+    static func previewMode(in text: String) -> SlideSplitMode? {
+        if hasDividers(in: text) { return .dividers }
+        if chunks(in: text, mode: .heading1).count > 1 { return .heading1 }
+        if chunks(in: text, mode: .heading2).count > 1 { return .heading2 }
+        return chunks(in: text, mode: .singleScrolling).isEmpty ? nil : .singleScrolling
+    }
+
     /// Splits the note body into raw Markdown chunks for `mode`.
     static func chunks(in text: String, mode: SlideSplitMode) -> [String] {
         let (_, body) = splitFrontMatter(text)
@@ -119,6 +127,31 @@ enum SlideSplitter {
             ?? StubMarkdown.html(visible, resolve: { _ in nil })
         let slide = SlideEntry(start: 0, end: (source as NSString).length, html: html, notes: notes)
         return SlideDeckInfo(aspect: base.aspect, theme: base.theme, rtl: base.rtl, slides: [slide])
+    }
+
+    // A scrollable deck must use the same note-free HTML as the audience display.
+    static func scrolling(_ source: SlideDeckInfo) -> SlideDeckInfo {
+        guard let first = source.slides.first, let last = source.slides.last else { return source }
+        var result = source
+        result.slides = [SlideEntry(start: first.start, end: last.end,
+                                    html: source.slides.map(\.html).joined(separator: "<hr>"),
+                                    notes: source.slides.map(\.notes).filter { !$0.isEmpty }.joined(separator: "\n\n"))]
+        return result
+    }
+
+    static func lumenDeck(notePath: String, text: String, mode: SlideSplitMode, knowledge: KnowledgeBackend) throws -> SlideDeckInfo {
+        let original = try knowledge.slides(notePath: notePath, text: text)
+        switch mode {
+        case .dividers: return original
+        case .singleScrolling: return scrolling(original)
+        case .heading1, .heading2:
+            guard chunks(in: text, mode: mode).count > 1 else { return original }
+            let split = try deck(notePath: notePath, text: text, mode: mode, knowledge: knowledge)
+            // A heading inside a multiline speaker comment must not turn its tail into slide content.
+            let notes = split.slides.map(\.notes).joined(separator: "\n")
+            guard original.slides.allSatisfy({ $0.notes.isEmpty || notes.contains($0.notes) }) else { return original }
+            return split
+        }
     }
 
     private static func splitLines(_ body: String, isDivider: (String) -> Bool) -> [String] {
@@ -195,8 +228,17 @@ final class PresentationHost {
     var splitMode: SlideSplitMode = .dividers
     var index = 0
     var blackout = false
-    /// The fading ink, in the presenter slide's coordinates.
+    /// Current ink in presenter coordinates. Classic strokes fade, Lumen keeps them until End.
     var ink = PKDrawing()
+    var pen: SlidePen = .red
+    var penOn = false
+    var marks: [Int: SlideMark] = [:]
+
+    func setMark(_ drawing: PKDrawing, size: CGSize) {
+        ink = drawing
+        inkCanvasSize = size
+        marks[index] = drawing.strokes.isEmpty ? nil : SlideMark(drawing: drawing, size: size)
+    }
     var inkCanvasSize = CGSize(width: 1, height: 1)
     /// The laser pointer is on: a finger or the pencil points instead of
     /// turning the slide.
@@ -224,12 +266,16 @@ final class PresentationHost {
         let target = min(max(0, index + step), deck.slides.count - 1)
         guard target != index else { return }
         index = target
-        ink = PKDrawing()
+        ink = marks[index]?.drawing ?? PKDrawing()
+        if let mark = marks[index] { inkCanvasSize = mark.size }
         laser = []
         blackout = false
     }
 
     func end() {
+        penOn = false
+        pen = .red
+        marks = [:]
         deck = nil
         splitMode = .dividers
         index = 0
@@ -419,6 +465,7 @@ struct SlideLaserInput: View {
 
 struct AudienceSlideView: View {
     let host: PresentationHost
+    var localPen = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -429,7 +476,7 @@ struct AudienceSlideView: View {
                     ZStack {
                         SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide),
                                      scrollable: host.isScrollingSlide)
-                        if !host.ink.strokes.isEmpty {
+                        if !host.ink.strokes.isEmpty && !(localPen && host.penOn) {
                             let scale = size.width / max(1, host.inkCanvasSize.width)
                             Image(uiImage: host.ink.image(from: CGRect(origin: .zero, size: host.inkCanvasSize), scale: scale * 2))
                                 .resizable()
@@ -466,24 +513,49 @@ struct SlideShowView: View {
     @State private var choosingSplit = false
     @State private var failure: String?
     @State private var started = Date()
+    @Environment(\.isSceneCaptured) private var sceneCaptured
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var captured = false
+    @State private var preview: SlideDeckInfo?
+    @State private var choice = SlideViewChoice.automatic
+    @State private var timer = SlideTimer()
+    @State private var pdfPanel = false
+    @State private var makingPDF = false
+    @State private var exportingNotes = false
+    @State private var pdfFailed = false
+    @State private var confirmEnd = false
+    @State private var generation = UUID()
+
     @State private var exporting: URL?
     @FocusState private var focused: Bool
+
+    private var sharedScreen: Bool { captured || (LumenSlides.isOn && sceneCaptured) }
+    private var showPresenter: Bool {
+        (LumenSlides.isOn ? choice : .automatic).showsNotes(connected: host.externalConnected, captured: sharedScreen)
+    }
 
     var body: some View {
         Group {
             if choosingSplit {
                 splitChooser
+            } else if let preview, LumenSlides.isOn {
+                LumenDeckGrid(title: LibraryPath.stem(notePath), deck: preview, colors: colors,
+                              edit: close, split: { choosingSplit = true }, export: { pdfPanel = true },
+                              present: { begin(preview, at: $0) })
             } else if host.deck != nil {
-                if host.externalConnected && !captured {
+                if showPresenter {
                     presenter
                 } else {
                     // Mirrored or recorded (sceneCaptureState): the slide only, never the notes.
-                    stage(showsControls: !captured)
+                    stage(showsControls: !sharedScreen)
                 }
             } else if let failure, LumenSlides.isOn, failure == KL.tr("There are no slides in this note.") {
                 // Lumen: no slides is a state of the note, not an error; the way on is the note itself.
-                LumenSlidesEmptyState(message: failure, onEditNote: close)
+                ScrollView {
+                    LumenSlidesEmptyState(message: failure, onEditNote: close, onSplit: { choosingSplit = true })
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .defaultScrollAnchor(.center, for: .alignment)
             } else if let failure {
                 ContentUnavailableView {
                     Label { Text(k: "This note can't be shown as slides") } icon: { Image(systemName: "play.rectangle") }
@@ -510,32 +582,82 @@ struct SlideShowView: View {
         .task {
             focused = true
             host.colors = colors
-            if SlideSplitter.hasDividers(in: text) {
+            if LumenSlides.isOn {
+                if let mode = SlideSplitter.previewMode(in: text) {
+                    await loadDeck(mode: mode)
+                } else {
+                    failure = KL.tr("There are no slides in this note.")
+                }
+            } else if SlideSplitter.hasDividers(in: text) {
                 await loadDeck(mode: .dividers)
             } else {
                 choosingSplit = true
             }
         }
+        .interactiveDismissDisabled(LumenSlides.isOn && !host.marks.isEmpty)
+        .overlay { if makingPDF { ProgressView().padding().background(.regularMaterial, in: Capsule()) } }
+        .sheet(isPresented: AppLockController.shared.protectedPresentation($pdfPanel, blocked: false)) {
+            SlidePDFPanel(hasMarks: !host.marks.isEmpty, captured: sharedScreen) { options in
+                pdfPanel = false
+                makePDF(options)
+            }
+        }
+        .alert(LumenSlidesStrings.tr("Could not create the PDF."), isPresented: $pdfFailed) {}
+        .confirmationDialog(LumenSlidesStrings.tr("Discard pen marks?"), isPresented: $confirmEnd, titleVisibility: .visible) {
+            InkMenuItemButton(action: { pdfPanel = true }) { Text(k: "Export as PDF") }
+            InkMenuItemButton(role: .destructive, action: finish) { Text(verbatim: LumenSlidesStrings.tr("End and discard")) }
+        } message: {
+            Text(verbatim: LumenSlidesStrings.tr("Export a copy with marks before ending the presentation."))
+        }
         .sheet(item: AppLockController.shared.protectedPresentation(
             Binding(get: { exporting.map(ExportItem.init) }, set: { exporting = $0?.url }), blocked: nil
         )) { item in
-            ShareSheet(items: [item.url])
+            if LumenSlides.isOn {
+                ShareSheet(items: [item.url]) { _ in
+                    Self.removeExport(item.url)
+                }
+                .onDisappear { Self.removeExport(item.url) }
+            } else {
+                ShareSheet(items: [item.url])
+            }
         }
-        .onDisappear { host.end() }
+        .onChange(of: sharedScreen) { _, captured in
+            if captured && exportingNotes { exporting = nil }
+        }
+        .onDisappear { generation = UUID(); host.end() }
+    }
+
+    private func begin(_ deck: SlideDeckInfo, at index: Int) {
+        host.splitMode = splitMode
+        host.deck = deck
+        host.index = index
+        preview = nil
+        started = Date()
+        timer = SlideTimer(now: started)
+    }
+
+    private func buildDeck(_ mode: SlideSplitMode, knowledge: KnowledgeBackend) throws -> SlideDeckInfo {
+        if LumenSlides.isOn {
+            return try SlideSplitter.lumenDeck(notePath: notePath, text: text, mode: mode, knowledge: knowledge)
+        }
+        return try SlideSplitter.deck(notePath: notePath, text: text, mode: mode, knowledge: knowledge)
     }
 
     private func loadDeck(mode: SlideSplitMode) async {
+        generation = UUID()
         choosingSplit = false
+        preview = nil
         splitMode = mode
         failure = nil
         do {
             guard let knowledge = library.knowledge else { return }
-            let deck = try SlideSplitter.deck(notePath: notePath, text: text, mode: mode, knowledge: knowledge)
+            let deck = try buildDeck(mode, knowledge: knowledge)
             guard !deck.slides.isEmpty else { failure = KL.tr("There are no slides in this note."); return }
-            host.splitMode = mode
-            host.deck = deck
-            host.index = 0
-            started = Date()
+            if LumenSlides.isOn {
+                preview = deck
+            } else {
+                begin(deck, at: 0)
+            }
             await prerender(deck, mode: mode)
         } catch {
             failure = error.userMessage
@@ -545,12 +667,18 @@ struct SlideShowView: View {
     @ViewBuilder
     private var splitChooser: some View {
         if LumenSlides.isOn {
-            LumenSlideSplitChooser(
-                modes: SlideSplitMode.choices,
-                count: { SlideSplitter.chunks(in: text, mode: $0).count },
-                onChoose: { mode in Task { await loadDeck(mode: mode) } },
-                onCancel: close
-            )
+            ScrollView {
+                LumenSlideSplitChooser(
+                    modes: SlideSplitter.hasDividers(in: text) ? SlideSplitMode.allCases : SlideSplitMode.choices,
+                    count: { SlideSplitter.chunks(in: text, mode: $0).count },
+                    onChoose: { mode in Task { await loadDeck(mode: mode) } },
+                    onCancel: {
+                        if preview != nil || failure != nil { choosingSplit = false } else { close() }
+                    }
+                )
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.center, for: .alignment)
         } else {
             classicSplitChooser
         }
@@ -629,6 +757,10 @@ struct SlideShowView: View {
     }
 
     private func close() {
+        if LumenSlides.isOn && !host.marks.isEmpty { confirmEnd = true } else { finish() }
+    }
+
+    private func finish() {
         host.end()
         onClose()
     }
@@ -636,9 +768,13 @@ struct SlideShowView: View {
     /// Formulas and diagrams in the slides go into the render cache first,
     /// then the deck is built again so every slide shows them.
     private func prerender(_ deck: SlideDeckInfo, mode: SlideSplitMode) async {
+        let request = generation
         let pending = ReadingRender.pending(in: deck.slides.map(\.html).joined())
         guard await ReadingRender.fill(pending, library: library), let knowledge = library.knowledge,
-              let fresh = try? SlideSplitter.deck(notePath: notePath, text: text, mode: mode, knowledge: knowledge) else { return }
+              let fresh = try? buildDeck(mode, knowledge: knowledge) else { return }
+        guard request == generation, !fresh.slides.isEmpty else { return }
+        if preview != nil { preview = fresh; return }
+        guard host.deck != nil else { return }
         let index = host.index
         host.deck = fresh
         host.index = min(index, fresh.slides.count - 1)
@@ -649,18 +785,21 @@ struct SlideShowView: View {
     private func stage(showsControls: Bool) -> some View {
         GeometryReader { geometry in
             ZStack {
-                AudienceSlideView(host: host)
+                AudienceSlideView(host: host, localPen: showsControls)
                 if showsControls {
                     if !host.isScrollingSlide {
-                        SlideInkCanvas(host: host, size: slideSize(in: geometry.size))
-                            .frame(width: slideSize(in: geometry.size).width, height: slideSize(in: geometry.size).height)
+                        if !LumenSlides.isOn || (host.penOn && !host.blackout) {
+                            SlideInkCanvas(host: host, size: slideSize(in: geometry.size))
+                                .id(LumenSlides.isOn ? host.index : 0)
+                                .frame(width: slideSize(in: geometry.size).width, height: slideSize(in: geometry.size).height)
+                        }
                         HStack(spacing: 0) {
                             Color.clear.contentShape(Rectangle()).onTapGesture { host.go(-1) }
                                 .accessibilityLabel(Text(k: "Previous slide"))
                             Color.clear.contentShape(Rectangle()).onTapGesture { host.go(1) }
                                 .accessibilityLabel(Text(k: "Next slide"))
                         }
-                        .allowsHitTesting(true)
+                        .allowsHitTesting(!host.penOn)
                         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { value in
                             let forward = value.translation.width < 0
                             host.go((forward != (host.deck?.rtl ?? false)) ? 1 : -1)
@@ -704,6 +843,7 @@ struct SlideShowView: View {
         let count = host.deck?.slides.count ?? 0
         return VStack {
             Spacer()
+            if host.penOn { palette }
             LumenSlideControlBar(
                 counter: LumenSlides.counter(index: host.index, count: count),
                 canGoBack: host.index > 0,
@@ -712,21 +852,20 @@ struct SlideShowView: View {
                 onForward: { host.go(1) },
                 onEnd: close
             ) {
-                splitModeMenu
-                InkTapArea {
-                    host.laserOn.toggle()
-                    host.laser = []
+                penButton
+                laserButton
+                InkMenuButton {
+                    InkMenuItemButton { choice = .presenter } label: {
+                        Label(LumenSlidesStrings.tr("Presenter view"), systemImage: "rectangle.on.rectangle")
+                    }
+                    .accessibilityIdentifier("slides.view.presenter")
+                    InkMenuItemButton { pdfPanel = true } label: { KLabel("Export as PDF", systemImage: "square.and.arrow.up") }
+                        .accessibilityIdentifier("slides.export")
                 } label: {
-                    LumenSlideToolLabel(systemImage: "smallcircle.filled.circle", isOn: host.laserOn)
+                    LumenSlideToolLabel(systemImage: "ellipsis")
                 }
-                .accessibilityLabel(Text(verbatim: CanvasL10n.tr("Laser pointer")))
-                .accessibilityAddTraits(host.laserOn ? .isSelected : [])
-                .accessibilityIdentifier("slides.laser")
-                InkTapArea(action: exportPDF) {
-                    LumenSlideToolLabel(systemImage: "square.and.arrow.up")
-                }
-                .accessibilityLabel(Text(k: "Export as PDF"))
-                .accessibilityIdentifier("slides.export")
+                .accessibilityLabel(Text("More"))
+                .accessibilityIdentifier("slides.more")
             }
             .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.bottom, Tokens.Spacing.s6)
@@ -755,95 +894,131 @@ struct SlideShowView: View {
         }
     }
 
-    /// Lumen (board `present`): End, where you are and the time on top; the slide as a card with Previous, Next, Black
-    /// screen and the laser under it; the next slide and the speaker notes beside it. On the dark stage in every theme.
-    private var lumenPresenter: some View {
-        let look = LumenPresenterLook.colors
-        let count = host.deck?.slides.count ?? 0
-        return GeometryReader { geometry in
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                HStack(spacing: Tokens.Spacing.s3) {
-                    InkTapArea(action: close) { LumenPresenterEndLabel() }
-                        .accessibilityLabel(Text(k: "End presentation"))
-                        .accessibilityIdentifier("slides.presenter.end")
-                    Spacer()
-                    Text(verbatim: LumenSlides.slideOf(index: host.index, count: count))
-                        .font(.title3.weight(.semibold))
-                        .monospacedDigit()
-                    Spacer()
-                    TimelineView(.periodic(from: started, by: 1)) { context in
-                        Text(verbatim: Duration.seconds(context.date.timeIntervalSince(started).rounded())
-                            .formatted(.time(pattern: .minuteSecond)))
-                            .font(.title.weight(.semibold))
-                            .monospacedDigit()
-                    }
-                }
-                HStack(alignment: .top, spacing: Tokens.Spacing.s5) {
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                        if let deck = host.deck, let slide = host.current {
-                            let width = geometry.size.width * 0.62
-                            ZStack {
-                                SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide),
-                                             scrollable: host.isScrollingSlide)
-                                if !host.isScrollingSlide {
-                                    SlideInkCanvas(host: host, size: CGSize(width: width, height: width / deck.aspectRatio))
-                                }
-                                SlideLaserLayer(host: host)
-                                if host.laserOn { SlideLaserInput(host: host) }
-                            }
-                            .frame(width: width, height: width / deck.aspectRatio)
-                            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous))
-                        }
-                        HStack(spacing: Tokens.Spacing.s3) {
-                            InkTapArea { host.go(-1) } label: {
-                                LumenPresenterChip { Image(systemName: "chevron.backward") }
-                            }
-                            .accessibilityLabel(Text(k: "Previous slide"))
-                            InkTapArea { host.go(1) } label: { LumenPresenterNextLabel() }
-                                .accessibilityLabel(Text(k: "Next slide"))
-                            Spacer()
-                            InkTapArea { host.blackout.toggle() } label: {
-                                LumenPresenterChip(isOn: host.blackout) {
-                                    KLabel(host.blackout ? "Show slide" : "Black screen", systemImage: "rectangle.fill")
-                                }
-                            }
-                            InkTapArea {
-                                host.laserOn.toggle()
-                                host.laser = []
-                            } label: {
-                                LumenPresenterChip(isOn: host.laserOn) {
-                                    Label(CanvasL10n.tr("Laser pointer"), systemImage: "smallcircle.filled.circle")
-                                }
-                            }
-                            .accessibilityAddTraits(host.laserOn ? .isSelected : [])
-                            .accessibilityIdentifier("slides.presenter.laser")
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                        Text(k: "Next")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(look.onSurfaceMuted)
-                        if let deck = host.deck, let next = host.next {
-                            SlideWebView(html: SlidePage.document(next, deck: deck, colors: host.colors))
-                                .aspectRatio(deck.aspectRatio, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
-                        } else {
-                            Text(k: "Last slide").foregroundStyle(look.onSurfaceMuted)
-                        }
-                        LumenPresenterNotesCard(notes: host.current?.notes ?? "")
-                        HStack {
-                            splitModeMenu
-                            Spacer()
-                            InkTapArea(action: exportPDF) {
-                                LumenPresenterChip { KLabel("Export as PDF", systemImage: "square.and.arrow.up") }
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(Tokens.Spacing.s6)
-            .foregroundStyle(look.onSurface)
+    private var palette: some View {
+        SlidePalette(pen: Binding(get: { host.pen }, set: { host.pen = $0 }), hasInk: !host.ink.strokes.isEmpty) {
+            host.setMark(PKDrawing(strokes: Array(host.ink.strokes.dropLast())), size: host.inkCanvasSize)
+        } clear: {
+            host.setMark(PKDrawing(), size: host.inkCanvasSize)
         }
+    }
+
+    @ViewBuilder private var penButton: some View {
+        if !host.isScrollingSlide {
+            InkTapArea {
+                host.laserOn = false
+                host.laser = []
+                host.penOn.toggle()
+            } label: { LumenSlideToolLabel(systemImage: "pencil.tip", isOn: host.penOn) }
+            .accessibilityLabel(Text(verbatim: LumenSlidesStrings.tr("Pen")))
+            .accessibilityAddTraits(host.penOn ? .isSelected : [])
+            .accessibilityIdentifier("slides.pen")
+        }
+    }
+
+    private var laserButton: some View {
+        InkTapArea {
+            host.penOn = false
+            host.laserOn.toggle()
+            host.laser = []
+        } label: { LumenSlideToolLabel(systemImage: "smallcircle.filled.circle", isOn: host.laserOn) }
+        .accessibilityLabel(Text(verbatim: CanvasL10n.tr("Laser pointer")))
+        .accessibilityAddTraits(host.laserOn ? .isSelected : [])
+        .accessibilityIdentifier("slides.laser")
+    }
+
+    private var lumenPresenter: some View {
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 850 && !typeSize.isAccessibilitySize
+            let width = max(1, geometry.size.width - 32)
+            ScrollView {
+                VStack(spacing: Tokens.Spacing.s3) {
+                    HStack {
+                        InkTapArea(action: close) { LumenPresenterEndLabel() }
+                            .accessibilityLabel(Text(k: "End presentation"))
+                            .accessibilityIdentifier("slides.presenter.end")
+                        Spacer()
+                        SlideTimerControls(timer: $timer)
+                    }
+                    HStack {
+                        Text(verbatim: LumenSlides.slideOf(index: host.index, count: host.deck?.slides.count ?? 0))
+                            .font(.headline.monospacedDigit())
+                        Spacer()
+                        InkButton(variant: .secondary) { choice = .slide } label: {
+                            Text(verbatim: LumenSlidesStrings.tr("Slide only"))
+                        }
+                        .accessibilityIdentifier("slides.view.slide")
+                    }
+                    let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) : AnyLayout(VStackLayout(spacing: 16))
+                    layout {
+                        presenterSlide(width: wide ? width * 0.62 : width)
+                        presenterDetails(wide: wide)
+                    }
+                }
+                .padding(16)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .environment(\.inkColors, LumenPresenterLook.colors)
+        .foregroundStyle(LumenPresenterLook.colors.onSurface)
+    }
+
+    private func presenterSlide(width: CGFloat) -> some View {
+        VStack(spacing: Tokens.Spacing.s3) {
+            if let deck = host.deck, let slide = host.current {
+                let size = CGSize(width: width, height: width / deck.aspectRatio)
+                ZStack {
+                    SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide),
+                                 scrollable: host.isScrollingSlide)
+                    if !host.isScrollingSlide {
+                        SlideInkCanvas(host: host, size: size)
+                            .id(host.index)
+                            .allowsHitTesting(host.penOn)
+                    }
+                    SlideLaserLayer(host: host)
+                    if host.laserOn { SlideLaserInput(host: host) }
+                }
+                .frame(width: width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous))
+            }
+            HStack(spacing: Tokens.Spacing.s1) {
+                InkIconButton(Text(k: "Previous slide"), systemImage: "chevron.backward") { host.go(-1) }
+                    .disabled(host.index == 0)
+                InkTapArea { host.go(1) } label: { LumenPresenterNextLabel() }
+                    .disabled(host.next == nil)
+                    .accessibilityLabel(Text(k: "Next slide"))
+                Spacer(minLength: 0)
+                if host.externalConnected {
+                    InkIconButton(Text(k: host.blackout ? "Show slide" : "Black screen"), systemImage: "rectangle.fill") {
+                        host.blackout.toggle()
+                    }
+                    .accessibilityAddTraits(host.blackout ? .isSelected : [])
+                }
+                laserButton
+                penButton
+            }
+            if host.penOn { palette }
+        }
+        .frame(width: width)
+    }
+
+    private func presenterDetails(wide: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            HStack {
+                Text(k: host.next == nil ? "Last slide" : "Next").font(.subheadline.bold())
+                Spacer()
+                InkIconButton(Text(k: "Export as PDF"), systemImage: "square.and.arrow.up") { pdfPanel = true }
+                    .accessibilityIdentifier("slides.presenter.export")
+            }
+            if let deck = host.deck, let next = host.next {
+                SlideWebView(html: SlidePage.document(next, deck: deck, colors: host.colors))
+                    .aspectRatio(deck.aspectRatio, contentMode: .fit)
+                    .frame(maxWidth: wide ? .infinity : 180)
+                    .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+            }
+            LumenPresenterNotesCard(notes: host.current?.notes ?? "")
+                .frame(minHeight: wide ? 300 : 210)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var classicPresenter: some View {
@@ -915,6 +1090,31 @@ struct SlideShowView: View {
         }
     }
 
+    private static func removeExport(_ url: URL) {
+        let directory = url.deletingLastPathComponent()
+        guard UUID(uuidString: directory.lastPathComponent) != nil else { return }
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private func makePDF(_ options: SlidePDFOptions) {
+        guard !makingPDF, let deck = preview ?? host.deck else { return }
+        makingPDF = true
+        exportingNotes = options.layout == .notes
+        let request = generation
+        let marks = host.marks
+        Task {
+            let url = await SlideExport.pdf(deck, colors: host.colors, name: LibraryPath.stem(notePath),
+                                            options: options, marks: marks)
+            makingPDF = false
+            guard generation == request, !(exportingNotes && sharedScreen) else {
+                if let url { Self.removeExport(url) }
+                return
+            }
+            exporting = url
+            pdfFailed = url == nil
+        }
+    }
+
     private func exportPDF() {
         guard let deck = host.deck else { return }
         Task {
@@ -928,7 +1128,17 @@ private struct ExportItem: Identifiable {
     var id: URL { url }
 }
 
-// MARK: - Fading ink
+struct SlideMark {
+    let drawing: PKDrawing
+    let size: CGSize
+
+    func scaled(to width: CGFloat) -> PKDrawing {
+        let scale = width / max(1, size.width)
+        return drawing.transformed(using: CGAffineTransform(scaleX: scale, y: scale))
+    }
+}
+
+// MARK: - Slide ink
 
 /// A canvas over the slide: the pencil draws, the strokes fade after
 /// `slides.inkSeconds`, and a double tap on the pencil goes to the next slide.
@@ -954,6 +1164,21 @@ struct SlideInkCanvas: UIViewRepresentable {
     }
 
     func updateUIView(_ canvas: PKCanvasView, context: Context) {
+        if LumenSlides.isOn {
+            canvas.drawingPolicy = .anyInput
+            let pen = host.pen
+            if context.coordinator.pen != pen {
+                context.coordinator.pen = pen
+                canvas.tool = PKInkingTool(pen == .highlighter ? .marker : .pen, color: UIColor(pen.color),
+                                           width: pen == .highlighter ? 18 : 3)
+            }
+            let coordinator = context.coordinator
+            if coordinator.size != size || canvas.drawing.strokes.count != host.ink.strokes.count {
+                coordinator.size = size
+                canvas.drawing = host.marks[host.index]?.scaled(to: size.width) ?? PKDrawing()
+            }
+            return
+        }
         host.inkCanvasSize = size
         if host.ink.strokes.isEmpty, !canvas.drawing.strokes.isEmpty {
             canvas.drawing = PKDrawing()
@@ -966,9 +1191,22 @@ struct SlideInkCanvas: UIViewRepresentable {
         weak var canvas: PKCanvasView?
         private var fade: Task<Void, Never>?
 
-        init(host: PresentationHost) { self.host = host }
+        var pen: SlidePen?
+        var size: CGSize = .zero
+        let index: Int
+
+        init(host: PresentationHost) {
+            self.host = host
+            index = host.index
+        }
 
         func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
+            if LumenSlides.isOn {
+                guard host.deck != nil, index == host.index, size.width > 0,
+                      canvasView.drawing.strokes.count != host.ink.strokes.count else { return }
+                host.setMark(canvasView.drawing, size: size)
+                return
+            }
             host.ink = canvasView.drawing
             fade?.cancel()
             guard !canvasView.drawing.strokes.isEmpty else { return }
@@ -1077,8 +1315,9 @@ private struct ExternalDisplayRoot: View {
 
 @MainActor
 enum SlideExport {
-    /// All slides as one PDF, one page each, through WebKit's print formatter.
-    static func pdf(_ deck: SlideDeckInfo, colors: Tokens.Color, name: String) async -> URL? {
+    /// WebKit prints the slide bodies. The PDF context adds optional ink, numbers and notes.
+    static func pdf(_ deck: SlideDeckInfo, colors: Tokens.Color, name: String,
+                    options: SlidePDFOptions? = nil, marks: [Int: SlideMark] = [:]) async -> URL? {
         let pageWidth: CGFloat = 960
         let pageHeight = pageWidth / deck.aspectRatio
         let pages = deck.slides.map { slide in
@@ -1111,21 +1350,99 @@ enum SlideExport {
         renderer.setValue(NSValue(cgRect: page), forKey: "paperRect")
         renderer.setValue(NSValue(cgRect: page), forKey: "printableRect")
         let data = NSMutableData()
-        UIGraphicsBeginPDFContextToData(data, page, nil)
-        renderer.prepare(forDrawingPages: NSRange(location: 0, length: renderer.numberOfPages))
-        for index in 0..<renderer.numberOfPages {
-            UIGraphicsBeginPDFPage()
-            renderer.drawPage(at: index, in: UIGraphicsGetPDFContextBounds())
+        let sheet = options?.layout == .handout || options?.layout == .notes
+            ? CGRect(x: 0, y: 0, width: 720, height: 1018) : page
+        let count = renderer.numberOfPages
+        guard count > 0, options == nil || count == deck.slides.count else { return nil }
+        UIGraphicsBeginPDFContextToData(data, sheet, nil)
+        renderer.prepare(forDrawingPages: NSRange(location: 0, length: count))
+        for index in 0..<count {
+            guard let options else {
+                UIGraphicsBeginPDFPage()
+                renderer.drawPage(at: index, in: page)
+                continue
+            }
+            let handout = options.layout == .handout
+            if !handout || index % 3 == 0 { UIGraphicsBeginPDFPage() }
+            let row = CGFloat(index % 3) * 326
+            let width: CGFloat = switch options.layout {
+            case .slides: page.width
+            case .notes: sheet.width - 64
+            case .handout: 360
+            }
+            let scale = width / page.width
+            let rect = CGRect(x: handout && deck.rtl ? 328 : (options.layout == .slides ? 0 : 32),
+                              y: handout ? row + 40 : (options.layout == .slides ? 0 : 32),
+                              width: width, height: page.height * scale)
+            guard let context = UIGraphicsGetCurrentContext() else { continue }
+            context.saveGState()
+            context.translateBy(x: rect.minX, y: rect.minY)
+            context.scaleBy(x: scale, y: scale)
+            context.clip(to: page)
+            renderer.drawPage(at: index, in: page)
+            if options.marks, let mark = marks[index] {
+                mark.drawing.image(from: CGRect(origin: .zero, size: mark.size),
+                                   scale: 2 * width / max(1, mark.size.width)).draw(in: page)
+            }
+            if options.numbers {
+                let badge = CGRect(x: deck.rtl ? 16 : page.maxX - 88, y: page.maxY - 44, width: 72, height: 32)
+                UIColor.black.setFill() // ink-content: the printed slide number badge
+                UIBezierPath(roundedRect: badge, cornerRadius: 16).fill()
+                let style = NSMutableParagraphStyle()
+                style.alignment = .center
+                (L10n.number(index + 1) as NSString).draw(in: badge.offsetBy(dx: 0, dy: 3), withAttributes: [
+                    .font: UIFont.systemFont(ofSize: 20), .foregroundColor: UIColor.white, .paragraphStyle: style, // ink-content: white number on the printed black badge
+                ])
+            }
+            context.restoreGState()
+            if handout {
+                let x: CGFloat = deck.rtl ? 32 : 420
+                context.setStrokeColor(UIColor.lightGray.cgColor)
+                for line in 1...5 {
+                    let y = rect.minY + CGFloat(line) * rect.height / 5
+                    context.move(to: CGPoint(x: x, y: y))
+                    context.addLine(to: CGPoint(x: x + 268, y: y))
+                }
+                context.strokePath()
+            } else if options.layout == .notes {
+                drawNotes(deck.slides[index].notes, below: rect.maxY + 28, sheet: sheet)
+            }
         }
         UIGraphicsEndPDFContext()
-        let out = FileManager.default.temporaryDirectory.appendingPathComponent((name.isEmpty ? "Slides" : name) + ".pdf")
+        let folderURL = FileManager.default.temporaryDirectory
+        let destination = options == nil ? folderURL : folderURL.appendingPathComponent(UUID().uuidString)
+        let out = destination.appendingPathComponent((name.isEmpty ? "Slides" : name) + ".pdf")
         do {
+            if options != nil { try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true) }
             try (data as Data).write(to: out, options: .atomic)
             return out
         } catch {
             return nil
         }
     }
+
+    // Draw notes as text in the PDF, never in the slide HTML or its web cache.
+    private static func drawNotes(_ notes: String, below top: CGFloat, sheet: CGRect) {
+        let text = NSAttributedString(string: notes, attributes: [.font: UIFont.systemFont(ofSize: 18),
+                                                                  .foregroundColor: UIColor.black]) // ink-content: notes on white PDF paper
+        let setter = CTFramesetterCreateWithAttributedString(text)
+        var offset = 0
+        while offset < text.length {
+            if offset > 0 { UIGraphicsBeginPDFPage() }
+            let area = CGRect(x: 32, y: 32, width: sheet.width - 64, height: sheet.height - 32 - (offset == 0 ? top : 32))
+            let frame = CTFramesetterCreateFrame(setter, CFRange(location: offset, length: 0), CGPath(rect: area, transform: nil), nil)
+            let length = CTFrameGetVisibleStringRange(frame).length
+            guard length > 0, let context = UIGraphicsGetCurrentContext() else { return }
+            context.saveGState()
+            context.textMatrix = .identity
+            context.translateBy(x: 0, y: sheet.height)
+            context.scaleBy(x: 1, y: -1)
+            CTFrameDraw(frame, context)
+            context.restoreGState()
+            offset += length
+        }
+    }
+
 }
 
 @MainActor
