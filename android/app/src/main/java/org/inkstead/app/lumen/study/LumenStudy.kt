@@ -42,6 +42,7 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.lumen.library.LumenEmptyBlock
 import org.inkstead.app.lumen.library.LumenLargeTitle
+import org.inkstead.app.lumen.shell.lumenLargeTitle
 import org.inkstead.app.lumen.library.LumenLibraryLook
 import org.inkstead.app.study.DeckInfo
 import androidx.compose.foundation.Canvas
@@ -122,7 +123,10 @@ internal fun LumenStudy(
                         val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM")
                         Text(LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale)).uppercase(locale),
                             color = LocalInkColors.current.onSurfaceMuted, style = lumenOverline())
-                        LumenLargeTitle(stringResource(R.string.study), if (wide) "$decks · $cards" else null)
+                        if (wide) LumenLargeTitle(stringResource(R.string.study), "$decks · $cards") else {
+                            Text(stringResource(R.string.study), Modifier.semantics { heading() }.lumenLargeTitle(),
+                                style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = LocalInkColors.current.onSurface)
+                        }
                     }
                     if (bar == null && overview.decks.isNotEmpty()) {
                         InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.study_deck_settings),
@@ -172,7 +176,7 @@ private fun TodayCard(home: StudyHome, summary: StudySummary, wide: Boolean, onS
     val ink = LocalInkColors.current
     val o = home.overview
     val waiting = o.waiting
-    Column(Modifier.fillMaxWidth().lumenCard().lumenHeroLight().padding(horizontal = 22.dp, vertical = 20.dp),
+    Column(Modifier.fillMaxWidth().lumenCard(radius = 28.dp).lumenHeroLight().padding(horizontal = 22.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
