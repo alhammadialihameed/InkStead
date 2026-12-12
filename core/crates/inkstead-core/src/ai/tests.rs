@@ -1384,3 +1384,67 @@ fn quiz_questions_become_a_draft() {
     assert!(!text.contains("without an answer"));
     assert!(ai.save_quiz_draft(&path, "No questions here.").is_err());
 }
+
+#[test]
+fn missing_log_is_empty() {
+    let (_dir, lib) = library();
+    let ai = Assistant::new(lib);
+    assert!(ai.try_log_entries().unwrap().is_empty());
+}
+
+#[test]
+fn log_reads_newest_first() {
+    let (_dir, lib) = library();
+    let ai = Assistant::new(lib);
+    ai.log_download("first", 1, 200).unwrap();
+    ai.log_download("second", 2, 200).unwrap();
+    let entries = ai.try_log_entries().unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].url, "second");
+    assert_eq!(entries[1].url, "first");
+    assert_eq!(entries, ai.log_entries());
+}
+
+#[test]
+fn unreadable_log_reports_a_library_error() {
+    let (_dir, lib) = library();
+    let ai = Assistant::new(lib);
+    std::fs::create_dir_all(ai.log_path()).unwrap();
+    assert!(matches!(ai.try_log_entries(), Err(AiError::Library(_))));
+    assert!(ai.log_entries().is_empty());
+}
+
+#[test]
+fn invalid_utf8_log_reports_an_error_without_content() {
+    let (_dir, lib) = library();
+    let ai = Assistant::new(lib);
+    ai.log_download("first", 1, 200).unwrap();
+    std::fs::write(ai.log_path(), b"private text\xff").unwrap();
+    let err = ai.try_log_entries().unwrap_err();
+    assert!(matches!(err, AiError::Library(_)));
+    assert!(!err.to_string().contains("private text"));
+    assert!(ai.log_entries().is_empty());
+}
+
+#[test]
+fn log_skips_damaged_lines_and_a_torn_tail() {
+    let (_dir, lib) = library();
+    let ai = Assistant::new(lib);
+    ai.log_download("first", 1, 200).unwrap();
+    let line = std::fs::read_to_string(ai.log_path()).unwrap();
+    std::fs::write(ai.log_path(), format!("{line}bad json\n{line}{{")).unwrap();
+    assert_eq!(ai.try_log_entries().unwrap().len(), 2);
+}
+
+#[test]
+fn log_read_filters_expired_entries() {
+    let (_dir, lib) = library();
+    let ai = Assistant::new(lib);
+    ai.log_download("recent", 1, 200).unwrap();
+    let mut old = super::log::LogEntry::now("", "old", "download");
+    old.t = "2000-01-01T00:00:00Z".into();
+    ai.append_log(&old).unwrap();
+    let entries = ai.try_log_entries().unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].url, "recent");
+}
