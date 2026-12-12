@@ -135,7 +135,7 @@ private fun FormatCards(tiles: List<FormatTile>, selected: Int, onSelect: (Int) 
                                 .selectable(chosen, role = Role.RadioButton) { onSelect(index) }
                                 .testTag("exportFormat$index").padding(horizontal = Spacing.s1, vertical = Spacing.s3),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.CenterVertically),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
                         ) {
                             LumenSettingsTile(painterResource(if (chosen) R.drawable.ic_check else tile.icon), tile.hue)
                             Text(
@@ -176,7 +176,8 @@ internal fun LumenPageChoice(label: String, selected: Boolean, tag: String, enab
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).lumenSelected(selected, 16.dp)
             .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .testTag(tag).padding(horizontal = Spacing.s2),
+            // The selection bar ends 9 dp in; this keeps the radio clear of it.
+            .testTag(tag).padding(start = Spacing.s4, end = Spacing.s2),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
     ) {

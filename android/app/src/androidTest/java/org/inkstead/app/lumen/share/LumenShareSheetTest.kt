@@ -14,12 +14,14 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
 import java.util.Locale
 import org.inkstead.app.canvas.CanvasState
 import org.inkstead.app.canvas.ExportPdfDialog
@@ -27,6 +29,7 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.NotebookExportFormat
 import org.inkstead.app.editor.NotebookExportOptions
 import org.inkstead.app.editor.NotebookExportPages
+import org.inkstead.app.exchange.WaitingExports
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.reader.ExportSheet
@@ -35,6 +38,7 @@ import org.inkstead.app.reader.PdfExportOptions
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.ExportMenuItems
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.WaitingExportHost
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -73,13 +77,34 @@ class LumenShareSheetTest {
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 InksteadTheme(darkTheme = review == "dark") {
-                    ExportPdfDialog(CanvasState(), totalPages = 12, onDismiss = {}) {}
+                    if (review == "pdf") {
+                        ExportSheet("Lecture.pdf", totalPages = 12, onDismiss = {}) {}
+                    } else {
+                        ExportPdfDialog(CanvasState(), totalPages = 12, onDismiss = {}) {}
+                    }
                 }
             }
         }
-        node("nbExportConfirm").assertIsDisplayed()
+        node(if (review == "pdf") "exportButton" else "nbExportConfirm").assertIsDisplayed()
         node("exportFormat0").assertIsSelected()
         if (review != null) SystemClock.sleep(25_000)
+    }
+
+    @Test
+    fun aFinishedExportThatWaitsShowsTheResult() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val exports = WaitingExports(root = File(context.noBackupFilesDir, "exports"), shared = File(context.cacheDir, "export"))
+        val id = exports.make { dir -> listOf(File(dir, "Lecture.pdf").apply { writeText("%PDF") }) }
+        exports.letGo(id)
+        try {
+            show(true) { WaitingExportHost() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("waitingExport").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("lumenExportResult", useUnmergedTree = true).assertIsDisplayed()
+            node("waitingExportShare").assertIsDisplayed()
+            if (InstrumentationRegistry.getArguments().getString("shareReview") != null) SystemClock.sleep(25_000)
+        } finally {
+            exports.remove(id)
+        }
     }
 
     private fun node(tag: String) = compose.onNodeWithTag(tag)
