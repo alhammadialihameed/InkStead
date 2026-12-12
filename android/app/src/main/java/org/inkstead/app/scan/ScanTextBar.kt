@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.scan.scanBanner
+import org.inkstead.app.lumen.scan.lumenScan
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.document.DocumentHandle
@@ -142,7 +144,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
             modifier = Modifier
                 .fillMaxWidth()
-                .background(if (lowBattery) ink.warningContainer else ink.accentContainer)
+                .scanBanner().background(if (lowBattery) ink.warningContainer else ink.accentContainer)
                 .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
                 .testTag(if (lowBattery) "scanOcrLowBatteryBar" else "scanOcrBar"),
         ) {
@@ -193,23 +195,23 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
                     stringResource(R.string.scan_ocr_resume_now),
                     { ScanOcr.resumeNow(path) },
                     style = InkButtonStyle.Secondary,
-                    modifier = Modifier.heightIn(min = 44.dp).testTag("scanOcrResumeNow"),
+                    modifier = Modifier.heightIn(min = if (lumenScan()) 48.dp else 44.dp).testTag("scanOcrResumeNow"),
                 )
             } else {
                 InkButton(
                     stringResource(if (state.paused) R.string.scan_resume else R.string.scan_pause),
                     { if (state.paused) ScanOcr.resume(path) else ScanOcr.pause(path) },
                     style = InkButtonStyle.Secondary,
-                    modifier = Modifier.heightIn(min = 44.dp).testTag("scanOcrPause"),
+                    modifier = Modifier.heightIn(min = if (lumenScan()) 48.dp else 44.dp).testTag("scanOcrPause"),
                 )
             }
         }
-        HorizontalDivider(color = ink.outline)
+        if (!lumenScan()) HorizontalDivider(color = ink.outline)
     } else if (offer) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-            modifier = Modifier.fillMaxWidth().background(ink.warningContainer).padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("scanAskBar"),
+            modifier = Modifier.fillMaxWidth().scanBanner().background(ink.warningContainer).padding(horizontal = Spacing.s4, vertical = Spacing.s2).testTag("scanAskBar"),
         ) {
             Icon(painterResource(R.drawable.ic_scan), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f)) {
@@ -220,10 +222,10 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
                     dismissed += path
                     offer = false
                     show(uiResources.getString(R.string.scan_later))
-                }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskNotNow"))
-            InkButton(stringResource(R.string.scan_bar_recognize), ::start, modifier = Modifier.heightIn(min = 44.dp).testTag("scanAskRecognize"))
+                }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = if (lumenScan()) 48.dp else 44.dp).testTag("scanAskNotNow"))
+            InkButton(stringResource(R.string.scan_bar_recognize), ::start, modifier = Modifier.heightIn(min = if (lumenScan()) 48.dp else 44.dp).testTag("scanAskRecognize"))
         }
-        HorizontalDivider(color = ink.outline)
+        if (!lumenScan()) HorizontalDivider(color = ink.outline)
     }
 }
 

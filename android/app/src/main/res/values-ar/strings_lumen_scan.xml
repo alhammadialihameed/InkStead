@@ -1,0 +1,6 @@
+<resources>
+    <string name="lumen_area_scan">المسح الضوئي</string>
+    <string name="lumen_scan_gray">رمادي</string>
+    <string name="lumen_scan_bw">أبيض وأسود</string>
+    <string name="lumen_scan_all">كل الصفحات</string>
+</resources>

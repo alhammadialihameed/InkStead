@@ -97,6 +97,7 @@ object LumenDeveloper {
         LumenArea.Share -> R.string.lumen_area_share
         LumenArea.Sync -> R.string.lumen_area_sync
         LumenArea.Whiteboard -> R.string.lumen_area_whiteboard
+        LumenArea.Scan -> R.string.lumen_area_scan
         LumenArea.ExtraPlaces -> R.string.lumen_area_extra_places
     }
 }

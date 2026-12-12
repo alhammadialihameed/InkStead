@@ -23,6 +23,7 @@ enum class LumenArea(val key: String) {
     Share("lumen.share"),
     Sync("lumen.sync"),
     Whiteboard("lumen.whiteboard"),
+    Scan("lumen.scan"),
 
     /**
      * The places outside the first Lumen release (study, voice, graph and the rest). With the Lumen shell on they are
@@ -73,6 +74,7 @@ class LumenFlags(
     val share: Boolean get() = isOn(LumenArea.Share)
     val sync: Boolean get() = isOn(LumenArea.Sync)
     val whiteboard: Boolean get() = isOn(LumenArea.Whiteboard)
+    val scan: Boolean get() = isOn(LumenArea.Scan)
 
     /**
      * Whether the places outside the first Lumen release show: always without the Lumen shell, as today; with it,

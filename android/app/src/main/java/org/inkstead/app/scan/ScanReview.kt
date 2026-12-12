@@ -94,6 +94,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.scan.ScanActions
+import org.inkstead.app.lumen.scan.ScanStrip
+import org.inkstead.app.lumen.scan.lumenScan
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -149,6 +152,7 @@ internal fun ScanReviewScreen(
     toastAction: Pair<String, () -> Unit>? = null,
 ) {
     val ink = LocalInkColors.current
+    val lumen = lumenScan()
     val count = flow.pages.size
     Column(Modifier.fillMaxSize().background(ink.surface).windowInsetsPadding(WindowInsets.safeDrawing).testTag("scanReview")) {
         Row(
@@ -167,14 +171,23 @@ internal fun ScanReviewScreen(
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            InkButton(stringResource(R.string.scan_add_pages), onAddPages, style = InkButtonStyle.Secondary, enabled = flow.draft == null, icon = painterResource(R.drawable.ic_scan), modifier = Modifier.heightIn(min = 44.dp).testTag("scanAddPages"))
-            InkButton(pluralStringResource(R.plurals.scan_save_pages, count, count), onSave, enabled = count > 0 && flow.draft == null, modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"))
+            if (lumen) {
+                InkButton(
+                    stringResource(R.string.save), onSave, enabled = count > 0 && flow.draft == null,
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("scanSaveOpen"),
+                )
+            } else {
+                InkButton(stringResource(R.string.scan_add_pages), onAddPages, style = InkButtonStyle.Secondary, enabled = flow.draft == null, icon = painterResource(R.drawable.ic_scan), modifier = Modifier.heightIn(min = 44.dp).testTag("scanAddPages"))
+                InkButton(pluralStringResource(R.plurals.scan_save_pages, count, count), onSave, enabled = count > 0 && flow.draft == null, modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"))
+            }
         }
-        HorizontalDivider(color = ink.outline)
+        if (!lumen) HorizontalDivider(color = ink.outline)
         Row(Modifier.weight(1f)) {
-            PageStrip(flow)
-            Box(Modifier.weight(1f).fillMaxHeight().background(ink.surfaceSunken).padding(Spacing.s4)) {
-                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(ScanDesk)) {
+            if (!lumen) PageStrip(flow)
+            val frame = if (lumen) Modifier.padding(horizontal = Spacing.s4) else Modifier.background(ink.surfaceSunken).padding(Spacing.s4)
+            Box(Modifier.weight(1f).fillMaxHeight().then(frame)) {
+                val desk = if (lumen && flow.draft == null) ink.surfaceSunken else ScanDesk
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (lumen) 28.dp else 18.dp)).background(desk)) {
                     val page = flow.selectedPage
                     val draft = flow.draft
                     if (page != null && draft != null) {
@@ -216,7 +229,16 @@ internal fun ScanReviewScreen(
                 },
             )
         } else if (page != null) {
-            ToolBar(flow, page, onRetake, onToast, onUndoToast)
+            if (lumen) {
+                org.inkstead.app.lumen.scan.ScanFooter(
+                    actions = { ToolBar(flow, page, onRetake, onToast, onUndoToast) },
+                    strip = {
+                        ScanStrip(flow.pages, flow.selected, flow::move, { flow.selected = it }, onAddPages) {
+                            rememberRendered(it, ScanImages.THUMB_MAX)
+                        }
+                    },
+                )
+            } else ToolBar(flow, page, onRetake, onToast, onUndoToast)
         }
     }
 }
@@ -310,7 +332,8 @@ private fun PagePreview(page: ScanPage, index: Int, count: Int) {
     val image = rememberRendered(page, ScanImages.PREVIEW_MAX)
     val state = stringResource(if (page.quad.isWhole) R.string.scan_crop_whole_state else R.string.scan_crop_hand_state)
     val label = stringResource(R.string.scan_scanned_page, index + 1)
-    Box(Modifier.fillMaxSize().padding(start = Spacing.s8, end = Spacing.s8, top = 64.dp, bottom = Spacing.s8), contentAlignment = Alignment.Center) {
+    val margin = if (lumenScan()) Spacing.s3 else Spacing.s8
+    Box(Modifier.fillMaxSize().padding(start = margin, end = margin, top = 64.dp, bottom = margin), contentAlignment = Alignment.Center) {
         image?.let {
             Image(
                 it,
@@ -321,7 +344,11 @@ private fun PagePreview(page: ScanPage, index: Int, count: Int) {
         }
     }
     Box(Modifier.fillMaxWidth().padding(top = Spacing.s4), contentAlignment = Alignment.TopCenter) {
-        Pill(stringResource(R.string.scan_page_pill, index + 1, count, state), Modifier.testTag("scanPill"))
+        if (lumenScan()) {
+            org.inkstead.app.design.LumenRoll(index + 1) { number ->
+                Pill(stringResource(R.string.scan_page_pill, number, count, state), Modifier.testTag("scanPill"))
+            }
+        } else Pill(stringResource(R.string.scan_page_pill, index + 1, count, state), Modifier.testTag("scanPill"))
     }
 }
 
@@ -467,15 +494,18 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
 @Composable
 private fun CropBar(onWhole: () -> Unit, onCancel: () -> Unit, onDone: () -> Unit) {
     val ink = LocalInkColors.current
+    val lumen = lumenScan()
+    val bar = if (lumen) Modifier.horizontalScroll(rememberScrollState()).padding(Spacing.s2)
+    else Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s3)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-        modifier = Modifier.fillMaxWidth().background(ink.surface).padding(horizontal = Spacing.s6, vertical = Spacing.s3).testTag("scanCropBar"),
+        horizontalArrangement = Arrangement.spacedBy(if (lumen) Spacing.s1 else Spacing.s3, Alignment.CenterHorizontally),
+        modifier = Modifier.fillMaxWidth().background(ink.surface).then(bar).testTag("scanCropBar"),
     ) {
-        InkButton(stringResource(R.string.scan_whole_photo), onWhole, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropWhole"))
+        InkButton(stringResource(R.string.scan_whole_photo), onWhole, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = if (lumen) 48.dp else 44.dp).testTag("scanCropWhole"))
         Spacer(Modifier.weight(1f))
-        InkButton(stringResource(R.string.scan_crop_cancel), onCancel, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropCancel"))
-        InkButton(stringResource(R.string.scan_crop_done), onDone, modifier = Modifier.heightIn(min = 44.dp).testTag("scanCropDone"))
+        InkButton(stringResource(R.string.scan_crop_cancel), onCancel, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = if (lumen) 48.dp else 44.dp).testTag("scanCropCancel"))
+        InkButton(stringResource(R.string.scan_crop_done), onDone, modifier = Modifier.heightIn(min = if (lumen) 48.dp else 44.dp).testTag("scanCropDone"))
     }
 }
 
@@ -490,6 +520,24 @@ private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToas
     )
     val deleted = stringResource(R.string.scan_page_deleted, flow.selected + 1)
     val allDone = stringResource(R.string.scan_filter_all_done, names.getValue(page.filter))
+    val lastDeleted = stringResource(R.string.scan_last_deleted)
+    val delete = {
+        val last = flow.pages.size == 1
+        flow.delete()
+        onUndoToast(if (last) lastDeleted else deleted) { flow.undoDelete() }
+    }
+    val applyAll = {
+        flow.pages = ScanPages.filterAll(flow.pages, page.filter)
+        onToast(allDone)
+    }
+    if (lumenScan()) {
+        ScanActions(
+            page.filter, names, onPick = { filter -> flow.update { it.copy(filter = filter) } },
+            onAll = applyAll, onCrop = { flow.draft = page.quad }, onRotate = { flow.update { it.rotatedLeft() } },
+            onRetake = onRetake, onDelete = delete,
+        )
+        return
+    }
     Box(Modifier.fillMaxWidth().background(ink.surfaceSunken).padding(bottom = Spacing.s3), contentAlignment = Alignment.Center) {
         Surface(
             color = ink.surfaceRaised,
@@ -528,18 +576,10 @@ private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToas
                         )
                     }
                 }
-                InkButton(stringResource(R.string.scan_use_for_all), {
-                        flow.pages = ScanPages.filterAll(flow.pages, page.filter)
-                        onToast(allDone)
-                    }, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanFilterAll"))
+                InkButton(stringResource(R.string.scan_use_for_all), applyAll, style = InkButtonStyle.Quiet, modifier = Modifier.heightIn(min = 44.dp).testTag("scanFilterAll"))
                 Divider()
                 ToolButton(R.drawable.ic_camera, R.string.scan_retake, "scanRetake", onClick = onRetake)
-                val lastDeleted = stringResource(R.string.scan_last_deleted)
-                ToolButton(R.drawable.ic_trash, R.string.scan_delete, "scanDelete", tint = ink.danger) {
-                    val last = flow.pages.size == 1
-                    flow.delete()
-                    onUndoToast(if (last) lastDeleted else deleted) { flow.undoDelete() }
-                }
+                ToolButton(R.drawable.ic_trash, R.string.scan_delete, "scanDelete", tint = ink.danger, onClick = delete)
             }
         }
     }

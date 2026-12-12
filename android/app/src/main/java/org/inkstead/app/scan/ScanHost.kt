@@ -380,7 +380,17 @@ fun ScanHost(
                 )
             }
             // C7 (Ali 2026-11-27): a sheet on phones with Discard first, a dialog on tablets.
-            if (f.discardOpen && org.inkstead.app.ui.currentWidthClass().isCompact) {
+            if (f.discardOpen && org.inkstead.app.lumen.scan.lumenScan()) {
+                org.inkstead.app.lumen.scan.DiscardScan(
+                    count = count,
+                    onKeep = { f.discardOpen = false },
+                    onDiscard = {
+                        f.discardOpen = false
+                        forgetShots(f)
+                        end()
+                    },
+                )
+            } else if (f.discardOpen && org.inkstead.app.ui.currentWidthClass().isCompact) {
                 org.inkstead.app.design.InkBottomSheet(onDismissRequest = { f.discardOpen = false }, modifier = Modifier.testTag("scanDiscardDialog")) {
                     androidx.compose.foundation.layout.Column(
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(org.inkstead.app.design.InkTokens.Spacing.s3),
