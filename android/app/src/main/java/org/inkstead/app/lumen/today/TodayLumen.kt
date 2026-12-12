@@ -123,7 +123,7 @@ import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenCanvas
 import org.inkstead.inkdesign.lumenCard
 import org.inkstead.app.lumen.shell.LocalHomeQuickOpen
-import org.inkstead.app.lumen.shell.lumenHeroLight
+import org.inkstead.inkdesign.lumenHeroLight
 import org.inkstead.app.lumen.shell.lumenOverline
 import org.inkstead.inkdesign.LumenToastStack
 import org.inkstead.inkdesign.LumenToastState

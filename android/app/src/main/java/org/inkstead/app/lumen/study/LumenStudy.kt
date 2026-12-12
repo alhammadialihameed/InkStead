@@ -68,7 +68,7 @@ import org.inkstead.inkdesign.LumenGlowLight
 import org.inkstead.inkdesign.LumenOrganise
 import org.inkstead.inkdesign.LumenTones
 import org.inkstead.inkdesign.LumenTonalAction
-import org.inkstead.app.lumen.shell.lumenHeroLight
+import org.inkstead.inkdesign.lumenHeroLight
 import androidx.compose.ui.graphics.Color
 import org.inkstead.app.lumen.shell.lumenOverline
 import androidx.compose.ui.semantics.stateDescription
