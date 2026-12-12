@@ -158,8 +158,14 @@ extension NotebookEditorModel {
     // MARK: Editing helpers
 
     /// Book-keeping after the core changed the page; the canvas draws `change` itself.
-    func noteEdited(_ change: InkPageChange) {
-        strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
+    func noteEdited(_ change: InkPageChange, pendingOnCanvas: Bool = false) {
+        // Pen-up commits to the core before the canvas receives the change. Menu edits
+        // have already updated the canvas, so counting their delta again would double it.
+        if let canvas, !pendingOnCanvas {
+            strokeCount = canvas.strokeCount
+        } else {
+            strokeCount = max(0, (canvas?.strokeCount ?? strokeCount) + change.added.count - change.removed.count)
+        }
         refreshUndoState()
         if !change.isEmpty { markEdited() }
     }
@@ -407,7 +413,7 @@ extension NotebookEditorModel {
         )
         do {
             let result = try Perf.measure("pen-up: core commit") { try board.commit(style: style, points: points, options: options) }
-            Perf.measure("pen-up: note edited") { noteEdited(result.change) }
+            Perf.measure("pen-up: note edited") { noteEdited(result.change, pendingOnCanvas: true) }
             switch result.kind {
             case "scribble":
                 toast = EditorToast(message: CanvasL10n.tr("Scribbled out"), actionTitle: CanvasL10n.tr("Undo")) { [weak self] in
