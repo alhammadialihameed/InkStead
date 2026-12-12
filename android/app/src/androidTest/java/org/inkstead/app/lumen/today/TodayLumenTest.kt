@@ -2,14 +2,23 @@
 
 package org.inkstead.app.lumen.today
 
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.util.Locale
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
@@ -17,6 +26,7 @@ import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -36,19 +46,26 @@ class TodayLumenTest {
         dir.deleteRecursively()
     }
 
-    private fun show(lumen: Boolean) {
+    private fun show(lumen: Boolean, language: String = "en") {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(CoreBridge.core, File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
         val settings = AppSettings.inMemory().apply { this.lumen.set(LumenArea.Today, lumen) }
         compose.setContent {
-            CompositionLocalProvider(LocalAppSettings provides settings) {
+            val configuration = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+            val localized = context.createConfigurationContext(configuration)
+            CompositionLocalProvider(
+                LocalAppSettings provides settings,
+                LocalConfiguration provides configuration,
+                LocalResources provides localized.resources,
+                LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
                 InksteadTheme { TodayPlace(repository, onOpenPath = { _, _ -> }) }
             }
         }
     }
 
     private fun waitForTag(tag: String) = compose.waitUntil(5_000) {
-        compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     }
 
     @Test
@@ -66,4 +83,22 @@ class TodayLumenTest {
         waitForTag("todayScreen")
         assertTrue(compose.onAllNodesWithTag("todayLumen").fetchSemanticsNodes().isEmpty())
     }
+
+    /** The calendar icon stands on the title's baseline; the Arabic line is taller and used to push it down. */
+    private fun iconStandsOnTheBaseline(language: String) {
+        show(lumen = true, language)
+        waitForTag("todayLumenTitle")
+        val title = compose.onNodeWithTag("todayLumenTitle", useUnmergedTree = true).fetchSemanticsNode()
+        val button = compose.onNodeWithTag("todayGoToDate").fetchSemanticsNode()
+        val baseline = title.positionInRoot.y + title.getAlignmentLinePosition(LastBaseline)
+        // The 24 dp icon is in the middle of the button, whatever the size of its touch target.
+        val iconBottom = button.positionInRoot.y + button.size.height / 2f + with(compose.density) { 12.dp.toPx() }
+        assertEquals(baseline, iconBottom, 2f)
+    }
+
+    @Test
+    fun theTitlesIconsStandOnItsBaseline() = iconStandsOnTheBaseline("en")
+
+    @Test
+    fun theTitlesIconsStandOnItsBaselineInArabic() = iconStandsOnTheBaseline("ar")
 }
