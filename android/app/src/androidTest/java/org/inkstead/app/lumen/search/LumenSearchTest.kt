@@ -106,15 +106,19 @@ class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         }
         library.createNotebookIn(folder, "Carnot lecture")
         val pdf = File(requireNotNull(dir), "Carnot diagrams.pdf")
-        android.graphics.pdf.PdfDocument().use { document ->
+        val document = android.graphics.pdf.PdfDocument()
+        try {
             val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(612, 792, 1).create())
             page.canvas.drawText("Carnot cycle and heat transfer", 40f, 60f, android.graphics.Paint().apply { textSize = 24f })
             document.finishPage(page)
             pdf.outputStream().use { document.writeTo(it) }
+        } finally {
+            document.close()
         }
         library.importFile(pdf.path, folder)
         repository.changed()
-        compose.onNodeWithTag("searchField").performTextInput("carnot").performImeAction()
+        compose.onNodeWithTag("searchField").performTextInput("carnot")
+        compose.onNodeWithTag("searchField").performImeAction()
         waitFor(hasTestTag("lumenSearchCount"))
         waitFor(hasTestTag("media-Pdf"))
         compose.onNodeWithTag("lumenSearchKind-All").assertDoesNotExist()
