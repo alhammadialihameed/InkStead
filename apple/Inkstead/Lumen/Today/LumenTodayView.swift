@@ -372,29 +372,8 @@ struct LumenTodayView: View {
         }
     }
 
-    /// Ticks `task` off: the strike first, the file after the settle, Undo in the toast either way.
     private func tick(_ task: TaskEntry) {
-        guard !model.struck.contains(task.id) else { return undo(task) }
-        model.strike(task)
-        store.toast = LibraryToast(message: LumenTodayStrings.tr("Task done"), actionTitle: LumenTodayStrings.tr("Undo")) {
-            undo(task)
-        }
-        Task {
-            try? await Task.sleep(for: LumenTodayModel.settle)
-            guard model.struck.contains(task.id), let library = store.backend else { return }
-            _ = try? NotebookTasks.setDone(task, true, library: library)
-            model.markWritten(task)
-            activityRevision += 1
-        }
-    }
-
-    /// Takes a tick back: before it was written only the strike goes; after, the task is opened again in its file.
-    private func undo(_ task: TaskEntry) {
-        let write = model.undoNeedsWrite(task)
-        model.unstrike(task)
-        guard write, let library = store.backend else { return }
-        _ = try? NotebookTasks.setDone(task, false, library: library)
-        activityRevision += 1
+        model.tick(task, store: store)
     }
 
     // MARK: Opened today

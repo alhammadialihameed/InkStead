@@ -11,7 +11,8 @@ enum NotebookTasks {
     @discardableResult
     static func setDone(_ task: TaskEntry, _ done: Bool, library: LibraryBackend) throws -> TaskEntry? {
         guard task.source == .notebook else {
-            return try library.knowledge?.setTaskDone(task.id, done: done)
+            guard let knowledge = library.knowledge else { throw CocoaError(.featureUnsupported) }
+            return try knowledge.setTaskDone(task.id, done: done)
         }
         guard let objectID = task.objectID, let pageID = task.pageID,
               let notebookID = try library.item(task.path).notebookID else {

@@ -89,6 +89,9 @@ final class LumenTodayModel {
         if self.access != access {
             snapshot = Snapshot()
             isLoaded = false
+            operations.removeAll()
+            struck.removeAll()
+            written.removeAll()
             self.access = access
         }
         generation += 1
@@ -153,6 +156,60 @@ final class LumenTodayModel {
         (task.due ?? task.scheduled ?? task.start).map { $0 <= today } ?? false
     }
 
+    // A second tick of the same row must not inherit the first tick's timer or Undo.
+    private var operations: [String: UUID] = [:]
+
+    @discardableResult
+    func tick(_ task: TaskEntry, store: LibraryStore, delay: Duration = settle) -> Task<Void, Never>? {
+        let origin = LumenAccess(store)
+        guard origin == access, !origin.locked, let library = store.backend else { return nil }
+        if struck.contains(task.id), let token = operations[task.id] {
+            undo(task, token: token, origin: origin, store: store)
+            return nil
+        }
+        let token = UUID()
+        operations[task.id] = token
+        written.remove(task.id)
+        strike(task)
+        let toast = LibraryToast(message: LumenTodayStrings.tr("Task done"), actionTitle: LumenTodayStrings.tr("Undo")) { [weak store] in
+            guard let store else { return }
+            self.undo(task, token: token, origin: origin, store: store)
+        }
+        store.toast = toast
+        return Task {
+            try? await Task.sleep(for: delay)
+            guard operations[task.id] == token else { return }
+            guard !Task.isCancelled, origin == LumenAccess(store), library === store.backend else {
+                unstrike(task)
+                if store.toast == toast { store.toast = nil }
+                return
+            }
+            do {
+                try NotebookTasks.setDone(task, true, library: library)
+                markWritten(task)
+                store.changed()
+            } catch {
+                unstrike(task)
+                if store.toast == toast { store.toast = nil }
+                store.errorMessage = error.userMessage
+            }
+        }
+    }
+
+    private func undo(_ task: TaskEntry, token: UUID, origin: LumenAccess, store: LibraryStore) {
+        guard operations[task.id] == token, origin == LumenAccess(store), let library = store.backend else { return }
+        do {
+            if undoNeedsWrite(task) {
+                try NotebookTasks.setDone(task, false, library: library)
+                store.changed()
+            }
+            unstrike(task)
+        } catch {
+            store.errorMessage = error.userMessage
+            store.changed()
+        }
+    }
+
     /// Marks `task` as being ticked: its line strikes through now; Today writes it to the file after the settle.
     func strike(_ task: TaskEntry) {
         struck.insert(task.id)
@@ -160,6 +217,7 @@ final class LumenTodayModel {
 
     /// Takes a strike back.
     func unstrike(_ task: TaskEntry) {
+        operations.removeValue(forKey: task.id)
         struck.remove(task.id)
         written.remove(task.id)
     }

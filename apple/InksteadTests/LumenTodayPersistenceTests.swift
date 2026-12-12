@@ -37,5 +37,66 @@ final class LumenTodayPersistenceTests: XCTestCase {
         try NotebookTasks.setDone(task, false, library: library)
         XCTAssertFalse(try checked(task, in: library))
     }
+
+    func testUndoBeforeAndAfterSettleSurvivesReopening() async throws {
+        let (library, task) = try fixture()
+        let store = LibraryStore(backend: library)
+        let model = LumenTodayModel()
+        await model.load(library, access: LumenAccess(store))
+        let pending = model.tick(task, store: store)
+        try XCTUnwrap(store.toast?.action)()
+        await pending?.value
+        XCTAssertFalse(try checked(task, in: library))
+        await model.tick(task, store: store)?.value
+        XCTAssertTrue(try checked(task, in: library))
+        await model.load(library, access: LumenAccess(store))
+        try XCTUnwrap(store.toast?.action)()
+        XCTAssertFalse(try checked(task, in: library))
+    }
+
+    func testFailedWriteRollsBackAndReportsError() async throws {
+        let (library, task) = try fixture()
+        let store = LibraryStore(backend: library)
+        let model = LumenTodayModel()
+        await model.load(library, access: LumenAccess(store))
+        let pending = model.tick(task, store: store, delay: .zero)
+        _ = try library.trash(task.path)
+        await pending?.value
+        XCTAssertTrue(model.struck.isEmpty)
+        XCTAssertTrue(model.written.isEmpty)
+        XCTAssertNil(store.toast)
+        XCTAssertNotNil(store.errorMessage)
+    }
+
+    func testFailedUndoKeepsTheWrittenState() async throws {
+        let (library, task) = try fixture()
+        let store = LibraryStore(backend: library)
+        let model = LumenTodayModel()
+        await model.load(library, access: LumenAccess(store))
+        await model.tick(task, store: store, delay: .zero)?.value
+        _ = try library.trash(task.path)
+        try XCTUnwrap(store.toast?.action)()
+        XCTAssertTrue(model.written.contains(task.id))
+        XCTAssertNotNil(store.errorMessage)
+    }
+
+    func testSwitchWhileSettlingInvalidatesTimerAndUndo() async throws {
+        let (library, task) = try fixture()
+        let (other, otherTask) = try fixture()
+        let store = LibraryStore(backend: library)
+        let model = LumenTodayModel()
+        await model.load(library, access: LumenAccess(store))
+        let pending = model.tick(task, store: store, delay: .milliseconds(50))
+        let undo = try XCTUnwrap(store.toast?.action)
+        store.closeLibrary()
+        let replacement = LibraryStore(backend: other)
+        await model.load(other, access: LumenAccess(replacement))
+        await pending?.value
+        undo()
+        XCTAssertTrue(model.struck.isEmpty)
+        XCTAssertTrue(model.written.isEmpty)
+        XCTAssertFalse(try checked(task, in: library))
+        XCTAssertFalse(try checked(otherTask, in: other))
+    }
 }
 #endif
