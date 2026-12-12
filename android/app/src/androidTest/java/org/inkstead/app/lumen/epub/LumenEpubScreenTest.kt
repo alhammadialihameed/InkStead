@@ -4,6 +4,8 @@ package org.inkstead.app.lumen.epub
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -112,6 +114,17 @@ class LumenEpubScreenTest {
         compose.waitForTag("typographySheet")
         compose.waitForIdle()
         shot.save("epub", "type")
+        compose.onNodeWithTag("fontPercent").assertTextContains("100", substring = true)
+        compose.onNodeWithTag("fontLarger").performClick()
+        compose.onNodeWithTag("fontPercent").assertTextContains("110", substring = true)
+        compose.onNodeWithTag("theme-Sepia").performClick().assertIsSelected()
+        compose.onNodeWithTag("lineSpacing").performScrollTo().performClick()
+        compose.waitForTag("lineSpacing.2")
+        compose.onNodeWithTag("lineSpacing.2").performClick()
+        for (row in listOf("pageMargins", "justify", "hyphenate", "twoColumns", "scrollPages")) {
+            compose.onNodeWithTag(row).performScrollTo().assertIsDisplayed()
+        }
+        shot.save("epub", "type-sepia")
     }
 
     @Test fun lightEnglish() = capture(ReadingShot.Light)

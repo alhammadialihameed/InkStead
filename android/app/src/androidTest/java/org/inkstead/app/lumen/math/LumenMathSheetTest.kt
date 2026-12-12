@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -110,6 +111,8 @@ class LumenMathSheetTest {
         compose.onNodeWithTag("lumenMathResult").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("\u2066= 5\u2069").assertExists()
         if (review != null) SystemClock.sleep(15_000)
+        // What can be done follows the formula: a sum has nothing to solve.
+        compose.onNodeWithTag("mathSolve").assertDoesNotExist()
         compose.onNodeWithTag("mathSymbol-2").performScrollTo().performClick()
         compose.onNodeWithTag("lumenMathResult").assertDoesNotExist()
         compose.onNodeWithTag("mathEvaluate").performScrollTo().performClick()
@@ -169,7 +172,14 @@ class LumenMathSheetTest {
         compose.waitForIdle()
         SystemClock.sleep(650)
         shot.save("math", "ink")
-        compose.onNodeWithTag("mathSheet.close").performClick()
+        compose.onNodeWithTag("mathInsertResult").assertExists()
+        compose.onNodeWithTag("mathDegrees").performScrollTo().performClick()
+        // The settings are the sheet's own: a change takes the old answer away at once.
+        compose.onNodeWithTag("lumenMathResult").assertDoesNotExist()
+        compose.onNodeWithTag("mathRadians").performScrollTo().performClick()
+        shot.save("math", "settings")
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("mathSheet").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun selectedLight() = selectedInk(ReadingShot.Light)

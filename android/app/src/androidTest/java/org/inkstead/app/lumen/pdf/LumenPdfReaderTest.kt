@@ -156,21 +156,44 @@ class LumenPdfReaderTest {
         compose.onNodeWithTag("pdfInspector").performClick()
         compose.waitForTag("pdfInspectorBody")
         assertEquals(page, bounds("inkSurface"))
-        pdfShot("$variant-page")
-        compose.onNodeWithTag("inspector.info").performClick()
-        compose.waitForIdle()
-        pdfShot("$variant-info")
-        compose.onNodeWithTag("pdf.write").performClick()
-        compose.onNodeWithTag("inspector.pen").performClick()
         compose.waitForTag("penBox")
         if (language == "ar") compose.onNodeWithText("قلم حبر جاف أسود", useUnmergedTree = true).assertExists()
-        pdfShot("$variant-pen")
+        pdfShot("$variant-inspector-pen")
+        compose.onNodeWithTag("inspector.info").performClick()
+        compose.waitForIdle()
+        pdfShot("$variant-inspector-info")
         compose.onNodeWithTag("inspector.page").performClick()
-        compose.onNodeWithTag("pdf.paper.grid").performClick()
+        compose.onNodeWithTag("pdf.paper").performScrollTo().performClick()
+        compose.waitForTag("pdf.paper.1")
+        compose.onNodeWithTag("pdf.paper.1").performClick()
+        pdfShot("$variant-inspector-page")
         compose.onNodeWithTag("pdf.insert").performScrollTo().performClick()
+        closeSheet("pdfInspectorBody")
         compose.waitForTag("insertedInk")
         pdfShot("$variant-inserted")
     }
+
+    /** A sheet covers the page: one that stayed open after its action goes with Back. */
+    private fun closeSheet(tag: String) {
+        compose.waitForIdle()
+        if (!gone(tag)) androidx.test.espresso.Espresso.pressBack()
+        compose.waitUntil(5_000) { gone(tag) }
+    }
+
+    private fun infoShot(variant: String, language: String = "en", dark: Boolean = false) {
+        open(true, language = language, dark = dark)
+        compose.onNodeWithTag("pdfMoreButton").performClick()
+        compose.waitForTag("pdfDocumentInfo")
+        compose.onNodeWithTag("pdfDocumentInfo").performClick()
+        compose.waitForTag("pdfInfo")
+        compose.onNodeWithTag("pdf.info").assertExists()
+        pdfShot("$variant-info")
+        closeSheet("pdfInfo")
+    }
+
+    @Test fun infoLight() = infoShot("light-en")
+    @Test fun infoDark() = infoShot("dark-en", dark = true)
+    @Test fun infoArabic() = infoShot("light-ar", language = "ar")
 
     @Test fun inspectorLight() = inspectorShot("light-en")
     @Test fun inspectorDark() = inspectorShot("dark-en", dark = true)

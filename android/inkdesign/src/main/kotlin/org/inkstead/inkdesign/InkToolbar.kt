@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 
 /**
@@ -127,6 +128,8 @@ fun InkToolbarToggle(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** The Lumen look: the fill alone shows it is on, with the edge kept for high contrast and e-ink. */
+    soft: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     TooltipBox(
@@ -149,7 +152,7 @@ fun InkToolbarToggle(
             shape = CircleShape,
             modifier = modifier
                 .size(48.dp)
-                .let { if (checked) it.then(Modifier.border1(ToolbarTokens.onEdge(ink))) else it }
+                .let { if (checked && (!soft || LocalEink.current || !LumenGlowLight.shows(ink))) it.then(Modifier.border1(ToolbarTokens.onEdge(ink))) else it }
                 .semantics { contentDescription = label },
         ) { Icon(icon, contentDescription = null) }
     }

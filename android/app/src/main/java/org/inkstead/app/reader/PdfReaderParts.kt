@@ -35,6 +35,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -48,6 +52,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import org.inkstead.app.R
@@ -64,7 +69,7 @@ import kotlin.math.roundToInt
  * the finger lifts.
  */
 @Composable
-internal fun PageScrubber(session: PdfSession, modifier: Modifier = Modifier) {
+internal fun PageScrubber(session: PdfSession, modifier: Modifier = Modifier, lumen: Boolean = false) {
     val ink = LocalInkColors.current
     val count = session.pageCount
     if (count < 3) return
@@ -77,7 +82,7 @@ internal fun PageScrubber(session: PdfSession, modifier: Modifier = Modifier) {
         modifier
             .fillMaxHeight()
             .padding(vertical = Spacing.s6)
-            .width(28.dp)
+            .width(if (lumen) 48.dp else 28.dp)
             .semantics {
                 contentDescription = name
                 stateDescription = label
@@ -98,10 +103,14 @@ internal fun PageScrubber(session: PdfSession, modifier: Modifier = Modifier) {
             Modifier
                 .align(Alignment.TopEnd)
                 .offset(y = at)
-                .size(width = 12.dp, height = handle)
-                .clip(RoundedCornerShape(6.dp))
-                .background(ink.surfaceRaised)
-                .border(BorderStroke(1.dp, if (dragging != null) ink.accent else ink.outlineStrong), RoundedCornerShape(6.dp))
+                .then(
+                    if (lumen) Modifier.size(width = 48.dp, height = handle).softGrip(dragging != null, Alignment.CenterEnd)
+                    else Modifier
+                        .size(width = 12.dp, height = handle)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(ink.surfaceRaised)
+                        .border(BorderStroke(1.dp, if (dragging != null) ink.accent else ink.outlineStrong), RoundedCornerShape(6.dp)),
+                )
                 .pointerInput(count, travel) {
                     var y = 0f
                     detectVerticalDragGestures(
@@ -132,6 +141,28 @@ internal fun PageScrubber(session: PdfSession, modifier: Modifier = Modifier) {
                 Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }
+    }
+}
+
+/** Lumen's grip on an edge: a soft bar in the middle of its target, or at its [at] side. A shadowless solid bar in e-ink. */
+@Composable
+internal fun Modifier.softGrip(held: Boolean, at: Alignment = Alignment.Center): Modifier {
+    val ink = LocalInkColors.current
+    val color = when {
+        held -> ink.accent
+        org.inkstead.app.design.LocalEink.current -> ink.onSurface
+        else -> ink.onSurfaceMuted.copy(alpha = 0.55f)
+    }
+    return drawBehind {
+        val bar = Size((if (held) 8.dp else 6.dp).toPx(), minOf(40.dp.toPx(), size.height))
+        val inset = 4.dp.toPx()
+        val place = at.align(IntSize.Zero, IntSize((size.width - bar.width).roundToInt(), (size.height - bar.height).roundToInt()), layoutDirection)
+        val x = when (place.x) {
+            0 -> if (at == Alignment.Center) 0f else inset
+            (size.width - bar.width).roundToInt() -> place.x - inset
+            else -> place.x.toFloat()
+        }
+        drawRoundRect(color, Offset(x, place.y.toFloat()), bar, CornerRadius(bar.width / 2))
     }
 }
 

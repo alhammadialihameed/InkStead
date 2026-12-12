@@ -106,6 +106,7 @@ internal fun MarginPullHandle(
     onOpenPanel: () -> Unit,
     /** Room under the hint, so it sits above the pen tray. */
     hintBottom: androidx.compose.ui.unit.Dp = 18.dp,
+    lumen: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val density = LocalDensity.current
@@ -218,7 +219,7 @@ internal fun MarginPullHandle(
                 }
                 .testTag("marginHandle"),
         ) {
-            Surface(
+            if (lumen) Box(Modifier.fillMaxSize().softGrip(dragging)) else Surface(
                 color = if (dragging) androidx.compose.ui.graphics.lerp(ink.surfaceRaised, ink.accent, 0.16f) else ink.surfaceRaised,
                 shape = RoundedCornerShape(9.dp),
                 border = BorderStroke(2.dp, ink.accent),

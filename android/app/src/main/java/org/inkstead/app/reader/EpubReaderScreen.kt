@@ -523,26 +523,27 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                     title = book.publication.metadata.title ?: book.item.name,
                     modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
                 )
-                if (!phoneTools) ReaderButton(R.drawable.ic_list, R.string.doc_tab_contents, pressed = panel != null && !searchFirst, tag = "epubContents") {
+                if (!phoneTools) ReaderButton(R.drawable.ic_list, R.string.doc_tab_contents, pressed = panel != null && !searchFirst, tag = "epubContents", soft = lumen) {
                     searchFirst = false
                     panel = if (panel == null) EpubPanel.Contents else null
                 }
-                ReaderButton(R.drawable.ic_search, R.string.search, pressed = panel != null && searchFirst, tag = "epubSearch") {
+                ReaderButton(R.drawable.ic_search, R.string.search, pressed = panel != null && searchFirst, tag = "epubSearch", soft = lumen) {
                     searchFirst = true
                     panel = EpubPanel.Contents
                 }
-                ReaderButton(R.drawable.ic_text_size, R.string.doc_typography, pressed = showType, tag = "epubType") { showType = !showType }
+                ReaderButton(R.drawable.ic_text_size, R.string.doc_typography, pressed = showType, tag = "epubType", soft = lumen) { showType = !showType }
                 if (!phoneTools) ReaderButton(
                     if (bookmarkHere != null) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
                     if (bookmarkHere != null) R.string.reader_remove_bookmark else R.string.reader_bookmark,
                     pressed = bookmarkHere != null,
                     tag = "epubBookmark",
+                    soft = lumen,
                 ) { toggleBookmark() }
                 if (showMarginTool) ReaderButton(
-                    R.drawable.ic_kb_pen, R.string.epub_ink_notes_beside_text, pressed = inkMarginOpen, tag = "epubInkMargin",
+                    R.drawable.ic_kb_pen, R.string.epub_ink_notes_beside_text, pressed = inkMarginOpen, tag = "epubInkMargin", soft = lumen,
                 ) { inkMarginOpen = !inkMarginOpen }
                 Box {
-                    ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "epubMore") { overflow = true }
+                    ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "epubMore", soft = lumen) { overflow = true }
                     ReaderOverflowMenu(
                         expanded = overflow,
                         onDismiss = { overflow = false },
@@ -700,7 +701,14 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
-                if (showType) {
+                if (showType && lumen) org.inkstead.app.lumen.epub.LumenTextDisplay(
+                    settings = settings,
+                    onChange = {
+                        touched = true
+                        settings = it
+                    },
+                    onClose = { showType = false },
+                ) else if (showType) {
                     Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { showType = false })
                     TextDisplayPanel(
                         settings = settings,
@@ -1271,19 +1279,14 @@ private fun flatten(links: List<Link>, level: Int): List<Pair<Link, Int>> =
 @Composable
 private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
-    val lumen = LocalAppSettings.current?.lumen?.epub == true
     Surface(
         color = ink.surfaceRaised,
-        shape = RoundedCornerShape(if (lumen) 28.dp else 16.dp),
+        shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
-        shadowElevation = if (lumen && org.inkstead.app.design.LocalEink.current) 0.dp else 8.dp,
+        shadowElevation = 8.dp,
         modifier = modifier.width(360.dp).testTag("typographySheet"),
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-            if (lumen) Text(
-                stringResource(R.string.doc_typography), style = MaterialTheme.typography.titleLarge,
-                color = ink.onSurface, modifier = Modifier.padding(bottom = 16.dp),
-            )
             // Text size on InkSlider, with its percent (epub-reader-settings).
             org.inkstead.inkdesign.InkSlider(
                 label = stringResource(R.string.doc_font_size),
@@ -1396,10 +1399,10 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
                             .semantics(mergeDescendants = true) { role = Role.RadioButton; selected = on; contentDescription = name }
                             .testTag("theme-$t"),
                     ) {
-                        val swatch = if (lumen) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(12.dp)
+                        val swatch = RoundedCornerShape(12.dp)
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = (if (lumen) Modifier.size(48.dp) else Modifier.fillMaxWidth().height(44.dp))
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
                                 .clip(swatch)
                                 .background(bg)
                                 .border(if (on) 2.dp else 1.dp, if (on) ink.accent else ink.outline, swatch),

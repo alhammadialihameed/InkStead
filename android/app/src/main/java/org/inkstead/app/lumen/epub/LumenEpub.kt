@@ -86,7 +86,7 @@ internal fun LumenBookTools(
         ReaderButton(
             if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
             if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark,
-            pressed = bookmarked, tag = "epubBookmark", onClick = onBookmark,
+            pressed = bookmarked, tag = "epubBookmark", soft = true, onClick = onBookmark,
         )
         ReaderButton(R.drawable.ic_highlighter, R.string.reader_tab_highlights, tag = "epubHighlights", onClick = onHighlights)
     }

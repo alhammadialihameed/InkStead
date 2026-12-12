@@ -55,11 +55,11 @@ import org.inkstead.app.ink.InkColor
 
 /** An icon button in a reader title bar; [pressed] shows a mode that is on. */
 @Composable
-internal fun ReaderButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean? = null, tag: String? = null, onClick: () -> Unit) {
+internal fun ReaderButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean? = null, tag: String? = null, soft: Boolean = false, onClick: () -> Unit) {
     val name = stringResource(label)
     // The flow 4 bar: a mode that is on is a toggle on the accent container; the rest are plain toolbar buttons.
     val modifier = if (tag != null) Modifier.testTag(tag) else Modifier
-    if (pressed != null) InkToolbarToggle(painterResource(icon), name, pressed, { onClick() }, modifier = modifier, enabled = enabled)
+    if (pressed != null) InkToolbarToggle(painterResource(icon), name, pressed, { onClick() }, modifier = modifier, enabled = enabled, soft = soft)
     else InkToolbarButton(painterResource(icon), name, onClick, modifier = modifier, enabled = enabled)
 }
 

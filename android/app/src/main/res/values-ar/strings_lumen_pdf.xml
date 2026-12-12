@@ -5,4 +5,19 @@
     <string name="lumen_pdf_next_page">الصفحة التالية</string>
     <string name="lumen_pdf_filter_error">تعذّر تحميل الصفحات التي تحتوي على تعليقات توضيحية.</string>
     <string name="lumen_pdf_filter_empty">لا توجد صفحات عليها تعليقات توضيحية بعد.</string>
+    <string name="lumen_pdf_inspector">القلم والصفحة والمعلومات</string>
+    <string name="lumen_pdf_info">معلومات المستند</string>
+    <string name="lumen_pdf_info_title">العنوان</string>
+    <string name="lumen_pdf_info_pages">الصفحات</string>
+    <string name="lumen_pdf_info_pages_own">%1$s، و%2$s من صنعك</string>
+    <string name="lumen_pdf_info_size">الحجم</string>
+    <string name="lumen_pdf_info_page_size">مقاس الصفحة</string>
+    <string name="lumen_pdf_info_text">نص في هذه الصفحة</string>
+    <string name="lumen_pdf_info_text_yes">نعم</string>
+    <string name="lumen_pdf_info_text_no">لا</string>
+    <string name="lumen_pdf_info_marks">التمييزات</string>
+    <string name="lumen_pdf_info_annotated">صفحات عليها تعليقات</string>
+    <string name="lumen_pdf_info_saved">محفوظ في</string>
+    <string name="lumen_pdf_paper">قالب لصفحاتك</string>
+    <string name="lumen_pdf_margin_hint">مساحة للملاحظات بجانب الصفحة</string>
 </resources>

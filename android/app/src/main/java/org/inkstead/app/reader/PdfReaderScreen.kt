@@ -330,6 +330,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     LaunchedEffect(docSettings.showPageStrip) { showPageStrip = docSettings.showPageStrip }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var inspectorOpen by remember(session) { mutableStateOf(false) }
+    var infoOpen by remember(session) { mutableStateOf(false) }
     var marginOpen by remember { mutableStateOf(false) }
     // Margin A3 and A4: how the excerpt pen catches, and the collection beside the page.
     var excerptShape by rememberSaveable { mutableStateOf(ExcerptShape.Loop) }
@@ -465,6 +466,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     BackHandler {
         when {
             inspectorOpen -> inspectorOpen = false
+            infoOpen -> infoOpen = false
             chromeHidden -> chromeHidden = false
             penBoxOpen -> penBoxOpen = false
             marginOpen -> marginOpen = false
@@ -666,18 +668,19 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         // A place set in a notebook or on another device arrives with the synced settings.
         if (lumenTray != null) LaunchedEffect(lumenTray, session.repository.settingsRevision) { lumenTray.refresh() }
         val showsLumenTray = lumenTray != null && annotating && (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Excerpt)
+        val applyMargin: (Float, Boolean) -> Unit = { fraction, all ->
+            val pages = if (all) 0 until session.pageCount else pageNumber..pageNumber
+            if (fraction == 0f && marginHasInk(session, pageNumber)) {
+                pendingMargin = fraction to all
+                sheet = Sheet.HideMarginInk
+            } else {
+                session.setMargin(pages, fraction) { view?.fitToWidth() }
+            }
+        }
         val margins: @Composable (Modifier) -> Unit = { modifier ->
             MarginPanel(
                 current = session.notebook.margin(pageNumber) / session.notebook.pageSize(pageNumber).width,
-                onApply = { fraction, all ->
-                    val pages = if (all) 0 until session.pageCount else pageNumber..pageNumber
-                    if (fraction == 0f && marginHasInk(session, pageNumber)) {
-                        pendingMargin = fraction to all
-                        sheet = Sheet.HideMarginInk
-                    } else {
-                        session.setMargin(pages, fraction) { view?.fitToWidth() }
-                    }
-                },
+                onApply = applyMargin,
                 modifier = modifier,
             )
         }
@@ -749,17 +752,18 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 )
                 // "Contents and pages" after the title (`f4_pdf_reader`).
                 // Lumen: on a phone the page bar at the bottom has it.
-                if (!(lumenPdf && compact) || annotating) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
+                if (!(lumenPdf && compact) || annotating) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton", soft = lumenPdf) { sidebar = !sidebar }
                 val moreItems = buildList {
                     if (lumenPdf) {
                         if (session.pageCount > 0) add(OverflowItem(
-                            R.drawable.ic_sliders, R.string.lumen_nb_inspector, checked = inspectorOpen, tag = "pdfInspector",
+                            R.drawable.ic_sliders, R.string.lumen_pdf_inspector, checked = inspectorOpen, tag = "pdfInspector",
                         ) {
                             inspectorOpen = !inspectorOpen
                             if (compact) sidebar = false
                             penBoxOpen = false
                             marginOpen = false
                         })
+                        if (session.pageCount > 0) add(OverflowItem(R.drawable.ic_info, R.string.lumen_pdf_info, tag = "pdfDocumentInfo") { infoOpen = true })
                         add(OverflowItem(R.drawable.ic_bookmark, R.string.doc_tab_bookmarks, tag = "pdfBookmarks") {
                             sidebarTab = PdfPanel.Bookmarks
                             sidebar = true
@@ -823,13 +827,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     }
                     if (!lumenPdf) ReaderButton(R.drawable.ic_kb_pen, R.string.reader_annotate, pressed = annotating, tag = "toolAnnotate", onClick = toggleAnnotate)
                 }
-                ReaderButton(R.drawable.ic_search, R.string.search, pressed = searchOpen, tag = "pdfSearchButton", onClick = openSearch)
+                ReaderButton(R.drawable.ic_search, R.string.search, pressed = searchOpen, tag = "pdfSearchButton", soft = lumenPdf, onClick = openSearch)
                 if (!compact) {
-                    ReaderButton(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, pressed = bookmarked, tag = "pdfBookmark", onClick = toggleBookmark)
+                    ReaderButton(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, pressed = bookmarked, tag = "pdfBookmark", soft = lumenPdf, onClick = toggleBookmark)
                     if (!narrow) ReaderButton(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen", onClick = shareCopy)
                 }
                 Box {
-                    ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "pdfMoreButton") { overflow = true }
+                    ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "pdfMoreButton", soft = lumenPdf) { overflow = true }
                     ReaderOverflowMenu(expanded = overflow, onDismiss = { overflow = false }, items = moreItems)
                 }
             }
@@ -975,7 +979,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             )
                             CanvasExitCover(exit, desk)
                             // Lumen: the scrubber gives way to the tray while annotating.
-                            if (!(lumenPdf && annotating)) PageScrubber(session, Modifier.align(Alignment.CenterEnd))
+                            if (!(lumenPdf && annotating)) PageScrubber(session, Modifier.align(Alignment.CenterEnd), lumen = lumenPdf)
                             when (session.tool) {
                                 ReaderTool.Select -> SelectionOverlay(
                                     session = session,
@@ -1036,6 +1040,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                         searchOpen = false
                                     },
                                     hintBottom = if (session.tool == ReaderTool.Ink) 124.dp else 18.dp,
+                                    lumen = lumenPdf,
                                 )
                             }
                             // Main, Nav A2: an inserted page shows over the PDF page it follows.
@@ -1180,10 +1185,9 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                         if (lumenPdf && inspectorOpen && session.pageCount > 0) {
                             org.inkstead.app.lumen.pdf.PdfInspector(
                                 session = session,
+                                item = item,
                                 page = pageNumber,
-                                compact = pageArea.width < 720f,
                                 onClose = { inspectorOpen = false },
-                                onToggle = toggleAnnotate,
                                 onInsert = { paper ->
                                     inspectorOpen = false
                                     if (session.reading) toggleAnnotate()
@@ -1191,10 +1195,12 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                         show(uiResources.getString(if (ok) R.string.reader_inserted_toast else R.string.toast_action_failed, pageNumber + 1))
                                     }
                                 },
+                                onMargin = applyMargin,
                                 pen = readerPenBox,
-                                margins = { margins(Modifier) },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3),
                             )
+                        }
+                        if (lumenPdf && infoOpen && session.pageCount > 0) {
+                            org.inkstead.app.lumen.pdf.PdfDocumentInfo(session, item, pageNumber) { infoOpen = false }
                         }
                     }
                 }

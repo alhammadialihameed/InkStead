@@ -1,4 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="lumen_area_epub">قارئ الكتب الإلكترونية</string>
+    <string name="lumen_epub_smaller">نص أصغر</string>
+    <string name="lumen_epub_larger">نص أكبر</string>
 </resources>
