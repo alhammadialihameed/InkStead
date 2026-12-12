@@ -4,8 +4,6 @@ package org.inkstead.app.reader
 
 import android.content.Context
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import org.inkstead.app.ink.Affine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -396,7 +394,7 @@ internal fun EpubInkMarginPanel(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
             modifier = if (lumen) {
                 Modifier.align(Alignment.CenterHorizontally).padding(horizontal = Spacing.s2)
-                    .bookTray().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.s1, vertical = Spacing.s1)
+                    .bookTray().padding(horizontal = Spacing.s1, vertical = Spacing.s1)
             } else Modifier.fillMaxWidth().padding(horizontal = Spacing.s2, vertical = Spacing.s1),
         ) {
             ReaderButton(

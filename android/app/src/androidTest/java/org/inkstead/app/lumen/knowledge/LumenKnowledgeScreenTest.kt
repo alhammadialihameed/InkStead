@@ -15,7 +15,6 @@ import org.inkstead.app.ui.Place
 import org.inkstead.app.knowledge.KnowledgePlaceContent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
@@ -81,7 +80,6 @@ class LumenKnowledgeScreenTest {
                 LocalAppSettings provides settings,
                 LocalConfiguration provides config,
                 LocalResources provides localized.resources,
-                LocalContext provides localized,
                 LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 InksteadTheme(darkTheme = dark) {

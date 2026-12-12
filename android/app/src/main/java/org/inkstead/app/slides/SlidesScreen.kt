@@ -303,6 +303,7 @@ private fun PresentationStage(
     var penOn by remember { mutableStateOf(false) }
     var laserOn by remember { mutableStateOf(false) }
     val laser = remember { LaserTrail() }
+    var fadingLaser by remember { mutableStateOf(false) }
     var laserFrame by remember { mutableLongStateOf(0L) }
     var showNotes by remember { mutableStateOf(true) }
     var recorded by remember { mutableStateOf(false) }
@@ -338,13 +339,17 @@ private fun PresentationStage(
         }
     }
     LaunchedEffect(index) { strokes.clear() }
-    // The laser trail fades smoothly, so it redraws every frame while it is on.
-    LaunchedEffect(laserOn) {
+    // An idle pointer has no trail to fade and should not request frames.
+    LaunchedEffect(laserOn, fadingLaser) {
         if (!laserOn) {
             laser.clear()
-            return@LaunchedEffect
+            fadingLaser = false
+        } else if (fadingLaser) {
+            do {
+                withFrameMillis { laserFrame = System.currentTimeMillis() }
+            } while (!laser.isEmpty(laserFrame))
+            fadingLaser = false
         }
-        while (true) withFrameMillis { laserFrame = System.currentTimeMillis() }
     }
 
     // Lumen routes only to the selected display. Classic keeps automatic attachment.
@@ -568,8 +573,8 @@ private fun PresentationStage(
                             .pointerInput(penOn, laserOn, deckRtl, count) {
                                 if (laserOn) {
                                     detectDragGestures(
-                                        onDragStart = { laser.add(it.x, it.y, System.currentTimeMillis()) },
-                                        onDrag = { change, _ -> laser.add(change.position.x, change.position.y, System.currentTimeMillis()) },
+                                        onDragStart = { laser.add(it.x, it.y, System.currentTimeMillis()); fadingLaser = true },
+                                        onDrag = { change, _ -> laser.add(change.position.x, change.position.y, System.currentTimeMillis()); fadingLaser = true },
                                         onDragEnd = { laser.lift(System.currentTimeMillis()) },
                                         onDragCancel = { laser.lift(System.currentTimeMillis()) },
                                     )
