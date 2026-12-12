@@ -17,7 +17,10 @@ final class LumenExtrasTests: XCTestCase {
     func testTrashedItemsTakeTheTileOfTheirKind() {
         XCTAssertEqual(LumenTrashKind.tile(.note).hue, .green)
         XCTAssertEqual(LumenTrashKind.tile(.notebook).hue, .blue)
-        XCTAssertEqual(LumenTrashKind.tile(.file).hue, .red)
+        XCTAssertEqual(LumenTrashKind.tile(.file).hue, .slate)
+        XCTAssertEqual(LumenTrashKind.tile(.file, name: "Lab.PDF").hue, .purple)
+        XCTAssertEqual(LumenTrashKind.tile(.file, name: "Reading.epub").hue, .orange)
+        XCTAssertEqual(LumenTrashKind.tile(.file, name: "Photo.heic").hue, .teal)
         XCTAssertEqual(LumenTrashKind.tile(.folder).hue, .gray)
     }
 
