@@ -196,7 +196,7 @@ struct InkSegmentBody<Content: View>: View {
             .frame(maxWidth: .infinity, minHeight: (eink ? Tokens.Size.hitTargetEink : Tokens.Size.hitTarget) - 2 * InkSegmentedMetrics.inset)
             .background {
                 if let fill = look.thumb {
-                    thumbShape(shape, fill: fill, edge: look.edge)
+                    thumbShape(shape, fill: fill, edge: softEdges ? nil : look.edge)
                 }
             }
             .contentShape(shape)
@@ -205,6 +205,8 @@ struct InkSegmentBody<Content: View>: View {
     }
 
     @ViewBuilder
+    @Environment(\.inkSoftControlEdges) private var softEdges
+
     private func thumbShape(_ shape: Capsule, fill: Color, edge: Color?) -> some View {
         let drawn = shape.fill(fill).overlay {
             if let edge { shape.strokeBorder(edge, lineWidth: InkSegmentedMetrics.edgeWidth) }

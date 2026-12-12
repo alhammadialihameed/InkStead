@@ -109,6 +109,7 @@ struct LumenBaseList: View {
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .contentShape(Rectangle())
         }
+        .accessibilityLabel(Text(verbatim: view ?? tr("Open as text")))
         .accessibilityIdentifier(view == nil ? "knowledge.base.text" : "knowledge.base")
     }
 }

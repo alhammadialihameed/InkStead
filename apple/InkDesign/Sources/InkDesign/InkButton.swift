@@ -81,6 +81,7 @@ struct InkButtonBody<Label: View>: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.isFocused) private var isFocused
     @Environment(\.inkColors) private var colors
+    @Environment(\.inkSoftControlEdges) private var softEdges
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.inkReduceMotion) private var appReduceMotion
     @Environment(\.inkReduceMotionOff) private var appMotionOff
@@ -110,7 +111,7 @@ struct InkButtonBody<Label: View>: View {
                 if let fill = look.fill { shape.fill(fill) }
             }
             .overlay {
-                if let edge = look.edge { shape.strokeBorder(edge, lineWidth: Self.edgeWidth) }
+                if let edge = look.edge, !softEdges || variant != .secondary { shape.strokeBorder(edge, lineWidth: Self.edgeWidth) }
             }
             // Without movement the press shows as a state layer in the label's color.
             .overlay {

@@ -91,7 +91,8 @@ struct LumenPDFTray: View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         layout {
             LumenTrayGrip(tray: tray, vertical: vertical, isCompact: isCompact, area: area, margin: margin)
-            PDFPenTray(model: model, lumen: true, vertical: vertical, dock: dock, compact: isCompact)
+            PDFPenTray(model: model, lumen: true, vertical: vertical, dock: dock, compact: isCompact,
+                       availableLength: vertical ? area.height : area.width)
         }
         .padding(vertical ? .vertical : .horizontal, isCompact ? 4 : 8)
         .clipShape(shape)

@@ -29,53 +29,109 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         super.tearDown()
     }
 
+    /// Count light-to-dark transitions across the centre of the printed page.
+    /// The empty paper, page shadow, tray and header cannot supply rows of text.
+    private static func hasPrintedLines(_ image: UIImage) -> Bool {
+        guard let source = image.cgImage else { return false }
+        let size = 320
+        var pixels = [UInt8](repeating: 255, count: size * size)
+        return pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: size, height: size, bitsPerComponent: 8,
+                                          bytesPerRow: size, space: CGColorSpaceCreateDeviceGray(),
+                                          bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.draw(source, in: CGRect(x: 0, y: 0, width: size, height: size))
+            var lines = 0
+            for y in 56..<264 {
+                var marks = 0
+                for x in 64..<256 {
+                    let i = size * y + x
+                    if bytes[i - 1] > 210 && bytes[i] < 180 { marks += 1 }
+                }
+                if marks >= 8 { lines += 1 }
+            }
+            return lines >= 6
+        }
+    }
+
     /// Capture each reader at full display size since a landscape
     /// application snapshot can be cropped to its portrait bounds.
     @MainActor
     func testCaptureReaderParity() throws {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
-        func captureReader(_ area: String, _ state: String) throws {
+        func captureReader(_ app: XCUIApplication, _ area: String, _ state: String) throws {
             let orientations: [UIDeviceOrientation] = pad ? [.landscapeLeft, .portrait] : [.portrait]
             for orientation in orientations {
                 XCUIDevice.shared.orientation = orientation
-                Thread.sleep(forTimeInterval: 1.5)
+                let window = app.windows.firstMatch
+                let rotated = NSPredicate { object, _ in
+                    guard let frame = (object as? XCUIElement)?.frame else { return false }
+                    return !frame.isEmpty && (frame.width > frame.height) == orientation.isLandscape
+                }
+                let ready = XCTNSPredicateExpectation(predicate: rotated, object: window)
+                XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 10), .completed)
+                switch (area, state) {
+                case ("Markdown", "reading"):
+                    XCTAssertTrue(app.descendants(matching: .any)["markdown.reading"].firstMatch.waitForExistence(timeout: 20))
+                    XCTAssertTrue(app.webViews.staticTexts.firstMatch.waitForExistence(timeout: 20))
+                    XCTAssertTrue(app.textViews["markdown.text"].firstMatch.waitForNonExistence(timeout: 10))
+                case ("Markdown", _):
+                    let editor = app.textViews["markdown.text"].firstMatch
+                    XCTAssertTrue(editor.waitForExistence(timeout: 10))
+                    XCTAssertFalse((editor.value as? String ?? "").isEmpty)
+                case ("PDF", _):
+                    XCTAssertTrue(app.buttons["pdf.pagePill"].firstMatch.waitForExistence(timeout: 10))
+                    let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
+                    XCTAssertTrue(pages.waitForExistence(timeout: 10))
+                    // PDFKit can publish the page count before drawing its tiles.
+                    let rendered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                        Self.hasPrintedLines(pages.screenshot().image)
+                    }, object: nil)
+                    XCTAssertEqual(XCTWaiter.wait(for: [rendered], timeout: 15), .completed, "PDF text has not drawn")
+                default:
+                    XCTAssertTrue(app.webViews.staticTexts.firstMatch.waitForExistence(timeout: 20))
+                }
                 let device = pad ? (orientation == .portrait ? "portrait" : "ipad") : "iphone"
                 let name = "\(area)-\(device)-\(theme)-\(language)-\(state).png"
                 try XCUIScreen.main.screenshot().pngRepresentation.write(to: outputDir.appendingPathComponent(name))
             }
         }
 
-        let look = ["-lumen.fresh", "-lumen.shell", "-ui.theme", theme]
-        let pdf = try LumenPDF.open(language: language, extra: look + ["-demo.annotatedPage"])
+        let look = ["-lumen.fresh", "-lumen.shell", "-ui.theme", theme, "-ui.darkPages", theme == "dark" ? "YES" : "NO"]
+        let pdf = try LumenPDF.open(language: language, extra: look + ["-demo.annotatedPage", "-demo.readerParity"])
         XCTAssertEqual(pdf.buttons.matching(identifier: "pdf.pagePill").count, 1)
-        try captureReader("PDF", "read")
+        try captureReader(pdf, "PDF", "read")
         LumenPDF.annotate(pdf)
         XCTAssertTrue(pdf.otherElements["lumen.tray"].firstMatch.waitForExistence(timeout: 5))
-        try captureReader("PDF", "annotate")
+        try captureReader(pdf, "PDF", "annotate")
         LumenPDF.setMode(pdf, write: true)
         let done = pdf.buttons["pdf.writeNote.ok"].firstMatch
         if done.waitForExistence(timeout: 3) { done.tap() }
-        try captureReader("PDF", "write")
+        try captureReader(pdf, "PDF", "write")
         pdf.terminate()
 
         let note = XCUIApplication()
         note.launchArguments = UITestLaunch.fresh(language: language) + look
-            + ["-demo.seed", "-lumen.markdown", "-markdown.editorMode", "advanced"]
+            + ["-demo.seed", "-demo.readerParity", "-lumen.markdown", "-markdown.editorMode", "advanced"]
         UITestLaunch.silenceLogs(note)
         note.launch()
         XCTAssertTrue(openNote(note, language == "ar" ? "ملاحظات المحاضرة" : "The pendulum"))
-        XCTAssertTrue(note.buttons["markdown.undo"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(note.buttons.matching(identifier: "markdown.undo").count, 1)
+        let control = pad ? "markdown.undo" : "markdown.mode"
+        XCTAssertTrue(note.buttons[control].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(note.buttons.matching(identifier: control).count, 1)
         for (mode, label) in [("live", language == "ar" ? "مباشر" : "Live"),
                               ("source", language == "ar" ? "المصدر" : "Source"),
                               ("reading", language == "ar" ? "القراءة" : "Reading")] {
-            let picker = note.buttons["markdown.mode"].firstMatch
+            let picker = note.descendants(matching: .any)["markdown.mode"].firstMatch
             XCTAssertTrue(picker.waitForExistence(timeout: 5))
-            picker.tap()
-            let choice = note.buttons[label].firstMatch
-            XCTAssertTrue(choice.waitForExistence(timeout: 5))
-            choice.tap()
-            try captureReader("Markdown", mode)
+            if picker.buttons[label].firstMatch.exists {
+                picker.buttons[label].firstMatch.tap()
+            } else {
+                picker.tap()
+                let choice = note.buttons[label].firstMatch
+                XCTAssertTrue(choice.waitForExistence(timeout: 5))
+                choice.tap()
+            }
+            try captureReader(note, "Markdown", mode)
         }
         note.terminate()
 
@@ -83,7 +139,7 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         let arabic = language == "ar"
         let name = arabic ? "Letters from the sea" : "Timekeeping"
         book.launchArguments = UITestLaunch.fresh(language: language) + look
-            + [arabic ? "-demo.epubArabic" : "-demo.epubReader", "-lumen.epub",
+            + [arabic ? "-demo.epubArabic" : "-demo.epubReader", "-demo.readerParity", "-lumen.epub",
                "-epub.book.\(name).epub.themeChoice", "auto", "-epub.themeChoice", "auto",
                "-epub.book.\(name).epub.font", "1.0", "-documents.bookText", "100"]
         UITestLaunch.silenceLogs(book)
@@ -91,7 +147,7 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         XCTAssertTrue(LibraryTestSteps.openFile(book, named: name))
         XCTAssertTrue(book.descendants(matching: .any)["epub.progress"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertTrue(book.webViews.staticTexts.firstMatch.waitForExistence(timeout: 20))
-        try captureReader("ePub", "read")
+        try captureReader(book, "ePub", "read")
     }
 
     @MainActor

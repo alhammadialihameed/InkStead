@@ -16,6 +16,7 @@ public struct InkSearchField: View {
     private let cancelLabel: Text
     private let shortcut: Bool
     private let softFill: Bool
+    @Environment(\.inkSoftSearchFields) private var softSearchFields
     private let onSubmit: () -> Void
     private let focus: FocusState<Bool>.Binding?
     private let fieldIdentifier: String?
@@ -88,7 +89,7 @@ public struct InkSearchField: View {
     }
 
     private func field(_ look: InkSearchLook) -> some View {
-        InkSearchBox(look: look, focused: isFocused, softFill: softFill) {
+        InkSearchBox(look: look, focused: isFocused, softFill: softFill || softSearchFields) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(look.icon)
                 // The magnifier is not mirrored in right to left.

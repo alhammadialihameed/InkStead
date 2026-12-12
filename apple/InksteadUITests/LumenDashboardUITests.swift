@@ -78,8 +78,12 @@ final class LumenDashboardUITests: XCTestCase {
             _ = element("empty.new")
             shot("Library", state: "folder")
         }
-        if pad { LibraryTestSteps.showSidebar(app) }
-        element(pad ? "sidebar.today" : "lumen.tab.today").tap()
+        if pad {
+            LibraryTestSteps.showSidebar(app)
+            element("sidebar.today").tap()
+        } else {
+            PhoneTabs.tab(app, "Today").tap()
+        }
         _ = element("today.calendar")
         if !empty {
             _ = element("knowledge.excerpt")
@@ -90,7 +94,7 @@ final class LumenDashboardUITests: XCTestCase {
             LibraryTestSteps.showSidebar(app)
             SidebarList.row(app, "sidebar.voiceNotes").tap()
         } else {
-            element("lumen.tab.voice").tap()
+            PhoneTabs.tab(app, "Voice").tap()
         }
         _ = element("voice.recordings")
         let row = element("voice.conversation")

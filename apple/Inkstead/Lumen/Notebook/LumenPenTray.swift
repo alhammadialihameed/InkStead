@@ -76,8 +76,8 @@ struct LumenTrayLayer: View {
                                     set: { if !$0 { model.showsPenBox = false } })) {
             LumenPenCard(model: model, tray: tray, compact: true)
                 .inkThemed()
-                .presentationDetents([.medium, .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationDetents([.height(500), .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .height(500)))
         }
     }
 

@@ -422,7 +422,29 @@ struct StudyScreen: View {
 
     @ViewBuilder
     private func decks(_ model: StudyModel) -> some View {
-        if model.loaded && model.overview.decks.isEmpty {
+        if lumen, model.loaded, model.overview.decks.isEmpty {
+            ScrollView {
+                VStack(spacing: 14) {
+                    LumenShellIcon.study.sidebarImage.resizable().scaledToFit()
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(colors.accent)
+                        .accessibilityHidden(true)
+                    Text(s: "No flashcards yet").font(.title2.bold())
+                    Text(s: "Write cards in any note tagged #flashcards, as Question::Answer, or lasso handwriting and choose Make flashcard.")
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    InkButton(Text(s: "New deck")) { naming = true }
+                }
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .frame(maxWidth: 560)
+                .background { LumenGlow() }
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .lumenCard(radius: 28, padding: 0)
+                .padding(16)
+                .frame(maxWidth: .infinity)
+            }
+            .background(sizeClass == .compact ? colors.surfaceGrouped : colors.surface)
+        } else if model.loaded && model.overview.decks.isEmpty {
             ContentUnavailableView {
                 SLabel("No flashcards yet", systemImage: "rectangle.on.rectangle")
             } description: {

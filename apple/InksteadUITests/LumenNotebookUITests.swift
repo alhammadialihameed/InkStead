@@ -169,6 +169,11 @@ final class LumenNotebookUITests: XCTestCase {
         pen.tap()
         let width = app.descendants(matching: .any)["penBox.width"].firstMatch
         XCTAssertTrue(width.waitForExistence(timeout: 5))
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let save = app.buttons["penBox.save"].firstMatch
+            XCTAssertTrue(save.isHittable)
+            XCTAssertTrue(app.windows.firstMatch.frame.contains(save.frame))
+        }
         app.buttons["penBox.presets"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["penBox.opacity"].firstMatch.waitForExistence(timeout: 5))
     }
@@ -178,7 +183,19 @@ final class LumenNotebookUITests: XCTestCase {
     func testPenCardAndInspectorOpen() {
         let (app, _) = LumenNotebook.open()
         XCTAssertTrue(app.buttons["tool.fountain"].firstMatch.isHittable)
-        XCTAssertTrue(app.buttons["tool.lasso"].firstMatch.isHittable)
+        let lasso = app.buttons["tool.lasso"].firstMatch
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            // Keep the quick colors in reach when the tools need more than one screen width.
+            let colors = app.buttons.matching(identifier: "tool.quickColor")
+            XCTAssertEqual(colors.count, 2)
+            for color in colors.allElementsBoundByIndex {
+                XCTAssertTrue(color.isHittable)
+                XCTAssertGreaterThanOrEqual(color.frame.width, 44)
+                XCTAssertGreaterThanOrEqual(color.frame.height, 44)
+            }
+            if !lasso.isHittable { app.scrollViews["phoneTray"].firstMatch.swipeLeft() }
+        }
+        XCTAssertTrue(lasso.isHittable)
         app.buttons["tool.penBox"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["penBox"].firstMatch.waitForExistence(timeout: 5), "no pen card")
         // Close it, then open the inspector.
@@ -311,15 +328,13 @@ final class LumenNotebookShotsUITests: XCTestCase {
     @MainActor
     func testCaptureLumenNotebook() throws {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
-        let (app, canvas) = LumenNotebook.open(language: language, extra: ["-ui.theme", theme])
+        let (app, canvas) = LumenNotebook.open(language: language, extra: [
+            "-demo.lecture", "-ui.theme", theme, "-ui.darkPages", theme == "dark" ? "YES" : "NO",
+        ])
         let pen = app.buttons["tool.fountain"].firstMatch
         XCTAssertTrue(pen.waitForExistence(timeout: 5))
         if !pen.isSelected { pen.tap() }
-        let writingArea = LumenNotebook.area(app, canvas)
-        let before = LumenNotebook.strokes(canvas)
-        LumenNotebook.at(app, writingArea, 0.15, 0.25).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, writingArea, 0.6, 0.27))
-        LumenNotebook.at(app, writingArea, 0.15, 0.32).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, writingArea, 0.45, 0.33))
-        XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 2))
+        XCTAssertGreaterThanOrEqual(LumenNotebook.strokes(canvas), 5, "The lecture diagram did not load")
         if pad {
             // The application crop can be portrait even in landscape. Capture the full display.
             let file = outputDir.appendingPathComponent("ipad-\(theme)-\(language)-landscape.png")

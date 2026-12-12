@@ -81,8 +81,16 @@ final class LumenMarkdownUITests: XCTestCase {
         note.tap()
 
         XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10), "editor not shown")
-        for id in ["markdown.titleBar", "markdown.title", "markdown.undo", "markdown.info", "markdown.more", "markdown.formatting"] {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        for id in ["markdown.titleBar", "markdown.title", "markdown.mode", "markdown.info", "markdown.more", "markdown.formatting"] {
             XCTAssertTrue(element(app, id).waitForExistence(timeout: 5), "\(id) missing in the Lumen editor")
+        }
+
+        if !pad { app.buttons["markdown.more"].firstMatch.tap() }
+        XCTAssertTrue(element(app, "markdown.undo").waitForExistence(timeout: 5))
+        if !pad {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.6)).tap()
+            XCTAssertTrue(element(app, "markdown.undo").waitForNonExistence(timeout: 5))
         }
 
         // A task, checked with a tap on its box: the toast offers Undo, which takes the check back.

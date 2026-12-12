@@ -40,6 +40,7 @@ private struct InkThemed: ViewModifier {
 
     private let settings = AppSettings.shared
     private let display = DisplaySettings.shared
+    private var controlContrast = LumenControlContrast()
 
     func body(content: Content) -> some View {
         let eink = display.eink
@@ -52,6 +53,7 @@ private struct InkThemed: ViewModifier {
             .environment(\.inkColors, colors)
             // The elements in InkDesign read these instead of the app's settings.
             .environment(\.inkEInk, eink)
+            .environment(\.inkSoftSearchFields, LumenFlags.shared.shell && !eink && !controlContrast.needsEdge)
             .environment(\.inkReduceMotion, settings.reduceMotion)
             .environment(\.inkReduceMotionOff, settings.reduceMotionOff)
             .environment(\.inkReduceTransparency, display.transparency == .on)

@@ -60,11 +60,14 @@ struct LumenToolRow: View {
                 : ["fountain", "ballpoint", "pencil", "highlighter", "eraser", "lasso", "ruler"]
     }
 
+    static func favorites(compact: Bool, setup: [String]) -> [String] {
+        let ids = setup == DisplaySettings.toolbarChoices.defaults ? defaults(compact: compact) : setup
+        return ids.filter { $0 != "more" }
+    }
+
     private var tools: [String] {
-        let setup = DisplaySettings.shared.toolbar.tools
-        let ids = setup == DisplaySettings.toolbarChoices.defaults ? Self.defaults(compact: compact) : setup
-        return ids.filter { id in
-            id != "more" && (compact || id != "shapes") && (model.hasCanvas || (id != "ruler" && !ToolbarTool(id: id).needsCanvas))
+        Self.favorites(compact: compact, setup: DisplaySettings.shared.toolbar.tools).filter { id in
+            (compact || id != "shapes") && (model.hasCanvas || (id != "ruler" && !ToolbarTool(id: id).needsCanvas))
         }
     }
 
@@ -96,29 +99,38 @@ struct LumenToolRow: View {
         let thickness: CGFloat = compact ? 62 : 68
         let length: CGFloat = compact ? (vertical ? 388 : 376) : (vertical ? 668 : 762)
         let inset = Self.endPadding(compact: compact, vertical: vertical) * 2
-        ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
-            let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-            layout {
-                ForEach(tools, id: \.self) { id in
-                    if id == "ruler" {
-                        tool(.measure, color: colors.accent, selected: model.ruler?.kind == "ruler",
-                             title: CanvasL10n.tr("Ruler"), id: "aid.ruler") { model.toggleRuler() }
-                    } else {
-                        toolButton(ToolbarTool(id: id))
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
+                layout {
+                    ForEach(tools, id: \.self) { id in
+                        if id == "ruler" {
+                            tool(.measure, color: colors.accent, selected: model.ruler?.kind == "ruler",
+                                 title: CanvasL10n.tr("Ruler"), id: "aid.ruler") { model.toggleRuler() }
+                        } else {
+                            toolButton(ToolbarTool(id: id))
+                        }
+                    }
+                    if !compact {
+                        separator
+                        if model.hasCanvas { shapes }
+                        more
+                        separator
+                        palette
+                        fold
                     }
                 }
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
+            .accessibilityIdentifier(compact ? "phoneTray" : "lumen.tools")
+            if compact {
                 separator
-                if !compact && model.hasCanvas { shapes }
                 more
-                separator
                 palette
-                if !compact { fold }
             }
         }
-        .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
         .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
         .frame(maxWidth: vertical ? nil : length - inset - 44, maxHeight: vertical ? length - inset - 44 : nil)
-        .accessibilityIdentifier(compact ? "phoneTray" : "lumen.tools")
         .sheet(isPresented: $customize) {
             NavigationStack { ToolbarCustomizeView() }.inkThemed()
         }
@@ -233,6 +245,7 @@ struct LumenToolRow: View {
                 LumenInkDot(ink: ink(hex))
             }
             .accessibilityLabel(L10n.color(InkPalette.name(for: hex)))
+            .accessibilityIdentifier("tool.quickColor")
         }
         if !vertical && !compact {
             InkTapArea { tray.fullPenBox = !model.showsPenBox; model.showsPenBox.toggle() } label: {

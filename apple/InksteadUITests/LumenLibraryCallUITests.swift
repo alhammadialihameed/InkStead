@@ -70,9 +70,8 @@ final class LumenLibraryCallUITests: XCTestCase {
             app.buttons[language == "ar" ? "قواعد البيانات" : "Databases"].firstMatch.tap()
         }
         _ = element("knowledge.base")
-        // The row reads the view name and its source file together.
         let board = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
-                                                     "knowledge.base", "Kanban, School/Lab notes/Lab notes.base")).firstMatch
+                                                     "knowledge.base", "Kanban")).firstMatch
         XCTAssertTrue(board.waitForExistence(timeout: 10))
         if !board.isHittable { app.swipeUp() }
         try capture("database-views")

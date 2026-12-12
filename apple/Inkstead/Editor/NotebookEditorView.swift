@@ -674,11 +674,15 @@ struct NotebookEditorView: View {
         return LumenTrayLayout.counterFits(width: deskWidth - lumenInspectorRoom - 48, tray: tray.traySize.width, counter: 156)
     }
 
+    private var canvasInsets: UIEdgeInsets {
+        var insets = LumenTrayLayout.inspectorScrollRoom(floating: floatingInspector, direction: direction)
+        insets.top = underlap
+        return insets
+    }
+
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
-            InkCanvas(model: model, inspectorInset: LumenTrayLayout.inspectorScrollRoom(
-                floating: floatingInspector,
-                direction: direction), fillsPaperWidth: lumen && !model.currentPageIsWhiteboard)
+            InkCanvas(model: model, inspectorInset: canvasInsets, fillsPaperWidth: lumen && !model.currentPageIsWhiteboard)
                 .padding(.top, -underlap)
                 .padding(LumenTrayLayout.visibleInsets(lumenPageInsets, floatingInspector: floatingInspector))
                 .ignoresSafeArea(edges: .bottom)
@@ -950,6 +954,7 @@ struct InkCanvas: UIViewRepresentable {
         // The editor built out of sight after launch tells VoiceOver nothing.
         if context.environment.isEditorWarmUp { view.pageView.postLayoutChanged = {} }
         view.fillsPaperWidth = fillsPaperWidth
+        view.inspectorInset = inspectorInset
         model.attach(view, appearance: appearance)
         return view
     }
@@ -1066,12 +1071,12 @@ private struct EditorTitleBar: View {
     private var showsHistoryButtons: Bool {
         guard lumen else { return true }
         if isCompact {
-            return !roomy && !recordingOnPhone && width >= (LumenFlags.shared.math && model.hasInkTools ? 440 : 380)
+            return !roomy && !recordingOnPhone && width >= 320
         }
         return width >= (roomy ? 800 : 700)
     }
     private var showsMicrophone: Bool {
-        !isCompact ? (!roomy || width >= 800) : (!roomy && width >= 380)
+        !isCompact && (!roomy || width >= 800)
     }
 
     /// Lumen on an iPad: the title's least width in the bar.
@@ -1109,7 +1114,7 @@ private struct EditorTitleBar: View {
     private var content: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             titleGroup
-                .modifier(LumenBarGroup(isOn: lumen, compact: isCompact))
+                .modifier(LumenBarGroup(isOn: lumen && !isCompact))
                 .beforeFold()
                 .layoutPriority(1)
 
@@ -1149,6 +1154,7 @@ private struct EditorTitleBar: View {
                 // Points the way back, so to the right in Arabic (UI-08).
                 Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
+            .modifier(LumenBarGroup(isOn: lumen && isCompact, compact: true))
             if recordingOnPhone {
                 BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
                     InkIconView(icon: .sidebar, size: 20)
@@ -1159,8 +1165,7 @@ private struct EditorTitleBar: View {
                     HStack(spacing: Tokens.Spacing.s1) {
                         LumenNotebookTitle(model: model, compact: true)
                     }
-                    .padding(.trailing, Tokens.Spacing.s2)
-                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
                 }
                 .accessibilityHint(Text("Pages"))
@@ -1330,6 +1335,13 @@ private struct EditorTitleBar: View {
                     Image(systemName: "sidebar.right").font(.body.weight(.medium))
                 }
             }
+            if lumen && isCompact && !model.readMode {
+                InkBarButton(action: model.redo) { EmptyView() }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+                    .disabled(!model.canRedo)
+                    .frame(width: 0, height: 0)
+                    .accessibilityHidden(true)
+            }
             moreMenu
                 // Notebook info opens from More (e2-more; Ali 2026-11-26: Find and Info in More only).
                 .popover(isPresented: $showsInfo, arrowEdge: .top) {
@@ -1449,11 +1461,13 @@ private struct EditorTitleBar: View {
         }
         .disabled(!model.canUndo)
         .keyboardShortcut("z", modifiers: .command)
-        BarButton(label: "Redo", id: "editor.redo", action: model.redo) {
-            InkIconView(icon: .redo, size: 20)
+        if !lumen || !isCompact {
+            BarButton(label: "Redo", id: "editor.redo", action: model.redo) {
+                InkIconView(icon: .redo, size: 20)
+            }
+            .disabled(!model.canRedo)
+            .keyboardShortcut("z", modifiers: [.command, .shift])
         }
-        .disabled(!model.canRedo)
-        .keyboardShortcut("z", modifiers: [.command, .shift])
     }
 
     private func nextPage() {
@@ -1554,7 +1568,9 @@ private struct EditorTitleBar: View {
         if lumen, !showsHistoryButtons, !model.readMode {
             page.append(MoreRow(id: "editor.undo", title: Text("Undo"), symbol: "arrow.uturn.backward",
                                 enabled: model.canUndo, kind: .action(model.undo)))
-            page.append(MoreRow(id: "editor.redo", title: Text("Redo"), symbol: "arrow.uturn.forward",
+        }
+        if lumen, isCompact || !showsHistoryButtons, !model.readMode {
+            page.append(MoreRow(id: "editor.redo", title: Text("Redo"), symbol: "arrow.uturn.forward", shortcut: "⇧⌘Z",
                                 enabled: model.canRedo, kind: .action(model.redo)))
         }
         if isCompact, model.hasCanvas, model.isPlanner {
