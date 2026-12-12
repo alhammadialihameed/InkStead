@@ -15,6 +15,16 @@ public enum LumenGlass {
         if #available(iOS 26, macOS 26, *) { return false }
         return true
     }
+
+    /// The glass of a control in `dark`: in the dark themes it takes the control's solid fill as its tint. Liquid
+    /// Glass follows the page under it, and over a white page it turned light while the icons stayed the dark
+    /// theme's light ones, well under 3:1 (review 2, notebook must-fix 1). Tinted with the fallback token, the glass
+    /// stays dark under the light icons whatever the page; the light themes keep the clear glass.
+    @available(iOS 26, macOS 26, *)
+    public static func glass(dark: Bool, fill: Color, interactive: Bool = false) -> Glass {
+        let base: Glass = dark ? .regular.tint(fill) : .regular
+        return interactive ? base.interactive() : base
+    }
 }
 
 /// Controls that sit together on glass, such as the buttons of a floating bar: one glass container on iOS 26, so
@@ -58,6 +68,7 @@ struct LumenGlassSurface<S: InsettableShape>: ViewModifier {
     @Environment(\.inkReduceTransparency) private var appReduceTransparency
     @Environment(\.inkReduceTransparencyOff) private var appTransparencyOff
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         let reduce = InkAccessibilityChoice.resolve(system: systemReduceTransparency, on: appReduceTransparency, off: appTransparencyOff)
@@ -74,7 +85,7 @@ struct LumenGlassSurface<S: InsettableShape>: ViewModifier {
     @ViewBuilder
     private func glass(_ content: Content) -> some View {
         if #available(iOS 26, macOS 26, *) {
-            content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
+            content.glassEffect(LumenGlass.glass(dark: scheme == .dark, fill: TrayDockTokens.fill(colors), interactive: interactive), in: shape)
         } else {
             content.background(shape.fill(TrayDockTokens.fill(colors)))
         }

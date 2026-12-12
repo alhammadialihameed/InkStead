@@ -16,6 +16,12 @@ final class WorkspaceTests: XCTestCase {
 
     private func paths(_ model: WorkspaceModel) -> [String] { model.tabs.map(\.path) }
 
+    func testOnlyLumenHidesTheSingleDocumentStrip() {
+        XCTAssertTrue(WorkspaceScreen.showsTabStrip(lumen: false, count: 1))
+        XCTAssertFalse(WorkspaceScreen.showsTabStrip(lumen: true, count: 1))
+        XCTAssertTrue(WorkspaceScreen.showsTabStrip(lumen: true, count: 2))
+    }
+
     func testOpeningAddsAfterTheFrontTabOrShowsTheOpenOne() {
         let m = model(["a.md", "b.md"])
         XCTAssertEqual(paths(m), ["a.md", "b.md"])

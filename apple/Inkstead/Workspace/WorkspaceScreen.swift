@@ -70,16 +70,18 @@ struct WorkspaceScreen: View {
     var body: some View {
         let _ = EditorBodies.ran(.workspace)
         VStack(spacing: 0) {
-            WorkspaceTabStrip(
-                workspace: workspace, allowsSplit: allowsSplit,
-                onLibrary: onLibrary,
-                onNew: { beside in
-                    switcherBeside = beside
-                    showsSwitcher = true
-                },
-                onClose: close,
-                onCloseAll: closeAll
-            )
+            if Self.showsTabStrip(lumen: LumenFlags.shared.shell, count: workspace.tabs.count) {
+                WorkspaceTabStrip(
+                    workspace: workspace, allowsSplit: allowsSplit,
+                    onLibrary: onLibrary,
+                    onNew: { beside in
+                        switcherBeside = beside
+                        showsSwitcher = true
+                    },
+                    onClose: close,
+                    onCloseAll: closeAll
+                )
+            }
             GeometryReader { geo in
                 panes(in: geo.size)
                     .overlay(alignment: .topLeading) {
@@ -106,6 +108,10 @@ struct WorkspaceScreen: View {
                 .environment(store)
                 .inkThemed()
         }
+    }
+
+    static func showsTabStrip(lumen: Bool, count: Int) -> Bool {
+        !lumen || count > 1
     }
 
     // MARK: Panes
@@ -255,7 +261,12 @@ private struct WorkspaceTabEditor: View {
     var body: some View {
         let _ = EditorBodies.ran(.tab)
         if isClosed {
-            WorkspaceLockedTab(title: store.tabTitle(tab)) { store.open(path: tab.path) }
+            VStack {
+                WorkspaceLockedTab(title: store.tabTitle(tab)) { store.open(path: tab.path) }
+                if LumenFlags.shared.shell {
+                    InkButton("Close", variant: .secondary, action: onClose)
+                }
+            }
         } else {
             content
         }
@@ -466,6 +477,19 @@ private struct WorkspaceTabStrip: View {
         }
     }
 
+    private func switchShortcut(for tab: OpenTab) -> KeyboardShortcut? {
+        let tabs = workspace.tabs
+        guard LumenFlags.shared.shell, tabs.count > 1,
+              let active = tabs.firstIndex(where: { $0.id == workspace.activeID }) else { return nil }
+        if tabs[(active + 1) % tabs.count].id == tab.id {
+            return KeyboardShortcut(.tab, modifiers: .control)
+        }
+        if tabs[(active + tabs.count - 1) % tabs.count].id == tab.id {
+            return KeyboardShortcut(.tab, modifiers: [.control, .shift])
+        }
+        return nil
+    }
+
     private func chip(_ tab: OpenTab) -> some View {
         let isActive = tab.id == workspace.activeID
         let isBeside = tab.id == workspace.splitID
@@ -509,6 +533,7 @@ private struct WorkspaceTabStrip: View {
                 .frame(minHeight: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
             }
+            .keyboardShortcut(switchShortcut(for: tab))
             .accessibilityIdentifier("workspace.tab")
             .accessibilityShowsLargeContentViewer { Text(verbatim: store.tabTitle(tab)) }
             .accessibilityAddTraits(isActive ? .isSelected : [])
@@ -546,6 +571,7 @@ private struct WorkspaceTabStrip: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text(verbatim: WSL.tr("Close tab")))
+                .keyboardShortcut(LumenFlags.shared.shell ? KeyboardShortcut("w", modifiers: .command) : nil)
                 .accessibilityIdentifier("workspace.tab.close")
             }
         }

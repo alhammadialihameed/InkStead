@@ -88,7 +88,7 @@ final class LumenLibraryTests: XCTestCase {
             AnyView(LumenRecentTile(entry: notebook)),
             AnyView(LumenSectionHeading(title: Text(verbatim: "Recent"), count: 3)),
             AnyView(LumenPlaceHeading(title: Text(verbatim: "All notes"), line: Text(verbatim: "3 items"))),
-            AnyView(LumenReadyCard(message: "It lives in On My iPad › Inkstead.", onHide: {})),
+            AnyView(LumenReadyCard(message: "It lives in On My iPad › Inkstead.", onHide: {}).environment(LibraryStore())),
             AnyView(LumenPlaceIcon(systemImage: "pin", fill: LumenPlaceIcon.fill(for: .pinned))),
         ]
         for (index, view) in views.enumerated() {

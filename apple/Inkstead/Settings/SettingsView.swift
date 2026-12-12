@@ -134,6 +134,10 @@ struct SettingsView: View {
             measured = true
             guard narrow != compact else { return }
             compact = narrow
+            if lumen, path.first == .page(.ai) {
+                group = .audio
+                return
+            }
             if narrow {
                 // The list starts the stack; a group opens on top of it. On
                 // opening, only a page asked for opens its group.
@@ -178,7 +182,7 @@ struct SettingsView: View {
     /// The list of groups: the Lumen list with its tiles, or the classic one.
     @ViewBuilder private func sidebar(selection: Binding<SettingsGroup?>?) -> some View {
         if lumen {
-            LumenSettingsSidebar(query: query, selection: selection, open: open)
+            LumenSettingsSidebar(query: query, selection: selection, aiSelected: path.first == .page(.ai), open: open)
         } else {
             SettingsSidebar(query: query, selection: selection, open: open)
         }
@@ -240,6 +244,11 @@ struct SettingsView: View {
     /// Opens a search result: its group, then its page or its row.
     private func open(_ entry: SettingsEntry) {
         query = ""
+        if lumen, case .page(.ai) = entry.target {
+            if !compact { group = .audio }
+            path = [.page(.ai)]
+            return
+        }
         select(entry.group)
         switch entry.target {
         case .group: break

@@ -173,7 +173,24 @@ final class LumenSettingsShotsUITests: XCTestCase {
         open(app, "settings.group.appearance")
         XCTAssertTrue(app.descendants(matching: .any)["settings.theme.segments"].firstMatch.waitForExistence(timeout: 5))
         sleep(1)
+        let keepLight = app.descendants(matching: .any)["settings.darkPages"].firstMatch
+        let paper = app.descendants(matching: .any)["settings.theme.paper"].firstMatch
+        XCTAssertTrue(keepLight.exists && paper.exists)
+        XCTAssertLessThan(keepLight.frame.minY, paper.frame.minY)
         try capture("appearance", app)
+        back(app, pad: pad)
+
+        open(app, "settings.group.audio")
+        let quality = app.descendants(matching: .any)["audio.settings.quality"].firstMatch
+        XCTAssertTrue(quality.waitForExistence(timeout: 5))
+        try capture("audio", app)
+        let speech = app.descendants(matching: .any)["settings.speech"].firstMatch
+        for _ in 0..<4 where !speech.exists { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(speech.waitForExistence(timeout: 5))
+        back(app, pad: pad)
+        open(app, "settings.group.ai")
+        XCTAssertTrue(app.descendants(matching: .any)["ai.settings.enabled"].firstMatch.waitForExistence(timeout: 5))
+        try capture("ai", app)
         back(app, pad: pad)
 
         open(app, "settings.group.privacy")

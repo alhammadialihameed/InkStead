@@ -95,39 +95,51 @@ struct LumenTaskChip: View {
     }
 }
 
-/// The quick add over the list (board `pl-qadd`): the plus, the field (its own framed element) and Add. It adds through the same call as New task
-/// (`TasksModel.addTask`, a line in todo.txt), due today as New task starts; New task in the header still offers
-/// Tomorrow and No date.
+/// The same draft drives the live reading and the line submitted to the model.
 struct LumenTaskQuickAdd: View {
-    let onAdd: (String) -> Void
+    let onAdd: (TasksModel.Draft) -> Bool
 
     @State private var text = ""
     @FocusState private var focused: Bool
     @Environment(\.inkColors) private var colors
 
-    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-
     var body: some View {
+        let draft = TasksModel.Draft(text, lang: KL.lang)
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            input(draft)
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let date = TaskDates.due(draft.due) + (draft.time.map { " " + $0 } ?? "")
+                let reading = [LumenTasksStrings.tr("Read as"), date] + draft.tokens
+                Text(verbatim: reading.joined(separator: " · "))
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(colors.onAccentContainer)
+                    .padding(Tokens.Spacing.s2)
+                    .background(colors.accentContainer, in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityIdentifier("tasks.quickAdd.preview")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tasks.quickAdd")
+    }
+
+    private func input(_ draft: TasksModel.Draft) -> some View {
         HStack(spacing: Tokens.Spacing.s2) {
             Image(systemName: "plus.circle.fill")
                 .font(.title3)
                 .foregroundStyle(colors.accent)
                 .accessibilityHidden(true)
             InkTextField(Text(verbatim: LumenTasksStrings.tr("New task")), text: $text,
-                         prompt: Text(verbatim: LumenTasksStrings.tr("New task, due today")), focus: $focused, labelHidden: true)
-                .onSubmit(add)
+                         prompt: Text(verbatim: LumenTasksStrings.tr("New task")), focus: $focused, labelHidden: true)
+                .onSubmit { add(draft) }
                 .accessibilityIdentifier("tasks.quickAdd.field")
-            InkButton(variant: .primary, action: add) { Text(verbatim: LumenTasksStrings.tr("Add")) }
-                .disabled(trimmed.isEmpty)
+            InkButton(variant: .primary, action: { add(draft) }) { Text(verbatim: LumenTasksStrings.tr("Add")) }
+                .disabled(draft.title.isEmpty)
                 .accessibilityIdentifier("tasks.quickAdd.add")
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("tasks.quickAdd")
     }
 
-    private func add() {
-        guard !trimmed.isEmpty else { return }
-        onAdd(trimmed)
+    private func add(_ draft: TasksModel.Draft) {
+        guard !draft.title.isEmpty, onAdd(draft) else { return }
         text = ""
         // The keyboard goes, so the new task is in view (on an iPhone it would cover the list), as New task closes.
         focused = false

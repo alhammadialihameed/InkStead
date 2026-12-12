@@ -1678,3 +1678,72 @@ fn an_older_note_never_replaces_a_newer_one() {
             .is_err()
     );
 }
+
+#[test]
+fn annotated_pages_ignore_empty_companions() {
+    if !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    let doc = lib.open_document("text.pdf").unwrap();
+    assert!(doc.annotated_pages().unwrap().is_empty());
+    assert!(!dir.path().join("text.pdf.ink").exists());
+    doc.ink_page(1).unwrap();
+    let (book, id) = doc.ink_page(2).unwrap();
+    let editor = lock(&book).open_editor(&id).unwrap();
+    lock(&editor)
+        .add_stroke(
+            pen(),
+            vec![InkPoint::new(1., 1., 0), InkPoint::new(11., 5., 9)],
+        )
+        .unwrap();
+    assert_eq!(doc.annotated_pages().unwrap(), [2]);
+    lock(&editor).save().unwrap();
+    drop(editor);
+    assert!(
+        lib.cache
+            .get_str(&format!("pdf.marks:{id}"))
+            .is_some_and(|s| s.ends_with(":true"))
+    );
+    assert_eq!(doc.annotated_pages().unwrap(), [2]);
+    lib.cache.remove(&format!("pdf.marks:{id}")).unwrap();
+    doc.add_highlight(
+        AnnKind::Highlight,
+        Some(0),
+        &[DocRect {
+            x: 1.,
+            y: 1.,
+            width: 50.,
+            height: 12.,
+        }],
+        None,
+        "Test".into(),
+        "yellow",
+        String::new(),
+    )
+    .unwrap();
+    assert_eq!(doc.annotated_pages().unwrap(), [0, 2]);
+}
+
+#[test]
+fn recent_reading_positions() {
+    let (_dir, lib) = library_with(&["book.epub", "text.pdf"]);
+    let epub = lib.open_document("book.epub").unwrap();
+    epub.set_epub_position(&EpubLocation {
+        href: "ch1".into(),
+        cfi: String::new(),
+        progression: 0.25,
+    })
+    .unwrap();
+    assert_eq!(
+        lib.reading_position("book.epub").unwrap().unwrap().fraction,
+        Some(0.25)
+    );
+    if engine() {
+        let pdf = lib.open_document("text.pdf").unwrap();
+        pdf.set_reading_page(1).unwrap();
+        let pos = lib.reading_position("text.pdf").unwrap().unwrap();
+        assert_eq!(pos.page, Some(1));
+        assert!((pos.fraction.unwrap() - 2. / 3.).abs() < 0.001);
+    }
+}

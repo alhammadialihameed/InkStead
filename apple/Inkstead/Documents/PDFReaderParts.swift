@@ -14,26 +14,37 @@ import UIKit
 struct PDFPageStrip: View {
     @Bindable var model: PDFReaderModel
     var horizontal = false
+    var lumen = false
+    var paper = ReaderPages.paper
+    @State private var filter = LumenPageFilter.all
+
+    private var grid: Bool { lumen && !horizontal }
+    private var tileWidth: CGFloat { horizontal ? 44 : grid ? 94 : 64 }
+
+    private var entries: [ReaderPageEntry] { grid ? filter.entries(in: model) : model.pageEntries }
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(horizontal ? .horizontal : .vertical) {
-                if horizontal {
-                    LazyHStack(spacing: Tokens.Spacing.s3) { tiles }
-                        .padding(.horizontal, Tokens.Spacing.s4)
-                        .padding(.vertical, Tokens.Spacing.s2)
-                } else {
-                    LazyVStack(spacing: Tokens.Spacing.s4) { tiles }
-                        .padding(.vertical, Tokens.Spacing.s4)
+        VStack(alignment: .leading, spacing: 0) {
+            if grid {
+                Text(verbatim: LibraryPath.lastComponent(model.path))
+                    .font(.headline)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .padding(Tokens.Spacing.s3)
+                InkSegmentedControl(Text("Pages"), selection: $filter, segments: LumenPageFilter.allCases.map {
+                    InkSegment($0, Text(verbatim: $0.title), systemImage: $0.symbol)
+                })
+                .accessibilityIdentifier("pdf.pageFilter")
+                .padding(.horizontal, Tokens.Spacing.s2)
+                if filter != .all {
+                    Text(verbatim: filter.title)
+                        .font(.subheadline)
+                        .padding(.horizontal, Tokens.Spacing.s3)
                 }
             }
-            .scrollIndicators(.hidden)
-            .onAppear { proxy.scrollTo(model.currentPage, anchor: .center) }
-            .onChange(of: model.currentPage) { _, page in
-                withInkAnimation(Tokens.Motion.select) { proxy.scrollTo(page, anchor: .center) }
-            }
+            strip
         }
         .background(colors.surface)
         .accessibilityElement(children: .contain)
@@ -41,17 +52,69 @@ struct PDFPageStrip: View {
         .accessibilityIdentifier("pdf.strip")
     }
 
+    private var strip: some View {
+        ScrollViewReader { proxy in
+            ScrollView(horizontal ? .horizontal : .vertical) {
+                if horizontal {
+                    LazyHStack(spacing: Tokens.Spacing.s3) { tiles }
+                        .padding(.horizontal, Tokens.Spacing.s4)
+                        .padding(.vertical, Tokens.Spacing.s2)
+                } else if grid {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Tokens.Spacing.s4) {
+                        tiles
+                    }
+                    .padding(Tokens.Spacing.s3)
+                } else {
+                    LazyVStack(spacing: Tokens.Spacing.s4) { tiles }
+                        .padding(.vertical, Tokens.Spacing.s4)
+                }
+            }
+            .scrollIndicators(.hidden)
+            .onAppear { proxy.scrollTo(model.currentPage, anchor: .center) }
+            .onChange(of: filter) { _, _ in
+                if let first = entries.first {
+                    switch first {
+                    case .pdf(let page): proxy.scrollTo(page, anchor: .top)
+                    case .inserted(let id, _, _): proxy.scrollTo(id, anchor: .top)
+                    }
+                }
+            }
+            .onChange(of: model.currentPage) { _, page in
+                withInkAnimation(Tokens.Motion.select) { proxy.scrollTo(page, anchor: .center) }
+            }
+        }
+    }
+
     @ViewBuilder
     private var tiles: some View {
-        ForEach(model.pageEntries) { entry in
+        let visible = entries
+        if visible.isEmpty, grid, filter != .all {
+            Text(verbatim: LumenPDFStrings.tr("No matching pages"))
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        ForEach(visible) { entry in
             switch entry {
             case .pdf(let index):
                 pdfTile(index).id(index)
             case .inserted(let id, let after, _):
-                InsertedPageTile(model: model, id: id, after: after, width: horizontal ? 44 : 64).id(id)
+                InsertedPageTile(model: model, id: id, after: after, width: tileWidth).id(id)
             }
         }
-        InsertPageButton(model: model)
+        if filter == .all {
+            if lumen, paper != ReaderPages.paper {
+                InkTapArea {
+                    model.insertPage(after: model.insertedPageShown.flatMap(model.insertedAfterPage) ?? model.currentPage, paper: paper)
+                } label: {
+                    Image(systemName: "plus")
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .background(colors.accentContainer, in: Circle())
+                }
+                .accessibilityLabel(Text(verbatim: CG.tr("Insert a page after this one")))
+                .accessibilityIdentifier("pdf.insertPage")
+            } else {
+                InsertPageButton(model: model)
+            }
+        }
     }
 
     private func pdfTile(_ index: Int) -> some View {
@@ -62,7 +125,7 @@ struct PDFPageStrip: View {
         } label: {
             VStack(spacing: Tokens.Spacing.s1) {
                 PDFPageThumbnail(pdf: model.pdf, index: index)
-                    .frame(width: horizontal ? 44 : 64, height: horizontal ? 60 : nil)
+                    .frame(width: tileWidth, height: horizontal ? 60 : nil)
                     .clipShape(RoundedRectangle(cornerRadius: 3))
                     .overlay(
                         RoundedRectangle(cornerRadius: 3)
@@ -71,7 +134,7 @@ struct PDFPageStrip: View {
                     .overlay(alignment: .topTrailing) {
                         if model.isBookmarked(index) {
                             BookmarkRibbon().padding(.trailing, 4)
-                        } else if hasNotes(index) {
+                        } else if model.hasPageNotes(index) {
                             Circle().fill(colors.accent).frame(width: 7, height: 7).padding(4)
                         }
                     }
@@ -88,14 +151,17 @@ struct PDFPageStrip: View {
         .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
         .accessibilityAddTraits(current ? .isSelected : [])
         .contextMenu {
-            InkMenuItemButton { model.insertPage(after: index) } label: {
+            InkMenuItemButton { model.insertPage(after: index, paper: paper) } label: {
                 Label { Text(verbatim: CG.tr("Insert page after")) } icon: { Image(systemName: "plus.rectangle.portrait") }
             }
         }
     }
 
-    private func hasNotes(_ index: Int) -> Bool {
-        !(model.highlightsByPage[index]?.isEmpty ?? true) || model.inkedPages.contains(index)
+}
+
+private extension PDFReaderModel {
+    func hasPageNotes(_ index: Int) -> Bool {
+        !(highlightsByPage[index]?.isEmpty ?? true) || inkedPages.contains(index)
     }
 }
 
@@ -388,11 +454,14 @@ private struct PenTrayGlass: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
+    @Environment(\.colorScheme) private var scheme
+
     private var solid: Bool { reduceTransparency || eink || contrast == .increased }
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *), !solid {
-            content.glassEffect(.regular, in: shape)
+            // Dark: tinted with the solid fill, so the light glyphs keep their contrast over a white page.
+            content.glassEffect(LumenGlass.glass(dark: scheme == .dark, fill: TrayDockTokens.fill(colors)), in: shape)
         } else {
             content
                 .background { raisedFill }
@@ -660,6 +729,41 @@ struct BookmarkRibbon: View {
             p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
             p.closeSubpath()
             return p
+        }
+    }
+}
+
+enum LumenPageFilter: CaseIterable {
+    case all, annotated, bookmarked
+
+    @MainActor
+    func entries(in model: PDFReaderModel) -> [ReaderPageEntry] {
+        guard self != .all else { return model.pageEntries }
+        return model.pageEntries.filter { entry in
+            switch entry {
+            case .pdf(let index):
+                return self == .bookmarked ? model.isBookmarked(index) : model.hasPageNotes(index)
+            case .inserted(let id, _, _):
+                guard self == .annotated else { return false }
+                _ = model.insertedInkRevision
+                return !model.strokes(onPage: model.inkKey(inserted: id)).isEmpty
+            }
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .all: LumenPDFStrings.tr("All")
+        case .annotated: LumenPDFStrings.tr("Annotated")
+        case .bookmarked: LumenPDFStrings.tr("Bookmarked")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .all: "square.grid.2x2"
+        case .annotated: "pencil"
+        case .bookmarked: "bookmark"
         }
     }
 }

@@ -10,6 +10,50 @@ import XCTest
 /// in the pen tray (Read A1).
 @MainActor
 final class ReaderFlow4Tests: XCTestCase {
+    func testResizeKeepsTheZoomedPagePointUnderTheCenter() async throws {
+        let model = try stubReader()
+        let reader = PDFReaderContainer(model: model, startPage: 0)
+        let view = reader.pdfView
+        let page = try XCTUnwrap(model.pdf.page(at: 0))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 900, height: 900))
+        window.addSubview(reader)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func resize(_ width: CGFloat, _ height: CGFloat) async throws {
+            reader.frame = CGRect(x: 0, y: 0, width: width, height: height)
+            reader.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(400))
+            XCTAssertEqual(reader.visiblePageIndex(), 0)
+        }
+        try await resize(780, 640)
+        try await resize(430, 640)
+        XCTAssertEqual(view.scaleFactor, view.scaleFactorForSizeToFit, accuracy: 0.01)
+        try await resize(780, 500)
+        XCTAssertGreaterThanOrEqual(view.convert(page.bounds(for: view.displayBox), from: page).minY, 0)
+        try await resize(430, 640)
+        view.autoScales = false
+        view.scaleFactor = 2 * view.scaleFactorForSizeToFit
+        view.layoutIfNeeded()
+        let scroll = try XCTUnwrap(view.firstSubview(of: UIScrollView.self))
+        let before = scroll.contentOffset
+        let inset = scroll.contentInset
+        reader.setInspectorInset(LumenTrayLayout.inspectorScrollRoom(floating: true, direction: .leftToRight))
+        XCTAssertEqual(scroll.contentOffset, before)
+        XCTAssertGreaterThan(scroll.contentInset.right - inset.right, 340)
+        reader.setInspectorInset(.zero)
+        XCTAssertEqual(scroll.contentInset, inset)
+        XCTAssertEqual(scroll.contentOffset, before)
+        scroll.contentOffset = CGPoint(x: 120, y: 220)
+        func center() -> CGPoint {
+            view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: page)
+        }
+        let point = center()
+        try await resize(780, 500)
+        XCTAssertEqual(view.scaleFactor, 2 * view.scaleFactorForSizeToFit, accuracy: 0.01)
+        XCTAssertEqual(center().x, point.x, accuracy: 2)
+        XCTAssertEqual(center().y, point.y, accuracy: 2)
+    }
+
     // MARK: Margin A2: the width follows the finger
 
     func testPullAddsTheFingersDistanceAsAShareOfThePage() {

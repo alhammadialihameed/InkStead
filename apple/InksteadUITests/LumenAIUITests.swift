@@ -84,7 +84,7 @@ enum LumenAI {
     static func openFixtures(lumen: Bool, screen: String? = nil, language: String = "en", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         let fixture = screen.map { "-lumen.ai.fixtures.\($0)" } ?? "-lumen.ai.fixtures"
-        app.launchArguments += [fixture] + (lumen ? ["-lumen.ai"] : []) + extra + UITestLaunch.fresh(language: language)
+        app.launchArguments += [fixture, "-lumen.fresh"] + (lumen ? ["-lumen.ai"] : []) + extra + UITestLaunch.fresh(language: language)
         UITestLaunch.silenceLogs(app)
         app.launch()
         let first = switch screen {

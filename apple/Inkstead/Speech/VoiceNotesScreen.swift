@@ -502,9 +502,7 @@ private struct VoiceBubble: View {
         .padding(.trailing, 12)
         .padding(.vertical, 12)
         .frame(maxWidth: 520, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(colors.surfaceRaised))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.outline))
-        .shadow(color: .black.opacity(0.04), radius: 1, y: 1)
+        .modifier(VoiceBubbleSurface())
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: SpeechL10n.format("Voice note, %@", AudioTime.clock(message.durationMs))))
     }
@@ -1184,5 +1182,26 @@ private struct MoveToNoteSheet: View {
     private func move(to path: String?) {
         if let moved = model.move(message, to: path, newTitle: title) { onMoved(moved) }
         dismiss()
+    }
+}
+
+/// A voice note's bubble. Lumen: the board's bubble (22 corners, the one by the sender's tail 6) on the card surface
+/// with its soft shadow; otherwise the raised card with its edge.
+private struct VoiceBubbleSurface: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        if LumenVoice.isOn {
+            let shape = UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22, bottomTrailingRadius: 6,
+                                               topTrailingRadius: 22, style: .continuous)
+            content
+                .background(shape.fill(colors.surfaceRaised))
+                .lumenCardShadow(in: shape)
+        } else {
+            content
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(colors.surfaceRaised))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(colors.outline))
+                .shadow(color: .black.opacity(0.04), radius: 1, y: 1)
+        }
     }
 }

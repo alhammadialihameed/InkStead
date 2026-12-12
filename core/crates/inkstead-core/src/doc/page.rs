@@ -74,6 +74,20 @@ impl Page {
     /// file exists (a page made by another app, or a library copied without
     /// its `.inkstead/` folder), the file is imported.
     pub(crate) fn open(log: Arc<CrdtLog>, id: PageId, path: PathBuf) -> Result<Self> {
+        Self::open_with_origin(log, id, path, origin::IMPORT)
+    }
+
+    /// A snapshot must never enqueue imported file content for sync.
+    pub(crate) fn snapshot(log: Arc<CrdtLog>, id: PageId, path: PathBuf) -> Result<Self> {
+        Self::open_with_origin(log, id, path, origin::REMOTE_LOGGED)
+    }
+
+    fn open_with_origin(
+        log: Arc<CrdtLog>,
+        id: PageId,
+        path: PathBuf,
+        source: &str,
+    ) -> Result<Self> {
         let page = Self::load(log, id, path)?;
         if page.state.is_new() {
             let path = page.path();
@@ -86,7 +100,7 @@ impl Page {
                             message: format!("page id is {}, expected {}", file.page.id, page.id),
                         });
                     }
-                    page.import(&file);
+                    page.import(&file, source);
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
                 Err(e) => return Err(e).at(&path),
@@ -104,7 +118,10 @@ impl Page {
         height: Option<f64>,
     ) -> Result<Self> {
         let page = Self::load(log, id, path)?;
-        page.import(&InkjFile::new(page.id.clone(), width, height));
+        page.import(
+            &InkjFile::new(page.id.clone(), width, height),
+            origin::IMPORT,
+        );
         Ok(page)
     }
 
@@ -115,12 +132,12 @@ impl Page {
             log.vault().add_sealed_book_key(file.page.id.as_str());
         }
         let page = Self::load(log, file.page.id.clone(), path)?;
-        page.import(file);
+        page.import(file, origin::IMPORT);
         Ok(page)
     }
 
-    fn import(&self, file: &InkjFile) {
-        let mut txn = self.state.doc.transact_mut_with(origin::IMPORT);
+    fn import(&self, file: &InkjFile, source: &str) {
+        let mut txn = self.state.doc.transact_mut_with(source);
         let opt_f64 = |v: Option<f64>| v.map(Any::from).unwrap_or(Any::Null);
         self.meta.insert(&mut txn, "schema", Any::from(SCHEMA));
         self.meta

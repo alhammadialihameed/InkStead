@@ -137,7 +137,9 @@ public struct InkRecordingCapsule: View {
                     Circle().fill(RecordingBarTokens.dot(colors)).frame(width: 8, height: 8)
                         .opacity(motion.moves && breathe ? 0.45 : 1)
                 }
+                // One line, whole: in a narrow iPhone title bar the time broke into "0", ":", "0" (Voice review).
                 time.font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(RecordingBarTokens.time(colors))
+                    .lineLimit(1).fixedSize()
             }
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(minHeight: 32)
@@ -177,7 +179,10 @@ public struct InkRecordingButton: View {
 
     public var body: some View {
         Button(action: action) {
-            Label { label } icon: { Image(systemName: systemImage) }
+            // Whole words on one line: in the iPhone card "Stop" broke into "Sto" and "p"; a row that cannot hold them
+            // falls back to the column (the card's ViewThatFits).
+            Label { label.lineLimit(1) } icon: { Image(systemName: systemImage) }
+                .fixedSize(horizontal: true, vertical: false)
         }
         .buttonStyle(InkTokenButtonStyle(
             fill: isStop ? RecordingBarTokens.stop(colors) : RecordingBarTokens.button(colors),

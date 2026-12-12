@@ -32,6 +32,7 @@ struct PDFReaderView: View {
     /// the note that the file stays a PDF.
     @State private var lumenMode: LumenPDFMode = .read
     @State private var showsInspector = false
+    @State private var paper = ReaderPages.paper
     @State private var inspectorFrame: CGRect?
     @State private var showsWriteNote = false
     /// Cards from this note (LRN-16) or Listen (AUD-26), beside the page.
@@ -97,7 +98,9 @@ struct PDFReaderView: View {
     private var sidebarVisible: Bool { showsSidebar ?? false }
 
     private var pageStripDefault: Bool {
-        DocumentPreferences.pageStripDefault(stored: storedPageStrip, isNarrow: isNarrow)
+        // Make room for writing before the inspector opens. An explicit strip choice still wins.
+        if lumen, penOut, !isNarrow, width < 1100, storedPageStrip == nil { return false }
+        return DocumentPreferences.pageStripDefault(stored: storedPageStrip, isNarrow: isNarrow)
     }
 
     private var showsStrip: Bool {
@@ -127,8 +130,8 @@ struct PDFReaderView: View {
                 .frame(width: typeSize.isAccessibilitySize ? 440 : 340)
                 .transition(.inkSlide(HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft), Tokens.Motion.panel))
         } else if showsStrip {
-            PDFPageStrip(model: model)
-                .frame(width: 96)
+            PDFPageStrip(model: model, lumen: lumen, paper: paper)
+                .frame(width: lumen ? (width >= 780 ? 306 : 246) : 96)
         }
     }
 
@@ -316,7 +319,7 @@ struct PDFReaderView: View {
         VStack(spacing: 0) {
             DocumentOCRBar(ocr: ocr)
             if isNarrow, showsStrip {
-                PDFPageStrip(model: model, horizontal: true)
+                PDFPageStrip(model: model, horizontal: true, lumen: lumen, paper: paper)
             }
             HStack(spacing: 0) {
                 if !isNarrow, !panelTrails, sidebarVisible || showsStrip {
@@ -360,11 +363,34 @@ struct PDFReaderView: View {
         return CGRect(x: pagesSize.width / 2 - 1, y: pagesSize.height / 3, width: 2, height: 2)
     }
 
+    /// Lumen: the room a docked tray keeps at its edge while the pens are out (as in the notebook).
+    private var lumenPageInsets: EdgeInsets {
+        guard lumen, penOut, model.textSelection == nil, let lumenTray else { return EdgeInsets() }
+        return LumenTrayLayout.pageInsets(lumenTray.dock, tray: lumenTray.traySize,
+                                          margin: LumenTrayLayout.margin(compact: isNarrow), folded: lumenTray.folded,
+                                          direction: direction)
+    }
+
+    private var inspectorRoom: CGFloat {
+        guard lumen, showsInspector, !isNarrow else { return 0 }
+        return LumenTrayLayout.inspectorRoom(width: pagesSize.width, pageInsets: lumenPageInsets)
+    }
+
     private var pages: some View {
         ZStack(alignment: .bottom) {
-            PDFReaderRepresentable(model: model, startPage: startPage, pageTurn: pageTurn, twoFingerTap: twoFingerTap) {
+            PDFReaderRepresentable(model: model, startPage: startPage, pageTurn: pageTurn, twoFingerTap: twoFingerTap,
+                                   inspectorInset: LumenTrayLayout.inspectorScrollRoom(
+                                    floating: lumen && showsInspector && !isNarrow && inspectorRoom == 0,
+                                    direction: direction)) {
                 twoFingerTap.perform(undo: model.undo, toggleStrip: toggleStrip)
             }
+                // A PDF looks the same in every language: its pages never mirror or align right in Arabic; only the
+                // chrome around them does (review 2, PDF must-fix 6).
+                .environment(\.layoutDirection, .leftToRight)
+                // Lumen: a docked tray keeps its edge, so it never lies on the page's text; the pages fit the width
+                // that is left (review 2, notebook must-fix 2, PDF must-fixes 2 and 4).
+                .padding(lumenPageInsets)
+                .padding(.trailing, inspectorRoom)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
                 // P1: a tap in the middle of the page, while reading, hides the bars (or brings them back).
@@ -786,20 +812,20 @@ struct PDFReaderView: View {
         if isNarrow {
             // The iPhone's "Reader tools" bar.
             ToolbarItemGroup(placement: .bottomBar) {
-                sidebarButton
+                sidebarButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                 Spacer()
-                annotateButton
+                annotateButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                 if lumen {
                     // Lumen (board read/pdf.js `phbar`): the previous and next page in the bar.
                     Spacer()
-                    previousPageButton
+                    previousPageButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                     Spacer()
-                    nextPageButton
+                    nextPageButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                 }
                 Spacer()
-                bookmarkButton
+                bookmarkButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                 Spacer()
-                shareButton
+                shareButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
             }
         }
     }
@@ -1167,7 +1193,7 @@ struct PDFReaderView: View {
     /// While writing: a page of your own after this one (Insert page after).
     private var addPageButton: some View {
         DocBarButton(text: Text(verbatim: LumenPDFStrings.tr("Add a page after this one")), id: "pdf.addPage") {
-            model.insertPage(after: model.insertedPageShown.flatMap(model.insertedAfterPage) ?? model.currentPage)
+            model.insertPage(after: model.insertedPageShown.flatMap(model.insertedAfterPage) ?? model.currentPage, paper: paper)
         } content: {
             Image(systemName: "plus.rectangle.portrait")
         }
@@ -1209,17 +1235,18 @@ struct PDFReaderView: View {
     }
 
     private func inspector(isSheet: Bool) -> some View {
-        LumenPDFInspector(model: model, isSheet: isSheet, isWriting: writing,
+        LumenPDFInspector(model: model, paper: $paper, isSheet: isSheet, isWriting: writing,
                           onClose: { withInkAnimation(Tokens.Motion.panel) { showsInspector = false } },
                           onWrite: { setMode(.write) })
     }
 
-    /// "Still a PDF" when Write starts, under the title bar until OK.
+    /// What Write mode adds, when it starts, under the title bar until OK (the agreed text, review 2, PDF must-fix 1;
+    /// that the file stays a PDF is said in the inspector's Info).
     private var writeNote: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             Image(systemName: "info.circle")
                 .accessibilityHidden(true)
-            Text(verbatim: LumenPDFStrings.tr("Still a PDF: the text stays selectable and searchable."))
+            Text(verbatim: LumenPDFStrings.tr("Write mode on. You can add pages between the PDF pages."))
                 .fixedSize(horizontal: false, vertical: true)
             InkButton(LumenPDFStrings.tr("OK"), variant: .quiet) {
                 withInkAnimation(Tokens.Motion.bar) { showsWriteNote = false }
@@ -1322,11 +1349,13 @@ private struct ReaderGlass<S: Shape>: ViewModifier {
     @Environment(\.inkEInk) private var eink
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             if !reduceTransparency, !eink, contrast != .increased {
-                content.glassEffect(.regular, in: shape)
+                // Dark: tinted with the solid fill, so the light glyphs keep their contrast over a white page.
+                content.glassEffect(LumenGlass.glass(dark: scheme == .dark, fill: colors.surfaceRaised), in: shape)
             } else {
                 solid(content)
             }

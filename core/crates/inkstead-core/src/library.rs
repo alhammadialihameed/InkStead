@@ -238,6 +238,7 @@ impl LogHooks for Hub {
             return;
         };
         let _ = self.cache.set_file(&rel, &record);
+        crate::document::annotated::remember_marks(&self.cache, path, bytes);
         if crate::vault::is_encrypted_path(&rel) && rel.ends_with(".md.age") {
             // An encrypted note keeps no plain merge base; the file as
             // written (still encrypted) serves as one.
@@ -268,6 +269,7 @@ pub struct Library {
     settings: SettingsSlot,
     /// The review history and FSRS presets (M7).
     pub(crate) study: crate::study::history::StudySlot,
+    pub(crate) notes_without_bases: Mutex<HashMap<String, (std::time::SystemTime, u64)>>,
     ignore: RwLock<IgnoreRules>,
     pub(crate) index: Arc<IndexSlot>,
     /// Notes the apps have open, so a second open shares the first and a
@@ -380,6 +382,7 @@ impl Library {
             log,
             settings: SettingsSlot::default(),
             study: Default::default(),
+            notes_without_bases: Default::default(),
             ignore,
             index: Arc::default(),
             notes: Mutex::default(),
@@ -1256,3 +1259,5 @@ fn read_or_create_device(local: &Path) -> Result<DeviceId> {
         Err(e) => Err(e).at(&path),
     }
 }
+mod reading;
+pub use reading::ReadingPosition;
