@@ -123,7 +123,7 @@ fun LumenNoteTitleBar(
             .padding(horizontal = if (compact) 4.dp else 12.dp)
             .testTag("lumenNoteBar"),
     ) {
-        LumenBarButton(R.drawable.ic_back, R.string.note_back, tag = "noteBack", onClick = onBack)
+        LumenBarButton(R.drawable.ic_lumen_nb_back, R.string.note_back, tag = "noteBack", onClick = onBack)
         Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
             Text(
                 title,
