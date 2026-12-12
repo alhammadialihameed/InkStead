@@ -311,13 +311,13 @@ struct LumenBoardExport: View {
 struct LumenBoardMarker: Identifiable, Equatable {
     let id: String
     let rect: CGRect
-    let frame: Bool
+    let layer: String
     let paper: String?
 
     init(_ object: InkObject) {
         id = object.id
         rect = object.bounds
-        frame = object.kind == .frame
+        layer = object.layer
         paper = StickyNote(object)?.color
     }
 }
@@ -368,8 +368,6 @@ struct LumenBoardTitle: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        let zoom = LumenWhiteboardZoom.percent(areaWidth: model.canvas?.bounds.width ?? 0, viewport: model.viewport)
-        let percent = zoom.map { L10n.number($0) + "%" }
         let count = model.boardMarkers.lazy.filter { $0.paper != nil }.count
         VStack(alignment: compact ? .center : .leading, spacing: 1) {
             Text(verbatim: model.title)
@@ -384,9 +382,8 @@ struct LumenBoardTitle: View {
                         Label(L10n.number(count), systemImage: "note.text")
                             .accessibilityLabel(CanvasL10n.tr("Sticky note") + " " + L10n.number(count))
                     }
-                    if percent != nil { Text(verbatim: "·") }
                 }
-                if let percent { Text(verbatim: percent) }
+                LumenBoardScaleLabel(model: model, compact: compact)
             }
             .font(.caption.weight(.medium).monospacedDigit())
             .foregroundStyle(colors.onSurfaceMuted)
@@ -394,5 +391,16 @@ struct LumenBoardTitle: View {
         .lineLimit(1)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
+    }
+}
+
+private struct LumenBoardScaleLabel: View {
+    let model: NotebookEditorModel
+    let compact: Bool
+
+    var body: some View {
+        if let zoom = LumenWhiteboardZoom.percent(areaWidth: model.canvas?.bounds.width ?? 0, viewport: model.viewport) {
+            Text(verbatim: (compact ? "" : "· ") + L10n.number(zoom) + "%")
+        }
     }
 }

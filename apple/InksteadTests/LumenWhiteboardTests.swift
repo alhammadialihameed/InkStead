@@ -25,7 +25,10 @@ final class LumenWhiteboardTests: XCTestCase {
     func testOnlyNewLumenBoardsGetDotsWithoutAnUndoStep() throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }
-        let library = try CoreBridge.openLibrary(path: temp.path(percentEncoded: false))
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let library: LibraryBackend = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                                            appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                                            deviceID: newDeviceId())
         let boards = try XCTUnwrap(library as? CanvasLibraryBackend)
         for enabled in [false, true] {
             let item = try boards.createWhiteboard(in: "", title: enabled ? "Dots" : "Blank")
@@ -53,7 +56,10 @@ final class LumenWhiteboardTests: XCTestCase {
     func testBoardAndNamedFrameArePaintedOnFirstLayoutAndAfterResizeAndDismissal() throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }
-        let library = try CoreBridge.openLibrary(path: temp.path(percentEncoded: false))
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let library: LibraryBackend = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                                            appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                                            deviceID: newDeviceId())
         let boards = try XCTUnwrap(library as? CanvasLibraryBackend)
         let item = try boards.createWhiteboard(in: "", title: "Methods")
         let book = try library.openNotebook(id: XCTUnwrap(item.notebookID))
@@ -66,6 +72,7 @@ final class LumenWhiteboardTests: XCTestCase {
             InkSample(x: -730 + Float(i) * 8, y: 540, pressure: 1, altitude: 1, azimuth: 0, tMs: UInt32(i * 5))
         }
         _ = try edit.addStroke(style: InkStyle(tool: .ballpoint, color: "#111114FF", width: 8), points: points)
+        try edit.save()
         let model = try NotebookEditorModel(library: library, notebookID: XCTUnwrap(item.notebookID))
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)

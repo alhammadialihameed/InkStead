@@ -12,7 +12,7 @@ import SwiftUI
 /// a right-to-left layout.
 struct MinimapView: View {
     let model: NotebookEditorModel
-    /// Lumen (LumenFlags.whiteboard): the map with its own padding and the view's box filled in the tint;
+    /// Lumen (LumenFlags.whiteboard): a padded map with a tinted viewport edge when content is offscreen;
     /// Fit moves to the zoom pill.
     var lumen = false
     var small = false
@@ -31,7 +31,7 @@ struct MinimapView: View {
         VStack(alignment: .trailing, spacing: Tokens.Spacing.s1) {
             ZStack(alignment: .topLeading) {
                 // The page as the canvas shows it, in either theme (#187); the
-                // core's picture is the ink only.
+                // core draws the ink and object outlines.
                 RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
                     .fill(AppSettings.shared.darkPages ? colors.pageTinted : colors.page)
                 if let image, !box.isEmpty {
@@ -43,23 +43,10 @@ struct MinimapView: View {
                         .frame(width: max(1, content.width), height: max(1, content.height))
                         .offset(x: content.minX, y: content.minY)
                 }
-                if lumen {
-                    ForEach(model.boardMarkers) { marker in
-                        let r = mapped(marker.rect)
-                        let fill = marker.paper.flatMap { InkColor(hex: $0)?.color } ?? colors.surfaceSunken
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(marker.frame ? Color.clear : fill)
-                            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(colors.outlineStrong, lineWidth: 1))
-                            .frame(width: max(2, r.width), height: max(2, r.height))
-                            .offset(x: r.minX, y: r.minY)
-                    }
-                }
                 if !lumen || (!box.isEmpty && !model.viewport.contains(box)) {
                     let view = viewportRect
                     RoundedRectangle(cornerRadius: lumen ? 3 : 0, style: .continuous)
-                        .fill(lumen ? colors.tintSoft.opacity(0.35) : .clear)
-                        .overlay(RoundedRectangle(cornerRadius: lumen ? 3 : 0, style: .continuous)
-                            .strokeBorder(lumen ? colors.tint : colors.accent, lineWidth: 1.5))
+                        .strokeBorder(lumen ? colors.tint : colors.accent, lineWidth: 1.5)
                         .frame(width: max(6, view.width), height: max(6, view.height))
                         .offset(x: view.minX, y: view.minY)
                 }
@@ -103,6 +90,8 @@ struct MinimapView: View {
         }
         .task(id: model.strokeCount) { refresh() }
         .onChange(of: lumen ? model.boardMarkers : []) { refresh() }
+        .onChange(of: lumen ? model.layers : []) { refresh() }
+        .onChange(of: lumen ? model.currentPage?.id : nil) { refresh() }
     }
 
     /// The content box plus the viewport, mapped into the minimap.
@@ -136,9 +125,6 @@ struct MinimapView: View {
 
     private func refresh() {
         box = (try? model.board?.contentBounds()) ?? .zero
-        if lumen {
-            for marker in model.boardMarkers { box = box.isEmpty ? marker.rect : box.union(marker.rect) }
-        }
         if box.isNull { box = .zero }
         guard let text = model.minimapSVG(), let svg = SVGImage(text) else {
             image = nil
@@ -147,7 +133,25 @@ struct MinimapView: View {
         if box.isEmpty { box = svg.viewBox }
         // Rendered with the content's own aspect, so it is not stretched when placed.
         let fit = min(size.width / max(svg.viewBox.width, 1), size.height / max(svg.viewBox.height, 1))
-        image = svg.image(size: CGSize(width: max(1, svg.viewBox.width * fit), height: max(1, svg.viewBox.height * fit)), background: .clear)
+        let target = CGSize(width: max(1, svg.viewBox.width * fit), height: max(1, svg.viewBox.height * fit))
+        let base = svg.image(size: target, background: .clear)
+        guard lumen, !box.isEmpty, model.boardMarkers.contains(where: { $0.paper != nil }) else {
+            image = base
+            return
+        }
+        // The core SVG starts at (0,0), even for negative board coordinates.
+        // Tint the notes underneath its objects and ink once, never during a pan.
+        let hidden = Set(model.layers.filter { !$0.isShown }.map(\.id))
+        image = UIGraphicsImageRenderer(size: target).image { context in
+            for marker in model.boardMarkers where !hidden.contains(marker.layer) {
+                guard let paper = marker.paper, let ink = InkColor(hex: paper) else { continue }
+                let rect = marker.rect.offsetBy(dx: -box.minX, dy: -box.minY)
+                    .applying(CGAffineTransform(scaleX: target.width / box.width, y: target.height / box.height))
+                context.cgContext.setFillColor(ink.cgColor)
+                context.cgContext.fill(rect)
+            }
+            base.draw(in: CGRect(origin: .zero, size: target))
+        }
     }
 }
 
