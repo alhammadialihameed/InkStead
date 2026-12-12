@@ -52,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -339,6 +340,7 @@ fun AppLockScreen(onUnlock: () -> Unit, onQuickNote: (() -> Unit)? = null) {
     }
     val ink = LocalInkColors.current
     val lockedTitle = stringResource(R.string.applock_locked_title)
+    LockCoverBarIcons(ink.surface)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -374,6 +376,34 @@ fun AppLockScreen(onUnlock: () -> Unit, onQuickNote: (() -> Unit)? = null) {
                 textAlign = TextAlign.Center,
             )
             InkButton(stringResource(R.string.enc_unlock), onUnlock, modifier = Modifier.fillMaxWidth().heightIn(min = Size.hitTarget).testTag("appLockUnlock"))
+        }
+    }
+}
+
+/** "Set a screen lock … for this phone (tablet, computer)", from the device form the sync page uses too. */
+@Composable
+fun noScreenLockText(): String = stringResource(
+    when (org.inkstead.app.library.deviceForm()) {
+        org.inkstead.app.library.AddDeviceWay.Form.Phone -> R.string.applock_no_screen_lock_phone
+        org.inkstead.app.library.AddDeviceWay.Form.Tablet -> R.string.applock_no_screen_lock
+        org.inkstead.app.library.AddDeviceWay.Form.Computer -> R.string.applock_no_screen_lock_computer
+    },
+)
+
+/**
+ * The lock, and its preview in Settings › Privacy, is its own window drawn behind the system bars, and a new window
+ * starts with light bar icons whatever the app's theme: on a light cover they were almost invisible. Dark icons on a
+ * light [background], light ones on a dark one. Shown outside a dialog, the activity's bars are left alone.
+ */
+@Composable
+fun LockCoverBarIcons(background: androidx.compose.ui.graphics.Color) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window ?: return
+    val light = background.luminance() > 0.5f
+    androidx.compose.runtime.SideEffect {
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
         }
     }
 }
@@ -433,7 +463,7 @@ fun AppLockSettingsScreen(onBack: () -> Unit) {
                         }
                     }
                 }
-                Footer(stringResource(if (available) R.string.applock_footer else R.string.applock_no_screen_lock))
+                Footer(if (available) stringResource(R.string.applock_footer) else noScreenLockText())
                 if (settings.on) {
                     SectionTitle(stringResource(R.string.enc_lock_after))
                     Card {

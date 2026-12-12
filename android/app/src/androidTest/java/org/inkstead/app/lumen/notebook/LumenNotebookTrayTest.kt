@@ -6,7 +6,10 @@ import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.inkstead.app.R
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.editor.SurfaceTouches
@@ -28,6 +32,7 @@ import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,7 +55,8 @@ class LumenNotebookTrayTest {
     private val deviceClass: LumenTrayDeviceClass
         get() = LumenTrayDeviceClass.of(InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.smallestScreenWidthDp)
 
-    private fun open(lumen: Boolean, at: LumenTrayDock? = null) {
+    /** [blank] leaves out the stub canvas, which puts a text box and a drawn rectangle on every page. */
+    private fun open(lumen: Boolean, at: LumenTrayDock? = null, blank: Boolean = false) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         TouchTestSettings.reset(context)
         LumenTrayWrites.inline = true
@@ -61,7 +67,7 @@ class LumenNotebookTrayTest {
         val lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Tray").id)
         compose.runOnUiThread {
-            controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
+            controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = if (blank) null else StubCanvas)
         }
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
@@ -159,7 +165,13 @@ class LumenNotebookTrayTest {
     fun theInspectorOpensWithPenPageAndInfo() {
         open(lumen = true)
         compose.onNodeWithTag("lumen.titlePill").assertIsDisplayed()
-        compose.onNodeWithTag("editor.inspector").performClick()
+        // A tablet has the Inspector in its bar; a phone's bar leaves it to More, so the title has its room.
+        if (compose.onAllNodesWithTag("editor.inspector").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("editor.inspector").performClick()
+        } else {
+            compose.onNodeWithTag("more").performClick()
+            compose.onNodeWithTag("moreInspector").performClick()
+        }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("inspector.tabs").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("penBox").assertIsDisplayed()
         compose.onNodeWithTag("inspector.page").performClick()
@@ -176,4 +188,155 @@ class LumenNotebookTrayTest {
             assertTrue(tag, compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty())
         }
     }
+
+    private val density: Float get() = compose.activity.resources.displayMetrics.density
+
+    /** Docks the tray through the grip's TalkBack action named by [action] (the same place as a drag there). */
+    @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    private fun dockBy(action: Int) {
+        val label = compose.activity.getString(action)
+        compose.onNodeWithTag("lumen.tray.grip").performCustomAccessibilityActionWithLabel(label)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun thePensStayWholeInsideTheTrayInEveryDock() {
+        open(lumen = true, at = LumenTrayDock.Bottom)
+        val inset = 4f * density
+        listOf(
+            R.string.lumen_nb_dock_bottom to "bottom",
+            R.string.lumen_nb_dock_top to "top",
+            R.string.lumen_nb_dock_left to "left",
+            R.string.lumen_nb_dock_right to "right",
+        ).forEach { (action, name) ->
+            dockBy(action)
+            val tray = bounds("lumen.tray")
+            val pens = compose.onAllNodesWithTag("lumen.pen", useUnmergedTree = true).fetchSemanticsNodes()
+            assertTrue("$name: the tray has its pens", pens.isNotEmpty())
+            pens.forEach { node ->
+                val pen = node.boundsInWindow
+                // Visible pens (a rail scrolls the rest) end at least 4 dp inside the card on every side.
+                if (pen.top >= tray.top && pen.bottom <= tray.bottom) {
+                    assertTrue(
+                        "$name: pen $pen within $tray",
+                        pen.left >= tray.left + inset && pen.right <= tray.right - inset &&
+                            pen.top >= tray.top + inset && pen.bottom <= tray.bottom - inset,
+                    )
+                }
+            }
+        }
+    }
+
+    /** Every system gesture exclusion rect of the window's views, in window pixels. */
+    private fun exclusionRects(): List<android.graphics.Rect> {
+        val out = mutableListOf<android.graphics.Rect>()
+        compose.runOnUiThread {
+            fun walk(v: android.view.View) {
+                val at = IntArray(2).also { v.getLocationInWindow(it) }
+                v.systemGestureExclusionRects.forEach { r -> out += android.graphics.Rect(r).apply { offset(at[0], at[1]) } }
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+            walk(compose.activity.window.decorView)
+        }
+        return out
+    }
+
+    @Test
+    fun theGripKeepsTheSystemBackGestureOffIt() {
+        open(lumen = true, at = LumenTrayDock.Bottom)
+        listOf(R.string.lumen_nb_dock_bottom, R.string.lumen_nb_dock_right, R.string.lumen_nb_dock_left).forEach { action ->
+            dockBy(action)
+            val grip = bounds("lumen.tray.grip")
+            val rects = exclusionRects()
+            assertTrue(
+                "the grip $grip is in an exclusion rect: $rects",
+                rects.any { r -> r.left <= grip.left + 1 && r.top <= grip.top + 1 && r.right >= grip.right - 1 && r.bottom >= grip.bottom - 1 },
+            )
+            // Within Android's 200 dp per edge: the grip's strip only, not the tray.
+            assertTrue("only the grip: $rects", rects.all { it.height() <= 200 * density && it.width() <= 200 * density })
+        }
+    }
+
+    @Test
+    fun theFirstHintStaysClearOfTheTray() {
+        open(lumen = true, at = LumenTrayDock.Top, blank = true)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("firstNotebookHint").fetchSemanticsNodes().isNotEmpty() }
+        listOf(
+            R.string.lumen_nb_dock_top to "top",
+            R.string.lumen_nb_dock_right to "right",
+            R.string.lumen_nb_dock_left to "left",
+            R.string.lumen_nb_dock_bottom to "bottom",
+        ).forEach { (action, name) ->
+            dockBy(action)
+            val tray = bounds("lumen.tray")
+            val hint = bounds("firstNotebookHint")
+            assertFalse("$name: the hint $hint over the tray $tray", hint.overlaps(tray))
+        }
+    }
+
+    @Test
+    fun theWriteHintStaysClearOfThePagePillAndTheTray() {
+        open(lumen = true, at = LumenTrayDock.Top)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("writeHint").fetchSemanticsNodes().isNotEmpty() }
+        val hint = bounds("writeHint")
+        for (other in listOf("lumen.pagePill", "lumen.tray")) assertFalse("the hint $hint over $other ${bounds(other)}", hint.overlaps(bounds(other)))
+    }
+
+    @Test
+    fun thePenCardGrowsOutOfTheTray() {
+        open(lumen = true, at = LumenTrayDock.Bottom)
+        // The stub's saved pens have short names; give them the core's, the ones that did not fit.
+        compose.runOnUiThread {
+            mapOf(
+                "pen-ballpoint-black" to "Black ballpoint",
+                "pen-ballpoint-blue" to "Blue ballpoint",
+                "pen-ballpoint-red" to "Red ballpoint",
+                "pen-fountain-black" to "Black fountain pen",
+                "pen-pencil-gray" to "Gray pencil",
+                "pen-highlighter-yellow" to "Yellow highlighter",
+            ).forEach { (id, name) -> controller.renamePreset(id, name) }
+        }
+        // The color wheel at the tray's end opens the pen box: the card beside the tray, a phone's too.
+        compose.onNodeWithTag("openPenBox").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("lumen.penCard").fetchSemanticsNodes().isNotEmpty() }
+        val card = bounds("lumen.penCard")
+        val tray = bounds("lumen.tray")
+        val surface = bounds("inkSurface")
+        assertFalse("the card $card covers the tray $tray", card.overlaps(tray))
+        assertTrue("the card above the tray", card.bottom <= tray.top)
+        assertTrue("the card $card on the page area $surface", card.left >= 0f && card.right <= compose.activity.window.decorView.width)
+        compose.onNodeWithTag("penBox").assertIsDisplayed()
+        // The saved pens' names read whole, in the card's width.
+        var names = 0
+        while (compose.onAllNodesWithTag("presetName-$names", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+            val layout = penName(names)
+            assertFalse("pen name \"${layout.layoutInput.text}\" is cut: ${describe(layout)}", cut(layout))
+            names++
+        }
+        assertTrue("the pen box shows the saved pens", names > 0)
+        // The check itself sees a cut name: one too long for its two lines.
+        compose.runOnUiThread { controller.renamePreset("pen-ballpoint-black", "Black fountain pen for maps") }
+        compose.waitForIdle()
+        assertTrue("a name too long is cut: ${describe(penName(0))}", cut(penName(0)))
+    }
+
+    private fun penName(index: Int): TextLayoutResult {
+        val node = compose.onNodeWithTag("presetName-$index", useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        return layouts.single()
+    }
+
+    private fun lines(layout: TextLayoutResult): List<String> {
+        val text = layout.layoutInput.text.text
+        return (0 until layout.lineCount).map { text.substring(layout.getLineStart(it), layout.getLineEnd(it, visibleEnd = true)) }
+    }
+
+    /** Not whole: text missing at the end, or a word broken over the lines. */
+    private fun cut(layout: TextLayoutResult): Boolean {
+        val words = layout.layoutInput.text.text.split(" ")
+        return lines(layout).flatMap { it.trim().split(" ") } != words
+    }
+
+    private fun describe(layout: TextLayoutResult) = "${lines(layout)} in ${layout.size}"
 }

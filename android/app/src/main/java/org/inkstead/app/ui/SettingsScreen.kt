@@ -943,7 +943,7 @@ private fun PrivacyGroup(links: SettingsLinks, mark: (SettingsTarget) -> Modifie
                 }
             },
             "appLockToggle",
-            detail = stringResource(if (available) R.string.applock_toggle_detail else R.string.applock_no_screen_lock),
+            detail = if (available) stringResource(R.string.applock_toggle_detail) else org.inkstead.app.encryption.noScreenLockText(),
             scope = SettingScope.ThisDevice,
             enabled = available || lockSettings.on,
         )

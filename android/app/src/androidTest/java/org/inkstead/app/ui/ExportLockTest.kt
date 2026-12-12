@@ -3,6 +3,7 @@
 package org.inkstead.app.ui
 
 import android.app.KeyguardManager
+import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import android.os.SystemClock
@@ -10,7 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.runBlocking
@@ -53,12 +55,17 @@ import java.util.zip.ZipFile
 /**
  * Exports and the app lock, with the real lock screen ([AppLockGate]), the real app frame and the real .zip. The export
  * is held right before it ends, so the test decides when it locks. The share sheet is replaced: nothing leaves the test.
- * The tests turn the screen off and on and press Home, but never change the device's lock setting.
+ * The tests turn the screen off and on and press Home. They never set a PIN, pattern or password; only
+ * [theDeviceIsLockedWhenTheExportEnds] turns on the lock screen without one (swipe), and puts the setting back.
  *
  * To run it on the code before the check, a throwaway copy needs only [ContentFragmentActivity] with its manifest. There,
  * the tests that lock before the export ends must fail because the files were shared.
  */
 class ExportLockTest {
+    /**
+     * The v2 rule, because its coroutines run on the main thread, as in the app. With the first one a coroutine goes on
+     * where its background work ended, so the app was drawn again, and a question closed, on a background thread.
+     */
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -162,6 +169,7 @@ class ExportLockTest {
     fun putBack() {
         goOn.countDown()
         runCatching { screenOn() }
+        if (lockScreenWasOff) runCatching { shell("locksettings set-disabled true") }
         locked.forEach { it.setWritable(true) }
         runCatching { unlock() }
         onMain { lock.save(settings) }
@@ -177,6 +185,21 @@ class ExportLockTest {
 
     private val power = context.getSystemService(PowerManager::class.java)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
+
+    /** Whether [lockScreenOn] turned on the lock screen, which was off, so it's turned off again. */
+    private var lockScreenWasOff = false
+
+    /**
+     * The lock screen without a PIN, pattern or password (swipe), as on a device whose screen lock is "Swipe". Emulators
+     * are often set up with it off, and then the device never locks. Without a credential the device stays not secure,
+     * so the system's own prompt never comes up over the app lock.
+     */
+    private fun lockScreenOn() {
+        if (shell("locksettings get-disabled").trim() != "true") return
+        lockScreenWasOff = true
+        shell("locksettings set-disabled false")
+        assertFalse("only the lock screen, without a credential", keyguard.isDeviceSecure)
+    }
 
     /** Folders that were made read-only, so files can't be moved out of them or deleted. */
     private val locked = ArrayList<File>()
@@ -231,7 +254,7 @@ class ExportLockTest {
         compose.onNodeWithTag("importButton").performClick()
         compose.waitForTag("exportLibrary")
         compose.onNodeWithTag("exportLibrary").performScrollTo().performClick()
-        assertTrue("the export must have started", reached.await(30, TimeUnit.SECONDS))
+        compose.waitOrSay("the export to start", 30_000) { reached.count == 0L }
     }
 
     private fun lockOnReturn() = onMain { lock.save(AppLockSettings(on = true, afterMinutes = 0)) }
@@ -244,27 +267,54 @@ class ExportLockTest {
         scenario.moveToState(Lifecycle.State.RESUMED)
     }
 
+    /**
+     * As tapping Inkstead in the launcher or Recents after Home. ActivityScenario only brings its activity back from
+     * the state it moved it to itself; behind the launcher it waits until it gives up.
+     */
+    private fun comeBackFromHome() {
+        context.startActivity(
+            Intent(context, ContentFragmentActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+        )
+        comeBack()
+    }
+
     private fun unlock() {
         val end = SystemClock.uptimeMillis() + 10_000
         while (lock.locked) {
             assertTrue("The app stays locked", SystemClock.uptimeMillis() < end)
             onMain { runBlocking { lock.unlock { true } } }
-            SystemClock.sleep(100)
+            letTimePass(100)
+        }
+    }
+
+    /**
+     * Gives something wrong the time to happen. The app's coroutines only run when the test lets them, so a bare sleep
+     * would see nothing go wrong whatever the app does. Also with the window in the background.
+     */
+    private fun letTimePass(ms: Long) {
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            compose.mainClock.advanceTimeByFrame()
+            SystemClock.sleep(50)
         }
     }
 
     /** Lets the export end, and gives a wrong share or question the time to show. */
     private fun endExport() {
         goOn.countDown()
-        SystemClock.sleep(2_500)
+        letTimePass(2_500)
     }
 
     private fun newIn(root: File, before: Set<String>) = root.list().orEmpty().toSet() - before
 
-    /** Nothing opened or shows, and the files are only in private storage. */
-    private fun assertItWaits() {
+    /**
+     * Nothing opened or shows, and the files are only in private storage. With [onScreen] false the window is in the
+     * background: there is nothing on screen to ask from, and Compose has nothing to look at.
+     */
+    private fun assertItWaits(onScreen: Boolean = true) {
         assertEquals("nothing may be shared", 0, shared.size)
-        assertFalse("nothing may be asked", exists("waitingExport"))
+        if (onScreen) assertFalse("nothing may be asked", exists("waitingExport"))
         assertEquals("nothing may be where other apps can be given it", emptySet<String>(), newIn(sharedRoot, sharedBefore))
         assertEquals("the export must be kept", 1, newIn(waitingRoot, waitingBefore).size)
     }
@@ -330,10 +380,10 @@ class ExportLockTest {
         leave()
         assertFalse("it must be due, not on", lock.locked)
         endExport()
-        assertItWaits()
+        assertItWaits(onScreen = false)
         comeBack()
         compose.waitForTag("appLockScreen")
-        SystemClock.sleep(1_500)
+        letTimePass(1_500)
         assertItWaits()
         unlock()
         assertAsks()
@@ -400,7 +450,7 @@ class ExportLockTest {
         compose.waitForTag("appLockScreen")
         scenario.recreate()
         compose.waitForTag("appLockScreen")
-        SystemClock.sleep(1_500)
+        letTimePass(1_500)
         assertItWaits()
         // Not the library, so the question doesn't depend on that screen.
         onMain { KnowledgeNav.go(Place.Tasks) }
@@ -418,7 +468,7 @@ class ExportLockTest {
         File(half, "Library.zip").writeText("half")
         comeBack()
         compose.waitForTag("appLockScreen")
-        SystemClock.sleep(1_500)
+        letTimePass(1_500)
         assertFalse("nothing may show while it's locked", exists("unfinishedExport"))
         unlock()
         assertSaysItDidNotFinish { half.exists() }
@@ -456,7 +506,7 @@ class ExportLockTest {
         compose.onNodeWithTag("itemMore-Physics").performScrollTo().performClick()
         compose.waitForTag("export-Zip")
         compose.onNodeWithTag("export-Zip").performClick()
-        assertTrue("the export must have started", reached.await(30, TimeUnit.SECONDS))
+        compose.waitOrSay("the export to start", 30_000) { reached.count == 0L }
         lockOnReturn()
         leave()
         comeBack()
@@ -485,15 +535,25 @@ class ExportLockTest {
         shareIt()
     }
 
+    /**
+     * The export ends the moment Home reaches the window: its first pause lets it go on. The key command returns before
+     * that, while the window is still in use, and an export that ends then rightly opens.
+     */
     @Test
     fun thePersonPressedHomeWhenTheExportEnds() {
         startLibraryExport()
-        shell("input keyevent KEYCODE_HOME")
-        goOn.countDown()
-        SystemClock.sleep(3_000)
+        val endsAtThePause = ActivityLifecycleCallback { _, stage -> if (stage == Stage.PAUSED) goOn.countDown() }
+        onMain { ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(endsAtThePause) }
+        try {
+            shell("input keyevent KEYCODE_HOME")
+            compose.waitOrSay("Home to pause the window") { goOn.count == 0L }
+        } finally {
+            onMain { ActivityLifecycleMonitorRegistry.getInstance().removeLifecycleCallback(endsAtThePause) }
+        }
+        letTimePass(3_000)
         assertTrue("the launcher must be in front", scenario.state != Lifecycle.State.RESUMED)
         assertEquals("nothing may be shared", 0, shared.size)
-        comeBack()
+        comeBackFromHome()
         assertAsks()
         shareIt()
     }
@@ -510,14 +570,15 @@ class ExportLockTest {
         shareIt()
     }
 
-    /** Needs an emulator whose lock screen (without a PIN) is on. This test doesn't turn it on. */
+    /** The device locks (its lock screen, without a PIN) before the export ends. */
     @Test
     fun theDeviceIsLockedWhenTheExportEnds() {
+        lockScreenOn()
         startLibraryExport()
         screenOff()
         shell("input keyevent KEYCODE_WAKEUP")
         compose.waitOrSay("the screen to turn on") { power.isInteractive }
-        SystemClock.sleep(1_000)
+        letTimePass(1_000)
         assertTrue("This test needs a device with its lock screen on", keyguard.isKeyguardLocked)
         endExport()
         assertEquals("nothing may be shared", 0, shared.size)
@@ -572,7 +633,7 @@ class ExportLockTest {
         assertFalse(exists("waitingExport"))
         // A rotation doesn't ask again. Coming back does.
         scenario.recreate()
-        SystemClock.sleep(2_000)
+        letTimePass(2_000)
         assertFalse("put off", exists("waitingExport"))
         leave()
         comeBack()
@@ -650,7 +711,7 @@ class ExportLockTest {
     fun selectsExportWaitsToo() {
         which = 3
         startSelectExport()
-        assertTrue("the last one must have started", reached.await(30, TimeUnit.SECONDS))
+        compose.waitOrSay("the last one to start", 30_000) { reached.count == 0L }
         lockOnReturn()
         leave()
         comeBack()
@@ -733,7 +794,7 @@ class ExportLockTest {
         assertEquals("it must still be there", 1, newIn(waitingRoot, waitingBefore).size)
         assertEquals(emptySet<String>(), newIn(sharedRoot, sharedBefore))
         deviceSaysNo = false
-        SystemClock.sleep(1_500)
+        letTimePass(1_500)
         assertEquals("it never opens by itself", 0, tried.get())
         leave()
         comeBack()
