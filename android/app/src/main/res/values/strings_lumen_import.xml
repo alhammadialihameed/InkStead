@@ -4,4 +4,16 @@
     <string name="lumen_area_import">Import</string>
     <string name="lumen_import_hint">Choose where your notes are now. Inkstead copies them and leaves the originals in place.</string>
     <string name="lumen_import_stopped">Import stopped.</string>
+    <string name="lumen_import_into">Put into %1$s</string>
+    <string name="lumen_import_here">Use this folder</string>
+    <string name="lumen_import_up">Up one folder</string>
+    <string name="lumen_import_folder_error">Could not open this folder.</string>
+    <string name="lumen_import_offline">You are offline. Files on this device are available. Cloud files may need a connection.</string>
+    <string name="lumen_import_download">A file is still downloading. Choose it again when the download finishes.</string>
+    <string name="lumen_import_more">Import more</string>
+    <string name="lumen_import_stopping">Stopping after this item…</string>
+    <string name="lumen_import_notify">Show progress in notifications</string>
+    <string name="lumen_import_pdf_hint">Keep the PDF as it is or make its handwriting editable on the PDF pages.</string>
+    <string name="lumen_import_read">Read as PDF</string>
+    <string name="lumen_import_recover">Recover editable ink</string>
 </resources>

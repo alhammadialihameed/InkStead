@@ -4,4 +4,16 @@
     <string name="lumen_area_import">Importeren</string>
     <string name="lumen_import_hint">Kies waar je notities nu staan. Inkstead kopieert ze en laat de originelen staan.</string>
     <string name="lumen_import_stopped">Import gestopt.</string>
+    <string name="lumen_import_into">Zet in %1$s</string>
+    <string name="lumen_import_here">Gebruik deze map</string>
+    <string name="lumen_import_up">Een map omhoog</string>
+    <string name="lumen_import_folder_error">Deze map kan niet worden geopend.</string>
+    <string name="lumen_import_offline">Je bent offline. Lokale bestanden blijven beschikbaar. Voor bestanden in de cloud heb je mogelijk internet nodig.</string>
+    <string name="lumen_import_download">Een bestand wordt nog gedownload. Kies het opnieuw zodra de download klaar is.</string>
+    <string name="lumen_import_more">Meer importeren</string>
+    <string name="lumen_import_stopping">Stopt na dit onderdeel…</string>
+    <string name="lumen_import_notify">Toon voortgang in meldingen</string>
+    <string name="lumen_import_pdf_hint">Behoud de PDF zoals hij is of maak het handschrift op de PDF-pagina’s bewerkbaar.</string>
+    <string name="lumen_import_read">Lees als PDF</string>
+    <string name="lumen_import_recover">Herstel bewerkbare inkt</string>
 </resources>

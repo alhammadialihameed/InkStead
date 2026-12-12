@@ -3,4 +3,17 @@
 <resources>
     <string name="lumen_area_math">Wiskunde</string>
     <string name="lumen_math_result">Uitkomst</string>
+    <string name="lumen_math_symbols">Symbolen</string>
+    <string-array name="lumen_math_key_names">
+        <item>Pi</item>
+        <item>Vierkantswortel</item>
+        <item>Kwadraat</item>
+        <item>Breuk</item>
+        <item>Vermenigvuldigen</item>
+        <item>Plus of min</item>
+        <item>Thèta</item>
+        <item>Delta</item>
+        <item>Ongeveer gelijk aan</item>
+        <item>Kleiner dan of gelijk aan</item>
+    </string-array>
 </resources>

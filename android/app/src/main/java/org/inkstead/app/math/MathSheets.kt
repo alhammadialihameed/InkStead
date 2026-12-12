@@ -61,6 +61,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.IntSize
@@ -81,6 +83,8 @@ import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.Json
 import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.Selection
+import org.inkstead.app.lumen.math.FormulaSymbols
+import org.inkstead.app.lumen.math.insertSymbol
 import org.inkstead.app.lumen.math.LumenFormula
 import org.inkstead.app.lumen.math.LumenResult
 import org.inkstead.app.lumen.math.isolatedFormula
@@ -296,7 +300,26 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         if (noReader) Text(stringResource(R.string.math_no_reader), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         if (recognition?.fromText == true) Text(stringResource(R.string.math_from_text), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         if (readFailed) Text(stringResource(R.string.math_not_read), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-        LeftToRight {
+        if (lumenMathOn()) {
+            var field by remember(request) { mutableStateOf(TextFieldValue(formula, TextRange(formula.length))) }
+            val current = if (field.text == formula) field else TextFieldValue(formula, TextRange(formula.length))
+            fun edit(value: TextFieldValue) {
+                field = value
+                if (formula != value.text) {
+                    formula = value.text
+                    outcome = null
+                }
+            }
+            LeftToRight {
+                InkTextField(
+                    current, ::edit, stringResource(R.string.math_type_formula),
+                    modifier = Modifier.fillMaxWidth().testTag("mathFormula"),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
+                )
+            }
+            if (!reading) FormulaSymbols { edit(current.insertSymbol(it)) }
+        } else LeftToRight {
             InkTextField(formula, { formula = it; outcome = null }, stringResource(R.string.math_type_formula), modifier = Modifier.fillMaxWidth().testTag("mathFormula"), lines = 2, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None))
         }
         LeftToRight {
