@@ -65,6 +65,11 @@ class LumenNotebookTrayTest {
                 val runner = InstrumentationRegistry.getInstrumentation()
                 check(runner.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90))
                 runner.waitForIdleSync()
+                val until = android.os.SystemClock.elapsedRealtime() + 8_000
+                while (runner.targetContext.resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT) {
+                    check(android.os.SystemClock.elapsedRealtime() < until) { "Tablet did not rotate to portrait" }
+                    android.os.SystemClock.sleep(100)
+                }
             }
         }
 

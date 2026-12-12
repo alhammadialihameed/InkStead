@@ -63,7 +63,7 @@ class LumenSlidesScreenTest {
         if (enabled) {
             compose.waitForTag("slidePick0")
             if (shot != null) {
-                android.os.SystemClock.sleep(1200)
+                android.os.SystemClock.sleep(3200)
                 shot.save("slides", "overview")
                 if (shot != ReadingShot.Dark) {
                     val card = compose.onNodeWithTag("slideCard0").captureToImage().toPixelMap()

@@ -60,12 +60,20 @@ class LumenWhiteboardScreenTest {
             val canvas = CanvasController(controller)
             val ar = language == "ar"
             canvas.addObjectJson(frameJson(InkRect(-60f, -70f, 600f, 420f), if (ar) "البحث" else "Research"))
-            canvas.addObjectJson(frameJson(InkRect(490f, -70f, 600f, 420f), if (ar) "التجربة" else "Experiment"))
+            val stacked = compose.activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            val dx = if (stacked) 0f else 550f
+            val dy = if (stacked) 410f else 0f
+            canvas.addObjectJson(frameJson(InkRect(-60f + dx, -70f + dy, 600f, 420f), if (ar) "التجربة" else "Experiment"))
             listOf("Measure heat", "Plot pressure", "Test the cycle", "Compare results").forEachIndexed { index, text ->
                 val translated = listOf("قياس الحرارة", "رسم الضغط", "اختبار الدورة", "مقارنة النتائج")
-                val x = listOf(30f, 270f, 580f, 820f)[index]
-                canvas.addObjectJson(StickyNote.newJson(x, 36f, StickyNote.COLORS[index], false, if (ar) translated[index] else text))
-                if (index > 0) canvas.connect(null, "auto", x - (if (index == 2) 140f else 70f), 120f, null, "auto", x, 120f)
+                val x = 30f + 240f * (index % 2) + dx * (index / 2)
+                val y = 36f + dy * (index / 2)
+                checkNotNull(canvas.addObjectJson(StickyNote.newJson(x, y, StickyNote.COLORS[index], false, if (ar) translated[index] else text)))
+                if (index % 2 == 1) checkNotNull(canvas.connect(null, "auto", x - 70f, y + 84f, null, "auto", x, y + 84f))
+                if (index == 2) {
+                    if (stacked) canvas.connect(null, "auto", 355f, 206f, null, "auto", x + 85f, y)
+                    else canvas.connect(null, "auto", 440f, 120f, null, "auto", x, y + 84f)
+                }
             }
         }
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Whiteboard, enabled); tips.turnOff() }

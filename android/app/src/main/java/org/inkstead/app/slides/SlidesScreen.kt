@@ -67,6 +67,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -205,6 +208,51 @@ internal fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier
     )
 }
 
+// A grid of simple headings and paragraphs does not need a browser per cell. Keep the
+// original renderer for everything with formatting, diagrams, tables, images or formulas.
+private val simpleBlock = Regex("""<(h[1-3]|p)(?: id="[^"]*")?>([^<]*)</\1>""", RegexOption.IGNORE_CASE)
+
+internal fun simpleSlideBlocks(html: String): List<Pair<String, String>>? {
+    if (simpleBlock.replace(html, "").isNotBlank()) return null
+    return simpleBlock.findAll(html).map { it.groupValues[1].lowercase() to it.groupValues[2] }
+        .toList().takeIf { it.isNotEmpty() }
+}
+
+@Composable
+private fun SlidePreview(deck: SlideDeck, index: Int, scrolling: Boolean) {
+    val blocks = remember(deck, index) {
+        simpleSlideBlocks(deck.slides[index].html)?.map { (tag, text) ->
+            tag to android.text.Html.fromHtml(text, android.text.Html.FROM_HTML_MODE_COMPACT).toString()
+        }
+    }
+    if (blocks == null || scrolling || deck.theme == "contrast") {
+        SlideBox(deck, index, Modifier.fillMaxWidth(), scrolling)
+        return
+    }
+    val theme = if (deck.theme == "dark") SlidesDark else InkTokens.Theme.LIGHT.colors
+    val color = theme.onSurface
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides if (deck.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+    ) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().aspectRatio(SlideHtml.ratio(deck.aspect)).background(theme.surfaceRaised),
+        ) {
+            val width = maxWidth
+            val em = width.value * .031f / androidx.compose.ui.platform.LocalDensity.current.fontScale
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = width * .07f, vertical = width * .06f),
+                verticalArrangement = Arrangement.spacedBy(width * .015f, Alignment.CenterVertically),
+            ) {
+                blocks.forEach { (tag, text) ->
+                    val size = em * when (tag) { "h1" -> 2.1f; "h2" -> 1.6f; "h3" -> 1.25f; else -> 1f }
+                    Text(text, color = color, fontSize = size.sp, lineHeight = (size * 1.2f).sp, fontFamily = FontFamily.Serif,
+                        fontWeight = if (tag == "p") FontWeight.Normal else FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
 /** The slide on an external display (MD-20): only the slide, full screen. */
 class SlidePresentation(
     context: Context,
@@ -328,7 +376,9 @@ private fun PresentationStage(
 
     LaunchedEffect(path, split) {
         val d = loadDeck(context, repository, path, null, split, protectNotes = lumen)
-        if (d == null || d.slides.isEmpty()) failed = true else deck = d
+        withContext(Dispatchers.Main.immediate) {
+            if (d == null || d.slides.isEmpty()) failed = true else deck = d
+        }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // The clock for the timer and the ink fade.
@@ -517,7 +567,7 @@ private fun PresentationStage(
                 startedTalk = true
                 overview = false
                 chrome = true
-            }) { at -> SlideBox(d, at, Modifier.fillMaxWidth(), scrolling) }
+            }) { at -> SlidePreview(d, at, scrolling) }
             presenter -> InkDialog(onClose, DialogProperties(
                 securePolicy = SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false,
             )) {

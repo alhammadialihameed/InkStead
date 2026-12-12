@@ -879,9 +879,9 @@ fun NotebookEditorScreen(
     }
     val canvasColors = CanvasColors(
         desk = ink.surfaceSunken.toArgb(),
-        page = ink.page.toArgb(),
+        page = (if (lumenBoard && paperColor.isEmpty()) ink.surface else ink.page).toArgb(),
         pageEdge = ink.outline.toArgb(),
-        templateLine = ink.templateLine.toArgb(),
+        templateLine = (if (lumenBoard && paperColor.isEmpty()) ink.outlineStrong else ink.templateLine).toArgb(),
         lasso = ink.lasso.toArgb(),
         accent = ink.accent.toArgb(),
         handleFill = ink.surfaceRaised.toArgb(),
