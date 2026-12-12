@@ -61,6 +61,7 @@ class RoundSevenADeviceTest {
                 compose.waitForTag("frameMore")
                 compose.onNodeWithTag("frameMore").performClick()
             }
+            // Compact Tasks hosts its own search action above the overview.
             val search = if (tab == "Tasks" && TestWindow.compact) "tasksSearch" else "topSearch"
             compose.waitForTag(search)
             compose.onNodeWithTag(search).performClick()
