@@ -121,8 +121,11 @@ extension LumenEpubUITests {
             display.tap()
             let larger = app.buttons["epub.size.larger"].firstMatch
             XCTAssertTrue(larger.waitForExistence(timeout: 5))
-            for _ in 0..<8 { larger.tap() }
+            for _ in 0..<11 { larger.tap() }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+            XCTAssertTrue(larger.waitForNonExistence(timeout: 5))
+            // The ink panel can take the viewport below Readium's 60 em spread breakpoint.
+            try capture("2-spread")
             app.buttons["epub.more"].firstMatch.tap()
             app.buttons["epub.more.inkNotes"].firstMatch.tap()
             let canvas = app.descendants(matching: .any)["epub.inkMargin.canvas"].firstMatch

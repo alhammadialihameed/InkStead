@@ -526,12 +526,13 @@ struct SlideShowView: View {
     @State private var confirmEnd = false
     @State private var generation = UUID()
 
+    @State private var exporting: URL?
+    @FocusState private var focused: Bool
+
     private var sharedScreen: Bool { captured || (LumenSlides.isOn && sceneCaptured) }
     private var showPresenter: Bool {
         (LumenSlides.isOn ? choice : .automatic).showsNotes(connected: host.externalConnected, captured: sharedScreen)
     }
-    @State private var exporting: URL?
-    @FocusState private var focused: Bool
 
     var body: some View {
         Group {
@@ -787,9 +788,9 @@ struct SlideShowView: View {
                 AudienceSlideView(host: host, localPen: showsControls)
                 if showsControls {
                     if !host.isScrollingSlide {
-                        if !LumenSlides.isOn || host.penOn {
+                        if !LumenSlides.isOn || (host.penOn && !host.blackout) {
                             SlideInkCanvas(host: host, size: slideSize(in: geometry.size))
-                                .id(host.index)
+                                .id(LumenSlides.isOn ? host.index : 0)
                                 .frame(width: slideSize(in: geometry.size).width, height: slideSize(in: geometry.size).height)
                         }
                         HStack(spacing: 0) {
@@ -894,8 +895,7 @@ struct SlideShowView: View {
     }
 
     private var palette: some View {
-        @Bindable var host = host
-        return SlidePalette(pen: $host.pen, hasInk: !host.ink.strokes.isEmpty) {
+        SlidePalette(pen: Binding(get: { host.pen }, set: { host.pen = $0 }), hasInk: !host.ink.strokes.isEmpty) {
             host.setMark(PKDrawing(strokes: Array(host.ink.strokes.dropLast())), size: host.inkCanvasSize)
         } clear: {
             host.setMark(PKDrawing(), size: host.inkCanvasSize)

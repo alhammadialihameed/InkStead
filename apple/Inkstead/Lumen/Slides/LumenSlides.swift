@@ -145,34 +145,21 @@ struct LumenSlideControlBar<Tools: View>: View {
     private var narrow: Bool { sizeClass == .compact }
 
     var body: some View {
-        HStack(spacing: narrow ? 0 : Tokens.Spacing.s1) {
-            iconButton(Text(k: "Previous slide"), "chevron.backward", enabled: canGoBack, action: onBack)
-                .accessibilityIdentifier("slides.bar.previous")
-            Text(verbatim: counter)
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(colors.onSurface)
-                .lineLimit(1)
-                .fixedSize()
-                .frame(minWidth: narrow ? 40 : 56)
-                .accessibilityIdentifier("slides.bar.counter")
-            iconButton(Text(k: "Next slide"), "chevron.forward", enabled: canGoForward, action: onForward)
-                .accessibilityIdentifier("slides.bar.next")
-            divider
-            tools()
-            divider
-            InkTapArea(action: onEnd) {
-                Text(k: "End")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.danger)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .padding(.horizontal, narrow ? Tokens.Spacing.s2 : Tokens.Spacing.s3)
-                    .frame(minHeight: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: narrow ? 0 : Tokens.Spacing.s1) {
+                navigation
+                divider
+                tools()
+                divider
+                end
             }
-            .accessibilityLabel(Text(k: "End presentation"))
-            .accessibilityIdentifier("slides.bar.end")
+            VStack(spacing: 0) {
+                HStack(spacing: 0) { navigation }
+                HStack(spacing: 0) {
+                    tools()
+                    end
+                }
+            }
         }
         .padding(.horizontal, narrow ? Tokens.Spacing.s1 : Tokens.Spacing.s2)
         .padding(.vertical, Tokens.Spacing.s1)
@@ -182,6 +169,36 @@ struct LumenSlideControlBar<Tools: View>: View {
         .lumenCardShadow(in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("slides.bar")
+    }
+
+    @ViewBuilder private var navigation: some View {
+        iconButton(Text(k: "Previous slide"), "chevron.backward", enabled: canGoBack, action: onBack)
+            .accessibilityIdentifier("slides.bar.previous")
+        Text(verbatim: counter)
+            .font(.subheadline.weight(.semibold))
+            .monospacedDigit()
+            .foregroundStyle(colors.onSurface)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(minWidth: narrow ? 40 : 56)
+            .accessibilityIdentifier("slides.bar.counter")
+        iconButton(Text(k: "Next slide"), "chevron.forward", enabled: canGoForward, action: onForward)
+            .accessibilityIdentifier("slides.bar.next")
+    }
+
+    private var end: some View {
+        InkTapArea(action: onEnd) {
+            Text(k: "End")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.danger)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, narrow ? Tokens.Spacing.s2 : Tokens.Spacing.s3)
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(k: "End presentation"))
+        .accessibilityIdentifier("slides.bar.end")
     }
 
     private var divider: some View {
