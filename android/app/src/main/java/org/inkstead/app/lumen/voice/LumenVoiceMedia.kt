@@ -35,6 +35,7 @@ import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkPlayButton
 import org.inkstead.inkdesign.LocalReduceMotion
 import org.inkstead.inkdesign.LumenSurfaces
+import org.inkstead.inkdesign.LumenMotion
 import org.inkstead.inkdesign.rememberLumenBreathe
 
 @Composable
@@ -50,9 +51,8 @@ internal fun Modifier.recordingLight(active: Boolean, paused: Boolean = false): 
     if (!active || LocalEink.current || light.alpha == 0f) return this
     val level = rememberLumenBreathe(!paused)
     return drawBehind {
-        val radius = size.minDimension / 2 + 28.dp.toPx()
-        val tint = light.copy(alpha = light.alpha * level())
-        drawCircle(Brush.radialGradient(listOf(tint, tint, Color.Transparent), center, radius), radius)
+        val radius = (size.minDimension / 2 + 28.dp.toPx()) * LumenMotion.breatheScale(level())
+        drawCircle(Brush.radialGradient(listOf(light, light, Color.Transparent), center, radius), radius)
     }
 }
 
