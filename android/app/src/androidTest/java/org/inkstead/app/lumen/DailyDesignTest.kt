@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen
 
+import android.view.ContextThemeWrapper
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.SnackbarHostState
@@ -12,10 +13,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -82,7 +86,17 @@ class DailyDesignTest {
                         // The real frame owns the system insets and the New action.
                         Box(Modifier.systemBarsPadding()) {
                             when (area) {
-                                LumenArea.Tasks -> TasksScreen(repository, onOpenPath = { _, _ -> })
+                                LumenArea.Tasks -> {
+                                    // Task dates also read strings from the host context.
+                                    val host = LocalContext.current
+                                    val config = LocalConfiguration.current
+                                    val localized = remember(host, config) {
+                                        ContextThemeWrapper(host, 0).apply { applyOverrideConfiguration(config) }
+                                    }
+                                    CompositionLocalProvider(LocalContext provides localized) {
+                                        TasksScreen(repository, onOpenPath = { _, _ -> })
+                                    }
+                                }
                                 LumenArea.Today -> TodayPlace(repository, onOpenPath = { _, _ -> })
                                 LumenArea.Search -> SearchScreen(repository, remember { SearchState("physics") }, onOpenHit = {}, onOpen = {})
                                 LumenArea.Study -> StudyScreen(repository, remember { SnackbarHostState() }, {}, { _, _ -> })
@@ -108,6 +122,7 @@ class DailyDesignTest {
         runBlocking { repository.know { todoAdd("todo.txt", "(A) Check data +Physics due:$today rem:${today}T16:30") } }
         shots(LumenArea.Tasks, "quickTaskText") { shot ->
             val text = if (shot == ReadingShot.Arabic) "غدا اتصل بسارة 9:00 ! +Physics @lab" else "Tomorrow call Sara 9:00 ! +Physics @lab"
+            if (shot == ReadingShot.Arabic) compose.onNodeWithText("Today").assertDoesNotExist()
             val field = compose.onNodeWithTag("quickTaskText")
             field.performTextInput("$text due:$today")
             compose.onNodeWithTag("quickTaskAdd").assertIsNotEnabled()

@@ -72,7 +72,10 @@ class LumenKnowledgeScreenTest {
         note("Lecture 9", "[[Waves]] #reading")
         note("Book", "#reading")
         library.markOpened("Waves.md")
-        places.library.createNote("", "Waves")
+        val waves = places.library.createNote("", "Waves")
+        places.library.createNote("", "Frequency")
+        places.library.openNote(waves.path).apply { setText("[[Frequency]]"); save() }
+        places.library.markOpened(waves.path)
         val settings = AppSettings.inMemory().apply {
             lumen.set(LumenArea.Knowledge, enabled)
             lumen.set(LumenArea.Extras, enabled)
