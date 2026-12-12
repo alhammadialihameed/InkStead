@@ -80,7 +80,12 @@ fun SyncStatusCard(repository: InkRepository, onOpenSyncSettings: () -> Unit, on
     val now = rememberNow()
     var open by remember { mutableStateOf(false) }
     val title = syncTitle(status)
-    val detail = syncDetail(status, now)
+    val compact = org.inkstead.app.lumen.shell.LocalLumenShell.current
+    val detail = if (compact && status.isOn) {
+        val devices = pluralStringResource(R.plurals.shell_devices, status.deviceCount, status.deviceCount)
+        val activity = if (SyncText.line(status) == SyncText.Line.UpToDate) relativeTime(status.lastSyncedMs, now) else syncDetail(status, now)
+        "$devices · $activity"
+    } else syncDetail(status, now)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -98,7 +103,7 @@ fun SyncStatusCard(repository: InkRepository, onOpenSyncSettings: () -> Unit, on
             Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.inkTurning(moving && icon == R.drawable.ic_syncing).size(20.dp))
         }
         Column(Modifier.weight(1f).padding(start = Spacing.s2)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium, color = ink.onSurface, maxLines = if (compact) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
             // Flow 1: an import running, with the sheet open or closed: "Importing, 62%".
             val importing = org.inkstead.app.ui.RunningImport.progress
             // Flow 11: a long reindex (a big folder) shows here, with a thin bar, not in a pop-up.
@@ -137,9 +142,9 @@ fun SyncStatusCard(repository: InkRepository, onOpenSyncSettings: () -> Unit, on
                     modifier = Modifier.fillMaxWidth().padding(top = 3.dp, end = Spacing.s2).height(3.dp),
                 )
             } else {
-                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = if (compact) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
             }
-            transportsLine(status)?.let { line ->
+            if (!compact) transportsLine(status)?.let { line ->
                 Text(line, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

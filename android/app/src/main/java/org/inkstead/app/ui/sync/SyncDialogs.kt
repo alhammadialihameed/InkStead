@@ -786,6 +786,11 @@ fun RecoveryCodeDialog(code: String, onSaved: () -> Unit) {
  */
 @Composable
 fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss: () -> Unit) {
+    DialogCard(onDismiss, wide = true) { DiagnosticsContent(repository, coreVersion, onDismiss, lumen = false) }
+}
+
+@Composable
+internal fun DiagnosticsContent(repository: InkRepository, coreVersion: String, onDismiss: () -> Unit, lumen: Boolean) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
@@ -803,14 +808,15 @@ fun DiagnosticsDialog(repository: InkRepository, coreVersion: String, onDismiss:
         notices = runCatching { repository.io { syncNotices() } }.getOrDefault(emptyList())
     }
 
-    DialogCard(onDismiss, wide = true) {
-        Text(stringResource(R.string.diag_title), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+    Column {
+        if (!lumen) Text(stringResource(R.string.diag_title), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
         Spacer(Modifier.height(Spacing.s3))
         DetailRow(stringResource(R.string.diag_state), syncStateName(status.state))
         DetailRow(stringResource(R.string.sync_detail_server), hostOf(status.server), ltr = true)
         DetailRow(stringResource(R.string.sync_detail_waiting), status.pending.toString())
         DetailRow(stringResource(R.string.sync_detail_last), relativeTime(status.lastSyncedMs, now))
         DetailRow(stringResource(R.string.sync_devices), status.deviceCount.toString())
+        if (lumen) org.inkstead.app.lumen.sync.BackgroundDiagnostics()
         DetailRow(stringResource(R.string.diag_core), coreVersion, ltr = true)
         Spacer(Modifier.height(Spacing.s2))
         Text(stringResource(R.string.diag_message), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)

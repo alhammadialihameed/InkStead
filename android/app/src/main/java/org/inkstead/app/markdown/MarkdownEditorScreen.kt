@@ -304,6 +304,12 @@ private fun NoteEditor(
     var embedding by remember(path) { mutableStateOf(false) }
     var pendingRename by remember(path) { mutableStateOf<NoteRename?>(null) }
     var showsHistory by remember { mutableStateOf(false) }
+    var initialVersion by remember { mutableStateOf<String?>(null) }
+    fun openHistory(id: String?) {
+        session.saveNow()
+        initialVersion = id
+        showsHistory = true
+    }
     val knowledgeSettings = remember { KnowledgeSettings.forApp(context) }
     val dailyDate = remember(path) { dailyDateOf(path, knowledgeSettings[KnowledgeSettings.DAILY_FOLDER]) }
     val taskSyntaxDataview = knowledgeSettings[KnowledgeSettings.TASKS_SYNTAX] == "dataview"
@@ -1047,10 +1053,7 @@ private fun NoteEditor(
                                 modifier = Modifier.testTag("noteCopyLink"),
                             )
                         },
-                        onHistory = {
-                            session.saveNow()
-                            showsHistory = true
-                        },
+                        onHistory = { openHistory(null) },
                         editorLabel = stringResource(if (editorMode == EditorMode.Simple) R.string.md_editor_simple else R.string.md_editor_advanced),
                         onEditor = { editorSheet = true },
                         onRename = { session.saveNow(); renaming = true },
@@ -1404,8 +1407,10 @@ private fun NoteEditor(
                 if (wide && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     Column(Modifier.width(340.dp).fillMaxHeight().then(panel)) {
-                        InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false })
-                        if (infoTab == InfoTab.Graph) {
+                        InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown)
+                        if (settings.lumen.markdown && infoTab == InfoTab.Versions) {
+                            InspectorVersions(repository, path, showsHistory, ::openHistory, Modifier.weight(1f))
+                        } else if (infoTab == InfoTab.Graph) {
                             GraphPanel(
                                 repository, path, onOpen = ::openGraphNode, onExpand = { graphFullScreen = true },
                                 modifier = Modifier.weight(1f),
@@ -1458,6 +1463,7 @@ private fun NoteEditor(
         if (showsHistory) {
             VersionHistoryDialog(
                 history = HistoryBridge.of(repository.library),
+                initialVersion = initialVersion,
                 path = path,
                 onClose = { showsHistory = false },
                 onRestored = { version ->
@@ -1603,8 +1609,10 @@ private fun NoteEditor(
                 onDismissRequest = { infoOpen = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
-                InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false })
-                if (infoTab == InfoTab.Graph) {
+                InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown)
+                if (settings.lumen.markdown && infoTab == InfoTab.Versions) {
+                    InspectorVersions(repository, path, showsHistory, ::openHistory, Modifier.height(480.dp))
+                } else if (infoTab == InfoTab.Graph) {
                     GraphPanel(
                         repository, path,
                         onOpen = {

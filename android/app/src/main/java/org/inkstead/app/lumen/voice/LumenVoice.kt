@@ -15,6 +15,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +63,9 @@ internal fun LumenVoice(
     conversation: @Composable ColumnScope.() -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val open = LocalOpenRecording.current
+    val recordings = if (open != null) rememberRecordings() else emptyList()
+    var showRecordings by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(ink.surfaceGrouped).testTag("lumenVoice")) {
         val split = maxWidth >= 700.dp
         val listWidth = if (maxWidth >= 900.dp) 360.dp else 344.dp
@@ -71,6 +78,15 @@ internal fun LumenVoice(
                         itemsIndexed(conversations, key = { _, c -> c.path }) { i, c ->
                             Conversation(c, current, onPick, Modifier.fillMaxWidth().lumenSegment(i, conversations.size))
                         }
+                        if (open != null && recordings.isNotEmpty()) {
+                            item {
+                                Text(stringResource(R.string.info_recordings), style = MaterialTheme.typography.titleMedium,
+                                    color = ink.onSurface, modifier = Modifier.padding(vertical = 12.dp))
+                            }
+                            itemsIndexed(recordings) { i, row ->
+                                RecordingRow(row, open, Modifier.fillMaxWidth().lumenSegment(i, recordings.size))
+                            }
+                        }
                     }
                 }
             }
@@ -80,6 +96,19 @@ internal fun LumenVoice(
                         Text(title, style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
                     } else {
                         Heading(stringResource(R.string.voice_notes), onNew)
+                        if (open != null && recordings.isNotEmpty()) {
+                            org.inkstead.inkdesign.InkButton(stringResource(R.string.info_recordings), { showRecordings = true },
+                                style = org.inkstead.inkdesign.InkButtonStyle.Quiet, modifier = Modifier.testTag("showRecordings"))
+                            if (showRecordings) {
+                                org.inkstead.app.design.InkBottomSheet(onDismissRequest = { showRecordings = false }) {
+                                    LazyColumn {
+                                        itemsIndexed(recordings) { i, row ->
+                                            RecordingRow(row, { showRecordings = false; open(it) }, Modifier.fillMaxWidth().lumenSegment(i, recordings.size))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             conversations.forEach { c ->
                                 Conversation(c, current, onPick, Modifier.widthIn(max = 280.dp).clip(CircleShape).background(ink.surfaceRaised))
