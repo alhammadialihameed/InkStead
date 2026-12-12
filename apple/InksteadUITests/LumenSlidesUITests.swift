@@ -106,6 +106,10 @@ final class LumenSlidesShotsUITests: XCTestCase {
 final class LumenSlidesTimingUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = true
+        // A measurement for the design review, not a check for every run: twelve launches, and on a Mac shared by
+        // several simulators one launch can take seconds longer (light 2.6 to 4.7 s, dark 2.9 to 6.1 s on 2026-12-12).
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["SLIDES_TIMING"] == "1",
+                          "SLIDES_TIMING is not set: a review measurement, run on purpose")
     }
 
     @MainActor
