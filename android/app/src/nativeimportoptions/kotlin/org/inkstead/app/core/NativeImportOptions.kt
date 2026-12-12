@@ -30,6 +30,11 @@ object NativeImportOptions : ImportOptionsSupport {
     override fun importNotebook(library: InkLibraryHandle, sourcePath: String, parent: String, choices: ImportChoices): NotebookImportReport =
         lib(library).importNotebookWith(sourcePath, parent, choices.ffi()).app()
 
+    override fun pdfHasRecoverableInk(sourcePath: String) = org.inkstead.core.pdfHasRecoverableInk(sourcePath)
+
+    override fun importPdfNotebook(library: InkLibraryHandle, sourcePath: String, parent: String): NotebookImportReport =
+        lib(library).importPdfNotebook(sourcePath, parent).app()
+
     override fun importPdfExport(library: InkLibraryHandle, sourcePath: String, parent: String, choices: ImportChoices): NotebookImportReport =
         lib(library).importPdfExport(sourcePath, parent, choices.ffi()).app()
 

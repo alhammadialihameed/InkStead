@@ -556,6 +556,9 @@ private class NativeNote(private val note: InkNote) : NoteHandle {
 }
 
 internal class NativeNotebook(internal val nb: InkNotebook) : InkNotebookHandle {
+    override fun exportWhiteboard(page: String, area: InkRect?, background: Boolean, format: String): ByteArray =
+        nb.exportWhiteboard(page, area?.let { FfiRect(it.x, it.y, it.width, it.height) }, background, format)
+
     override val id: String = nb.id()
     override val title: String = nb.title()
 

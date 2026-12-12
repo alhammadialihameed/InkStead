@@ -3,4 +3,6 @@
 <resources>
     <string name="lumen_pdf_previous_page">Vorige pagina</string>
     <string name="lumen_pdf_next_page">Volgende pagina</string>
+    <string name="lumen_pdf_filter_error">Pagina’s met annotaties konden niet worden geladen.</string>
+    <string name="lumen_pdf_filter_empty">Nog geen pagina’s met annotaties.</string>
 </resources>

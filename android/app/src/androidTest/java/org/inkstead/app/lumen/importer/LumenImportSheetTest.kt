@@ -191,7 +191,7 @@ class LumenImportSheetTest {
     }
 
     @Test
-    fun plainPdfDoesNotOfferNotebookConversion() {
+    fun plainPdfCanStillOpenWithoutConversion() {
         show(true)
         node("importApp-Other").performScrollTo().performClick()
         val pdf = android.graphics.pdf.PdfDocument()
@@ -206,6 +206,9 @@ class LumenImportSheetTest {
         node("importStart").performScrollTo().performClick()
         compose.waitUntil(15_000) { flow.outcome != null || flow.pdfChoice != null }
         node("importPdfRecover").assertDoesNotExist()
+        node("importPdfNotebook").assertExists()
+        node("importPdfRead").performClick()
+        compose.waitUntil(15_000) { flow.outcome != null }
         assertEquals(1, flow.outcome?.files)
         assertEquals("Plain.pdf", flow.outcome?.items?.single()?.name)
     }
@@ -221,6 +224,7 @@ class LumenImportSheetTest {
         node("importStart").performScrollTo().performClick()
         compose.waitUntil(15_000) { flow.pdfChoice != null || flow.outcome != null }
         node("importPdfRead").assertExists()
+        node("importPdfNotebook").assertDoesNotExist()
         assertEquals(0, repository.library.listFolder("", org.inkstead.app.library.SortOrder.Default).size)
         holdForReview()
         node("importPdfRecover").performClick()

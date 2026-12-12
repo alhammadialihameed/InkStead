@@ -124,6 +124,7 @@ data class EpubLocation(val href: String, val cfi: String, val progression: Floa
  * search can take a while on a large document, so the reader calls them off the main thread.
  */
 interface DocumentHandle {
+    fun annotatedPages(): List<Int> = throw UnsupportedOperationException()
     val path: String
 
     fun kind(): DocKind

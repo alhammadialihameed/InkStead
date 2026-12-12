@@ -3,4 +3,8 @@
     <string name="lumen_board_empty">An empty board</string>
     <string name="lumen_board_hint">Write or draw anywhere. Pinch to zoom and drag to move around.</string>
     <string name="lumen_board_zoom">Zoom %1$s</string>
+    <string name="lumen_board_export">Export board</string>
+    <string name="lumen_board_all">Whole board</string>
+    <string name="lumen_board_view">Current view</string>
+    <string name="lumen_board_paper">Include paper colour</string>
 </resources>

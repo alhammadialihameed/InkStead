@@ -129,7 +129,7 @@ import org.inkstead.app.lumen.notebook.LumenTrayLayout
 import org.inkstead.app.lumen.notebook.LumenTrayState
 import org.inkstead.app.lumen.notebook.lumenTitlePill
 import org.inkstead.app.lumen.whiteboard.BoardControls
-import org.inkstead.app.lumen.whiteboard.BoardExportSheet
+import org.inkstead.app.lumen.whiteboard.exportAreas
 import org.inkstead.app.lumen.whiteboard.FrameControls
 import org.inkstead.app.lumen.whiteboard.frameJson
 import org.inkstead.app.lumen.whiteboard.orderedFrames
@@ -2188,16 +2188,17 @@ fun NotebookEditorScreen(
         }
         cv?.let { screen ->
             if (lumenBoard && boardExport) {
-                BoardExportSheet(
-                    onShare = {
-                        boardExport = false
-                        if (!shareNotebookPdf(context, screen.canvas, screen.state.layers, listOf(page.summary.id))) {
-                            show(uiResources.getString(R.string.toast_edit_failed))
-                        }
-                    },
-                    onNotebook = { boardExport = false; screen.dialog = CanvasDialog.Export },
-                    onClose = { boardExport = false },
-                )
+                androidx.compose.runtime.key(controller, page.summary.id, page.summary.locked) {
+                    val areas = remember {
+                        val hidden = screen.state.layers.filterNot { it.shown }.map { it.id }.toSet()
+                        exportAreas(screen.visibleRect(), orderedFrames(controller.scene.objects().filterNot { it.layer in hidden }))
+                    }
+                    BoardExportDialog(
+                        controller.notebookHandle, page.summary.id, state.notebookTitle, areas,
+                        onNotebook = { boardExport = false; screen.dialog = CanvasDialog.Export },
+                        onClose = { boardExport = false },
+                    )
+                }
             }
             CanvasDialogs(screen) { show(it) }
             org.inkstead.app.math.MathSheets(screen) { show(it) }

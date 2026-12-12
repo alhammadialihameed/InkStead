@@ -14,6 +14,8 @@
     <string name="lumen_import_stopping">سيتوقف الاستيراد بعد هذا العنصر…</string>
     <string name="lumen_import_notify">عرض التقدّم في الإشعارات</string>
     <string name="lumen_import_pdf_hint">احتفظ بملف PDF كما هو أو اجعل الكتابة اليدوية على صفحاته قابلة للتعديل.</string>
-    <string name="lumen_import_read">القراءة كملف PDF</string>
+    <string name="lumen_import_read">فتح كملف PDF</string>
     <string name="lumen_import_recover">استعادة الحبر القابل للتعديل</string>
+    <string name="lumen_import_pdf_loss">ستفقد نسخة الدفتر إمكانية تحديد النص والروابط والنماذج. يبقى ملف PDF الأصلي دون تغيير.</string>
+    <string name="lumen_import_pdf_notebook">إنشاء دفتر</string>
 </resources>
