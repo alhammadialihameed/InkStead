@@ -160,7 +160,7 @@ internal fun OfflineGuide(news: Boolean) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (news) item {
-                Text("Inkstead ⁨${org.inkstead.app.BuildConfig.VERSION_NAME}⁩",
+                Text("Inkstead \u2068${org.inkstead.app.BuildConfig.VERSION_NAME}\u2069",
                     style = MaterialTheme.typography.titleLarge, color = ink.accent, modifier = Modifier.semantics { heading() })
             }
             itemsIndexed(sections) { _, (title, body) ->
