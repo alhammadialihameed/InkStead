@@ -98,12 +98,13 @@ struct PDFReaderView: View {
     private var sidebarVisible: Bool { showsSidebar ?? false }
 
     private var pageStripDefault: Bool {
-        DocumentPreferences.pageStripDefault(stored: storedPageStrip, isNarrow: isNarrow)
+        // Make room for writing before the inspector opens. An explicit strip choice still wins.
+        if lumen, penOut, !isNarrow, width < 1100, storedPageStrip == nil { return false }
+        return DocumentPreferences.pageStripDefault(stored: storedPageStrip, isNarrow: isNarrow)
     }
 
     private var showsStrip: Bool {
         pageStrip.isEnabled(default: pageStripDefault) && !sidebarVisible && splitNote == nil && !barsHidden
-            && !(lumen && showsInspector && !isNarrow && width < 1100)
     }
 
     private func toggleStrip() {
@@ -370,9 +371,17 @@ struct PDFReaderView: View {
                                           direction: direction)
     }
 
+    private var inspectorRoom: CGFloat {
+        guard lumen, showsInspector, !isNarrow else { return 0 }
+        return LumenTrayLayout.inspectorRoom(width: pagesSize.width, pageInsets: lumenPageInsets)
+    }
+
     private var pages: some View {
         ZStack(alignment: .bottom) {
-            PDFReaderRepresentable(model: model, startPage: startPage, pageTurn: pageTurn, twoFingerTap: twoFingerTap) {
+            PDFReaderRepresentable(model: model, startPage: startPage, pageTurn: pageTurn, twoFingerTap: twoFingerTap,
+                                   inspectorInset: LumenTrayLayout.inspectorScrollRoom(
+                                    floating: lumen && showsInspector && !isNarrow && inspectorRoom == 0,
+                                    direction: direction)) {
                 twoFingerTap.perform(undo: model.undo, toggleStrip: toggleStrip)
             }
                 // A PDF looks the same in every language: its pages never mirror or align right in Arabic; only the
@@ -381,8 +390,7 @@ struct PDFReaderView: View {
                 // Lumen: a docked tray keeps its edge, so it never lies on the page's text; the pages fit the width
                 // that is left (review 2, notebook must-fix 2, PDF must-fixes 2 and 4).
                 .padding(lumenPageInsets)
-                .padding(.trailing, lumen && showsInspector && !isNarrow
-                         ? LumenTrayLayout.inspectorRoom(width: pagesSize.width, pageInsets: lumenPageInsets) : 0)
+                .padding(.trailing, inspectorRoom)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
                 // P1: a tap in the middle of the page, while reading, hides the bars (or brings them back).

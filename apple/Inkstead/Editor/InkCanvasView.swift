@@ -355,6 +355,11 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// changes (rotation, split view).
     private var lastFit: CGFloat = 0
     private var lastViewportSize: CGSize = .zero
+    var inspectorInset: UIEdgeInsets = .zero {
+        didSet {
+            if inspectorInset != oldValue { setNeedsLayout() }
+        }
+    }
     private(set) var isWhiteboard = false
     private var pendingFocus: CGPoint?
 
@@ -684,7 +689,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         } else if firstFit {
             // The live page's top: a notebook opens at its last page.
             let top = pageView.frame.minY * scrollView.zoomScale - scrollView.contentInset.top
-            scrollView.contentOffset = CGPoint(x: -scrollView.contentInset.left, y: top)
+            scrollView.contentOffset = CGPoint(x: -scrollView.contentInset.left + inspectorInset.left, y: top)
         } else if !isHorizontalFlow, !isZooming, previousSize != lastViewportSize {
             let ratio = scrollView.zoomScale / zoomBefore
             let inset = scrollView.contentInset
@@ -719,7 +724,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
         let bottom = vertical + bottomClearance + keyboardOverlap
-        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: bottom, right: horizontal)
+        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal + inspectorInset.left,
+                                               bottom: bottom, right: horizontal + inspectorInset.right)
     }
 
     /// Scrolls so the page point is in the middle of the view.

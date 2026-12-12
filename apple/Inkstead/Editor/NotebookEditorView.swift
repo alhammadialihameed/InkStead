@@ -625,7 +625,9 @@ struct NotebookEditorView: View {
 
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
-            InkCanvas(model: model)
+            InkCanvas(model: model, inspectorInset: LumenTrayLayout.inspectorScrollRoom(
+                floating: lumen && showsInspector && !isCompact && !focused && lumenInspectorRoom == 0,
+                direction: direction))
                 .padding(lumenPageInsets)
                 .ignoresSafeArea(edges: .bottom)
 
@@ -877,6 +879,7 @@ enum PaperSheet: Identifiable, Hashable {
 
 struct InkCanvas: UIViewRepresentable {
     let model: NotebookEditorModel
+    let inspectorInset: UIEdgeInsets
 
     @Environment(\.inkColors) private var colors
 
@@ -900,6 +903,7 @@ struct InkCanvas: UIViewRepresentable {
     }
 
     func updateUIView(_ view: InkCanvasView, context: Context) {
+        view.inspectorInset = inspectorInset
         view.pageView.audioAccent = UIColor(colors.accent)
         model.updateAppearance(appearance)
         view.updateFingerMode()

@@ -43,6 +43,17 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     private var didStart = false
     private var startPage = 0
     private var laidOutSize: CGSize = .zero
+    private var inspectorInset = UIEdgeInsets.zero
+
+    func setInspectorInset(_ inset: UIEdgeInsets) {
+        guard inset != inspectorInset, let scroll = pdfView.firstSubview(of: UIScrollView.self) else { return }
+        // Keep PDFKit's own centring insets, changing only the space needed to pan clear of the panel.
+        var content = scroll.contentInset
+        content.left += inset.left - inspectorInset.left
+        content.right += inset.right - inspectorInset.right
+        inspectorInset = inset
+        scroll.contentInset = content
+    }
     // PDFKit can already have applied the new fit before layoutSubviews runs.
     // Only a scale change at a stable size changes the person's zoom.
     private var stableZoom: (scale: CGFloat, fit: CGFloat) = (1, 1)
@@ -858,12 +869,13 @@ struct PDFReaderRepresentable: View {
     let startPage: Int
     let pageTurn: DocumentPreferences.PageTurn
     let twoFingerTap: DocumentPreferences.TwoFingerTap
+    let inspectorInset: UIEdgeInsets
     let onTwoFingerTap: () -> Void
 
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        PDFReaderCanvas(model: model, startPage: startPage, pageTurn: pageTurn,
+        PDFReaderCanvas(model: model, startPage: startPage, pageTurn: pageTurn, inspectorInset: inspectorInset,
                         onTwoFingerTap: twoFingerTap == .nothing ? nil : onTwoFingerTap)
             .inkAlert(
                 Text("Open the link in Safari?"),
@@ -885,6 +897,7 @@ struct PDFReaderCanvas: UIViewRepresentable {
     let model: PDFReaderModel
     let startPage: Int
     let pageTurn: DocumentPreferences.PageTurn
+    let inspectorInset: UIEdgeInsets
     let onTwoFingerTap: (() -> Void)?
 
     @Environment(\.inkColors) private var colors
@@ -897,6 +910,7 @@ struct PDFReaderCanvas: UIViewRepresentable {
 
     func updateUIView(_ view: PDFReaderContainer, context: Context) {
         view.applyPreferences(pageTurn: pageTurn, onTwoFingerTap: onTwoFingerTap)
+        view.setInspectorInset(inspectorInset)
         view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
     }
 }

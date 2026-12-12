@@ -200,6 +200,14 @@ extension LumenTrayLayout {
         return remaining >= width / 2 ? panel : 0
     }
 
+    /// Allow a horizontal pan past the floating panel without moving the page at presentation.
+    static func inspectorScrollRoom(floating: Bool, direction: LayoutDirection) -> UIEdgeInsets {
+        guard floating else { return .zero }
+        let panel = LumenNotebookInspector.width + 2 * Tokens.Spacing.s4
+        return UIEdgeInsets(top: 0, left: direction == .rightToLeft ? panel : 0,
+                            bottom: 0, right: direction == .leftToRight ? panel : 0)
+    }
+
     /// The gap between a docked tray and the page beside it.
     static let pageGap: CGFloat = 8
 

@@ -32,16 +32,21 @@ final class LumenNotebookUITests: XCTestCase {
         // Far from the tray, near the top of the page.
         LumenNotebook.at(app, area, 0.15, 0.12).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, area, 0.4, 0.15))
         XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 1), "a stroke away from the floating tray was lost")
-        // Just above the floating tray, along its whole length.
+        // The phone tray extends beyond the paper. Start and end on the page,
+        // keeping the stroke along the full part of the tray over the paper.
+        let paper = LumenNotebook.area(app, canvas).insetBy(dx: 8, dy: 0)
+        let left = max(floating.minX, paper.minX)
+        let right = min(floating.maxX, paper.maxX)
+        XCTAssertGreaterThan(right, left)
         let above = floating.minY - 24
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        origin.withOffset(CGVector(dx: floating.minX, dy: above))
-            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: floating.maxX, dy: above)))
+        origin.withOffset(CGVector(dx: left, dy: above))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: right, dy: above)))
         XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 2), "a stroke beside the floating tray was lost")
         // Just below it, too.
         let below = floating.maxY + 24
-        origin.withOffset(CGVector(dx: floating.minX, dy: below))
-            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: floating.maxX, dy: below)))
+        origin.withOffset(CGVector(dx: left, dy: below))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: right, dy: below)))
         XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 3), "a stroke under the floating tray was lost")
         // The tray didn't move with them: only its grip drags it.
         XCTAssertEqual(tray.frame, floating)

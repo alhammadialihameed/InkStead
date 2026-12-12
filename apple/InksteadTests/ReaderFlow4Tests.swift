@@ -35,6 +35,14 @@ final class ReaderFlow4Tests: XCTestCase {
         view.scaleFactor = 2 * view.scaleFactorForSizeToFit
         view.layoutIfNeeded()
         let scroll = try XCTUnwrap(view.firstSubview(of: UIScrollView.self))
+        let before = scroll.contentOffset
+        let inset = scroll.contentInset
+        reader.setInspectorInset(LumenTrayLayout.inspectorScrollRoom(floating: true, direction: .leftToRight))
+        XCTAssertEqual(scroll.contentOffset, before)
+        XCTAssertGreaterThan(scroll.contentInset.right - inset.right, 340)
+        reader.setInspectorInset(.zero)
+        XCTAssertEqual(scroll.contentInset, inset)
+        XCTAssertEqual(scroll.contentOffset, before)
         scroll.contentOffset = CGPoint(x: 120, y: 220)
         func center() -> CGPoint {
             view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: page)
