@@ -8,6 +8,12 @@ import XCTest
 /// engine, speech engine or background audio; the restyled views keep calling what they called before.
 @MainActor
 final class LumenVoiceTests: XCTestCase {
+    func testLiveLevelsJumpWithReducedMotionOrEInk() {
+        XCTAssertNotNil(LevelBars.animation(for: .full))
+        XCTAssertNil(LevelBars.animation(for: .reduced))
+        XCTAssertNil(LevelBars.animation(for: .off))
+    }
+
     private let suiteName = "LumenVoiceTests"
 
     override func tearDown() {

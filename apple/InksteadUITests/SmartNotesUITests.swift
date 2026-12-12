@@ -57,6 +57,28 @@ final class SmartNotesUITests: XCTestCase {
     }
 
     @MainActor
+    func testHomeAppearsAfterEnablingAndOpensPrivacy() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        let app = launch(card: true, ["-lumen.ai"])
+        let home = element(app, "library.aiHome")
+        XCTAssertTrue(element(app, "library.aiCard").waitForExistence(timeout: 15))
+        XCTAssertFalse(home.exists)
+        app.buttons["Turn on"].firstMatch.tap()
+        turnOnInSettings(app)
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        home.tap()
+        XCTAssertTrue(element(app, "ai.home.engine").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "ai.home.views").waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, "ai.home.recording").exists)
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] {
+            try app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir)
+                .appendingPathComponent("ipad-ai-home.png"))
+        }
+        element(app, "ai.home.privacy").tap()
+        XCTAssertTrue(element(app, "ai.settings.excludeTags").waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testLibraryCardTurnOnOpensTheSwitch() {
         let app = launch(card: true)
         let card = element(app, "library.aiCard")

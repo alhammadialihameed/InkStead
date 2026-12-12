@@ -48,10 +48,16 @@ final class LumenVoiceUITests: XCTestCase {
     }
 
     @MainActor
-    private func record() throws -> XCUIApplication {
+    func testRecordingWithoutInterpolation() throws {
+        _ = try record(eink: true)
+    }
+
+    @MainActor
+    private func record(eink: Bool = false) throws -> XCUIApplication {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        if eink { app.launchArguments += ["-ui.eink", "YES"] }
         app.launchArguments += ["-pen.fingerDrawing", "always", "-audio.noticeShown", "YES"]
         addUIInterruptionMonitor(withDescription: "Microphone") { alert in
             let buttons = alert.buttons
@@ -92,7 +98,7 @@ final class LumenVoiceUITests: XCTestCase {
         }
         if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
             let device = isPad ? "ipad" : "iphone"
-            let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-voice.png")
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-voice\(eink ? "-eink" : "").png")
             try app.screenshot().pngRepresentation.write(to: file)
         }
 

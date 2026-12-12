@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 /// shelf fills up while the import runs, and the summary at the end.
 struct ImportSheet: View {
     let request: ImportSheetRequest
+    var inDetail = false
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -23,7 +24,7 @@ struct ImportSheet: View {
     @State private var selectionGeneration = 0
     @State private var pickerGeneration = 0
     private var wide: Bool {
-        LumenImport.isOn && LumenImport.usesColumns(width: sheetWidth, pad: UIDevice.current.userInterfaceIdiom == .pad,
+        inDetail && LumenImport.usesColumns(width: sheetWidth, pad: UIDevice.current.userInterfaceIdiom == .pad,
                                                    accessibilitySize: typeSize.isAccessibilitySize)
     }
 
@@ -56,7 +57,7 @@ struct ImportSheet: View {
                             if let pdf = run.pdfRequest {
                                 PDFImportPrompt(name: pdf.name, recoverable: pdf.recoverable, choose: run.resolvePDF)
                             } else {
-                                ImportProgressView(run: run) { dismiss() }
+                                ImportProgressView(run: run) { close() }
                             }
                         }
                         .background(colors.surfaceRaised)
@@ -130,6 +131,8 @@ struct ImportSheet: View {
         .onChange(of: store.encryption.isUnlocked) { leavePDFImport() }
         .onChange(of: store.backend.map(ObjectIdentifier.init)) { leavePDFImport() }
         .onDisappear {
+            // Moving between presenters is not a dismissal, even at a foreground PDF prompt.
+            if LumenImport.isOn, store.importSheet?.id == request.id, store.importRun != nil { return }
             leavePDFImport(dismissing: true)
             // A finished run is forgotten once its report closes; one still
             // running keeps going and says so in a toast.
@@ -148,7 +151,7 @@ struct ImportSheet: View {
         }
         .sheet(item: Binding(
             get: { store.importRun?.passwordRequest },
-            set: { if $0 == nil { store.importRun?.cancelPassword() } }
+            set: { if $0 == nil, !LumenImport.isOn { store.importRun?.cancelPassword() } }
         )) { request in
             EncryptedArchivePasswordSheet(fileName: request.fileName, initialError: request.error) { password in
                 store.importRun?.submitPassword(password)
@@ -159,11 +162,12 @@ struct ImportSheet: View {
                 store.importRun?.skipPassword()
             }
             .inkThemed()
+            .interactiveDismissDisabled(LumenImport.isOn)
             .presentationSizing(.form)
         }
         .sheet(item: Binding(
             get: { store.importRun?.duplicateRequest },
-            set: { if $0 == nil { store.importRun?.resolveDuplicate(.skip, applyToRemaining: false) } }
+            set: { if $0 == nil, !LumenImport.isOn { store.importRun?.resolveDuplicate(.skip, applyToRemaining: false) } }
         )) { request in
             ImportDuplicateSheet(request: request) { choice, applyToRemaining in
                 store.importRun?.resolveDuplicate(choice, applyToRemaining: applyToRemaining)
@@ -180,7 +184,7 @@ struct ImportSheet: View {
             selectionGeneration += 1
             picking = false
             picked = []
-            if !dismissing { dismiss() }
+            if !dismissing { close() }
         }
         guard let run, run.requiresForeground, !run.isFinished else { return }
         run.leavePDFImport()
@@ -190,12 +194,12 @@ struct ImportSheet: View {
     private var currentApp: ImportApp? { path.last }
 
     private func close() {
-        dismiss()
+        if inDetail { store.importSheet = nil } else { dismiss() }
     }
 
     private var closeItem: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            SheetCloseButton { dismiss() }
+            SheetCloseButton { close() }
                 .accessibilityIdentifier("import.close")
         }
     }
@@ -1354,16 +1358,17 @@ extension View {
     }
 
     /// The import sheet of flow 1, over the shell.
-    func importSheet(_ store: LibraryStore) -> some View {
-        modifier(ImportSheetModifier(store: store))
+    func importSheet(_ store: LibraryStore, inDetail: Bool) -> some View {
+        modifier(ImportSheetModifier(store: store, inDetail: inDetail))
     }
 }
 
 private struct ImportSheetModifier: ViewModifier {
     @Bindable var store: LibraryStore
+    let inDetail: Bool
 
     func body(content: Content) -> some View {
-        content.sheet(item: $store.importSheet) { request in
+        content.sheet(item: inDetail ? .constant(nil) : $store.importSheet) { request in
             ImportSheet(request: request)
                 .environment(store)
                 .inkThemed()
@@ -1501,7 +1506,7 @@ private struct ImportDuplicateSheet: View {
 
 private struct ImportPresentation: ViewModifier {
     func body(content: Content) -> some View {
-        if LumenImport.isOn { content.presentationSizing(.page) }
+        if LumenImport.isOn { content }
         else { content.presentationSizing(.form) }
     }
 }

@@ -7,6 +7,10 @@ import UIKit
 /// the iPad app) and on the open iPhone Duo; the tab bar on iPhone, on the Duo's cover, and on an iPad window of
 /// compact width (Slide Over, a third of Split View) (FoldLayout; HIG: Layout).
 struct RootView: View {
+    // A compact iPad changes shells. The importer and its pending choices belong to the window.
+    @State private var importLibrary: LibraryStore? = LumenImport.isOn && UIDevice.current.userInterfaceIdiom == .pad
+        ? LibraryStore() : nil
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.scenePhase) private var scenePhase
     /// M9: which window this is; the shell waits until it is known.
     @State private var window: InksteadWindow?
@@ -37,14 +41,15 @@ struct RootView: View {
             if let window, windowWidth > 0 {
                 Group {
                     if FoldLayout.usesTabletShell(idiom: idiom, windowWidth: width, sizeClass: shownClass) {
-                        TabletRootView()
+                        TabletRootView(library: importLibrary, importInDetail: importLibrary != nil &&
+                            LumenImport.usesColumns(width: width, pad: idiom == .pad, accessibilitySize: typeSize.isAccessibilitySize))
                             .environment(\.foldOffset, FoldLayout.foldOffset(idiom: idiom, windowWidth: width))
                     } else if LumenFlags.shared.shell {
                         // The Lumen tab bar (Today, Library, Search, Settings) behind its flag; the iPad shell
                         // switches its sidebar inside TabletRootView.
-                        LumenPhoneRootView(showsExtraPlaces: LumenFlags.shared.showsExtraPlaces)
+                        LumenPhoneRootView(library: importLibrary, showsExtraPlaces: LumenFlags.shared.showsExtraPlaces)
                     } else {
-                        PhoneRootView()
+                        PhoneRootView(library: importLibrary)
                     }
                 }
                 .environment(\.inksteadWindow, window)

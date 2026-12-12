@@ -115,6 +115,7 @@ final class LibraryStore {
     /// Flow 13: "Free up space" storage sheet (Inkstead's cache, Largest items).
     var showsStorageSheet = false
     private(set) var storageSheetAfterClose = false
+    var showsAIHome = false
     /// The import sheet of flow 1, while it shows.
     var importSheet: ImportSheetRequest?
     /// The import the sheet started; it keeps running when the sheet closes.
