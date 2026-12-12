@@ -25,6 +25,10 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertTextContains
@@ -55,7 +59,7 @@ class LumenTasksTest {
     @After
     fun cleanUp() = library.delete()
 
-    private fun show(lumen: Boolean, language: String? = null, dark: Boolean = false) {
+    private fun show(lumen: Boolean, language: String? = null, dark: Boolean = false, scale: Float? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val config = Configuration(context.resources.configuration)
         if (language != null) config.setLocale(Locale.forLanguageTag(language))
@@ -64,6 +68,7 @@ class LumenTasksTest {
         restoration.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings, LocalNewAsFab provides true,
+                LocalDensity provides Density(LocalDensity.current.density, scale ?: LocalDensity.current.fontScale),
                 LocalConfiguration provides config, LocalResources provides resources,
                 LocalLayoutDirection provides if (config.layoutDirection == 1) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
@@ -86,7 +91,7 @@ class LumenTasksTest {
     @Test
     fun filtersFitWithoutHorizontalScrolling() {
         show(true)
-        compose.waitForTag("lumenTasksEmpty")
+        compose.waitForTag("taskTileToday")
         val pane = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
         for (tag in listOf("filterSource", "filterFolder", "filterTag", "filterPriority", "showDone", "taskSort")) {
             val chip = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
@@ -98,17 +103,22 @@ class LumenTasksTest {
     @Test
     fun quickAddAndCompletionUseTheSameLibrary() {
         show(true)
-        compose.waitForTag("lumenTasksEmpty")
+        compose.waitForTag("taskTileToday")
         compose.onNodeWithTag("quickTaskAdd").assertIsNotEnabled()
         val title = "Collect lab notes"
-        compose.onNodeWithTag("quickTaskText").performTextInput(title)
+        compose.onNodeWithTag("quickTaskText").performScrollTo().performTextInput(title)
         compose.onNodeWithTag("quickTaskText").performImeAction()
-        compose.waitForText(title)
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("taskTileAll") and hasText("1")).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithTag("showDone").performScrollTo().performClick()
         val checkbox = hasContentDescription(title)
+        compose.onNodeWithTag("taskList").performScrollToNode(checkbox)
         compose.onNode(checkbox and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.kb_task_open)))
             .assertIsOff().performClick()
         compose.waitForText(text(R.string.kb_checked_off))
+        compose.waitForTag("taskTileToday")
+        compose.onNodeWithTag("taskList").performScrollToNode(checkbox)
         compose.onNode(checkbox and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text(R.string.kb_task_done)))
             .assertIsOn()
     }
@@ -118,9 +128,26 @@ class LumenTasksTest {
         val day = LocalDate.now().minusDays(1)
         runBlocking { library.repository.know { todoAdd("todo.txt", "Return library books due:$day") } }
         show(true)
-        compose.waitForTag("editTask")
+        compose.waitForTag("taskTileToday")
+        compose.onNodeWithTag("taskList").performScrollToNode(hasTestTag("editTask"))
         compose.onNodeWithTag("editTask").assertTextContains(text(R.string.kb_overdue), substring = true).performScrollTo().performClick()
         compose.waitForTag("taskPicker")
+    }
+
+    @Test fun largeArabicTilesMirrorWithinThePhonePane() {
+        show(true, "ar", scale = 2f)
+        compose.waitForTag("taskTileToday")
+        if (compose.onAllNodesWithTag("taskTileGrid").fetchSemanticsNodes().isEmpty()) return
+        val pane = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+        val tiles = listOf("Today", "Upcoming", "Flagged", "All", "Done").map { name ->
+            val tile = compose.onNodeWithTag("taskTile$name").fetchSemanticsNode()
+            val origin = tile.positionInRoot
+            assertTrue(name, origin.x >= pane.left && origin.x + tile.size.width <= pane.right)
+            origin
+        }
+        assertTrue(tiles[0].x > tiles[1].x && tiles[0].y == tiles[1].y)
+        assertTrue(tiles[2].x == tiles[0].x && tiles[3].x == tiles[1].x && tiles[2].y == tiles[3].y)
+        assertTrue(tiles[4].x == tiles[0].x && tiles[4].y > tiles[2].y && tiles[2].y > tiles[0].y)
     }
 
     @Test fun lightEnglish() = review("en", false)
@@ -150,6 +177,7 @@ class LumenTasksTest {
         compose.onNodeWithTag("taskTileAll").assertTextContains("2")
         capture("summary")
         compose.onNodeWithTag("taskTileUpcoming").assertTextContains("1").performScrollTo().performClick()
+        compose.onNodeWithTag("taskList").performScrollToIndex(0)
         compose.onNodeWithTag("taskTileUpcoming").assertIsSelected()
         compose.onNodeWithTag("taskList").performScrollToNode(hasText("Read chapter", substring = true))
         compose.onNodeWithText("Read chapter", substring = true).performScrollTo().assertIsDisplayed()

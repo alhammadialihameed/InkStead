@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -295,6 +296,9 @@ private fun TasksContent(
         }
     }
 
+    val listState = rememberLazyListState()
+    val phone = lumen && org.inkstead.app.ui.currentWidthClass().isCompact
+
     @Composable
     fun Header() {
         TasksHead(
@@ -315,9 +319,11 @@ private fun TasksContent(
             onAdd = { adding = true },
         )
         if (candidates != null) {
-            TaskTiles(candidates, today, summary ?: TaskSummary.All.takeUnless { filter.includeDone }) {
+            TaskTiles(candidates, today, summary ?: TaskSummary.All.takeUnless { filter.includeDone }, phone) {
                 summary = it
                 folded = emptySet()
+                // Jump past the full header even when large text makes it taller than the window.
+                if (phone) listState.requestScrollToItem(1)
             }
         }
         if (lumen) LumenQuickAdd { task, done -> addTask(task.line, task.reminder != null, done) }
@@ -359,6 +365,7 @@ private fun TasksContent(
                 val margin = if (lumen) LumenLibraryLook.margin() else Spacing.s6
                 LazyColumn(
                     Modifier.fillMaxSize().testTag("taskList"),
+                    state = listState,
                     contentPadding = PaddingValues(start = margin, end = margin, bottom = if (LocalNewAsFab.current) FabClearance else Spacing.s8),
                 ) {
                     if (lumen) item(key = "tasksHead") { Header() }
