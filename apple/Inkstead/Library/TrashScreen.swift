@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#if canImport(InksteadCore)
+import enum InksteadCore.InksteadError
+#endif
 import SwiftUI
 
 /// The trash (ORG-05): name, original folder, when it was deleted and the
@@ -22,6 +25,15 @@ struct LumenRestoreResult: Identifiable {
     let item: TrashItem
     let failure: String?
     var id: String { item.id }
+
+    static func message(for error: Error) -> String {
+        #if canImport(InksteadCore)
+        if let core = error as? InksteadError, case .NotFound = core {
+            return LumenExtrasStrings.tr("Could not find the item or its destination.")
+        }
+        #endif
+        return error.userMessage
+    }
 
     static func confirmation(_ items: [TrashItem]) -> String {
         let skipped = items.filter(\.locked).count
@@ -181,7 +193,7 @@ private struct TrashContent: View {
                     _ = try await Task.detached(priority: .userInitiated) { try backend.restoreTrash(id: item.id) }.value
                     failure = nil
                 } catch {
-                    failure = error.userMessage
+                    failure = LumenRestoreResult.message(for: error)
                 }
             } else {
                 failure = LumenExtrasStrings.tr("Skipped because this item or its contents are locked.")
