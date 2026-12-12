@@ -148,7 +148,7 @@ pub use sync::{
     is_pairing_word, recover_library, start_join,
 };
 pub use sync::{start_join_from_cloud, start_join_from_folder, start_join_from_webdav};
-pub use tag_ops::TagOperationReport;
+pub use tag_ops::{TagOperationReport, TagRemoval};
 pub use template::builtin_templates;
 pub use trash::TrashEntry;
 pub use tree::{ItemKind, LibraryItem, SortField, SortOrder};

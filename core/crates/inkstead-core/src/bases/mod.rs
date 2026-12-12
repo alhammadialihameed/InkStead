@@ -364,7 +364,10 @@ fn parse_base(text: &str) -> std::result::Result<Base, Unsupported> {
 
 /// The text of the `index`-th `base` block of a note.
 fn base_block(text: &str, index: usize) -> Option<String> {
-    let mut n = 0;
+    base_blocks(text).into_iter().nth(index)
+}
+fn base_blocks(text: &str) -> Vec<String> {
+    let mut blocks = Vec::new();
     let mut lines = text.split_inclusive('\n');
     while let Some(line) = lines.next() {
         let t = line.trim_start();
@@ -392,13 +395,10 @@ fn base_block(text: &str, index: usize) -> Option<String> {
             body.push_str(inner);
         }
         if is_base {
-            if n == index {
-                return Some(body);
-            }
-            n += 1;
+            blocks.push(body);
         }
     }
-    None
+    blocks
 }
 
 fn view_props(v: &Json, key: &str) -> Vec<String> {
@@ -458,12 +458,23 @@ impl Library {
 
     fn base_text(&self, source: &str) -> Result<(String, String)> {
         match source.rsplit_once('#') {
-            Some((note, index)) if note.ends_with(".md") => {
+            Some((note, index))
+                if note.ends_with(".md") || crate::vault::is_encrypted_path(note) =>
+            {
                 let rel = paths::normalize(note)?;
                 let i: usize = index.parse().map_err(|_| {
                     Error::InvalidArgument(format!("{source:?} is not a base source"))
                 })?;
-                let text = self.read_text(&rel)?;
+                let text = if crate::vault::is_encrypted_path(&rel) {
+                    let _guard = self.lock_tree();
+                    let tree = self.tree();
+                    let id = tree
+                        .id_at(&rel)
+                        .ok_or_else(|| Error::NotFound("note".into()))?;
+                    self.note_snapshot(id, &rel)?
+                } else {
+                    self.read_text(&rel)?
+                };
                 let block = base_block(&text, i)
                     .ok_or_else(|| Error::NotFound(format!("base block {i} in {rel}")))?;
                 Ok((rel, block))
@@ -786,3 +797,6 @@ impl Library {
 
 #[cfg(test)]
 mod tests;
+
+mod overview;
+pub use overview::*;
