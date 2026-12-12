@@ -10,4 +10,5 @@
     <string name="voice_reading">جارٍ قراءة الملاحظات الصوتية…</string>
     <string name="voice_read_failed">تعذّرت قراءة الملاحظات الصوتية.</string>
     <string name="voice_seek_to">انتقل إلى %1$s</string>
+    <string name="privacy_exclusions">الاستثناءات</string>
 </resources>
