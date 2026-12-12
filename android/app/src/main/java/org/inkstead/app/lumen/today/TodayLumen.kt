@@ -121,7 +121,10 @@ import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkEmptyState
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenCanvas
-import org.inkstead.inkdesign.LumenGlow
+import org.inkstead.inkdesign.lumenCard
+import org.inkstead.app.lumen.shell.LocalHomeQuickOpen
+import org.inkstead.app.lumen.shell.lumenHeroLight
+import org.inkstead.app.lumen.shell.lumenOverline
 import org.inkstead.inkdesign.LumenToastStack
 import org.inkstead.inkdesign.LumenToastState
 
@@ -368,7 +371,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = side, end = side, top = Spacing.s4, bottom = if (fab) FabClearance else Spacing.s6),
+                    .padding(start = side, end = side, top = if (LocalTodayBar.current != null) 0.dp else Spacing.s4, bottom = if (fab) FabClearance else Spacing.s6),
             ) {
                 val weekStrip: @Composable () -> Unit = {
                     WeekRow(week, day, marked, locale) { selected = it.toString() }
@@ -503,8 +506,9 @@ private fun TodayTitle(
 ) {
     val ink = LocalInkColors.current
     val bar = LocalTodayBar.current
+    val quickOpen = LocalHomeQuickOpen.current
     val buttons: @Composable () -> Unit = {
-        TodayActions(onGoToDate, menu, onMenu, showSystemCalendar, onToggleSystemCalendar, onOpenCalendarTxt)
+        TodayActions(onGoToDate, menu, onMenu, showSystemCalendar, onToggleSystemCalendar, onOpenCalendarTxt, quickOpen)
     }
     if (bar != null) {
         val latest by rememberUpdatedState(buttons)
@@ -516,7 +520,7 @@ private fun TodayTitle(
     }
     Row(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).alignBy(LastBaseline).semantics(mergeDescendants = true) { heading() }) {
-            Text(over.uppercase(LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayLumenDate"))
+            Text(over.uppercase(LocalConfiguration.current.locales[0]), style = lumenOverline(), color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayLumenDate"))
             Text(stringResource(if (current) R.string.kb_today else R.string.kb_daily_note), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = ink.onSurface, modifier = Modifier.testTag("todayLumenTitle").lumenLargeTitle())
         }
         if (week != null) Box(Modifier.width(350.dp).align(Alignment.CenterVertically)) { week() }
@@ -536,6 +540,7 @@ private fun TodayActions(
     showSystemCalendar: Boolean,
     onToggleSystemCalendar: () -> Unit,
     onOpenCalendarTxt: () -> Unit,
+    quickOpen: (() -> Unit)?,
 ) {
     InkIconButton(
         painterResource(R.drawable.ic_kb_calendar),
@@ -546,6 +551,11 @@ private fun TodayActions(
     Box {
         InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { onMenu(true) }, modifier = Modifier.testTag("todayMenu"))
         InkDropdownMenu(expanded = menu, onDismissRequest = { onMenu(false) }) {
+            if (quickOpen != null) DropdownMenuItem(
+                text = { Text(stringResource(R.string.quick_open)) },
+                onClick = { onMenu(false); quickOpen() },
+                modifier = Modifier.testTag("quickOpen"),
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.kb_today_show_calendar)) },
                 trailingIcon = { if (showSystemCalendar) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
@@ -575,22 +585,23 @@ private fun HeroCard(repository: InkRepository, item: LibraryItem, live: Boolean
     val progress = readingLabel(repository, item)
     val folder = item.parent.takeIf { it.isNotEmpty() }?.let { LibraryPaths.fileName(it) }
     val edited = stringResource(R.string.lumen_today_edited, relativeTime(item.modifiedMs, now))
-    LumenGlow(live = live, modifier = Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")) {
+    Column(Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")
+        .lumenCard().lumenHeroLight(live).padding(horizontal = 22.dp, vertical = 20.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val separate = maxWidth >= 520.dp * LocalDensity.current.fontScale && progress != null
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(painterResource(kindIcon(item)), null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.lumen_today_continue).uppercase(LocalConfiguration.current.locales[0]),
-                            style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                            style = lumenOverline(), color = ink.onSurfaceMuted)
                     }
-                    Text(item.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
-                        color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    Text(item.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                        color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                     Text(listOfNotNull(folder?.let(::isolate), progress.takeUnless { separate }, edited).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     InkButton(stringResource(R.string.doc_continue), onOpen, icon = painterResource(kindIcon(item)),
-                        modifier = Modifier.padding(top = 10.dp).testTag("todayLumenContinue"))
+                        modifier = Modifier.padding(top = 14.dp).testTag("todayLumenContinue"))
                 }
                 if (separate && progress != null) Text(progress, Modifier.width(144.dp).testTag("todayPosition"),
                     style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = ink.onSurface)

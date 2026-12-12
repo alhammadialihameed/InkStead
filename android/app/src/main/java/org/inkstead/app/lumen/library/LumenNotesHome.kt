@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.library
 
+import org.inkstead.app.lumen.shell.FrameOverflow
+import org.inkstead.app.lumen.shell.LocalHomeSettings
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -87,7 +89,7 @@ fun LumenNotesHome(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = margin, vertical = Spacing.s2),
                 ) {
                     LocalHomeQuickOpen.current?.let { open ->
-                        InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), open, modifier = Modifier.testTag("quickOpen"))
+                        FrameOverflow(open, LocalHomeSettings.current)
                     }
                     if (onOpenLibraries != null) {
                         InkIconButton(painterResource(R.drawable.ic_book), stringResource(R.string.collab_my_library), onOpenLibraries, modifier = Modifier.testTag("homeLibrarySwitcher"))

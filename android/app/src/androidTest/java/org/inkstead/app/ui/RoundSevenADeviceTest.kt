@@ -57,11 +57,17 @@ class RoundSevenADeviceTest {
             compose.waitForTag("tab-$tab")
             val origin = compose.onNodeWithTag("tab-$tab")
             origin.performClick()
-            compose.waitForTag("topSearch")
-            compose.onNodeWithTag("topSearch").performClick()
+            if (tab == "Study" || tab == "Voice") {
+                compose.waitForTag("frameMore")
+                compose.onNodeWithTag("frameMore").performClick()
+            }
+            val search = if (tab == "Tasks" && TestWindow.compact) "tasksSearch" else "topSearch"
+            compose.waitForTag(search)
+            compose.onNodeWithTag(search).performClick()
             compose.waitForTag("searchField")
             shot("search-from-$tab")
-            compose.onNodeWithTag("placeBack").performClick()
+            origin.assertIsSelected()
+            compose.onNodeWithTag("searchBack").performClick()
             compose.waitForNoTag("searchField")
             origin.assertIsSelected()
             origin.performKeyInput {
@@ -70,7 +76,8 @@ class RoundSevenADeviceTest {
                 keyUp(Key.CtrlLeft)
             }
             compose.waitForTag("searchField")
-            compose.onNodeWithTag("placeBack").performClick()
+            origin.assertIsSelected()
+            compose.onNodeWithTag("searchBack").performClick()
             compose.waitForNoTag("searchField")
             origin.assertIsSelected()
         }

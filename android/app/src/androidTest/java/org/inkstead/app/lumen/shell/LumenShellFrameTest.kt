@@ -163,6 +163,45 @@ class LumenShellFrameTest {
     }
 
     @Test
+    fun searchPreservesTheFiveTabsAndNotesScroll() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true, also = listOf(LumenArea.Library, LumenArea.Search))
+        waitForTag("home-trash")
+        val trash = compose.onNodeWithTag("home-trash")
+        trash.performScrollTo()
+        val before = trash.fetchSemanticsNode().boundsInRoot.top
+        compose.onNodeWithTag("topSearch").performClick()
+        waitForTag("searchBack")
+        none("placeBack")
+        for (tab in LumenShell.phoneTabs(true)) compose.onNodeWithTag("tab-${tab.name}").assertIsDisplayed()
+        compose.onNodeWithTag("tab-Notes").assertIsSelected()
+        compose.onNodeWithTag("searchBack").performClick()
+        waitForTag("home-trash")
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(before, trash.fetchSemanticsNode().boundsInRoot.top, 1f)
+        compose.onNodeWithTag("frameMore").performClick()
+        compose.onNodeWithTag("quickOpen").assertIsDisplayed()
+        compose.onNodeWithTag("frameSettings").assertIsDisplayed()
+    }
+
+    @Test
+    fun tabletUtilitiesKeepWorkingRailDestinations() {
+        frame(AppLayout.Sidebar, shell = true, extraPlaces = true, also = listOf(LumenArea.Settings, LumenArea.Sync))
+        compose.waitUntil(5_000) {
+            listOf("sidebarSettings", "railSettings").any { compose.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
+        }
+        val drawer = compose.onAllNodesWithTag("sidebarSettings").fetchSemanticsNodes().isNotEmpty()
+        compose.onNodeWithTag(if (drawer) "sidebarSettings" else "railSettings").performClick()
+        waitForTag("lumenSettingsList")
+        compose.onNodeWithTag("railSync").performClick()
+        waitForTag("syncBack")
+        compose.onNodeWithTag("rail-Notes").performScrollTo().performClick()
+        waitForTag(if (drawer) "sidebarSettings" else "railSettings")
+        compose.waitForIdle()
+        none("syncBack")
+        none("lumenSettingsList")
+    }
+
+    @Test
     fun theTabletPencilCreatesInsideTheSelectedFolder() {
         val library = fixture.repository.library
         val folder = library.createFolder("", "Seminar")

@@ -2,6 +2,12 @@
 
 package org.inkstead.app.lumen.firstrun
 
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -279,10 +285,12 @@ private fun Welcome(tablet: Boolean, onStart: () -> Unit, onPair: () -> Unit) {
     ) {
         LocalAppSettings.current?.let { WelcomeLanguage(it) }
         InkButton(
-            stringResource(R.string.lumen_fr_start),
-            onStart,
+            onClick = onStart,
             modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().heightIn(min = 56.dp).testTag("onboardingStart"),
-        )
+        ) {
+            Text(stringResource(R.string.lumen_fr_start), style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        }
         InkButton(
             onClick = onPair,
             modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().heightIn(min = 56.dp)
@@ -308,25 +316,36 @@ private fun Headline(tablet: Boolean, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     val first = stringResource(R.string.lumen_fr_headline_first)
     val second = stringResource(R.string.lumen_fr_headline_second)
-    val style = MaterialTheme.typography.displaySmall.copy(
+    val arabic = LocalConfiguration.current.locales[0].language == "ar"
+    val display = MaterialTheme.typography.displaySmall
+    val style = display.copy(
+        fontFamily = if (arabic) ArabicHeadline else display.fontFamily,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         fontWeight = FontWeight.Bold,
         fontSize = if (tablet) 56.sp else 40.sp,
-        lineHeight = if (tablet) 60.sp else 42.sp,
-        letterSpacing = if (tablet) (-1.5).sp else (-1.2).sp,
+        lineHeight = when {
+            arabic -> if (tablet) 67.sp else 48.sp
+            tablet -> 58.sp
+            else -> 42.sp
+        },
+        letterSpacing = if (arabic) 0.sp else if (tablet) (-2).sp else (-1.2).sp,
         textAlign = TextAlign.Center,
     )
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.semantics(mergeDescendants = true) { heading() },
-    ) {
-        Text(first, style = style, color = ink.onSurface)
-        if (LumenGlowLight.shows(ink)) {
-            val colors = if (ink.surface.luminance() < 0.5f) LumenBrandArt.headlineDark
-                else LumenBrandArt.headlineLight
-            Text(second, style = style.copy(brush = Brush.horizontalGradient(colors)))
-        } else Text(second, style = style, color = ink.accent)
-    }
+    val accent = if (LumenGlowLight.shows(ink)) {
+        val colors = if (ink.surface.luminance() < 0.5f) LumenBrandArt.headlineDark else LumenBrandArt.headlineLight
+        SpanStyle(brush = Brush.horizontalGradient(colors))
+    } else SpanStyle(color = ink.accent)
+    Text(
+        buildAnnotatedString {
+            append(first)
+            append('\n')
+            withStyle(accent) { append(second) }
+        },
+        style = style, color = ink.onSurface, modifier = modifier.semantics { heading() },
+    )
 }
+
+private val ArabicHeadline = FontFamily(Font(R.font.lumen_firstrun_arabic_bold, FontWeight.Bold))
 
 /** One promise under the headline: an accent icon and its line; they arrive one after another. */
 @Composable
@@ -348,9 +367,11 @@ private fun WelcomeLanguage(settings: AppSettings) {
     val current = LanguageChoice.forWelcome(LocalConfiguration.current.locales[0]?.toLanguageTag())
     val choices = LanguageChoice.entries.filterNot { it == LanguageChoice.System }
     val ink = LocalInkColors.current
-    Column(
+    FlowRow(
         Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(horizontal = 4.dp)
             .padding(bottom = 8.dp).testTag("onboardingLanguage"),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_lumen_fr_translate), null, Modifier.size(20.dp), tint = ink.onSurfaceMuted)
@@ -369,7 +390,7 @@ private fun WelcomeLanguage(settings: AppSettings) {
                         languageLabel(choice),
                         Modifier.background(if (selected) ink.accentFill else LumenTones.secondary(ink), CircleShape)
                             .padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 20.sp),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
                         color = if (selected) ink.onAccentFill else LumenTones.onSecondary(ink),
                     )
                 }
