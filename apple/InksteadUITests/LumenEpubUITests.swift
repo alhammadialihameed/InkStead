@@ -34,6 +34,7 @@ final class LumenEpubUITests: XCTestCase {
             throw XCTSkip("this build has no ePub reader (the Readium packages)")
         }
         XCTAssertTrue(opened, "\(book) did not open")
+        XCTAssertGreaterThan(title.frame.width, 0, "The title collapsed between the toolbar buttons")
     }
 
     /// The page the progress line names ("Page 3 of 9 · …"), in any of the app's digits.

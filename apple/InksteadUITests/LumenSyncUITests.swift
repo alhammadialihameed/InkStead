@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import UIKit
 import XCTest
 
 /// Sync and devices with its Lumen look (`-lumen.sync`, Debug builds), sync off: the "Sync is off" card, only the
@@ -84,8 +85,11 @@ final class LumenSyncShotsUITests: XCTestCase {
         try capture("1-off", app)
         LumenSyncSteps.turnOnSameWiFi(app)
         Thread.sleep(forTimeInterval: 1.5)
-        let healthy = app.buttons["sync.status.addDevice"].firstMatch
-        XCTAssertTrue(healthy.waitForExistence(timeout: 10), "the healthy status card did not appear")
+        // The simulator can be offline. Only the up-to-date card has a second Add a device button.
+        let status = app.descendants(matching: .any)["sync.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["sync.syncNow"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["sync.status.headline"].firstMatch.label.isEmpty)
         try capture("2-on", app)
         LumenSyncSteps.openAddDevice(app)
         XCTAssertTrue(app.descendants(matching: .any)["sync.countdown"].firstMatch.waitForExistence(timeout: 15))
@@ -99,7 +103,24 @@ final class LumenSyncShotsUITests: XCTestCase {
     private func capture(_ name: String, _ app: XCUIApplication) throws {
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let file = outputDir.appendingPathComponent("\(device)-\(theme)-\(language)-\(name).png")
-        try app.screenshot().pngRepresentation.write(to: file)
+        guard name == "3-add" else {
+            try app.screenshot().pngRepresentation.write(to: file)
+            return
+        }
+        // A live pairing code includes a secret. Never export it in review pictures.
+        let code = app.descendants(matching: .any)["sync.qrCode"].firstMatch
+        guard code.exists, !code.frame.isEmpty else { return XCTFail("No pairing code to mask") }
+        let bounds = app.frame
+        let image = app.screenshot().image
+        let rect = code.frame.offsetBy(dx: -bounds.minX, dy: -bounds.minY).insetBy(dx: -3, dy: -3)
+        let symbol = try XCTUnwrap(UIImage(systemName: "qrcode")?.withTintColor(.black, renderingMode: .alwaysOriginal))
+        let masked = UIGraphicsImageRenderer(size: bounds.size).image { context in
+            image.draw(in: CGRect(origin: .zero, size: bounds.size))
+            UIColor.white.setFill()
+            context.fill(rect)
+            symbol.draw(in: rect.insetBy(dx: rect.width / 4, dy: rect.height / 4))
+        }
+        try XCTUnwrap(masked.pngData()).write(to: file)
     }
 }
 
@@ -120,6 +141,10 @@ enum LumenSyncSteps {
             _ = anyGroup.waitForExistence(timeout: 5)
         }
         let sync = app.buttons["settings.group.sync"].firstMatch
+        // The extra AI row puts Sync below the first screen on smaller phones.
+        for _ in 0..<5 where !(sync.exists && sync.isHittable) {
+            if anyGroup.exists { anyGroup.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+        }
         XCTAssertTrue(sync.waitForExistence(timeout: 5), "no Sync and devices")
         sync.tap()
         return app

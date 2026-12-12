@@ -892,9 +892,10 @@ struct EpubReaderView: View {
             HStack(spacing: Tokens.Spacing.s1) {
                 backButton
                 if leadingTitle {
+                    // A flexible toolbar item can receive zero width between the two buttons.
                     lumenTitle(centred: false)
                         .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: min(340, width * 0.32), alignment: .leading)
+                        .frame(width: min(260, width * 0.25), alignment: .leading)
                 } else if foldOffset != nil {
                     lumenTitle(centred: false).beforeFold()
                 }

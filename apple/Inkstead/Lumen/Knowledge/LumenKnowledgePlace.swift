@@ -276,11 +276,14 @@ struct LumenTodayNoteHero: View {
                 .foregroundStyle(GlowTokens.text(colors))
                 .fixedSize(horizontal: false, vertical: true)
             InkButton(variant: .primary) { data.openDay(DayString.today, in: store) } label: {
-                Label(data.hasTodaysNote ? LumenKnowledgeStrings.tr("Open today’s note")
-                                         : LumenKnowledgeStrings.tr("Create today’s note"),
-                      systemImage: data.hasTodaysNote ? "doc.text" : "plus")
+                HStack(spacing: Tokens.Spacing.s2) {
+                    Image(systemName: data.hasTodaysNote ? "doc.text" : "plus").accessibilityHidden(true)
+                    Text(verbatim: data.hasTodaysNote ? LumenKnowledgeStrings.tr("Open today’s note")
+                         : LumenKnowledgeStrings.tr("Create today’s note"))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .fixedSize()
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.top, Tokens.Spacing.s1)
             .accessibilityIdentifier("knowledge.today")
         }

@@ -68,17 +68,33 @@ final class LumenAskSheetShotsTests: XCTestCase {
         let saved = flags.saved.contains(.ai)
         flags.set(.ai, true)
         defer { flags.set(.ai, saved) }
+        // The test host can inherit the language and theme of the preceding UI test.
+        let settings = AppSettings.shared
+        let environment = ProcessInfo.processInfo.environment
+        let language = AppLanguage(rawValue: environment["SCREENSHOT_LANGUAGE"] ?? "")
+        let theme = AppTheme(rawValue: environment["SCREENSHOT_THEME"] ?? "")
+        let previousLanguage = settings.language
+        let previousTheme = settings.theme
+        if let language { settings.setLanguage(language) }
+        if let theme { settings.setTheme(theme) }
+        defer {
+            if language != nil { settings.setLanguage(previousLanguage) }
+            if theme != nil { settings.setTheme(previousTheme) }
+        }
+        let arabic = settings.languageCode == "ar"
         let service = StubAIService(library: StubLibraryBackend.shared)
-        try service.setEngineConfig(.ask, AIEngineConfig(engine: .local, name: "On-device model"))
+        try service.setEngineConfig(.ask, AIEngineConfig(engine: .local, name: arabic ? "نموذج على الجهاز" : "On-device model"))
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
+        if let theme { window.overrideUserInterfaceStyle = theme == .dark ? .dark : .light }
         let previous = scene.windows.first(where: \.isKeyWindow)
         defer {
             window.isHidden = true
             previous?.makeKey()
         }
         for populated in [false, true] {
-            let entry = AIAskModel.Entry(question: "What is due on Friday?", streamed: "The lab report.", running: true)
+            let entry = AIAskModel.Entry(question: arabic ? "ما المطلوب يوم الجمعة؟" : "What is due on Friday?",
+                                         streamed: arabic ? "تقرير المختبر." : "The lab report.", running: true)
             let model = AIAskModel(service: service, notePath: "Lab.md", folderPath: "", scope: .note,
                                    entries: populated ? [entry] : [])
             let host = UIHostingController(rootView: AIAskSheet(model: model, onOpen: { _ in }).inkThemed())

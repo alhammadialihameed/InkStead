@@ -110,9 +110,10 @@ enum LumenMath {
     @MainActor
     static func replace(_ field: XCUIElement, with text: String) {
         field.tap()
-        let old = field.value as? String ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 2))
+        // Tapping a centred formula can put the caret before the first digit.
+        field.typeKey("a", modifierFlags: .command)
         field.typeText(text)
+        XCTAssertEqual(field.value as? String, text)
     }
 }
 
@@ -176,6 +177,9 @@ final class LumenMathShotsUITests: XCTestCase {
         LumenMath.replace(field, with: "2x+1=5")
         app.buttons["math.solve"].firstMatch.tap()
         XCTAssertTrue(app.buttons["math.insertResult"].firstMatch.waitForExistence(timeout: 5))
+        let solution = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@", "math.answer", "x = 2")).firstMatch
+        XCTAssertTrue(solution.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         try capture("solve", app)
     }

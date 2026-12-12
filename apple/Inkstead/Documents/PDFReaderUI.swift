@@ -812,20 +812,20 @@ struct PDFReaderView: View {
         if isNarrow {
             // The iPhone's "Reader tools" bar.
             ToolbarItemGroup(placement: .bottomBar) {
-                sidebarButton
+                sidebarButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                 Spacer()
-                annotateButton
+                annotateButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                 if lumen {
                     // Lumen (board read/pdf.js `phbar`): the previous and next page in the bar.
                     Spacer()
-                    previousPageButton
+                    previousPageButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                     Spacer()
-                    nextPageButton
+                    nextPageButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                 }
                 Spacer()
-                bookmarkButton
+                bookmarkButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
                 Spacer()
-                shareButton
+                shareButton.background(lumen ? colors.surfaceRaised : Color.clear, in: Circle())
             }
         }
     }

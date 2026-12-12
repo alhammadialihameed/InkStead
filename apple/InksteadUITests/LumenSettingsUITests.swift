@@ -181,8 +181,12 @@ final class LumenSettingsShotsUITests: XCTestCase {
         back(app, pad: pad)
 
         open(app, "settings.group.audio")
-        XCTAssertTrue(app.descendants(matching: .any)["settings.speech"].firstMatch.waitForExistence(timeout: 5))
+        let quality = app.descendants(matching: .any)["audio.settings.quality"].firstMatch
+        XCTAssertTrue(quality.waitForExistence(timeout: 5))
         try capture("audio", app)
+        let speech = app.descendants(matching: .any)["settings.speech"].firstMatch
+        for _ in 0..<4 where !speech.exists { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(speech.waitForExistence(timeout: 5))
         back(app, pad: pad)
         open(app, "settings.group.ai")
         XCTAssertTrue(app.descendants(matching: .any)["ai.settings.enabled"].firstMatch.waitForExistence(timeout: 5))
