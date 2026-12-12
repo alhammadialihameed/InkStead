@@ -23,6 +23,7 @@ pub mod patch;
 pub mod props;
 pub(crate) mod richspans;
 pub mod spans;
+pub mod tables;
 
 use comrak::nodes::{LineColumn, Sourcepos};
 use comrak::{Arena, Options};
@@ -54,6 +55,21 @@ pub(crate) fn options() -> Options<'static> {
 /// Parses `text` into `arena` with [`options`].
 pub(crate) fn parse<'a>(arena: &'a Arena<'a>, text: &str) -> comrak::nodes::Node<'a> {
     comrak::parse_document(arena, text, &options())
+}
+
+/// Parse the body once, including when YAML ends with the alternative
+/// terminator `...`. A second `---` in the body is a thematic break.
+pub(crate) fn parse_body<'a>(arena: &'a Arena<'a>, text: &str) -> (usize, comrak::nodes::Node<'a>) {
+    if let Some((_, block)) = props::front_matter(text) {
+        let mut opts = options();
+        opts.extension.front_matter_delimiter = None;
+        (
+            block.end,
+            comrak::parse_document(arena, &text[block.end..], &opts),
+        )
+    } else {
+        (0, parse(arena, text))
+    }
 }
 
 /// Byte offsets of line starts, to turn comrak's line and column positions

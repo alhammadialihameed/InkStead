@@ -70,6 +70,17 @@ fn num(v: f64) -> String {
     }
 }
 
+/// A board can report its full extent or a smaller rectangle fitted to ink.
+/// Even the latter can contain billions of dots. Limit the work before
+/// allocating paths in either renderer (A0 needs about 40,000 dots).
+pub(crate) fn pattern_fits(name: &str, width: f64, height: f64) -> bool {
+    const MAX_DOTS: f64 = 250_000.0;
+    [width, height]
+        .into_iter()
+        .all(|n| n > 0.0 && n < crate::whiteboard::EXTENT)
+        && (name != "dotted" || width * height <= MAX_DOTS * GRID_SPACING * GRID_SPACING)
+}
+
 /// SVG elements drawing the template on a page of the given size (pt).
 /// `rtl` puts the margin of `lined` on the right.
 pub fn svg_pattern(name: &str, width: f64, height: f64, rtl: bool) -> String {
@@ -78,6 +89,9 @@ pub fn svg_pattern(name: &str, width: f64, height: f64, rtl: bool) -> String {
 
 /// [`svg_pattern`] with the lines in `line` (`#RRGGBB`), for colored paper.
 pub fn svg_pattern_colored(name: &str, width: f64, height: f64, rtl: bool, line: &str) -> String {
+    if !pattern_fits(name, width, height) {
+        return String::new();
+    }
     let mut out = String::new();
     match normalize(name) {
         "lined" => {
@@ -132,6 +146,38 @@ pub fn svg_pattern_colored(name: &str, width: f64, height: f64, rtl: bool, line:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn patterns_skip_unbounded_pages_and_wide_content() {
+        let extent = crate::whiteboard::EXTENT;
+        for name in ["lined", "grid", "dotted"] {
+            for (w, h) in [(extent, extent), (extent, 20.), (20., extent + 1.)] {
+                assert!(svg_pattern(name, w, h, false).is_empty());
+                assert!(svg_pattern_colored(name, w, h, true, "#FFFFFF").is_empty());
+            }
+        }
+        assert!(svg_pattern("dotted", 900_000., 100., false).is_empty());
+        assert_eq!(
+            crate::ink::svg::page_svg_on_paper(extent, extent, "dotted", false, None, &[]),
+            crate::ink::svg::page_svg_on_paper(extent, extent, "blank", false, None, &[])
+        );
+    }
+
+    #[test]
+    fn ordinary_patterns_keep_their_bytes() {
+        for (name, path) in [("lined", "M70.87 0V20"), ("grid", "M0 14.17H20M14.17 0V20")] {
+            assert_eq!(
+                svg_pattern(name, 20., 20., false),
+                format!(
+                    r##"<g stroke="#BCD0E2" stroke-width="0.5" fill="none"><path d="{path}"/></g>"##
+                )
+            );
+        }
+        assert_eq!(
+            svg_pattern("dotted", 20., 20., false),
+            r##"<g stroke="#BCD0E2" stroke-width="1.2" stroke-linecap="round" fill="none"><path d="M14.17 14.17h0"/></g>"##
+        );
+    }
 
     #[test]
     fn names() {

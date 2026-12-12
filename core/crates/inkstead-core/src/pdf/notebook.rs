@@ -1023,6 +1023,9 @@ fn graph_ops(c: &mut Canvas, m: &serde_json::Map<String, Value>, x: f64, y: f64,
 }
 
 fn draw_template(c: &mut Canvas, name: &str, w: f64, h: f64, rtl: bool) {
+    if !template::pattern_fits(name, w, h) {
+        return;
+    }
     let color = format!("{}FF", template::SVG_LINE_COLOR);
     let steps = |start: f64, step: f64, end: f64| {
         let mut v = Vec::new();
@@ -1526,6 +1529,8 @@ impl Ctx<'_> {
                 Some(ed.paper_color().unwrap_or("#FFFFFFFF")),
             );
         }
+        // Whole boards and board regions have no paper pattern, even when
+        // their fitted content happens to be the size of an ordinary page.
         if !board {
             c.rect(0.0, 0.0, width, height, None, Some("#FFFFFFFF"));
             match self.book.template_art(id) {
@@ -1878,6 +1883,28 @@ impl Notebook {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn templates_skip_boards_before_emitting_any_pdf_operators() {
+        let mut c = Canvas {
+            ops: String::new(),
+            alphas: BTreeSet::new(),
+            images: vec![],
+        };
+        let extent = crate::whiteboard::EXTENT;
+        for name in ["lined", "grid", "dotted"] {
+            for (w, h) in [(extent, extent), (extent, 20.), (20., extent)] {
+                draw_template(&mut c, name, w, h, false);
+            }
+        }
+        draw_template(&mut c, "dotted", 900_000., 100., false);
+        assert!(c.ops.is_empty() && c.alphas.is_empty());
+        draw_template(&mut c, "dotted", 20., 20., false);
+        assert_eq!(
+            c.ops,
+            "0.737 0.816 0.886 rg\n/GS100 gs\n13.573 13.573 1.2 1.2 re f\n"
+        );
+    }
 
     #[test]
     fn a_picture_is_decoded_up_to_a_pixel_budget() {
