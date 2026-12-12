@@ -71,8 +71,12 @@ final class LibraryStore {
     private(set) var savedSearches: [SavedSearchEntry] = []
     private(set) var isLoaded = false
 
+    var lumenRecording: (access: LumenAccess, owner: String, id: String)?
     var presented: PresentedItem? {
-        didSet { if presented == nil { presentedAtLaunch = false } }
+        didSet {
+            lumenRecording = nil
+            if presented == nil { presentedAtLaunch = false }
+        }
     }
     /// The name of the place `presented` was opened from ("Physics", "#lab",
     /// "Recent"); the editor's Back button shows it.

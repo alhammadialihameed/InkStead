@@ -16,6 +16,16 @@ final class LumenTasksUITests: XCTestCase {
     }
 
     @MainActor
+    func testAddAndCheckMarkdownStep() {
+        let app = LumenTasks.open()
+        LumenTasks.addStep(app, text: "Check units")
+        let step = app.buttons["tasks.step.toggle"].firstMatch
+        step.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'tasks.step.toggle' AND value == 'Done'"))
+            .firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testTheQuickAddListsATaskForTodayAndItsCheckboxTicksIt() throws {
         let app = LumenTasks.open()
         let field = app.textFields["tasks.quickAdd.field"].firstMatch
@@ -80,6 +90,24 @@ final class LumenTasksUITests: XCTestCase {
 
 enum LumenTasks {
     @MainActor
+    static func addStep(_ app: XCUIApplication, text: String) {
+        unfoldNoDate(app)
+        let row = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == 'tasks.row' AND label CONTAINS 'Measure each length three times'"
+        )).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let field = app.textFields["tasks.step.name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(text)
+        let save = app.buttons["tasks.step.save"].firstMatch
+        if !save.isHittable { field.swipeUp() }
+        save.tap()
+        XCTAssertTrue(app.buttons["tasks.step.toggle"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     static func open(language: String = "en", extra: [String] = [], landscape: Bool = true, landing: Bool = false) -> XCUIApplication {
         // The iPad in landscape, its sidebar beside the content (as TasksUITests); the iPhone has the Tasks tab.
         if landscape, UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
@@ -126,6 +154,13 @@ final class LumenTasksShotsUITests: XCTestCase {
         language = environment["SCREENSHOT_LANGUAGE"] ?? "en"
         // Portrait: a landscape iPad's screenshot comes out turned and cut (ScreenshotUITests).
         MainActor.assumeIsolated { XCUIDevice.shared.orientation = .portrait }
+    }
+
+    @MainActor
+    func testCaptureSteps() throws {
+        let app = LumenTasks.open(language: language, extra: ["-ui.theme", theme], landscape: false)
+        LumenTasks.addStep(app, text: language == "ar" ? "تحقق من الوحدات" : language == "nl" ? "Eenheden controleren" : "Check units")
+        try capture("steps", app)
     }
 
     @MainActor

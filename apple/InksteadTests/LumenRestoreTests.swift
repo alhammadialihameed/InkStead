@@ -8,18 +8,19 @@ final class LumenRestoreTests: XCTestCase {
         TrashItem(id: "a", name: "A", kind: kind, originalParent: "", trashedMs: 0, daysLeft: 30)
     }
 
-    func testClosedVaultSkipsPotentiallyProtectedItems() {
-        let closed = EncryptionInfo(isSetUp: true)
-        for kind in [EntryKind.note, .notebook, .folder] {
-            XCTAssertFalse(LumenRestoreResult.canRestore(item(kind), encryption: closed))
-        }
-        XCTAssertTrue(LumenRestoreResult.canRestore(item(.file), encryption: closed))
-    }
-
-    func testOpenVaultAndPlainLibraryAllowEveryKind() {
-        for kind in EntryKind.allCases {
-            XCTAssertTrue(LumenRestoreResult.canRestore(item(kind), encryption: .off))
-            XCTAssertTrue(LumenRestoreResult.canRestore(item(kind), encryption: EncryptionInfo(isSetUp: true, isUnlocked: true)))
-        }
+    @MainActor
+    func testOnlyCoreLockedEntriesCountAsSkipped() {
+        let settings = AppSettings.shared
+        let saved = settings.language
+        defer { settings.setLanguage(saved) }
+        settings.setLanguage(.en)
+        var folder = item(.folder)
+        folder.locked = true
+        var file = item(.file)
+        file.locked = true
+        let text = LumenRestoreResult.confirmation([folder, file, item(.note), item(.notebook)])
+        XCTAssertTrue(text.contains("To restore 2 · To skip 2"))
+        XCTAssertTrue(text.contains("folders containing locked items"))
+        XCTAssertEqual(LumenRestoreResult.confirmation([item(.folder)]), "To restore 1 · To skip 0")
     }
 }

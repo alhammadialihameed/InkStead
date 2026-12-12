@@ -1158,6 +1158,12 @@ struct TaskRow: View {
                         .font(.body)
                         .strikethrough(task.done && KnowledgeSettings.shared.strikeChecked)
                 }
+                if lumen, task.source == .markdown, task.stepsTotal > 0 {
+                    Text(verbatim: LumenTasksStrings.tr("Steps \(task.stepsDone) of \(task.stepsTotal)"))
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 meta
                     .font(.caption)
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -1415,6 +1421,11 @@ private struct TaskPanel: View {
                         .padding(Tokens.Spacing.s2)
                         .background(RoundedRectangle(cornerRadius: Tokens.Radius.m).fill(colors.surfaceSunken))
                     }
+                    #if canImport(InksteadCore)
+                    if LumenFlags.shared.tasks, task.source == .markdown {
+                        LumenTaskSteps(task: task, model: model)
+                    }
+                    #endif
                     Text(verbatim: TaskWhere.text(task, page: pageNumber))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)

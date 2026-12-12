@@ -96,6 +96,7 @@ struct LumenTrashList: View {
                             InkMenuItemButton { restore(item) } label: {
                                 Label("Restore", systemImage: "arrow.uturn.backward")
                             }
+                            .disabled(item.locked)
                             .tint(colors.accent)
                         }
                         .swipeActions(edge: .trailing) {
@@ -146,6 +147,11 @@ private struct LumenTrashRow: View {
                     .font(.body.weight(.medium))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(lines)
+                if item.locked {
+                    Label(LumenExtrasStrings.tr("Locked"), systemImage: "lock.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                }
                 meta
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -173,6 +179,7 @@ private struct LumenTrashRow: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             InkButton(Text("Restore"), variant: .secondary, action: restore)
+                .disabled(item.locked)
                 .accessibilityIdentifier("trash.restore")
             InkButton(variant: .icon, role: .destructive, action: delete) {
                 Label("Delete permanently", systemImage: "trash")
