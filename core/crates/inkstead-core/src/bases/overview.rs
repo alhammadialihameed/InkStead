@@ -9,6 +9,7 @@ pub struct BaseSource {
 
 pub struct DayPreview {
     pub note_path: Option<String>,
+    pub locked: bool,
     pub excerpt: String,
     pub tasks: u32,
     pub events: u32,
@@ -56,7 +57,7 @@ impl Library {
     /// include entries beyond the preview. Agenda includes dated tasks.
     pub fn day_preview(&self, date: &str) -> Result<DayPreview> {
         let rel = paths::normalize(&self.daily_path(date)?)?;
-        let (note_path, excerpt) = {
+        let (note_path, excerpt, locked) = {
             let _guard = self.lock_tree();
             let tree = self.tree();
             let sealed = format!("{rel}.age");
@@ -65,12 +66,27 @@ impl Library {
             } else {
                 rel
             };
-            if let Some(id) = tree.id_at(&path) {
-                let text = self.note_snapshot(id, &path)?;
-                let start = props::front_matter(&text).map_or(0, |(_, b)| b.end);
-                (Some(path), text[start..].trim().chars().take(160).collect())
+            let abs = paths::fs_path(self.root(), &path);
+            if let Some(id) = tree.id_at(&path)
+                && abs
+                    .try_exists()
+                    .map_err(|source| Error::Io { path: abs, source })?
+            {
+                match self.note_snapshot(id, &path) {
+                    Ok(text) => {
+                        let start = props::front_matter(&text).map_or(0, |(_, b)| b.end);
+                        (
+                            Some(path),
+                            text[start..].trim().chars().take(160).collect(),
+                            false,
+                        )
+                    }
+                    Err(Error::Locked) => (None, String::new(), true),
+                    Err(Error::NotFound(_)) => (None, String::new(), false),
+                    Err(e) => return Err(e),
+                }
             } else {
-                (None, String::new())
+                (None, String::new(), false)
             }
         };
         let mut agenda = self.agenda(date, date)?;
@@ -79,6 +95,7 @@ impl Library {
         agenda.truncate(5);
         Ok(DayPreview {
             note_path,
+            locked,
             excerpt,
             tasks,
             events,

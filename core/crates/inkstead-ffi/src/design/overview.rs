@@ -8,6 +8,7 @@ pub struct BaseSource {
 #[derive(uniffi::Record)]
 pub struct DayPreview {
     pub note_path: Option<String>,
+    pub locked: bool,
     pub excerpt: String,
     pub tasks: u32,
     pub events: u32,
@@ -40,6 +41,7 @@ impl InkLibrary {
             let p = lib.day_preview(&date)?;
             Ok(DayPreview {
                 note_path: p.note_path,
+                locked: p.locked,
                 excerpt: p.excerpt,
                 tasks: p.tasks,
                 events: p.events,
@@ -89,4 +91,26 @@ fn views_and_day() {
     assert_eq!(preview.events, 1);
     assert_eq!(preview.agenda.len(), 2);
     assert!(preview.excerpt.starts_with("Plan"));
+}
+
+#[test]
+fn missing_daily_note_keeps_the_agenda() {
+    let (dir, lib) = super::library();
+    let date = "2026-03-01".to_string();
+    let path = lib.daily_note(date.clone()).unwrap().path;
+    let other = lib.create_note(String::new(), "Tasks".into()).unwrap();
+    let note = lib.open_note(other.path).unwrap();
+    note.set_text("- [ ] Read [due:: 2026-03-01]".into());
+    note.save().unwrap();
+    lib.calendar_add("calendar.txt".into(), date.clone(), "09:00 Seminar".into())
+        .unwrap();
+    std::fs::remove_file(dir.path().join(&path)).unwrap();
+    let preview = lib.day_preview(date).unwrap();
+    assert!(!preview.locked);
+    assert!(preview.note_path.is_none() && preview.excerpt.is_empty());
+    assert_eq!(
+        (preview.events, preview.tasks, preview.agenda.len()),
+        (1, 1, 2)
+    );
+    assert!(!dir.path().join(path).exists());
 }

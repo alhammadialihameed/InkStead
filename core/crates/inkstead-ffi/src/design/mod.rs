@@ -53,6 +53,8 @@ mod tests {
         note.save().unwrap();
         drop(note);
         let path = lib.encrypt_item(daily.path).unwrap().path;
+        lib.calendar_add("calendar.txt".into(), date.clone(), "09:00 Seminar".into())
+            .unwrap();
         let before = snapshot(dir.path());
         let preview = || {
             lib.remove_tag_everywhere("parent".into(), false, true)
@@ -65,10 +67,9 @@ mod tests {
         lib.lock_encryption().unwrap();
         let locked = snapshot(dir.path());
         assert_eq!(preview().locked, std::slice::from_ref(&path));
-        assert!(matches!(
-            lib.day_preview(date),
-            Err(InksteadError::Locked { .. })
-        ));
+        let day = lib.day_preview(date).unwrap();
+        assert!(day.locked && day.note_path.is_none() && day.excerpt.is_empty());
+        assert_eq!((day.events, day.agenda.len()), (1, 1));
         assert!(matches!(
             lib.base_sources(),
             Err(InksteadError::Locked { .. })
