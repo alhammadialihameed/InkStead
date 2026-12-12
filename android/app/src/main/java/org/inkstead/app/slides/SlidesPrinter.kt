@@ -10,6 +10,8 @@ import android.print.PdfPrinter
 import android.print.PrintAttributes
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.inkstead.app.design.READING_FONT_CSS
 import org.inkstead.app.knowledge.SlideDeck
@@ -27,16 +29,20 @@ object SlidesPrinter {
     private const val TIMEOUT_MS = 20_000L
 
     @SuppressLint("SetJavaScriptEnabled")
-    suspend fun print(context: Context, deck: SlideDeck, out: File, scrolling: Boolean = false): Boolean {
+    suspend fun print(context: Context, deck: SlideDeck, out: File, scrolling: Boolean = false, progress: ((Int) -> Unit)? = null): Boolean {
         val math = deck.slides.any { it.html.contains("class=\"math") }
-        val html = SlideHtml.document(deck, READING_FONT_CSS, if (math) KATEX_CSS else null, scrolling)
+        val main = Handler(Looper.getMainLooper())
+        val html = withContext(Dispatchers.Default) {
+            SlideHtml.document(deck, READING_FONT_CSS, if (math) KATEX_CSS else null, scrolling) { page ->
+                if (progress != null) main.post { progress(page) }
+            }
+        }
         val (w, h) = SlideHtml.pageMils(deck.aspect)
         val attributes = PrintAttributes.Builder()
             .setMediaSize(PrintAttributes.MediaSize("inkstead-slides", "Slides", w, h))
             .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             .build()
-        val main = Handler(Looper.getMainLooper())
         val view = WebView(context)
         view.settings.javaScriptEnabled = false
         view.settings.allowFileAccess = true

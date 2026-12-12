@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
@@ -61,6 +62,16 @@ class LumenEpubScreenTest {
         compose.onNodeWithTag("epubBookmark").assertExists()
     }
 
+    @Test fun playerClosesWithItsControls() {
+        open(true)
+        compose.onNodeWithTag("epubMore").performClick()
+        compose.waitForTag("epubListen")
+        compose.onNodeWithTag("epubListen").performClick()
+        compose.waitForTag("epubPlayer")
+        compose.onNodeWithTag("epubPlayerClose").performClick()
+        compose.onNodeWithTag("epubPlayer").assertDoesNotExist()
+    }
+
     @Test fun lumenOpensTheContentsDrawer() {
         open(true)
         compose.onNodeWithTag("lumen.epubTitle").assertExists()
@@ -73,6 +84,13 @@ class LumenEpubScreenTest {
         // The navigator publishes its locator before the first chapter has finished laying out.
         android.os.SystemClock.sleep(1500)
         shot.save("epub", "reader")
+        compose.onNodeWithTag("epubMore").performClick()
+        compose.onNodeWithTag("epubInkMargin").performClick()
+        compose.waitForTag("epubInkMarginLasso")
+        compose.onNodeWithTag("epubInkMarginLasso").performScrollTo().performClick()
+        compose.waitForIdle()
+        shot.save("epub", "lasso")
+        compose.onNodeWithTag("epubInkMarginClose").performClick()
         compose.onNodeWithTag("epubType").performClick()
         compose.waitForTag("typographySheet")
         compose.waitForIdle()

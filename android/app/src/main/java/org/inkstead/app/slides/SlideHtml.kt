@@ -73,7 +73,7 @@ $scrollCss
     }
 
     /** Every slide, one per printed page, for the PDF export. */
-    fun document(deck: SlideDeck, fontCss: String, katexCss: String?, scrolling: Boolean = false): String {
+    fun document(deck: SlideDeck, fontCss: String, katexCss: String?, scrolling: Boolean = false, prepared: ((Int) -> Unit)? = null): String {
         val t = theme(deck.theme)
         val dir = if (deck.rtl) "rtl" else "ltr"
         val ratio = ratio(deck.aspect)
@@ -87,7 +87,7 @@ $scrollCss
 .slide:last-child { page-break-after: auto; break-after: auto; }
 """
         val slides = deck.slides.withIndex().joinToString("\n") { (i, s) ->
-            "<section class=\"slide\"><div class=\"content\">${s.html}</div><div class=\"number\">${i + 1}</div></section>"
+            "<section class=\"slide\"><div class=\"content\">${s.html}</div><div class=\"number\">${i + 1}</div></section>".also { prepared?.invoke(i + 1) }
         }
         return """<!doctype html><html dir="$dir"><head><meta charset="utf-8"><style>${css(deck, t, fontCss, katexCss)}
 @page { size: ${w / 1000.0}in ${h / 1000.0}in; margin: 0; }
