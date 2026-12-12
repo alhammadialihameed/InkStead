@@ -43,8 +43,6 @@ struct LumenToolRow: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
     @State private var customize = false
-    @State private var recent: [String] = []
-    @State private var highlights: [String] = []
 
     private var vertical: Bool { dock.isVertical }
     private var pen: InkTool { model.tool.pen ?? model.lastPen }
@@ -71,8 +69,20 @@ struct LumenToolRow: View {
         return (recent + base).map(InkColor.opaque).filter { seen.insert($0).inserted }
     }
 
+    // Display colors on tinted pages only. The saved ink stays in document space.
+    private static let darkInks = [
+        "#1B2547": "#DCE3F7", "#111114": "#F2F2F5", "#6B6F7A": "#A9ADB8", "#2457C5": "#7FA4FF",
+        "#0E7C74": "#4CC7BB", "#2F7A3B": "#6FCB7C", "#9E2A44": "#F07F98", "#C8372D": "#FF7A6E",
+        "#B0621C": "#F0A45E", "#59607A": "#AEB4C8", "#FFE24D": "#B89A12", "#68D391": "#2F8F57",
+        "#FF9CCB": "#A8467A", "#8CCBFF": "#2F6EA8"
+    ]
+
     private func ink(_ hex: String) -> Color {
-        InkColor(hex: InkColor.opaque(hex))?.uiColor(scheme: scheme, colors: colors) ?? colors.onSurface
+        let opaque = InkColor.opaque(hex)
+        if scheme == .dark && AppSettings.shared.darkPages, let lifted = Self.darkInks[String(opaque.prefix(7))] {
+            return InkColor(hex: lifted)?.color ?? colors.onSurface
+        }
+        return InkColor(hex: opaque)?.uiColor(scheme: scheme, colors: colors) ?? colors.onSurface
     }
 
     var body: some View {
@@ -206,11 +216,11 @@ struct LumenToolRow: View {
         .accessibilityLabel(Text("Pen box"))
         .accessibilityValue(L10n.color(InkPalette.name(for: current)))
         .accessibilityIdentifier("tool.penBox")
-        let entries = Self.swatches(current: current, recent: highlighter ? highlights : recent, highlighter: highlighter)
+        let entries = Self.swatches(current: current, recent: highlighter ? tray.highlights : tray.recent, highlighter: highlighter)
         ForEach(entries.prefix(compact || vertical ? 2 : 4), id: \.self) { hex in
             InkTapArea {
-                if highlighter { highlights = [current] + highlights.filter { $0 != current } }
-                else { recent = [current] + recent.filter { $0 != current } }
+                if highlighter { tray.highlights = [current] + tray.highlights.filter { $0 != current }.prefix(7) }
+                else { tray.recent = [current] + tray.recent.filter { $0 != current }.prefix(7) }
                 if model.tool == .shape { model.setShapeColor(hex) } else { model.setColor(hex) }
             } label: {
                 Circle().fill(ink(hex)).frame(width: 21, height: 21)

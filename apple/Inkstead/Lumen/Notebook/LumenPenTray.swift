@@ -71,7 +71,8 @@ struct LumenTrayLayer: View {
         // The screen's left and right (UI-06): the positions don't mirror; the tray's own contents do.
         .environment(\.layoutDirection, .leftToRight)
         .inkAnimation(Self.card, value: model.showsPenBox)
-        .onChange(of: tray.folded) { _, folded in if folded { model.showsPenBox = false } }
+        .onChange(of: tray.dock) { _, _ in Tips.shared.dismiss(.penSettings) }
+        .onChange(of: tray.folded) { _, folded in if folded { model.showsPenBox = false; Tips.shared.dismiss(.penSettings) } }
         .sheet(isPresented: Binding(get: { isCompact && model.showsPenBox },
                                     set: { if !$0 { model.showsPenBox = false } })) {
             LumenPenCard(model: model, tray: tray, compact: true)
