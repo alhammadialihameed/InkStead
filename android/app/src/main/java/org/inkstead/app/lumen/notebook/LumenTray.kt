@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
@@ -195,6 +196,50 @@ object LumenTrayLayout {
             )
         }
     }
+
+    /**
+     * The room the pen card has beside a tray of [tray] size in [area] (dp): beside a side rail ([vertical]) the width
+     * the rail leaves, the full height; above or below a row the full width, the height the row leaves. Margins and
+     * the [gap] to the tray are kept, so the card never covers the tray or leaves the area.
+     */
+    fun cardRoom(vertical: Boolean, area: Size, tray: Size, margin: Float, gap: Float): Size =
+        if (vertical) {
+            Size(area.width - tray.width - 2 * margin - gap, area.height - 2 * margin)
+        } else {
+            Size(area.width - 2 * margin, area.height - tray.height - 2 * margin - gap)
+        }
+}
+
+/**
+ * Where a hint at the top of the page (the first notebook's "Write anywhere", the point-shape hint) goes so it never
+ * covers the tray: below a tray across its band, or beside a side rail. Dp in the page area, the screen's sides.
+ */
+data class LumenHintRoom(val top: Float, val left: Float, val right: Float) {
+    /** The band the hint may take: the area's width less [left] and [right], from [top] down [height]. */
+    fun band(areaWidth: Float, height: Float): Rect = Rect(left, top, areaWidth - right, top + height)
+
+    companion object {
+        /** A top hint's height to keep clear for: two lines, as one wraps once a side rail narrows its band. */
+        const val HEIGHT: Float = 96f
+
+        /**
+         * [base] is where the hint goes with nothing in its way; [height] the hint's height (one line, or two once it
+         * wraps); [gap] the room kept from the tray. A tray taller than it is wide (a side rail) pushes the hint
+         * inward from its side; any other tray in the band pushes it down to below the tray.
+         */
+        fun of(tray: Rect, area: Size, base: Float, height: Float, gap: Float): LumenHintRoom {
+            val free = LumenHintRoom(base, 0f, 0f)
+            if (tray.isEmpty || tray.top >= base + height || tray.bottom <= base) return free
+            if (tray.height > tray.width) {
+                return if (tray.center.x < area.width / 2) {
+                    free.copy(left = tray.right + gap)
+                } else {
+                    free.copy(right = area.width - tray.left + gap)
+                }
+            }
+            return free.copy(top = tray.bottom + gap)
+        }
+    }
 }
 
 /** The landing spring's start (board DS-Motion-PenTray: the standard spring from the release velocity). */
@@ -247,6 +292,27 @@ class LumenTrayState(
     /** The tray's measured size in whole dp, for the snap and for what sits beside it. */
     var traySize: Size by mutableStateOf(Size.Zero)
         private set
+
+    /**
+     * Where the tray rests on the page area (dp, the screen's sides), with any inset for the inspector; it doesn't move
+     * while the tray is dragged. Empty until the tray is laid out. What sits on the page, a hint, keeps clear of it.
+     */
+    var resting: Rect by mutableStateOf(Rect.Zero)
+        private set
+
+    /** The page area [resting] is in (dp). */
+    var area: Size by mutableStateOf(Size.Zero)
+        private set
+
+    /** The tray was laid out at [rect] in [inArea]; a drag in progress doesn't count, nor a change under half a dp. */
+    fun laidOut(rect: Rect, inArea: Size) {
+        if (inArea != area) area = inArea
+        if (dragging) return
+        val r = resting
+        val same = kotlin.math.abs(r.left - rect.left) < 0.5f && kotlin.math.abs(r.top - rect.top) < 0.5f &&
+            kotlin.math.abs(r.right - rect.right) < 0.5f && kotlin.math.abs(r.bottom - rect.bottom) < 0.5f
+        if (!same) resting = rect
+    }
 
     /** A new measurement; less than a dp of change is the same size, so a fraction can't flip two layouts forever. */
     fun measured(size: Size) {
