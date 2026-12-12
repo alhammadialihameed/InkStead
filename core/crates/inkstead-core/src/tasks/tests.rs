@@ -2327,3 +2327,187 @@ fn a_note_that_starts_with_a_sealed_file_marker_can_have_plain_tasks() {
     assert!(list.unread.is_empty(), "{list:?}");
     assert_eq!(list.reminders.len(), 2);
 }
+
+#[test]
+fn quiz_choices_are_absent_from_tasks_agenda_and_reminders() {
+    let (dir, _a, lib) = lib();
+    let text = "---\ntags: [quiz]\n---\n## ATP?\n- [x] Mitochondrion\n- [ ] Golgi apparatus 📅 2030-01-01 (@2030-01-01 09:00 UTC)\n";
+    let path = write(&lib, "", "Biology", text);
+    let list = lib
+        .tasks_checked(&TaskFilter {
+            include_done: true,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(list, TaskList::default());
+    assert!(lib.agenda("2030-01-01", "2030-01-02").unwrap().is_empty());
+    assert!(lib.reminders(0, 10).unwrap().is_empty());
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join(path)).unwrap(),
+        text
+    );
+}
+
+#[test]
+fn mixed_quiz_keeps_real_tasks_and_their_original_ids() {
+    let (_d, _a, lib) = lib();
+    let path = write(
+        &lib,
+        "",
+        "Review",
+        "#Quiz/science\n- [ ] Read\n## Correct?\n* [X] True\n+ [ ] False\n## Later\n- [ ] False\n",
+    );
+    let tasks = lib.tasks(&TaskFilter::default()).unwrap();
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(tasks[0].text, "Read");
+    assert_eq!(tasks[1].line, 6);
+    let id = task_id(&path, "markdown", "False", 1);
+    assert_eq!(tasks[1].id, id);
+    lib.set_task_fields(
+        &id,
+        &TaskFields {
+            due: Some("2030-01-01".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(lib.agenda("2030-01-01", "2030-01-02").unwrap().len(), 1);
+    lib.set_task_done(&id, true).unwrap();
+    let text = lib.read_text(&path).unwrap();
+    assert!(text.contains("+ [ ] False\n## Later\n- [x] False"));
+}
+
+#[test]
+fn empty_markdown_checkboxes_do_not_renumber_tasks() {
+    let tasks = markdown_tasks(
+        "A.md",
+        "- [ ] Read\n- [ ]   \n- [ ] Read\n- [x] \n- [ ] 📅 2030-01-01\n",
+    );
+    assert_eq!(tasks.len(), 2);
+    for (i, task) in tasks.iter().enumerate() {
+        assert_eq!(task.line, (2 * i) as u32);
+        assert_eq!(task.id, task_id("A.md", "markdown", "Read", i));
+    }
+}
+
+#[test]
+fn template_folder_changes_apply_to_cached_tasks_and_id_lookups() {
+    let (_d, _a, lib) = lib();
+    lib.create_folder("", "Templates").unwrap();
+    lib.create_folder("Templates", "Nested").unwrap();
+    lib.create_folder("", "Templates2").unwrap();
+    let template = write(
+        &lib,
+        "Templates/Nested",
+        "Plan",
+        "- [ ] Read\n- [ ] {{cursor}}\n",
+    );
+    let note = lib
+        .create_note_from_template("Templates2", "Monday", &template, &Default::default())
+        .unwrap();
+    let tasks = lib.tasks(&TaskFilter::default()).unwrap();
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0].path, note.path);
+    assert_eq!(tasks[0].text, "Read");
+    lib.set_setting("templates.folder", r#""/Templates2/""#)
+        .unwrap();
+    assert!(matches!(
+        lib.set_task_done(&tasks[0].id, true),
+        Err(Error::NotFound(_))
+    ));
+    let changed = lib.tasks(&TaskFilter::default()).unwrap();
+    assert_eq!(changed.len(), 2);
+    assert!(changed.iter().all(|t| t.path == template));
+    lib.set_setting("templates.folder", r#""Templates""#)
+        .unwrap();
+    assert_eq!(lib.tasks(&TaskFilter::default()).unwrap(), tasks);
+}
+
+#[test]
+fn the_library_root_as_templates_folder_hides_no_tasks() {
+    let (_d, _a, lib) = lib();
+    write(&lib, "", "Plan", "- [ ] Read\n");
+    for root in [r#""""#, r#""/""#] {
+        lib.set_setting("templates.folder", root).unwrap();
+        assert_eq!(lib.template_settings().folder, "", "{root}");
+        assert_eq!(
+            lib.tasks(&TaskFilter::default()).unwrap().len(),
+            1,
+            "{root}"
+        );
+    }
+}
+
+#[test]
+fn quiz_tag_changes_invalidate_cached_choices() {
+    let (dir, _a, lib) = lib();
+    let text = "---\ntags: [work]\n---\n## Plan\n- [x] Read\n- [ ] Write\n";
+    let path = write(&lib, "", "Plan", text);
+    let abs = dir.path().join(path);
+    let tasks = lib.tasks(&TaskFilter::default()).unwrap();
+    assert_eq!(tasks.len(), 1);
+    std::fs::write(&abs, text.replace("[work]", "[work, quiz]")).unwrap();
+    assert!(lib.tasks(&TaskFilter::default()).unwrap().is_empty());
+    std::fs::write(&abs, text).unwrap();
+    assert_eq!(lib.tasks(&TaskFilter::default()).unwrap(), tasks);
+}
+
+#[test]
+fn vault_templates_still_report_unread_sources() {
+    let (dir, _a, lib) = lib();
+    lib.create_folder("", "Forms").unwrap();
+    let path = write(&lib, "Forms", "Plan", "- [ ] Read\n");
+    assert_eq!(lib.tasks(&TaskFilter::default()).unwrap().len(), 1);
+    let vault = dir.path().join(".obsidian");
+    std::fs::create_dir_all(&vault).unwrap();
+    std::fs::write(vault.join("templates.json"), r#"{"folder":"Forms"}"#).unwrap();
+    assert_eq!(lib.templates().unwrap()[0].path, path);
+    assert_eq!(
+        lib.tasks_checked(&TaskFilter::default()).unwrap(),
+        TaskList::default()
+    );
+
+    let abs = dir.path().join(&path);
+    std::fs::write(&abs, [0xff]).unwrap();
+    assert_eq!(
+        lib.tasks_checked(&TaskFilter::default()).unwrap().unread,
+        [Unread {
+            path: path.clone(),
+            reason: UnreadReason::Unreadable
+        }]
+    );
+    std::fs::write(crate::vault::files::age_path(&abs), b"sealed bytes").unwrap();
+    assert!(
+        lib.tasks_checked(&TaskFilter::default())
+            .unwrap()
+            .unread
+            .contains(&Unread {
+                path,
+                reason: UnreadReason::Protected
+            })
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn unchanged_notes_are_not_read_again_on_a_cache_hit() {
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Plan", "- [ ] Read\n");
+    let abs = dir.path().join(&path);
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert_eq!(list.tasks.len(), 1);
+    // Deny reads without changing the file stamp. A fresh reminder scan
+    // must still detect the permission change.
+    require_permission_denied(make_unreadable(&abs));
+    let cached = lib.tasks_checked(&TaskFilter::default());
+    let fresh = lib.reminders_checked(0, 10);
+    make_readable(&abs, 0o644);
+    assert_eq!(cached.unwrap(), list);
+    assert_eq!(
+        fresh.unwrap().unread,
+        [Unread {
+            path,
+            reason: UnreadReason::Unreadable
+        }]
+    );
+}
