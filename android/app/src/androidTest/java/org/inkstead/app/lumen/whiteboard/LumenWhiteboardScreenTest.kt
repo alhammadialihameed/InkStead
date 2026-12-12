@@ -59,6 +59,7 @@ class LumenWhiteboardScreenTest {
         open(true)
         compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
         compose.onNodeWithTag("whiteboard.zoom").assertIsDisplayed()
+        compose.onNodeWithTag("fitContent").assertDoesNotExist()
         compose.onNodeWithTag("whiteboard.fit").performClick()
         compose.onNodeWithTag("minimap").assertIsDisplayed()
         compose.onNodeWithTag("whiteboard.empty").assertDoesNotExist()
@@ -79,6 +80,7 @@ class LumenWhiteboardScreenTest {
     @Test
     fun offKeepsClassicMap() {
         open(false)
+        compose.onNodeWithTag("fitContent").assertIsDisplayed()
         compose.onNodeWithTag("minimap").assertIsDisplayed()
         compose.onNodeWithTag("whiteboard.fit").assertDoesNotExist()
         compose.onNodeWithTag("lumen.tray").assertDoesNotExist()

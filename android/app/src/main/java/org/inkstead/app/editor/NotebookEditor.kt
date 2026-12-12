@@ -1482,7 +1482,7 @@ fun NotebookEditorScreen(
                         if (cv != null && !reading) {
                             // The long press menu at the finger (#194), over the page.
                             pickers?.let { LongPressMenu(cv, it) }
-                            PageQuickActions(cv, Modifier.align(Alignment.TopEnd))
+                            if (!lumenBoard) PageQuickActions(cv, Modifier.align(Alignment.TopEnd))
                             // Quick Capture shows all waiting photos together and retries here through the canvas above.
                             if (capturePhotoCanvas == null) {
                                 NotebookWaitingPhotos(
