@@ -15,6 +15,27 @@ import org.junit.Test
 
 class LumenWhiteboardTest {
     @Test
+    fun onlyNewLumenPagesGetDotsAndPaperFailuresNeverBlockOpening() {
+        val library = org.inkstead.app.ink.StubCore().openLibrary("whiteboard", null)
+        val book = library.openNotebook(library.createNotebook("Notes").id)
+        val first = book.pages().first().id
+        book.setTemplate(first, "blank")
+        org.inkstead.app.canvas.initializeWhiteboard(false) { error("Disabled must not open the notebook") }
+        assertEquals("blank", book.pages().first().template)
+        val added = book.addPage(1, "blank")
+        org.inkstead.app.canvas.initializeWhiteboard(true, added.id) { book }
+        assertEquals("blank", book.pages().first().template)
+        assertEquals("dotted", book.pages()[1].template)
+        val failing = object : org.inkstead.app.ink.InkNotebookHandle by book {
+            override fun setTemplate(pageId: String, template: String) = error("Paper unavailable")
+        }
+        org.inkstead.app.canvas.initializeWhiteboard(true) { failing }
+        assertEquals("blank", book.pages().first().template)
+        org.inkstead.app.canvas.initializeWhiteboard(true) { book }
+        assertEquals("dotted", book.pages().first().template)
+    }
+
+    @Test
     fun exportKeepsNegativeViewAndFrameOriginsAndUsesNullForWholeBoard() {
         val view = InkRect(-300f, -200f, 400f, 200f)
         val frame = StubCanvasObjects.fromJson(frameJson(view, "One"))

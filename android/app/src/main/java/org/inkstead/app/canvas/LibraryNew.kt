@@ -16,6 +16,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import org.inkstead.app.R
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.ink.InkNotebookHandle
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.planner.PlannerBuilderDialog
 
@@ -23,12 +25,30 @@ import org.inkstead.app.planner.PlannerBuilderDialog
 enum class NewCanvasKind { Whiteboard, Planner }
 
 /** Whether the planner builder is open. Lives in the library screen. */
-class NewCanvasState {
+class NewCanvasState(val lumenWhiteboard: Boolean = false) {
     var plannerOpen by mutableStateOf(false)
 }
 
 @Composable
-fun rememberNewCanvas(): NewCanvasState = remember { NewCanvasState() }
+fun rememberNewCanvas(): NewCanvasState {
+    val lumen = LocalAppSettings.current?.lumen?.whiteboard == true
+    return remember(lumen) { NewCanvasState(lumen) }
+}
+
+// Move this default into the core's make_whiteboard once Lumen is the default.
+// Creation only, before opening the page. Setting notebook metadata adds no stroke undo step.
+internal fun initializeWhiteboard(lumen: Boolean, pageId: String? = null, open: () -> InkNotebookHandle) {
+    if (!lumen) return
+    try {
+        val notebook = open()
+        val id = pageId ?: notebook.pages().firstOrNull()?.id ?: return
+        notebook.setTemplate(id, "dotted")
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        // The board already exists. Let the caller open it with the core's blank paper.
+    }
+}
 
 /** The two extra entries of the New menu. */
 @Composable
@@ -54,7 +74,11 @@ fun NewCanvasMenuItems(onPick: (NewCanvasKind) -> Unit) {
  */
 fun NewCanvasState.pick(kind: NewCanvasKind, folder: String, whiteboardTitle: String, create: (InkLibraryHandle.() -> LibraryItem) -> Unit) {
     when (kind) {
-        NewCanvasKind.Whiteboard -> create { canvasLibrary().createWhiteboard(folder, whiteboardTitle) }
+        NewCanvasKind.Whiteboard -> create {
+            val item = canvasLibrary().createWhiteboard(folder, whiteboardTitle)
+            item.notebookId?.let { id -> initializeWhiteboard(lumenWhiteboard) { openNotebook(id) } }
+            item
+        }
         NewCanvasKind.Planner -> plannerOpen = true
     }
 }

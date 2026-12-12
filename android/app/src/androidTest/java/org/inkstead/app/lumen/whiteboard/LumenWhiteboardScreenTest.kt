@@ -21,7 +21,9 @@ import java.util.Locale
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.ink.EditorController
-import org.inkstead.app.canvas.CanvasBridge
+import org.inkstead.app.canvas.NewCanvasKind
+import org.inkstead.app.canvas.NewCanvasState
+import org.inkstead.app.canvas.pick
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ink.StickyNote
 import org.inkstead.app.ink.InkPoint
@@ -54,11 +56,16 @@ class LumenWhiteboardScreenTest {
     private fun open(enabled: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false) {
         val repo = notes.repository
         val id = if (board) {
-            val library = requireNotNull(CanvasBridge.support.library(repo.library))
-            requireNotNull(library.createWhiteboard("", if (language == "ar") "خطة البحث" else "Thesis plan").notebookId)
+            var created: String? = null
+            NewCanvasState(enabled).pick(NewCanvasKind.Whiteboard, "", if (language == "ar") "خطة البحث" else "Thesis plan") { create ->
+                created = create(repo.library).notebookId
+            }
+            requireNotNull(created)
         } else repo.createNotebook("Paper").id
         val controller = compose.runOnIdle { repo.openEditor(id).also { editor = it } }
         if (board) compose.runOnIdle {
+            org.junit.Assert.assertEquals(if (enabled) "dotted" else "blank", controller.state.currentPage.template)
+            org.junit.Assert.assertFalse(controller.state.canUndo)
             val canvas = CanvasController(controller)
             val ar = language == "ar"
             checkNotNull(canvas.addObjectJson(frameJson(InkRect(-95f, -95f, 915f, 638f),
@@ -119,6 +126,23 @@ class LumenWhiteboardScreenTest {
             compose.onNodeWithTag("whiteboard.$action").performScrollTo()
         }
         compose.onNodeWithTag("whiteboard.$action").performClick()
+    }
+
+    @Test fun insertingABoardChangesOnlyTheNewPage() {
+        val repo = notes.repository
+        val id = repo.createNotebook("Experiments").id
+        compose.runOnIdle {
+            val controller = repo.openEditor(id).also { editor = it }
+            val canvas = CanvasController(controller)
+            canvas.addWhiteboardPage(false)
+            val blank = controller.state.currentPage
+            org.junit.Assert.assertEquals("blank", blank.template)
+            canvas.addWhiteboardPage(true)
+            org.junit.Assert.assertEquals("dotted", controller.state.currentPage.template)
+            org.junit.Assert.assertFalse(controller.state.canUndo)
+            controller.goToPageId(blank.id)
+            org.junit.Assert.assertEquals("blank", controller.state.currentPage.template)
+        }
     }
 
     @Test fun noteTextDrawsOnOpenAndAfterSheetDismissal() {
