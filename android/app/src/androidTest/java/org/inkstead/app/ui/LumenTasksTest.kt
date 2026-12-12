@@ -4,6 +4,11 @@ package org.inkstead.app.ui
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.view.ContextThemeWrapper
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -66,13 +71,17 @@ class LumenTasksTest {
         val resources = context.createConfigurationContext(config).resources
         val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Tasks, lumen) }
         restoration.setContent {
+            val host = LocalContext.current
+            val localized = remember(host, config) {
+                ContextThemeWrapper(host, 0).apply { applyOverrideConfiguration(config) }
+            }
             CompositionLocalProvider(
                 LocalAppSettings provides settings, LocalNewAsFab provides true,
                 LocalDensity provides Density(LocalDensity.current.density, scale ?: LocalDensity.current.fontScale),
-                LocalConfiguration provides config, LocalResources provides resources,
+                LocalContext provides localized, LocalConfiguration provides config, LocalResources provides resources,
                 LocalLayoutDirection provides if (config.layoutDirection == 1) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                InksteadTheme(darkTheme = dark) { TasksScreen(library.repository, onOpenPath = { _, _ -> }) }
+                InksteadTheme(darkTheme = dark) { TasksScreen(library.repository, onOpenPath = { _, _ -> }, modifier = Modifier.systemBarsPadding()) }
             }
         }
         compose.waitForTag("tasksScreen")
@@ -190,6 +199,8 @@ class LumenTasksTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForTag("taskInspectorText")
         compose.onNodeWithTag("taskInspectorText").assertTextContains("Read chapter", substring = true)
+        compose.onNodeWithTag("taskInspectorDone").assertIsDisplayed()
+        if (language == "ar") compose.onNodeWithText("Tomorrow").assertDoesNotExist()
         capture("inspector")
         if (compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
             val list = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
