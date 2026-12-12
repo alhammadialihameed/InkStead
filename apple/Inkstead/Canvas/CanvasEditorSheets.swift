@@ -86,7 +86,12 @@ struct CanvasEditorSheets: ViewModifier {
                     case .export:
                         ExportSheet(model: model, initialAllPages: true)
                     case .exportPage:
-                        ExportSheet(model: model, initialAllPages: false)
+                        if LumenFlags.shared.whiteboard, model.currentPageIsWhiteboard {
+                            LumenBoardExport(model: model)
+                                .id(ObjectIdentifier(model))
+                        } else {
+                            ExportSheet(model: model, initialAllPages: false)
+                        }
                     case .restyle:
                         RestyleSheet(model: model)
                             .presentationDetents(detents([.medium]))

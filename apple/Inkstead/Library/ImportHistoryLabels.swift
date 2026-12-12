@@ -14,6 +14,7 @@ enum ImportHistoryLabels {
         case "notebook": "Notebook"
         case "office": "Office document"
         case "pack": "Pack"
+        case "pdf-notebook": "Notebook from PDF"
         case "pdf_export": "PDF export"
         case "recording": "Recording"
         case "spoken_recording": "Voice recording"

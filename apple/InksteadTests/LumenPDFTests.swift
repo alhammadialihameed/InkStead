@@ -85,7 +85,15 @@ final class LumenPDFTests: XCTestCase {
             InkSample(x: 2, y: 3, pressure: 0.5, altitude: 1, azimuth: 0, tMs: 0),
             InkSample(x: 12, y: 13, pressure: 0.5, altitude: 1, azimuth: 0, tMs: 10)
         ]))
-        XCTAssertEqual(LumenPageFilter.annotated.entries(in: model), [.inserted(id: id, after: 0, number: 1)])
+        XCTAssertTrue(LumenPageFilter.annotated.entries(in: model).isEmpty)
+        XCTAssertEqual(LumenPageFilter.annotated.entries(in: model, annotated: [0]), [.pdf(0)])
+    }
+
+    func testAnnotationQueryRefreshesAfterRemoteChanges() throws {
+        let model = try stubReader()
+        let revision = model.annotationRevision
+        model.pullRemoteChanges()
+        XCTAssertGreaterThan(model.annotationRevision, revision)
     }
 
     private func stubReader() throws -> PDFReaderModel {
@@ -102,6 +110,31 @@ final class LumenPDFTests: XCTestCase {
     }
 
     #if canImport(InksteadCore)
+    nonisolated func testCoreFindsInkOnAnUnvisitedPageAfterReopening() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let library = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let source = temp.appending(path: "Pages.pdf")
+        try StubPDF.blankDocument().write(to: source)
+        let entry = try library.importFile(at: source.path(percentEncoded: false), into: "")
+        let documents = try XCTUnwrap((library as LibraryBackend).documents)
+        do {
+            let document = try documents.openDocument(entry.path)
+            let ink = try document.openInkPage(1)
+            let points = (0..<8).map { InkSample(x: 80 + Float($0) * 10, y: 120, pressure: 0.5,
+                                                 altitude: -1, azimuth: .nan, tMs: UInt32($0 * 16)) }
+            _ = try ink.addStroke(style: InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4), points: points)
+            try ink.save()
+            try document.save()
+            try document.close()
+        }
+        let reopened = try XCTUnwrap(documents.openDocument(entry.path) as? CoreDocumentBackend)
+        XCTAssertEqual(try reopened.document.annotatedPages(), [1])
+    }
+
     /// A tray docked in a notebook is docked there in a PDF of the same library too, and back.
     func testThePDFTrayKeepsTheNotebookTraysPlace() throws {
         let temp = FileManager.default.temporaryDirectory
