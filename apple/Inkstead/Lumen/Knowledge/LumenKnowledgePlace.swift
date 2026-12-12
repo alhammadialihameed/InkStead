@@ -256,6 +256,8 @@ struct LumenTodayNoteHero: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
+        // The glow card reads its words as one; the button sits over its foot as a control of its own, so VoiceOver
+        // (and a test) reach it.
         LumenGlowCard(isLive: false) {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 Text(verbatim: LumenKnowledgeStrings.tr("Today’s note"))
@@ -272,15 +274,20 @@ struct LumenTodayNoteHero: View {
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .fixedSize(horizontal: false, vertical: true)
-                InkButton(variant: .primary) { data.openDay(DayString.today, in: store) } label: {
-                    Label(data.hasTodaysNote ? LumenKnowledgeStrings.tr("Open today’s note")
-                                             : LumenKnowledgeStrings.tr("Create today’s note"),
-                          systemImage: data.hasTodaysNote ? "doc.text" : "plus")
-                }
-                .padding(.top, Tokens.Spacing.s1)
-                .accessibilityIdentifier("knowledge.today")
+                // Room for the button laid over the card's foot.
+                Color.clear.frame(height: Tokens.Size.hitTarget + Tokens.Spacing.s2).accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .overlay(alignment: .bottomLeading) {
+            InkButton(variant: .primary) { data.openDay(DayString.today, in: store) } label: {
+                Label(data.hasTodaysNote ? LumenKnowledgeStrings.tr("Open today’s note")
+                                         : LumenKnowledgeStrings.tr("Create today’s note"),
+                      systemImage: data.hasTodaysNote ? "doc.text" : "plus")
+            }
+            .fixedSize()
+            .padding(Tokens.Spacing.s5)
+            .accessibilityIdentifier("knowledge.today")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("knowledge.hero")

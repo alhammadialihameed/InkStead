@@ -42,7 +42,11 @@ final class LumenKnowledgePlaceUITests: XCTestCase {
             let today = app.buttons["knowledge.today"].firstMatch
             XCTAssertTrue(today.waitForExistence(timeout: 5), "no Today's note button")
             today.tap()
-            XCTAssertTrue(any["markdown.title"].firstMatch.waitForExistence(timeout: 10), "today's note did not open")
+            let editor = any["markdown.title"].firstMatch
+            if !editor.waitForExistence(timeout: 10) {
+                let shown = app.staticTexts.allElementsBoundByIndex.prefix(40).map(\.label).filter { !$0.isEmpty }
+                XCTFail("today's note did not open; on screen: \(shown)")
+            }
         }
     }
 }
