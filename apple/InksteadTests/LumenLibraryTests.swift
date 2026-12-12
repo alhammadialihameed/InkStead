@@ -25,6 +25,23 @@ final class LumenLibraryTests: XCTestCase {
         return entry
     }
 
+    func testShelfHidesProtectedDescendantsEvenForStaleRecents() {
+        var info = EncryptionInfo()
+        info.encryptedFolders = ["School/Private"]
+        info.encryptedNotes = ["Draft.md"]
+        info.lockedNotebooks = ["Journal.ink"]
+        let privacy = LumenLibraryPrivacy(info)
+        XCTAssertFalse(privacy.allows(entry("School/Private", .folder)))
+        XCTAssertFalse(privacy.allows(entry("School/Private/Plan.md", .note)))
+        XCTAssertTrue(privacy.allows(entry("School/Private readings", .folder)))
+        XCTAssertFalse(privacy.showsCount(in: "School"))
+        XCTAssertFalse(privacy.allows(entry("Draft.md", .note)))
+        XCTAssertFalse(privacy.allows(entry("Journal.ink", .notebook)))
+        info.isUnlocked = true
+        XCTAssertTrue(LumenLibraryPrivacy(info).allows(entry("Draft.md", .note)))
+        XCTAssertFalse(LumenLibraryPrivacy(info).allows(entry("Journal.ink", .notebook)))
+    }
+
     func testTheFlagIsOffByDefaultSoTheLibraryStaysAsItWas() throws {
         let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)

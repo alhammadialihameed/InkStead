@@ -44,7 +44,7 @@ enum LumenTileMetrics {
     static func width(isCompact: Bool) -> CGFloat { isCompact ? 104 : 130 }
     /// The art's width over its height.
     static let aspect: CGFloat = 130 / 152
-    static let radius: CGFloat = 8
+    static let radius: CGFloat = 7
 }
 
 /// One item of the grid: its art on the tile, the badge, the title and when it was last opened or edited.
@@ -210,10 +210,12 @@ struct LumenRecentTile: View {
 
     var body: some View {
         let height: CGFloat = sizeClass == .compact ? 150 : 172
+        let width: CGFloat = entry.kind == .notebook && entry.path == StarterContent.path
+            ? (sizeClass == .compact ? 216 : 248) : (entry.fileExtension == "pdf" ? 133 : 132)
         let shape = RoundedRectangle(cornerRadius: LumenTileMetrics.radius, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             EntryTileArt(entry: entry)
-                .frame(width: height * 0.77, height: height)
+                .frame(width: width, height: height)
                 .clipShape(shape)
                 .lumenCardShadow(in: shape)
                 .overlay(alignment: .topLeading) {
@@ -233,7 +235,7 @@ struct LumenRecentTile: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .lineLimit(1)
         }
-        .frame(width: height * 0.77, alignment: .leading)
+        .frame(width: width, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(entry.kind.title))
     }
