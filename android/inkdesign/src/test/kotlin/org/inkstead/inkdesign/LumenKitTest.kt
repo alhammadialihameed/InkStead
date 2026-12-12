@@ -94,6 +94,24 @@ class LumenKitTest {
     }
 
     @Test
+    fun aSelectedRowCarriesALeadingAccentBarThatMirrorsInRightToLeft() {
+        // A 200 x 52 px row, a 3 px bar 6 px in from the leading edge.
+        val ltr = LumenPill.leadingEdgeBounds(200f, 52f, edge = 3f, inset = 6f, rtl = false)
+        assertEquals(6f, ltr[0], 1e-4f)
+        assertEquals(9f, ltr[2], 1e-4f)
+        // Centred, a little under half the row's height.
+        assertEquals(52f * LumenPill.LEADING_EDGE_SHARE, ltr[3] - ltr[1], 1e-4f)
+        assertEquals(52f - ltr[3], ltr[1], 1e-4f)
+        val rtl = LumenPill.leadingEdgeBounds(200f, 52f, edge = 3f, inset = 6f, rtl = true)
+        assertEquals(200f - 9f, rtl[0], 1e-4f)
+        assertEquals(200f - 6f, rtl[2], 1e-4f)
+        assertEquals(ltr[1], rtl[1], 1e-4f)
+        // Wide enough to see; inside a pill's round end at 52 px.
+        assertTrue(LumenPill.leadingEdge >= 3.dp)
+        assertTrue(LumenPill.leadingEdgeInset >= 6.dp)
+    }
+
+    @Test
     fun theSelectionPillCarriesAnAccentEdge() {
         assertEquals(1.5.dp, LumenPill.edge)
         for (theme in InkTokens.Theme.entries) {

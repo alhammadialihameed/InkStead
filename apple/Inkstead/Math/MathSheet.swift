@@ -44,6 +44,8 @@ struct MathSheet: View {
     @Environment(\.inkColors) private var colors
 
     private var engine: MathBackend { MathEngine.shared }
+    /// The Lumen look of Math (`LumenFlags.math`, off by default): the answer as a card, capsule symbol keys.
+    private var lumen: Bool { LumenFlags.shared.math }
 
     private var latex: String? {
         let trimmed = formula.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -202,7 +204,8 @@ struct MathSheet: View {
                             .font(.body.weight(.medium))
                             .foregroundStyle(colors.onSurface)
                             .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceSunken))
+                            .background(RoundedRectangle(cornerRadius: lumen ? 100 : Tokens.Radius.m, style: .continuous)
+                                .fill(colors.surfaceSunken))
                     }
                     .accessibilityLabel(Text(verbatim: key.label))
                     .accessibilityIdentifier("math.symbol.\(key.label)")
@@ -239,7 +242,12 @@ struct MathSheet: View {
         Section {
             switch outcome {
             case .answer(let text):
-                resultRow(MathL10n.tr("Answer"), value: text)
+                if lumen {
+                    // Lumen: the core's answer as a card, "= 7.5" left to right in every language.
+                    LumenMathAnswer(caption: MathL10n.tr("Answer"), formula: "= " + text)
+                } else {
+                    resultRow(MathL10n.tr("Answer"), value: text)
+                }
             case .solutions(let variable, let texts, let exact):
                 if texts.isEmpty {
                     Text(math: "No solution in this range")
@@ -249,7 +257,11 @@ struct MathSheet: View {
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(Array(texts.enumerated()), id: \.offset) { _, text in
-                        resultRow(variable, value: text)
+                        if lumen {
+                            LumenMathAnswer(caption: nil, formula: "\(variable) = \(text)")
+                        } else {
+                            resultRow(variable, value: text)
+                        }
                     }
                     InkTapArea {
                         model.insertFormula("\(variable) = \(texts[0])", source: .typed)

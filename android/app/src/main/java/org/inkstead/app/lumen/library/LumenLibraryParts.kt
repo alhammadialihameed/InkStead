@@ -66,6 +66,7 @@ import org.inkstead.app.design.inkShelfFling
 import org.inkstead.app.design.inkShelfItem
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.lumen.shell.lumenLargeTitle
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.ClearRecentButton
 import org.inkstead.app.ui.ItemActions
@@ -139,7 +140,7 @@ fun LumenLargeTitle(title: String, subtitle: String?, modifier: Modifier = Modif
             color = ink.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.semantics { heading() }.lumenLargeTitle(),
         )
         if (subtitle != null) {
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
