@@ -13,7 +13,6 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Locale
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.NotebookEditorScreen
@@ -31,7 +30,7 @@ class LumenWhiteboardScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun open(enabled: Boolean, board: Boolean = true) {
+    private fun open(enabled: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false) {
         val core = StubCore()
         val library = core.openLibrary("test", null)
         val id = if (board) requireNotNull(StubCanvas.library(library)!!.createWhiteboard("", "Design").notebookId)
@@ -41,8 +40,6 @@ class LumenWhiteboardScreenTest {
             EditorController(core, library, notebook, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
         }
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Whiteboard, enabled) }
-        val args = InstrumentationRegistry.getArguments()
-        val language = args.getString("language", "en")
         val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val resources = compose.activity.createConfigurationContext(config).resources
         compose.setContent {
@@ -52,7 +49,7 @@ class LumenWhiteboardScreenTest {
                 LocalConfiguration provides config,
                 LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                InksteadTheme(darkTheme = args.getString("dark") == "true") { NotebookEditorScreen(controller, onBack = {}) }
+                InksteadTheme(darkTheme = dark) { NotebookEditorScreen(controller, onBack = {}) }
             }
         }
     }
@@ -66,6 +63,18 @@ class LumenWhiteboardScreenTest {
         compose.onNodeWithTag("minimap").assertIsDisplayed()
         compose.onNodeWithTag("whiteboard.empty").assertDoesNotExist()
     }
+
+    private fun shot(variant: String, language: String = "en", dark: Boolean = false) {
+        open(true, language = language, dark = dark)
+        compose.onNodeWithTag("whiteboard.fit").performClick()
+        compose.onNodeWithTag("minimap").assertIsDisplayed()
+        compose.waitForIdle()
+        boardShot(variant)
+    }
+
+    @Test fun lightEnglish() = shot("light-en")
+    @Test fun darkEnglish() = shot("dark-en", dark = true)
+    @Test fun lightArabic() = shot("light-ar", language = "ar")
 
     @Test
     fun offKeepsClassicMap() {
