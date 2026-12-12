@@ -499,20 +499,6 @@ private fun Results(
             side = side,
         )
     }
-    if (shown.isEmpty()) {
-        EmptyState(
-            icon = R.drawable.ic_search,
-            text = stringResource(R.string.search_nothing_found, isolate(query.trim())),
-            detail = stringResource(R.string.search_nothing_detail),
-            secondary = when {
-                SearchSyntax.withoutFilters(query) != query.trim() -> stringResource(R.string.search_clear_filters) to onClearFilters
-                state.libraryScope == SearchLibraryScope.ThisLibrary -> stringResource(R.string.search_try_all_libraries) to { state.libraryScope = SearchLibraryScope.AllLibraries }
-                else -> null
-            },
-            modifier = Modifier.testTag("lumenSearchNoResults"),
-        )
-        return
-    }
     val badge = state.libraryScope == SearchLibraryScope.AllLibraries
     // A new query starts the stagger again; a refresh of the same query (an edit elsewhere) does not.
     key(searched) {
@@ -526,7 +512,7 @@ private fun Results(
             contentPadding = PaddingValues(start = side, end = side, bottom = Spacing.s6),
             modifier = Modifier.fillMaxSize().testTag("searchResults"),
         ) {
-            item(key = "count") {
+            if (shown.isNotEmpty()) item(key = "count") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3),
@@ -548,17 +534,20 @@ private fun Results(
                     )
                 }
             }
-            if (indexing != null) {
-                item(key = "indexing") { Notice(R.drawable.ic_search, stringResource(R.string.search_indexing, indexing)) }
-            }
-            if (outcome.skippedLockedLibraries > 0) {
-                item(key = "locked") {
-                    Notice(
-                        R.drawable.ic_lock,
-                        pluralStringResource(R.plurals.search_locked_libraries_skipped, outcome.skippedLockedLibraries, outcome.skippedLockedLibraries),
-                        Modifier.testTag("searchLockedLibrariesNotice"),
-                    )
-                }
+            val coverage = SearchCoverage(indexing, outcome.skippedLockedLibraries)
+            if (coverage.partial) item(key = "coverage") { CoverageNotices(coverage) }
+            if (shown.isEmpty()) item(key = "empty") {
+                EmptyState(
+                    icon = R.drawable.ic_search,
+                    text = stringResource(R.string.search_nothing_found, isolate(query.trim())),
+                    detail = stringResource(R.string.search_nothing_detail),
+                    secondary = when {
+                        SearchSyntax.withoutFilters(query) != query.trim() -> stringResource(R.string.search_clear_filters) to onClearFilters
+                        state.libraryScope == SearchLibraryScope.ThisLibrary -> stringResource(R.string.search_try_all_libraries) to { state.libraryScope = SearchLibraryScope.AllLibraries }
+                        else -> null
+                    },
+                    modifier = Modifier.testTag("lumenSearchNoResults"),
+                )
             }
             itemsIndexed(shown, key = { _, it -> it.key }) { index, scoped ->
                 ResultCard(
@@ -568,6 +557,26 @@ private fun Results(
                     modifier = if (fresh) Modifier.lumenStagger(index) else Modifier,
                 )
             }
+        }
+    }
+}
+
+internal data class SearchCoverage(val indexing: Int?, val locked: Int) {
+    val partial get() = indexing != null || locked > 0
+}
+
+@Composable
+internal fun CoverageNotices(coverage: SearchCoverage) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        coverage.indexing?.let {
+            Notice(R.drawable.ic_search, stringResource(R.string.search_indexing, it), Modifier.testTag("searchIndexing"))
+        }
+        if (coverage.locked > 0) {
+            Notice(
+                R.drawable.ic_lock,
+                pluralStringResource(R.plurals.search_locked_libraries_skipped, coverage.locked, coverage.locked),
+                Modifier.testTag("searchLockedLibrariesNotice"),
+            )
         }
     }
 }
