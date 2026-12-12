@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.platform.LocalConfiguration
@@ -179,8 +180,8 @@ internal fun OfflineGuide(news: Boolean) {
     )
     LumenCanvas(Modifier.fillMaxSize().testTag(if (news) "knowledgeNews" else "knowledgeHelp")) {
         LazyColumn(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = if (tablet) 32.dp else 16.dp, vertical = 16.dp),
+            Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (news) item {
