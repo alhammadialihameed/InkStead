@@ -73,6 +73,7 @@ pub mod render;
 pub mod resolve;
 mod samefile;
 mod saved_searches;
+pub mod scan;
 pub mod secrets;
 pub mod selection;
 pub mod shapes;

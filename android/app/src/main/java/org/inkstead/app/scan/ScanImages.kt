@@ -12,6 +12,11 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.media.ExifInterface
 import android.net.Uri
+import org.inkstead.core.ScanBoundary
+import org.inkstead.core.scanBoundary
+import org.inkstead.core.scanColour
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -74,7 +79,7 @@ object ScanImages {
         if (straight !== photo) photo.recycle()
         val turned = turn(straight, page.rotation)
         if (turned !== straight) straight.recycle()
-        return filter(turned, page.filter)
+        return filter(turned, page.filter, page.whiteboard)
     }
 
     /** The whole photo, upright, for the crop editor. */
@@ -104,9 +109,35 @@ object ScanImages {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, m, true)
     }
 
+    internal fun boundary(page: ScanPage, book: Boolean): ScanBoundary? {
+        val small = photo(page, 320) ?: return null
+        return try {
+            scanBoundary(grayPixels(small), small.width.toUInt(), small.height.toUInt(), book)
+        } finally {
+            small.recycle()
+        }
+    }
+
     /** Applies [filter]; Original returns [bitmap] itself. */
-    fun filter(bitmap: Bitmap, filter: ScanFilter): Bitmap = when (filter) {
+    fun filter(bitmap: Bitmap, filter: ScanFilter, whiteboard: Boolean = false): Bitmap = when (filter) {
         ScanFilter.Original -> bitmap
+        ScanFilter.Colour -> {
+            // Bound the transient copies across UniFFI, even for a full saved page.
+            val w = bitmap.width
+            val out = Bitmap.createBitmap(w, bitmap.height, Bitmap.Config.ARGB_8888)
+            val pixels = IntArray(w * minOf(64, bitmap.height))
+            for (y in 0 until bitmap.height step 64) {
+                val rows = minOf(64, bitmap.height - y)
+                bitmap.getPixels(pixels, 0, w, 0, y, w, rows)
+                val bytes = ByteBuffer.allocate(4 * w * rows).order(ByteOrder.LITTLE_ENDIAN)
+                bytes.asIntBuffer().put(pixels, 0, w * rows)
+                ByteBuffer.wrap(scanColour(bytes.array(), whiteboard)).order(ByteOrder.LITTLE_ENDIAN)
+                    .asIntBuffer().get(pixels, 0, w * rows)
+                out.setPixels(pixels, 0, w, 0, y, w, rows)
+            }
+            bitmap.recycle()
+            out
+        }
         ScanFilter.Greyscale -> {
             val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
             val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) }) }
@@ -210,3 +241,5 @@ object ScanThreshold {
 /** A successful encoder must also leave bytes before its output can be used as a page. */
 internal fun writeScanPagePhoto(file: File, encode: (OutputStream) -> Boolean): Boolean =
     runCatching { FileOutputStream(file).use(encode) }.getOrDefault(false) && file.length() > 0L
+
+internal fun ScanBoundary.quad() = ScanQuad(corners.chunked(2).map { ScanPoint(it[0], it[1]) })

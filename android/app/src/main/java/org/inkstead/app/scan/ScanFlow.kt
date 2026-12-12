@@ -39,6 +39,7 @@ class ScanFlow(
     val dir: File,
     /** The open notebook the pages go into, for a scan started in a notebook. */
     val notebook: EditorController? = null,
+    val smartScan: Boolean = false,
 ) {
     /** Starts waiting; the host moves on to the camera or Camera access is off. */
     var screen by mutableStateOf(ScanScreen.Scanner)
@@ -59,11 +60,22 @@ class ScanFlow(
     /** Inkstead's camera: flash (one toggle, C6: off means no flash), filter and grid. */
     var flash by mutableStateOf(Flash.Off)
     var cameraFilter by mutableStateOf(ScanFilter.Original)
+    var autoCapture by mutableStateOf(smartScan)
+    var mode by mutableStateOf(ScanMode.Document)
+        private set
+    internal val stability = ScanStability()
+
+    fun chooseMode(value: ScanMode) {
+        stability.reset()
+        mode = value
+        cameraFilter = if (value == ScanMode.Whiteboard) ScanFilter.Colour else ScanFilter.Original
+    }
+
     var grid by mutableStateOf(false)
 
     private var nextId = 1L
 
-    fun newId(): Long = nextId++
+    @Synchronized fun newId(): Long = nextId++
 
     val selectedPage: ScanPage? get() = pages.getOrNull(selected)
 
@@ -117,7 +129,17 @@ class ScanFlow(
 
     /** Copies picked or scanned pictures into the scan as pages. Not on the main thread. */
     fun importPhotos(context: Context, uris: List<Uri>): List<ScanPage> =
-        uris.mapNotNull { uri -> ScanImages.importPhoto(context, uri, dir, synchronized(this) { newId() }) }
+        uris.flatMap { uri ->
+            val page = ScanImages.importPhoto(context, uri, dir, newId()) ?: return@flatMap emptyList()
+            if (!smartScan) return@flatMap listOf(page)
+            val split = mode == ScanMode.Book && retake < 0
+            val detected = ScanImages.boundary(page, split)
+            val quad = detected?.quad() ?: ScanQuad.WHOLE
+            val crops = detected?.fold?.let { quad.splitAt(it) } ?: listOf(quad)
+            crops.mapIndexed { i, crop ->
+                page.copy(id = if (i == 0) page.id else newId(), quad = crop, whiteboard = mode == ScanMode.Whiteboard)
+            }
+        }
 
     /** Throws the pictures away (Discard, or after saving). */
     fun clear() {
@@ -125,7 +147,7 @@ class ScanFlow(
     }
 
     /** The bytes of all photos, for "4 pages, 2.4 MB". */
-    fun photoBytes(): Long = pages.sumOf { File(it.file).length() }
+    fun photoBytes(): Long = pages.distinctBy { it.file }.sumOf { File(it.file).length() }
 
     enum class Flash { On, Off }
 }

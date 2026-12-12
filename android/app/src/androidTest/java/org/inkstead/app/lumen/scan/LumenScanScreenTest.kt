@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -100,6 +101,7 @@ class LumenScanScreenTest {
     fun offKeepsTheClassicStrip() {
         open(false)
         compose.onNodeWithTag("scanStrip").assertIsDisplayed()
+        compose.onNodeWithTag("scanFilter-Colour").assertDoesNotExist()
         compose.onNodeWithTag("lumen.scan.actions").assertDoesNotExist()
     }
 
@@ -109,8 +111,9 @@ class LumenScanScreenTest {
         compose.onNodeWithTag("lumen.scan.actions").assertIsDisplayed()
         compose.onNodeWithTag("scanStripPage-1").performClick().assertIsSelected()
         compose.onNodeWithTag("scanRotate").performClick()
+        compose.onNodeWithTag("scanFilter-Colour").performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithTag("scanFilter-Greyscale").performClick().assertIsSelected()
-        compose.onNodeWithTag("scanFilterAll").performClick()
+        compose.onNodeWithTag("scanFilterAll").performScrollTo().performClick()
         compose.onNodeWithTag("scanSaveOpen").performClick()
         compose.runOnIdle {
             assertEquals(listOf(0, 270), flow.pages.map { it.rotation })
@@ -133,6 +136,15 @@ class LumenScanScreenTest {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    @Test fun capturePresetsSelectTheirRealFilters() {
+        compose.setContent { InksteadTheme(darkTheme = true) { ScanModes(flow, busy = false) } }
+        compose.onNodeWithTag("scanMode-Document").assertIsSelected()
+        compose.onNodeWithTag("scanMode-Whiteboard").performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle { assertEquals(ScanFilter.Colour, flow.cameraFilter) }
+        compose.onNodeWithTag("scanMode-Book").performScrollTo().performClick().assertIsSelected()
+        compose.runOnIdle { assertEquals(ScanFilter.Original, flow.cameraFilter) }
     }
 
     @Test fun lightEnglish() = shot("light-en")
