@@ -204,9 +204,9 @@ struct InkSegmentBody<Content: View>: View {
             .scaleEffect(pressed && !chosen ? 0.97 : 1)
     }
 
-    @ViewBuilder
     @Environment(\.inkSoftControlEdges) private var softEdges
 
+    @ViewBuilder
     private func thumbShape(_ shape: Capsule, fill: Color, edge: Color?) -> some View {
         let drawn = shape.fill(fill).overlay {
             if let edge { shape.strokeBorder(edge, lineWidth: InkSegmentedMetrics.edgeWidth) }
