@@ -4,11 +4,13 @@ mod board;
 mod overview;
 mod pdf_pages;
 mod reading;
+mod recordings;
 mod tags;
 
 pub use overview::*;
 pub use pdf_pages::*;
 pub use reading::*;
+pub use recordings::*;
 pub use tags::*;
 
 #[cfg(test)]
