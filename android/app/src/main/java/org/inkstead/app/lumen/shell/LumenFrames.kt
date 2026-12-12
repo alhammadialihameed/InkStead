@@ -240,10 +240,11 @@ fun LumenPhoneFrame(
     val titles = rememberLumenTitleCollapses()
     Scaffold(
         topBar = {
-            // While the library selects, its own toolbar takes the bar's place (`f1_select_phone`).
-            if (!atHome && !PhoneBars.selecting) {
-                val notes = selected == LumenTab.Notes
-                val barPlace = if (notes) notesPlace else LumenShell.placeOf(selected, root)
+            val notes = selected == LumenTab.Notes
+            val barPlace = if (notes) notesPlace else LumenShell.placeOf(selected, root)
+            // Compact Tasks supplies its own search, back and list actions.
+            val taskBar = barPlace == Place.Tasks && settings.lumen.tasks && currentWidthClass().isCompact
+            if (!atHome && !PhoneBars.selecting && !taskBar) {
                 LumenTopBar(
                     title = if (notes) title(notesPlace) else stringResource(selected.label),
                     modifier = titles.bar,

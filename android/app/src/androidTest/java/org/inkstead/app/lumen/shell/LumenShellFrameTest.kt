@@ -76,6 +76,28 @@ class LumenShellFrameTest {
     }
 
     @Test
+    fun onlyCompactLumenTasksReplacesTheTopBar() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true, also = listOf(LumenArea.Tasks))
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Tasks").performClick()
+        waitForTag("tasksScreen")
+        compose.onNodeWithTag("tab-Tasks").assertIsSelected()
+        compose.onNodeWithTag("bottomBar").assertIsDisplayed()
+        if (org.inkstead.app.ui.TestWindow.compact) none("quickOpen") else waitForTag("quickOpen")
+        compose.onNodeWithTag("tab-Today").performClick()
+        waitForTag("todaySettings")
+    }
+
+    @Test
+    fun classicTasksKeepsTheShellBar() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true)
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Tasks").performClick()
+        waitForTag("tasksScreen")
+        compose.onNodeWithTag("quickOpen").assertIsDisplayed()
+    }
+
+    @Test
     fun backFromSearchReturnsToNotes() {
         frame(AppLayout.BottomBar, shell = true)
         waitForTag("notesHome")
