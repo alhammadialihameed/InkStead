@@ -54,13 +54,15 @@ struct LumenBaseList: View {
             if list.sources.isEmpty {
                 Text(verbatim: tr("No databases yet")).foregroundStyle(colors.onSurfaceMuted)
             }
-            ForEach(list.sources) { source in
-                if source.views.isEmpty {
-                    row(source, view: nil)
-                } else {
-                    ForEach(Array(source.views.enumerated()), id: \.offset) { _, name in row(source, view: name) }
+            LazyVStack(alignment: .leading, spacing: 8) {
+                ForEach(list.sources) { source in
+                    if source.views.isEmpty {
+                        row(source, view: nil)
+                    } else {
+                        ForEach(Array(source.views.enumerated()), id: \.offset) { _, name in row(source, view: name) }
+                    }
+                    if source.id != list.sources.last?.id { Divider() }
                 }
-                if source.id != list.sources.last?.id { Divider() }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,7 +74,7 @@ struct LumenBaseList: View {
                     if let view = item.view {
                         BaseScreen(library: backend, source: item.source.id, initialView: view, onClose: { selection = nil }) { path in
                             selection = nil
-                            store.open(path: path)
+                            store.openKnowledgeItem(path: path)
                         }
                     } else {
                         ScrollView {

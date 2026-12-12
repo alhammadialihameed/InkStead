@@ -63,7 +63,10 @@ final class StudyModel {
         !decks.contains { $0.parent == deck.deck }
     }
 
-    var shelf: [DeckEntry] { overview.decks.filter { Self.isLeaf($0, in: overview.decks) } }
+    var shelf: [DeckEntry] {
+        let parents = Set(overview.decks.compactMap(\.parent))
+        return overview.decks.filter { !parents.contains($0.deck) }
+    }
 
     /// About how long today's cards take, from the time per card so far.
     var minutes: Int {
@@ -77,7 +80,7 @@ final class StudyModel {
 
     /// The New flashcard sheet's model (#185): the shelf decks' files first, each under its deck's name, then the
     /// deck files of `Flashcards/` (F8); on `initialDeck` when one was just made.
-    func newCardModel(initialDeck: String? = nil) -> NewCardModel? {
+    func newCardModel(initialDeck: String? = nil, deckEntries: [LibraryEntry]? = nil) -> NewCardModel? {
         guard let study = library.study else { return nil }
         var files: [String] = []
         var names: [String: String] = [:]
@@ -86,14 +89,14 @@ final class StudyModel {
             files.append(path)
             names[path] = deck.name
         }
-        let entries = (try? library.listFolder("Flashcards", sort: SortSpec())) ?? []
+        let entries = deckEntries ?? (try? library.listFolder("Flashcards", sort: SortSpec())) ?? []
         files += entries.map(\.path).filter { $0.hasSuffix(".md") && !files.contains($0) }
         return NewCardModel(maker: .of(study), deckFiles: files, names: names, initialDeck: initialDeck)
     }
 
     /// Creates `Flashcards/<name>.md` with the deck tag and returns its path. It holds no card yet: New flashcard
     /// opens on it.
-    func newDeck(named name: String) throws -> String {
+    nonisolated static func newDeck(named name: String, in library: LibraryBackend) throws -> String {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { throw StubError.invalid("name") }
         if (try? library.item("Flashcards")) == nil {
@@ -142,6 +145,8 @@ struct StudyScreen: View {
     @State private var showsTimer = false
     /// The width of the decks tab's content.
     @State private var width: CGFloat = 0
+    @State private var lumenCardsService: AIService?
+    @State private var preparingCard = false
 
     enum Tab: Hashable { case decks, statistics }
 
@@ -264,48 +269,101 @@ struct StudyScreen: View {
     }
 
     /// The AI service while cards from a note can be made: AI on and its card switch on.
-    private var cardsService: AIService? {
-        guard let service = libraryAI(store.backend) else { return nil }
+    private var cardsService: AIService? { Self.enabledCardsService(store.backend) }
+
+    nonisolated private static func enabledCardsService(_ backend: LibraryBackend?) -> AIService? {
+        guard let service = libraryAI(backend) else { return nil }
         let state = service.aiState
         return state.enabled && (state.features[.generateCards] ?? true) ? service : nil
     }
 
     /// "Make cards from a note" (LRN-16): the decks as New flashcard lists them.
     private func openCardsFromNote(_ service: AIService, _ model: StudyModel) {
-        let cards = model.newCardModel()
-        let decks = (cards?.decks ?? []).map { (file: $0, name: cards?.name(of: $0) ?? $0) }
-        cardsFromNote = CardsFromNoteModel(service: service, library: model.library, decks: decks)
-    }
-
-    private func makeCards() {
-        guard let model else { return }
-        let notebook = (try? model.library.recent(limit: 50))?.first { $0.kind == .notebook }
-            ?? (try? model.library.quickSwitch("", limit: 200))?.first { $0.kind == .notebook }
-        if let notebook {
-            CardLasso.pending = notebook.path
-            store.open(path: notebook.path)
-        } else {
-            naming = true
+        withDeckFiles(model) { entries in
+            let cards = model.newCardModel(deckEntries: entries)
+            let decks = (cards?.decks ?? []).map { (file: $0, name: cards?.name(of: $0) ?? $0) }
+            cardsFromNote = CardsFromNoteModel(service: service, library: model.library, decks: decks)
         }
     }
 
-    /// + in the title bar, or a deck just made: the sheet that was swiped away with a card on it, else a new one.
+    private func withDeckFiles(_ model: StudyModel, show: @escaping ([LibraryEntry]?) -> Void) {
+        guard lumen else { show(nil); return }
+        guard !preparingCard else { return }
+        preparingCard = true
+        let access = LumenAccess(store), library = model.library
+        Task {
+            defer { preparingCard = false }
+            let entries = await Task.detached {
+                (try? library.listFolder("Flashcards", sort: SortSpec())) ?? []
+            }.value
+            guard !access.locked, access == LumenAccess(store) else { return }
+            show(entries)
+        }
+    }
+
+    nonisolated private static func firstNotebook(in library: LibraryBackend) -> LibraryEntry? {
+        (try? library.recent(limit: 50))?.first { $0.kind == .notebook }
+            ?? (try? library.quickSwitch("", limit: 200))?.first { $0.kind == .notebook }
+    }
+
+    private func makeCards() {
+        guard let library = model?.library else { return }
+        guard lumen else {
+            if let notebook = Self.firstNotebook(in: library) {
+                CardLasso.pending = notebook.path
+                store.open(path: notebook.path)
+            } else {
+                naming = true
+            }
+            return
+        }
+        let access = LumenAccess(store)
+        guard !access.locked else { return }
+        Task {
+            let notebook = await Task.detached { Self.firstNotebook(in: library) }.value
+            guard access == LumenAccess(store) else { return }
+            if let notebook {
+                CardLasso.pending = notebook.path
+                store.open(notebook)
+            } else {
+                naming = true
+            }
+        }
+    }
+
+    /// + in the title bar, or a deck just made: the sheet that was swiped away, else a new one.
     private func openNewCard(deck: String? = nil) {
         guard let model else { return }
-        let card = NewCardModel.reopen(initialDeck: deck) { model.newCardModel(initialDeck: deck) }
-        shownCard = card
-        newCard = card
+        withDeckFiles(model) { entries in
+            let card = NewCardModel.reopen(initialDeck: deck) { model.newCardModel(initialDeck: deck, deckEntries: entries) }
+            shownCard = card
+            newCard = card
+        }
     }
 
     private func createDeck() {
         guard let model else { return }
-        do {
-            let path = try model.newDeck(named: newName)
-            newName = ""
-            // New deck › Create opens the card form on it (flow 6, card-simple-genetics), once the dialog has gone.
-            Task { @MainActor in openNewCard(deck: path) }
-        } catch {
-            model.errorMessage = error.localizedDescription
+        guard lumen else {
+            do {
+                let path = try StudyModel.newDeck(named: newName, in: model.library)
+                newName = ""
+                Task { @MainActor in openNewCard(deck: path) }
+            } catch {
+                model.errorMessage = error.localizedDescription
+            }
+            return
+        }
+        let library = model.library, name = newName, access = LumenAccess(store)
+        guard !access.locked else { return }
+        Task {
+            do {
+                let path = try await Task.detached { try StudyModel.newDeck(named: name, in: library) }.value
+                guard access == LumenAccess(store) else { return }
+                newName = ""
+                openNewCard(deck: path)
+            } catch {
+                if access == LumenAccess(store) { model.errorMessage = error.localizedDescription }
+            }
         }
     }
 
@@ -383,6 +441,14 @@ struct StudyScreen: View {
                     .onGeometryChange(for: CGFloat.self) { min($0.size.width, 1100) - 2 * Tokens.Spacing.s6 } action: { width = $0 }
             }
             .background(sizeClass == .compact ? colors.surfaceGrouped : colors.surface)
+            .task(id: LumenReadKey(store)) {
+                let key = LumenReadKey(store)
+                lumenCardsService = nil
+                guard !key.access.locked, let backend = store.backend else { return }
+                let service = await Task.detached { Self.enabledCardsService(backend) }.value
+                guard !Task.isCancelled, key == LumenReadKey(store) else { return }
+                lumenCardsService = service
+            }
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s8) {
@@ -629,7 +695,7 @@ struct StudyScreen: View {
                 }
             }
             let shortcuts = Group {
-                if let service = cardsService {
+                if let service = lumenCardsService {
                     LumenStudyTool(systemImage: "sparkles", hue: .purple, title: Text(s: "Make cards from a note"),
                                    detail: Text(s: "Drafts you go through first"), id: "study.cardsFromNote") {
                         openCardsFromNote(service, model)
@@ -720,7 +786,7 @@ struct StudyScreen: View {
                 }
                 .accessibilityIdentifier("study.newDeck")
             }
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 ForEach(Array(model.shelf.enumerated()), id: \.element.id) { index, deck in
                     if index > 0 { Rectangle().fill(colors.outline).frame(height: 1).padding(.leading, 52) }
                     InkTapArea {

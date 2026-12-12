@@ -197,7 +197,7 @@ final class TasksModel {
         let repeatRule: String?
         let tokens: [String]
 
-        @MainActor init(_ text: String, lang: String, now: Date = .now) {
+        nonisolated init(_ text: String, lang: String, now: Date = .now) {
             let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let match = KnowledgeCore.parseNaturalDate(input, lang: lang, nowMs: now.epochMs)
             due = match?.date ?? DayString.today
@@ -222,7 +222,7 @@ final class TasksModel {
 
         // Core returns a single enclosing UTF-16 range, even for "tomorrow call Sam at 5pm".
         // Ask it for the two spans separately before removing anything between them.
-        @MainActor private static func interveningText(_ phrase: String, match: NaturalDateMatch, lang: String, now: Date) -> String {
+        nonisolated private static func interveningText(_ phrase: String, match: NaturalDateMatch, lang: String, now: Date) -> String {
             guard match.time != nil else { return "" }
             for split in phrase.indices.lazy.filter({ phrase[$0].isWhitespace }).prefix(8) {
                 let left = String(phrase[..<split])
@@ -247,8 +247,16 @@ final class TasksModel {
         }
     }
 
-    func quickAdd(_ draft: Draft) -> Bool {
-        guard addTask(draft.line, due: draft.due) else { return false }
+    func quickAdd(_ draft: Draft) async -> Bool {
+        guard let knowledge = library.knowledge, let line = taskLine(draft.line, due: draft.due) else { return false }
+        let path = KnowledgeSettings.shared.todoPath
+        do {
+            try await Task.detached(priority: .userInitiated) { try knowledge.todoAdd(path, text: line) }.value
+        } catch {
+            errorMessage = error.userMessage
+            return false
+        }
+        await load()
         if draft.time != nil {
             Task {
                 _ = await ReminderScheduler.shared.requestPermission()
@@ -263,11 +271,7 @@ final class TasksModel {
     @discardableResult
     func addTask(_ text: String, due: String?) -> Bool {
         guard let knowledge = library.knowledge else { return false }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return false }
-        var line = trimmed
-        if KnowledgeSettings.shared.todoCreationDate { line = DayString.today + " " + line }
-        if let due { line += " due:" + due }
+        guard let line = taskLine(text, due: due) else { return false }
         do {
             try knowledge.todoAdd(KnowledgeSettings.shared.todoPath, text: line)
             Task { await load() }
@@ -278,8 +282,20 @@ final class TasksModel {
         }
     }
 
+    private func taskLine(_ text: String, due: String?) -> String? {
+        var line = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else { return nil }
+        if KnowledgeSettings.shared.todoCreationDate { line = DayString.today + " " + line }
+        if let due { line += " due:" + due }
+        return line
+    }
+
     /// The line of a Markdown or todo.txt task as it stands in its file.
     func rawLine(_ task: TaskEntry) -> String? {
+        Self.rawLine(task, library: library)
+    }
+
+    nonisolated static func rawLine(_ task: TaskEntry, library: LibraryBackend) -> String? {
         guard task.source != .notebook, let note = try? KnowledgeText.open(library, path: task.path) else { return nil }
         let text = note.text() as NSString
         return MarkdownText.rangeOfLine(task.line, in: text).map { text.substring(with: $0) }
@@ -514,8 +530,19 @@ struct TasksScreen: View {
         .refreshable { await model.load() }
     }
 
+    @ViewBuilder
     private func picker(_ task: TaskEntry, model: TasksModel) -> some View {
-        let raw = model.rawLine(task)
+        if lumen {
+            LumenLibraryRead(load: { TasksModel.rawLine(task, library: $0) }) { line in
+                datePicker(task, model: model, raw: line)
+            }
+            .id(task)
+        } else {
+            datePicker(task, model: model, raw: model.rawLine(task))
+        }
+    }
+
+    private func datePicker(_ task: TaskEntry, model: TasksModel, raw: String?) -> some View {
         let dataview = KnowledgeSettings.shared.taskSyntax == "dataview"
         return TaskDatePicker(
             title: TaskText.display(task.text), fields: TaskFieldValues(task), source: task.source, busyDays: model.busyDays,
@@ -1489,8 +1516,23 @@ private struct TaskPanel: View {
         .navigationTitle(Text(k: "Task"))
         .toolbar(.hidden, for: .navigationBar)
         .task(id: task.id + (task.reminder ?? "") + (task.due ?? "") + "\(task.priority)" + (task.recurrence ?? "")) {
-            rawLine = model.rawLine(task)
-            checklist = (try? openChecklist()).map { checklistBatch($0.text()) }
+            if LumenFlags.shared.tasks {
+                rawLine = nil
+                checklist = nil
+                let library = model.library, entry = task
+                let result = await Task.detached(priority: .userInitiated) { () -> (String?, ChecklistBatch?) in
+                    let line = TasksModel.rawLine(entry, library: library)
+                    guard entry.source == .markdown, let note = try? library.openNote(entry.path) else { return (line, nil) }
+                    _ = note.takeRemoteEdits()
+                    return (line, Self.batch(note.text(), task: entry, library: library))
+                }.value
+                guard !Task.isCancelled else { return }
+                rawLine = result.0
+                checklist = result.1
+            } else {
+                rawLine = model.rawLine(task)
+                checklist = (try? openChecklist()).map { checklistBatch($0.text()) }
+            }
         }
         .inkAlert(
             Text(k: "Delete checked items"),
@@ -1538,7 +1580,11 @@ private struct TaskPanel: View {
     }
 
     private func checklistBatch(_ text: String) -> ChecklistBatch {
-        let isChecklist = model.library.noteProperties(text).contains { property in
+        Self.batch(text, task: task, library: model.library)
+    }
+
+    nonisolated private static func batch(_ text: String, task: TaskEntry, library: LibraryBackend) -> ChecklistBatch {
+        let isChecklist = library.noteProperties(text).contains { property in
             let value = property.value.trimmingCharacters(in: .whitespaces).lowercased()
             return (property.key == "checklist" && value == "true") || (property.key == "type" && value == "checklist")
         }

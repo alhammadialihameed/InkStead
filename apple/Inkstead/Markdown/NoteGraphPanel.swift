@@ -19,6 +19,7 @@ struct NoteGraphPanel: View {
 
     @State private var options = NoteGraphOptions()
     @State private var loadedOptions = false
+    @State private var pendingSave: Task<Void, Never>?
     @State private var graph: NoteGraph?
     @State private var zoom: CGFloat = 1
     @State private var pan: CGSize = .zero
@@ -113,29 +114,43 @@ struct NoteGraphPanel: View {
     private func load() async {
         guard let backend = store.backend, let source = backend.graph else { return }
         if !loadedOptions {
+            let saved: NoteGraphOptions
+            if lumen {
+                saved = await Task.detached { NoteGraphOptions.load(from: backend) }.value
+            } else {
+                saved = NoteGraphOptions.load(from: backend)
+            }
+            guard !Task.isCancelled, !loadedOptions else { return }
             loadedOptions = true
-            let saved = NoteGraphOptions.load(from: backend)
             if saved != options {
                 options = saved
                 return
             }
         }
-        let path = path, options = options
+        let path = path, options = options, useLumen = lumen
         let result = await Task.detached(priority: .userInitiated) {
-            try? source.localGraph(path, options: options)
+            let loaded = (try? source.localGraph(path, options: options)) ?? NoteGraph()
+            return useLumen ? loaded.lumenVisibleGraph : loaded
         }.value
         guard !Task.isCancelled else { return }
-        if result?.nodes.map(\.path) != graph?.nodes.map(\.path) {
+        if result.nodes.map(\.path) != graph?.nodes.map(\.path) {
             zoom = 1
             pan = .zero
         }
-        let loaded = result ?? NoteGraph()
-        graph = lumen ? loaded.lumenVisibleGraph : loaded
+        graph = result
     }
 
     private func setOptions(_ change: (inout NoteGraphOptions) -> Void) {
         change(&options)
-        if let backend = store.backend { options.save(to: backend) }
+        loadedOptions = true
+        guard let backend = store.backend else { return }
+        guard lumen else { options.save(to: backend); return }
+        // Keep successive depth and filter changes in tap order.
+        let previous = pendingSave, snapshot = options
+        pendingSave = Task.detached {
+            await previous?.value
+            snapshot.save(to: backend)
+        }
     }
 
     // MARK: Controls

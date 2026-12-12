@@ -400,7 +400,7 @@ private struct LumenSearchStart: View {
     private var saved: some View {
         VStack(alignment: .leading, spacing: 10) {
             sectionHeader(SearchL10n.tr("Saved searches"))
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 ForEach(Array(state.saved.enumerated()), id: \.element.id) { index, entry in
                     if index > 0 {
                         Rectangle().fill(colors.outline).frame(height: 0.5)
