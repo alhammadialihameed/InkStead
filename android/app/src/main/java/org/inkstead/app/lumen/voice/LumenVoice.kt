@@ -51,6 +51,7 @@ internal fun isolateTime(value: String, rtl: Boolean) = if (rtl) "\u2066$value\u
 internal fun voiceTime(value: String) = isolateTime(value, voiceEnabled() && LocalLayoutDirection.current == LayoutDirection.Rtl)
 
 /** Keep the conversation mounted when the available width changes, including during a hold. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun LumenVoice(
     conversations: List<VoiceConversation>,
