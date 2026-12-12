@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="canvas_read">Lezen</string>
+    <string name="canvas_write">Schrijven</string>
+    <string name="canvas_writing">Schrijven op de pdf</string>
+    <string name="canvas_page_info">Pagina %1$s · %2$d pagina’s</string>
+    <string name="canvas_page_size">%1$.0f × %2$.0f pt</string>
+    <string name="canvas_zoom_in">Inzoomen</string>
+    <string name="canvas_zoom_out">Uitzoomen</string>
+    <string name="canvas_frames">Kaders op het bord</string>
+    <string name="canvas_frame_name">Kader %1$d</string>
+    <string name="canvas_add_frame">Hier een kader toevoegen</string>
+    <string name="canvas_present">Kaders presenteren</string>
+    <string name="canvas_whole">Hele bord · pdf</string>
+    <string name="canvas_board_background">De pdf bevat alle zichtbare lagen zonder de achtergrond van het bord.</string>
+    <string name="canvas_notebook_export">Exportopties voor het notitieboek</string>
+</resources>

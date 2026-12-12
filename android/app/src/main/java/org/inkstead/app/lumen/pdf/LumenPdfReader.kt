@@ -146,7 +146,7 @@ fun LumenPdfPageBar(
                 }
             }
             BarRule()
-            ReaderButton(R.drawable.ic_kb_pen, R.string.reader_annotate, pressed = annotating, tag = "toolAnnotate", onClick = onAnnotate)
+            ReaderButton(R.drawable.ic_kb_pen, if (annotating) R.string.canvas_read else R.string.canvas_write, pressed = annotating, tag = "toolAnnotate", onClick = onAnnotate)
             if (compact) {
                 ReaderButton(
                     if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,

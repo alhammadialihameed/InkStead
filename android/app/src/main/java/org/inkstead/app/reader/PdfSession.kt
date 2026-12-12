@@ -354,8 +354,8 @@ class PdfSession(
         }
 
     /** "Insert page after": a lined page after PDF page [page], shown at once. */
-    fun insertPageAfter(page: Int, done: (Boolean) -> Unit = {}) =
-        run({ val id = doc.insertPageAfter(page, ReaderPages.PAPER); doc.save(); id to doc.readingOrder() }, failed = { done(false) }) { (id, order) ->
+    fun insertPageAfter(page: Int, paper: String = ReaderPages.PAPER, done: (Boolean) -> Unit = {}) =
+        run({ val id = doc.insertPageAfter(page, paper); doc.save(); id to doc.readingOrder() }, failed = { done(false) }) { (id, order) ->
             readingOrder = order
             insertedShown = id
             done(true)

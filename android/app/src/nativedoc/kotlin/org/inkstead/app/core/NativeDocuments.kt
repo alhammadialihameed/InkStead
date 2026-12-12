@@ -99,6 +99,7 @@ internal class NativeDocument(override val path: String, internal val doc: InkDo
 
     override fun pageCount(): Int = doc.pageCount().toInt()
 
+    override fun pageLabel(page: Int): String = doc.pageLabel(page.u())
     override fun pageSize(page: Int): DocSize = doc.pageSize(page.u()).let { DocSize(it.width, it.height) }
 
     override fun outline(): List<OutlineEntry> = doc.outline().map { it.toApp() }

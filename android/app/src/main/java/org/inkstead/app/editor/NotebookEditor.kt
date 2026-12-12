@@ -129,6 +129,11 @@ import org.inkstead.app.lumen.notebook.LumenTrayLayout
 import org.inkstead.app.lumen.notebook.LumenTrayState
 import org.inkstead.app.lumen.notebook.lumenTitlePill
 import org.inkstead.app.lumen.whiteboard.BoardControls
+import org.inkstead.app.lumen.whiteboard.BoardExportSheet
+import org.inkstead.app.lumen.whiteboard.FrameControls
+import org.inkstead.app.lumen.whiteboard.frameJson
+import org.inkstead.app.lumen.whiteboard.orderedFrames
+import org.inkstead.app.lumen.whiteboard.stepZoom
 import org.inkstead.app.lumen.whiteboard.EmptyBoard
 import org.inkstead.app.history.pageId
 import org.inkstead.app.ink.EditorController
@@ -260,6 +265,7 @@ fun NotebookEditorScreen(
     val focus = remember { FocusRequester() }
     // The M4 canvas (PEN-11 to PEN-29, PAG-11 to PAG-22); null keeps the M1 editor.
     val cv = rememberCanvasScreen(controller)
+    var boardExport by remember(controller) { mutableStateOf(false) }
     // The canvas's state changes with the page too: this function reads only the parts it needs.
     val reading by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.readMode == true } }
     val capturePhotoCanvas = LocalQuickCapturePhotoCanvas.current
@@ -1036,8 +1042,8 @@ fun NotebookEditorScreen(
                 } else {
                     null
                 },
-                onExport = cv?.let { screen -> { screen.dialog = CanvasDialog.Export } },
-                onExportThisPage = cv?.let { screen -> { screen.dialog = CanvasDialog.ExportThisPage } },
+                onExport = cv?.let { screen -> { if (lumenBoard) boardExport = true else screen.dialog = CanvasDialog.Export } },
+                onExportThisPage = cv?.let { screen -> { if (lumenBoard) boardExport = true else screen.dialog = CanvasDialog.ExportThisPage } },
                 onCopyLink = {
                     val link = org.inkstead.app.core.ItemLink.forNotebook(controller.notebookId, controller.notebookPath)
                     if (org.inkstead.app.core.ItemLink.copy(context, link)) {
@@ -1952,10 +1958,36 @@ fun NotebookEditorScreen(
                                 val sameEdge = lumenTray.dock == if (top) LumenTrayDock.Top else LumenTrayDock.Bottom
                                 val inset = if (showsLumenTray && sameEdge) lumenTray.traySize.height.dp + Spacing.s4 else 0.dp
                                 FollowPage({ cv.transform }) { transform ->
+                                    val density = androidx.compose.ui.platform.LocalDensity.current.density
                                     BoardControls(
                                         scale = transform.scale,
                                         compact = top,
                                         onFit = { cv.view?.fitContent() },
+                                        onZoom = { up -> cv.view?.showTransform(stepZoom(transform, cv.viewW, cv.viewH, density, up)) },
+                                        frames = {
+                                            androidx.compose.runtime.key(page.summary.id) {
+                                                FrameControls(
+                                                    writable = !reading && !page.summary.locked && cv.viewW > 0 && cv.viewH > 0,
+                                                    transform = transform,
+                                                    frames = {
+                                                        val hidden = cv.state.layers.filterNot { it.shown }.map { it.id }.toSet()
+                                                        orderedFrames(controller.scene.objects().filterNot { it.layer in hidden })
+                                                    },
+                                                    onAdd = { title ->
+                                                        if (cv.canvas.addObjectJson(frameJson(cv.visibleRect(), title)) == null) {
+                                                            show(uiResources.getString(R.string.toast_edit_failed))
+                                                        }
+                                                    },
+                                                    onShow = { bounds ->
+                                                        cv.view?.showTransform(org.inkstead.app.canvas.WhiteboardMath.fitContent(
+                                                            bounds, cv.viewW, cv.viewH, 48f * density, density,
+                                                        ))
+                                                    },
+                                                    onRestore = { cv.view?.showTransform(it) },
+                                                    onExport = { boardExport = true },
+                                                )
+                                            }
+                                        },
                                         modifier = Modifier.align(if (top) Alignment.TopEnd else Alignment.BottomEnd)
                                             .padding(end = end, top = if (top) inset else 0.dp, bottom = if (top) 0.dp else inset)
                                             .padding(Spacing.s3),
@@ -2155,6 +2187,18 @@ fun NotebookEditorScreen(
             }
         }
         cv?.let { screen ->
+            if (lumenBoard && boardExport) {
+                BoardExportSheet(
+                    onShare = {
+                        boardExport = false
+                        if (!shareNotebookPdf(context, screen.canvas, screen.state.layers, listOf(page.summary.id))) {
+                            show(uiResources.getString(R.string.toast_edit_failed))
+                        }
+                    },
+                    onNotebook = { boardExport = false; screen.dialog = CanvasDialog.Export },
+                    onClose = { boardExport = false },
+                )
+            }
             CanvasDialogs(screen) { show(it) }
             org.inkstead.app.math.MathSheets(screen) { show(it) }
             if (!captureOnly && screen.dialog == CanvasDialog.InkBlockScratch) {

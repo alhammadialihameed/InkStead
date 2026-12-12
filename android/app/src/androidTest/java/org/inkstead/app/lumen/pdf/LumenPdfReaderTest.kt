@@ -2,6 +2,14 @@
 
 package org.inkstead.app.lumen.pdf
 
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
+import java.util.Locale
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
@@ -83,16 +91,21 @@ class LumenPdfReaderTest {
         doc.close()
     }
 
-    private fun open(lumen: Boolean, textScale: Float = 1f) {
+    private fun open(lumen: Boolean, textScale: Float = 1f, language: String = "en", dark: Boolean = false) {
         val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Pdf, lumen) }
+        val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+        val resources = compose.activity.createConfigurationContext(config).resources
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
+                LocalConfiguration provides config,
+                LocalResources provides resources,
+                LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
                 LocalAppSettings provides settings,
                 LocalInkRepository provides library.repository,
                 LocalDensity provides Density(density.density, density.fontScale * textScale),
             ) {
-                InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+                InksteadTheme(darkTheme = dark) { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
             }
         }
         compose.openAllNotes()
@@ -102,6 +115,32 @@ class LumenPdfReaderTest {
         compose.waitForTag("inkSurface", 20_000)
         compose.waitForIdle()
     }
+
+    private fun inspectorShot(variant: String, language: String = "en", dark: Boolean = false) {
+        open(true, language = language, dark = dark)
+        val page = bounds("inkSurface")
+        compose.onNodeWithTag("pdfInspector").performClick()
+        compose.waitForTag("pdfInspectorBody")
+        assertEquals(page, bounds("inkSurface"))
+        pdfShot("$variant-page")
+        compose.onNodeWithTag("inspector.info").performClick()
+        compose.waitForIdle()
+        pdfShot("$variant-info")
+        compose.onNodeWithTag("pdf.write").performClick()
+        compose.onNodeWithTag("inspector.pen").performClick()
+        compose.waitForTag("penBox")
+        if (language == "ar") compose.onNodeWithText("قلم حبر جاف أسود", useUnmergedTree = true).assertExists()
+        pdfShot("$variant-pen")
+        compose.onNodeWithTag("inspector.page").performClick()
+        compose.onNodeWithTag("pdf.paper.grid").performClick()
+        compose.onNodeWithTag("pdf.insert").performScrollTo().performClick()
+        compose.waitForTag("insertedInk")
+        pdfShot("$variant-inserted")
+    }
+
+    @Test fun inspectorLight() = inspectorShot("light-en")
+    @Test fun inspectorDark() = inspectorShot("dark-en", dark = true)
+    @Test fun inspectorArabic() = inspectorShot("light-ar", language = "ar")
 
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
 

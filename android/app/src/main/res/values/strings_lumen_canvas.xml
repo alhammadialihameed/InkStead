@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="canvas_read">Read</string>
+    <string name="canvas_write">Write</string>
+    <string name="canvas_writing">Writing on the PDF</string>
+    <string name="canvas_page_info">Page %1$s · %2$d pages</string>
+    <string name="canvas_page_size">%1$.0f × %2$.0f pt</string>
+    <string name="canvas_zoom_in">Zoom in</string>
+    <string name="canvas_zoom_out">Zoom out</string>
+    <string name="canvas_frames">Board frames</string>
+    <string name="canvas_frame_name">Frame %1$d</string>
+    <string name="canvas_add_frame">Add frame here</string>
+    <string name="canvas_present">Present frames</string>
+    <string name="canvas_whole">Whole board · PDF</string>
+    <string name="canvas_board_background">The PDF includes all visible layers without the board background.</string>
+    <string name="canvas_notebook_export">Notebook export options</string>
+</resources>
