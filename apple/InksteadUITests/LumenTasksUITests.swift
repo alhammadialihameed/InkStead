@@ -87,6 +87,7 @@ enum LumenTasks {
         app.launchArguments += ["-demo.seed", "-lumen.tasks"] + extra + UITestLaunch.fresh(language: language)
         UITestLaunch.silenceLogs(app)
         app.launch()
+        if PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showSidebar(app) }
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
         let tasks = PhoneLibrary.usesTabletShell(app) ? SidebarList.row(app, "sidebar.tasks") : PhoneTabs.tab(app, "Tasks")
         XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar or the tab bar")

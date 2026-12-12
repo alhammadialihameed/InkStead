@@ -91,6 +91,7 @@ enum LumenStudy {
         app.launchArguments += ["-demo.seed", "-lumen.study"] + extra + UITestLaunch.fresh(language: language)
         UITestLaunch.silenceLogs(app)
         app.launch()
+        if PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showSidebar(app) }
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10), "app did not start")
         if PhoneLibrary.usesTabletShell(app) {
             let study = SidebarList.row(app, "sidebar.study")

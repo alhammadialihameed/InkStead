@@ -26,6 +26,7 @@ private typealias Words = LumenImportStrings
 struct ImportHistoryView: View {
     let library: InkLibrary
     @Environment(\.inkColors) private var colors
+    @Environment(\.colorScheme) private var scheme
     @State private var history = ImportHistoryPage()
     @State private var loading = false
     @State private var failed = false
@@ -46,7 +47,7 @@ struct ImportHistoryView: View {
                         Image(systemName: "chevron.forward").accessibilityHidden(true)
                     }
                     .padding()
-                    .background(colors.surface, in: RoundedRectangle(cornerRadius: 16))
+                    .background(scheme == .light ? colors.surfaceSunken : colors.surface, in: RoundedRectangle(cornerRadius: 16))
                     .accessibilityElement(children: .combine)
                 }
                 .accessibilityIdentifier("import.history.report")
@@ -99,7 +100,7 @@ private struct RunHeading: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: showCounts ? .leading : .center, spacing: 5) {
             Text(verbatim: Words.tr(ImportHistoryLabels.source(run.source))).font(.headline)
             Text(verbatim: Date(timeIntervalSince1970: Double(run.startedMs) / 1000)
                 .formatted(.dateTime.day().month().year().hour().minute().locale(AppSettings.shared.locale)))
@@ -122,6 +123,7 @@ private struct PastImportReport: View {
     let update: (InksteadCore.ImportRun) -> Void
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var report: ImportRunReport?
@@ -182,6 +184,7 @@ private struct PastImportReport: View {
             Image(systemName: run.state == "complete" ? "checkmark.circle.fill" : "clock.arrow.circlepath")
                 .font(.largeTitle).foregroundStyle(colors.accent).accessibilityHidden(true)
             RunHeading(run: run, showCounts: false)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity).padding()
         .background { DottedPaper(dot: colors.outline, spacing: 22) }
@@ -190,9 +193,9 @@ private struct PastImportReport: View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top),
                             count: typeSize.isAccessibilitySize ? 1 : 3)
         LazyVGrid(columns: columns, spacing: 10) {
-            ImportCountTile(value: Int(run.notes), label: Words.tr("Notes"), large: true)
-            ImportCountTile(value: Int(run.notebooks), label: Words.tr("Notebooks"), large: true)
-            ImportCountTile(value: Int(run.files), label: Words.tr("Files"), large: true)
+            ImportCountTile(value: Int(run.notes), label: Words.tr("Notes"), large: true, history: true)
+            ImportCountTile(value: Int(run.notebooks), label: Words.tr("Notebooks"), large: true, history: true)
+            ImportCountTile(value: Int(run.files), label: Words.tr("Files"), large: true, history: true)
         }
         if result == nil, !report.outcomes.isEmpty || run.state == "undone" {
             undoCard(report.outcomes, previous: true)
@@ -248,7 +251,7 @@ private struct PastImportReport: View {
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding()
-        .background(colors.surface, in: RoundedRectangle(cornerRadius: 16))
+        .background(scheme == .light ? colors.surfaceSunken : colors.surface, in: RoundedRectangle(cornerRadius: 16))
     }
 
     @ViewBuilder private func count(_ key: String.LocalizationValue, _ number: UInt32?, includeZero: Bool = false) -> some View {
