@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen
 
+import org.inkstead.app.lumen.shell.LumenShell
+import org.inkstead.app.lumen.shell.LumenTab
 import org.inkstead.app.ui.AppSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -103,11 +105,49 @@ class LumenFlagsTest {
         val debug = flags(debug = true)
         assertTrue(debug.shell)
         assertFalse(debug.library)
-        // The Lumen shell alone hides the extra places: what testers see.
+        // The Lumen shell alone hides the extra places until ExtraPlaces is turned on.
         assertFalse(debug.showsExtraPlaces)
         assertTrue(store.isEmpty())
         val release = flags(debug = false)
         assertFalse(release.shell)
         assertTrue(release.showsExtraPlaces)
+    }
+
+    @Test
+    fun shellNavigationFollowsFlagOffOnAndLumenAll() {
+        val five = listOf(LumenTab.Today, LumenTab.Notes, LumenTab.Study, LumenTab.Tasks, LumenTab.Voice)
+        val three = listOf(LumenTab.Today, LumenTab.Notes, LumenTab.Search)
+
+        // Default off: Lumen stays off and classic navigation keeps all places and tags.
+        val off = flags(debug = true)
+        assertFalse(off.shell)
+        assertFalse(off.isOn(LumenArea.ExtraPlaces))
+        assertTrue(off.showsExtraPlaces)
+        assertTrue(LumenShell.showsTags(off.shell, off.showsExtraPlaces))
+
+        // Stored flags on (shell alone vs shell + ExtraPlaces) in both debug and release builds.
+        val on = flags(debug = false)
+        on.set(LumenArea.Shell, true)
+        assertEquals(three, LumenShell.phoneTabs(on.showsExtraPlaces))
+        assertFalse(LumenShell.showsTags(on.shell, on.showsExtraPlaces))
+        on.set(LumenArea.ExtraPlaces, true)
+        assertEquals(five, LumenShell.phoneTabs(on.showsExtraPlaces))
+        assertEquals(LumenTab.entries, LumenShell.railTabs(on.showsExtraPlaces))
+        assertTrue(LumenShell.showsTags(on.shell, on.showsExtraPlaces))
+
+        // lumen.all includes ExtraPlaces in debug builds without persisting, leaving release unchanged.
+        store.clear()
+        LumenFlags.allForThisRun = true
+        val debugAll = flags(debug = true)
+        assertTrue(debugAll.shell)
+        assertTrue(debugAll.isOn(LumenArea.ExtraPlaces))
+        assertTrue(debugAll.showsExtraPlaces)
+        assertEquals(five, LumenShell.phoneTabs(debugAll.showsExtraPlaces))
+        assertEquals(LumenTab.entries, LumenShell.railTabs(debugAll.showsExtraPlaces))
+        assertTrue(LumenShell.showsTags(debugAll.shell, debugAll.showsExtraPlaces))
+        val releaseAll = flags(debug = false)
+        assertFalse(releaseAll.shell)
+        assertFalse(releaseAll.isOn(LumenArea.ExtraPlaces))
+        assertTrue(releaseAll.showsExtraPlaces)
     }
 }
