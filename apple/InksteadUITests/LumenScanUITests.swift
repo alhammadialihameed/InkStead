@@ -40,6 +40,23 @@ final class LumenScanUITests: XCTestCase {
     }
 }
 
+extension LumenScanUITests {
+    /// Review 3: in Arabic the file name under the folder keeps its left-to-right part in order ("2026-12-11.pdf"):
+    /// that part is held between left-to-right marks in the text shown.
+    @MainActor
+    func testTheFileNameReadsInOrderInArabic() throws {
+        let app = LumenScan.open(language: "ar")
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
+        save.tap()
+        let path = app.staticTexts["scan.save.path"].firstMatch
+        XCTAssertTrue(path.waitForExistence(timeout: 5), "no file name line")
+        let scalars = path.label.unicodeScalars.map { String(format: "%04X", $0.value) }.joined(separator: " ")
+        XCTAssertTrue(path.label.contains("\u{200E}20"), "\(path.label) [\(scalars)]")
+        XCTAssertTrue(path.label.hasSuffix(".pdf\u{200E}") && !path.label.contains("\u{2069}"), "\(path.label) [\(scalars)]")
+    }
+}
+
 enum LumenScan {
     /// New › Scan document with the sample pages, Scan in Lumen.
     @MainActor
