@@ -93,28 +93,78 @@ enum LumenImportArt {
     // ink-content-end
 }
 
+/// The two notebook formats need different pickers and recording options.
+enum LumenImportSource: Hashable {
+    case appleNotes, notebooks, app(ImportApp)
+
+    static let ordered: [Self] = [
+        .appleNotes, .app(.onenote), .notebooks, .app(.noteful), .app(.starnote),
+        .app(.obsidian), .app(.niman), .app(.evernote), .app(.other)
+    ]
+
+    var routes: [ImportApp] {
+        switch self {
+        case .appleNotes: [.other]
+        case .notebooks: [.goodnotes, .notability]
+        case .app(let app): [app]
+        }
+    }
+
+    static func matching(_ query: String) -> [Self] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return ordered }
+        let matches = Set(ImportApp.groups(matching: needle).flatMap(\.apps))
+        return ordered.filter { source in
+            if source == .appleNotes {
+                return LumenImportStrings.tr("Apple Notes").localizedCaseInsensitiveContains(needle)
+                    || "Apple Notes".localizedCaseInsensitiveContains(needle)
+            }
+            return !matches.isDisjoint(with: source.routes)
+        }
+    }
+}
+
 /// An app as a source card (board `cards`): its symbol on its colour (44, radius 13), the name and what comes over.
 /// On a wide sheet the card stands (tile above the words, three across); otherwise a row with a chevron. Flat with a
 /// hairline, radius 22.
 struct LumenImportSourceCard: View {
     let app: ImportApp
     let standing: Bool
+    var source: LumenImportSource?
+
+    private var title: String {
+        switch source {
+        case .appleNotes: LumenImportStrings.tr("Apple Notes")
+        case .notebooks: LumenImportStrings.tr("Goodnotes and Notability")
+        default: app.name
+        }
+    }
 
     @Environment(\.inkColors) private var colors
 
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        let layout = standing ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
-                              : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
-        layout {
-            Image(systemName: LumenImport.symbol(app))
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(LumenImportArt.symbol)
-                .frame(width: 44, height: 44)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumenImportArt.tile(app)))
-                .accessibilityHidden(true)
+    private var icon: some View {
+        Image(systemName: source == .appleNotes ? "note.text" : LumenImport.symbol(app))
+            .font(.system(size: 20, weight: .medium))
+            .foregroundStyle(LumenImportArt.symbol)
+            .frame(width: 44, height: 44)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumenImportArt.tile(app)))
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var labels: some View {
+        if source == .appleNotes {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: app.name)
+                Text(verbatim: title)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                Text(verbatim: LumenImportStrings.tr("PDF, Markdown or HTML"))
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                 Text(verbatim: LumenImport.what(app))
@@ -122,7 +172,16 @@ struct LumenImportSourceCard: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let layout = standing ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                              : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+        layout {
+            icon
+            labels.frame(maxWidth: .infinity, alignment: .leading)
             if !standing {
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))

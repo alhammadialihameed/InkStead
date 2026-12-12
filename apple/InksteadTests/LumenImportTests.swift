@@ -25,6 +25,31 @@ final class LumenImportTests: XCTestCase {
         XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).importer)
     }
 
+    func testFirstSourcesKeepEveryExistingImporterReachable() {
+        let sources = LumenImportSource.matching(" ")
+        XCTAssertEqual(Array(sources.prefix(3)), [.appleNotes, .app(.onenote), .notebooks])
+        XCTAssertEqual(Set(sources.flatMap(\.routes)), Set(ImportApp.allCases))
+        XCTAssertEqual(LumenImportSource.notebooks.routes, [.goodnotes, .notability])
+        XCTAssertEqual(LumenImportSource.matching("notability"), [.notebooks])
+        XCTAssertTrue(LumenImportSource.matching("Apple Notes").contains(.appleNotes))
+    }
+
+    func testHistoryKeepsOnlyThisLibrarysRecentReports() {
+        let first = NSObject()
+        let second = NSObject()
+        let history = ImportHistory.session(for: first)
+        for index in 0...20 {
+            let summary = ImportSummary.make(app: .other, folder: "Folder \(index)", notebooks: [],
+                                             files: [], exchange: [], failed: ["Item \(index)"])
+            history.record(summary)
+        }
+        XCTAssertTrue(ImportHistory.session(for: second).reports.isEmpty)
+        let reports = ImportHistory.session(for: first).reports
+        XCTAssertEqual(reports.count, 20)
+        XCTAssertTrue(reports[0].text.contains("Item 20"))
+        XCTAssertTrue(reports[19].text.contains("Item 1"))
+    }
+
     func testEveryAppHasItsCard() {
         for app in ImportApp.allCases {
             XCTAssertFalse(LumenImport.symbol(app).isEmpty, app.rawValue)

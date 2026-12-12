@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import SwiftUI
 import XCTest
 @testable import Inkstead
 
@@ -14,6 +15,15 @@ final class LumenAITests: XCTestCase {
         XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true, launched: []).ai)
         XCTAssertEqual(LumenArea.ai.key, "lumen.ai")
         XCTAssertEqual(LumenFlags.argument(for: .ai), "-lumen.ai")
+    }
+
+    func testExampleQuestionsAreDistinctAndLocalized() {
+        let lists = ["en", "nl", "ar"].map { AIAskSheet.examples(language: $0) }
+        XCTAssertEqual(Set(lists.flatMap { $0 }).count, 9)
+        for questions in lists {
+            XCTAssertEqual(questions.count, 3)
+            XCTAssertTrue(questions.allSatisfy { !$0.isEmpty })
+        }
     }
 
     func testTheLumenFilesOnlyDraw() throws {
@@ -47,5 +57,59 @@ final class LumenAITests: XCTestCase {
             let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], key)
             XCTAssertEqual(Set(localizations.keys), ["en", "nl", "ar"], key)
         }
+    }
+}
+
+/// Render the production sheet with an isolated, in-memory service. No prompt is sent.
+@MainActor
+final class LumenAskSheetShotsTests: XCTestCase {
+    func testCaptureEmptyAndPopulatedAsk() async throws {
+        let flags = LumenFlags.shared
+        let saved = flags.saved.contains(.ai)
+        flags.set(.ai, true)
+        defer { flags.set(.ai, saved) }
+        let service = StubAIService(library: StubLibraryBackend.shared)
+        try service.setEngineConfig(.ask, AIEngineConfig(engine: .local, name: "On-device model"))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let previous = scene.windows.first(where: \.isKeyWindow)
+        defer {
+            window.isHidden = true
+            previous?.makeKey()
+        }
+        for populated in [false, true] {
+            let entry = AIAskModel.Entry(question: "What is due on Friday?", streamed: "The lab report.", running: true)
+            let model = AIAskModel(service: service, notePath: "Lab.md", folderPath: "", scope: .note,
+                                   entries: populated ? [entry] : [])
+            let host = UIHostingController(rootView: AIAskSheet(model: model, onOpen: { _ in }).inkThemed())
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            try await Task.sleep(for: .milliseconds(500))
+            let name = populated ? "ask-populated" : "ask-empty"
+            capture(window, name: name)
+            let field = try XCTUnwrap(input(in: host.view))
+            XCTAssertTrue(field.becomeFirstResponder())
+            try await Task.sleep(for: .milliseconds(500))
+            capture(window, name: name + "-editing")
+            window.endEditing(true)
+        }
+    }
+
+    private func input(in view: UIView) -> UIView? {
+        if view is UITextField || view is UITextView { return view }
+        for child in view.subviews {
+            if let field = input(in: child) { return field }
+        }
+        return nil
+    }
+
+    private func capture(_ window: UIWindow, name: String) {
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let shot = XCTAttachment(image: image)
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }
