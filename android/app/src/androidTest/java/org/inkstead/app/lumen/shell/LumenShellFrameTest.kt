@@ -3,6 +3,7 @@
 package org.inkstead.app.lumen.shell
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -12,10 +13,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.library.SortOrder
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
@@ -123,6 +127,41 @@ class LumenShellFrameTest {
         compose.onAllNodesWithTag("newButton")[0].performClick()
         waitForTag("new-Import")
         compose.onNodeWithTag("new-Notebook").assertIsDisplayed()
+    }
+
+    @Test
+    fun theBrandedFieldOpensSearchAndKeepsNotesHomeForBack() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true, also = listOf(LumenArea.Library))
+        waitForTag("topSearch")
+        compose.onNodeWithTag("topSearch").performClick()
+        waitForTag("search")
+        compose.onNodeWithTag("placeBack").performClick()
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Notes").assertIsSelected()
+    }
+
+    @Test
+    fun theTabletPencilCreatesInsideTheSelectedFolder() {
+        val library = fixture.repository.library
+        val folder = library.createFolder("", "Seminar")
+        frame(AppLayout.Sidebar, shell = true, also = listOf(LumenArea.Library))
+        waitForTag("newButton")
+        if (compose.onAllNodesWithTag("openDrawer").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("openDrawer").performClick()
+        }
+        waitForTag("folder-Seminar")
+        compose.onNode(hasText("Seminar") and hasAnyAncestor(hasTestTag("folder-Seminar"))).performScrollTo().performClick()
+        waitForTag("emptyState")
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("newButton").assertCountEquals(1)
+        compose.onNodeWithTag("newButton").performClick()
+        compose.onNodeWithTag("new-Note").performClick()
+        waitForTag("nameField")
+        compose.onNodeWithTag("nameField").performTextReplacement("Reading list")
+        compose.onNodeWithTag("nameConfirm").performClick()
+        waitForTag("markdownEditor")
+        none("wsStrip")
+        assertTrue(library.listFolder(folder.path, SortOrder.Default).any { it.path == "Seminar/Reading list.md" })
     }
 
     @Test

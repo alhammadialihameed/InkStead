@@ -256,7 +256,7 @@ fun LumenDrawerRow(
                 when {
                     !selected -> Modifier
                     eink -> Modifier.background(ink.onSurface)
-                    else -> Modifier.background(ink.accentContainer)
+                    else -> Modifier.background(ink.tintSoft)
                 },
             )
             .selectable(
@@ -298,30 +298,41 @@ fun LumenDrawerRow(
 
 /** Entry to the existing search screen, which owns text input, filters and keyboard focus. */
 @Composable
-internal fun LumenSearchEntry(onSearch: () -> Unit, branded: Boolean, modifier: Modifier = Modifier) {
+internal fun LumenSearchEntry(
+    onSearch: () -> Unit,
+    branded: Boolean,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+) {
     val ink = LocalInkColors.current
     Row(
         modifier
             .clip(RoundedCornerShape(999.dp))
             .background(lerp(ink.surfaceGrouped, ink.onSurfaceMuted, if (LocalEink.current) 0.08f else 0.1f))
-            .clickable(role = Role.Button, onClick = onSearch)
-            .heightIn(min = 56.dp)
-            .padding(start = if (branded) 12.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
-            .testTag("topSearch"),
+            .padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (branded) LumenBrandTile(30.dp)
-        else Icon(painterResource(R.drawable.ic_search), null, tint = ink.onSurfaceMuted, modifier = Modifier.size(24.dp))
-        Text(
-            stringResource(R.string.lumen_shell_search_hint),
-            style = MaterialTheme.typography.bodyLarge,
-            color = ink.onSurfaceMuted,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (branded) Icon(painterResource(R.drawable.ic_search), null, tint = ink.onSurfaceMuted, modifier = Modifier.size(24.dp))
+        Row(
+            Modifier.weight(1f)
+                .clickable(role = Role.Button, onClick = onSearch)
+                .heightIn(min = 56.dp)
+                .padding(start = if (branded) 12.dp else 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                .testTag("topSearch"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (branded) LumenBrandTile(30.dp)
+            else Icon(painterResource(R.drawable.ic_search), null, tint = ink.onSurfaceMuted, modifier = Modifier.size(24.dp))
+            Text(
+                stringResource(R.string.lumen_shell_search_hint),
+                style = MaterialTheme.typography.bodyLarge,
+                color = ink.onSurfaceMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        trailing()
     }
 }
 

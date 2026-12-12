@@ -286,8 +286,7 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean, new
                 modifier = semantics,
             )
         }
-        // Lumen: in the drawer the menu is as wide as the drawer's rows (the drawer less the header's margins), so the
-        // count of the place under it (All notes "1") no longer shows past the menu's end edge.
+        // Keep the landscape menu wide enough for the longer translated actions.
         val lumenDrawer = !compact && org.inkstead.app.lumen.shell.LocalLumenShell.current
         val menuWidth = if (lumenDrawer) Modifier.width(org.inkstead.app.lumen.shell.LumenShellSize.drawer - Spacing.s3 * 2) else Modifier
         // The Lumen shell with the Lumen library: the library's own New menu, in the board's order. A pick goes to the

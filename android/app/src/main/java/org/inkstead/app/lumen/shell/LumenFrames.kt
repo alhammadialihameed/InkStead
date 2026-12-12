@@ -66,7 +66,7 @@ import org.inkstead.inkdesign.LumenPredictiveBackPane
 /**
  * The app frame of the Lumen shell (LumenArea.Shell), in place of InksteadApp's PhoneFrame and TabletFrame: the phone
  * frame for [AppLayout.BottomBar], else the rail or the drawer by the window's width ([LumenNav]). [overlays] (the
- * open tabs, the handoff card, an import's progress) sit over the place's content, as without the shell.
+ * handoff card and import progress) sit over the place. Open tabs have their own space beside or above navigation.
  */
 @Composable
 fun LumenFrame(
@@ -275,7 +275,11 @@ fun LumenPhoneFrame(
     ) { padding ->
         // #312: New is a FAB on the phone screens that make things (P3 A).
         val openStudy: (() -> Unit)? = if (extraPlaces) ({ chosen = LumenTab.Study }) else null
-        CompositionLocalProvider(LocalNewAsFab provides true, LocalOpenStudy provides openStudy) {
+        CompositionLocalProvider(
+            LocalNewAsFab provides true,
+            LocalOpenStudy provides openStudy,
+            LocalHomeQuickOpen provides onQuickOpen,
+        ) {
             Box(Modifier.padding(padding).fillMaxSize()) {
                 AnimatedContent(targetState = shown, transitionSpec = lumenPlaceSwitch(), label = "lumenPhonePlace") { page ->
                     val current = page == shown
@@ -314,8 +318,8 @@ fun LumenPhoneFrame(
 /**
  * The Lumen tablet frame (Tablet-* boards, DS-Navigation medium and expanded). [nav] Rail: the 96 dp rail with the menu,
  * New, the places ([LumenShell.railTabs]) and Settings, the menu opening the drawer over the screen with the scrim.
- * [nav] Drawer: the 296 dp drawer always beside the content. The drawer is the app's sidebar ([sidebar]) with its
- * Lumen rows (Today first); its content is only composed while it shows, so New and its rows are on screen once each.
+ * [nav] Drawer: the 296 dp sidebar beside the content until collapsed, with New at the lower end of the place.
+ * The modal drawer and the expanded drawer both use the same library switcher and Today-first rows.
  * Switching places fades through; Back walks up the folders with the predictive back of a list-detail pane.
  */
 @Composable
@@ -363,7 +367,8 @@ fun LumenTabletFrame(
                 Row(
                     Modifier.fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                        .padding(horizontal = 24.dp, vertical = if (expanded) 12.dp else 0.dp),
+                        .padding(horizontal = 24.dp)
+                        .padding(top = if (expanded) 8.dp else 0.dp, bottom = if (expanded) 24.dp else 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     openTabs()

@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import org.inkstead.app.lumen.shell.LocalLumenShell
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +93,7 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
     }
     var open by rememberSaveable { mutableStateOf(false) }
     val single = items.singleOrNull()
+    val lumen = LocalLumenShell.current
     AnimatedVisibility(visible = open, enter = inkFadeIn(), exit = inkFadeOut(), modifier = Modifier.matchParentSize()) {
         Box(
             Modifier
@@ -104,11 +108,19 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
         modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.s4),
     ) {
         if (single == null) {
-            AnimatedVisibility(visible = open, enter = inkSlideIn(InkEdge.Bottom), exit = inkSlideOut(InkEdge.Bottom)) {
+            AnimatedVisibility(
+                visible = open,
+                enter = inkSlideIn(InkEdge.Bottom),
+                exit = inkSlideOut(InkEdge.Bottom),
+                // Reserve the Close target first, even in a short window or with large text.
+                modifier = if (lumen) Modifier.weight(1f, fill = false) else Modifier,
+            ) {
                 Column(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(Spacing.s1),
-                    modifier = Modifier.padding(bottom = Spacing.s2).testTag(menuTag),
+                    modifier = Modifier.padding(bottom = Spacing.s2)
+                        .then(if (lumen) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                        .testTag(menuTag),
                 ) {
                     items.forEach { item ->
                         FabMenuItem(item.icon, item.label, item.tag) {
@@ -121,7 +133,7 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
         }
         // M3 FAB menu: the open FAB (Close) turns to the primary color. The Lumen shell's FAB has no shadow in
         // e-ink, where it stands out by a black edge (kit .m-fab, data-eink).
-        val einkEdge = org.inkstead.app.lumen.shell.LocalLumenShell.current && org.inkstead.app.design.LocalEink.current
+        val einkEdge = lumen && org.inkstead.app.design.LocalEink.current
         FloatingActionButton(
             onClick = { if (single != null) single.onClick() else open = !open },
             containerColor = if (open) ink.accent else ink.accentContainer,
@@ -135,7 +147,7 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
                 painterResource(
                     when {
                         open -> R.drawable.ic_close
-                        org.inkstead.app.lumen.shell.LocalLumenShell.current -> R.drawable.ic_pencil
+                        lumen -> R.drawable.ic_pencil
                         else -> R.drawable.ic_plus
                     },
                 ),
@@ -158,7 +170,7 @@ private fun FabMenuItem(@DrawableRes icon: Int, label: String, tag: String, onCl
         shape = CircleShape,
         color = ink.accentContainer,
         contentColor = ink.onAccentContainer,
-        shadowElevation = if (org.inkstead.app.lumen.shell.LocalLumenShell.current && org.inkstead.app.design.LocalEink.current) 0.dp else 3.dp,
+        shadowElevation = if (LocalLumenShell.current && org.inkstead.app.design.LocalEink.current) 0.dp else 3.dp,
         modifier = Modifier.heightIn(min = 56.dp).testTag(tag),
     ) {
         Row(

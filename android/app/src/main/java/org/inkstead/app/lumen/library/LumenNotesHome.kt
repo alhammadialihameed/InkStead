@@ -40,7 +40,9 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.SyncText
+import org.inkstead.app.lumen.shell.LocalHomeQuickOpen
 import org.inkstead.app.lumen.shell.LocalLumenShell
+import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.app.lumen.shell.LumenSearchEntry
 import org.inkstead.app.ui.Place
 import org.inkstead.app.ui.shownName
@@ -83,13 +85,21 @@ fun LumenNotesHome(
                     onSearch = { onPlace(Place.Search) },
                     branded = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = margin, vertical = Spacing.s2),
-                )
+                ) {
+                    LocalHomeQuickOpen.current?.let { open ->
+                        InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), open, modifier = Modifier.testTag("quickOpen"))
+                    }
+                    if (onOpenLibraries != null) {
+                        InkIconButton(painterResource(R.drawable.ic_book), stringResource(R.string.collab_my_library), onOpenLibraries, modifier = Modifier.testTag("homeLibrarySwitcher"))
+                    }
+                }
             }
             Column(
                 Modifier
                     .weight(1f)
+                    .padding(bottom = if (shell) 80.dp else 0.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = margin, end = margin, top = if (shell) Spacing.s2 else Spacing.s6, bottom = 96.dp),
+                    .padding(start = margin, end = margin, top = Spacing.s6, bottom = if (shell) Spacing.s2 else 96.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             ) {
                 LumenLargeTitle(stringResource(R.string.notes), subtitle = null)
@@ -107,7 +117,7 @@ fun LumenNotesHome(
                         stringResource(R.string.folders),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = LocalInkColors.current.onSurfaceMuted,
+                        color = if (shell) LocalInkColors.current.accent else LocalInkColors.current.onSurfaceMuted,
                         modifier = Modifier.padding(start = Spacing.s4, bottom = Spacing.s2).semantics { heading() },
                     )
                     val folders = counts.folders
@@ -147,13 +157,8 @@ private fun Group(entries: List<HomeEntry>) {
             HomeRow(i, entries.size, e.tag, e.onClick) {
                 val ink = LocalInkColors.current
                 if (LocalLumenShell.current) {
-                    val (fill, tint) = when (e.icon) {
-                        R.drawable.ic_pin -> ink.warningContainer to ink.warning
-                        R.drawable.ic_recent -> ink.aiContainer to ink.ai
-                        else -> ink.accentContainer to ink.onAccentContainer
-                    }
-                    Box(Modifier.size(40.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(e.icon), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(e.icon), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(22.dp))
                     }
                 } else {
                     Icon(painterResource(e.icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
@@ -224,6 +229,29 @@ private fun SyncLine(repository: InkRepository, onOpenSync: () -> Unit) {
     val ink = LocalInkColors.current
     val status = repository.syncStatus
     val upToDate = SyncText.line(status) == SyncText.Line.UpToDate
+    if (LocalLumenShell.current) {
+        Row(
+            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                .background(if (upToDate) ink.successContainer else ink.surfaceRaised)
+                .clickable(role = Role.Button, onClick = onOpenSync)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag("homeSync"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(painterResource(syncIcon(status)), null, tint = syncTint(status), modifier = Modifier.size(22.dp))
+            Text(
+                syncTitle(status),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = ink.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            RowChevron()
+        }
+        return
+    }
     HomeRow(0, 1, "homeSync", onOpenSync) {
         Box(
             Modifier.size(32.dp).clip(CircleShape).background(if (upToDate) ink.successContainer else ink.surfaceSunken),
