@@ -149,7 +149,7 @@ fun VoiceNotesScreen(repository: InkRepository, show: (String) -> Unit) {
         return
     }
     val context = LocalContext.current
-    val state = remember(lib) { VoiceNotesState(lib, repository, context.applicationContext) }
+    val state = remember(lib, switches, protection) { VoiceNotesState(lib, repository, context.applicationContext) }
     val revision by SpeechQueue.revision.collectAsState()
     val notice by SpeechQueue.notice.collectAsState()
     LaunchedEffect(lib) { SpeechQueue.attach(context, lib) }
@@ -241,6 +241,25 @@ class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, pri
             firstRead = firstRead.afterFailure()
         }
         transcripts.keys.toList().forEach { reloadTranscript(it) }
+    }
+
+    /** Only materialize one conversation at a time, and discard its messages after matching. */
+    internal suspend fun search(conversations: List<VoiceConversation>, query: String): Set<String> {
+        val owner = loadedOwner
+        val currentMessages = messages
+        return withContext(Dispatchers.IO) {
+            val result = mutableSetOf<String>()
+            for (conversation in conversations) {
+                kotlinx.coroutines.yield()
+                if (conversation.messages == 0) continue
+                val items = if (conversation.path == owner) currentMessages
+                    else runCatching { lib.voiceMessages(conversation.path) }.getOrNull() ?: continue
+                if (SpeechLogic.filterVoiceMessages(items, query, conversation.title).isNotEmpty()) {
+                    result.add(conversation.path)
+                }
+            }
+            result
+        }
     }
 
     suspend fun reloadTranscript(audioPath: String) {
@@ -365,16 +384,16 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
                 state.conversations, state.current, convTitle, searchQuery,
                 onQuery = { target = null; searchQuery = it },
                 onNew = { newConversation = true },
-                onPick = {
+                onPick = { path, match ->
                     VoicePlayer.stop()
                     target = null
-                    searchQuery = ""
-                    state.current = it
+                    searchQuery = match
+                    state.current = path
                     thread = true
                 },
                 read = state.firstRead, retry = state::retry, thread = thread, recording = live != null,
                 back = { VoicePlayer.stop(); searchQuery = ""; target = null; thread = false },
-                preview = preview,
+                preview = preview, search = state::search,
                 recordings = recordings,
                 more = more,
                 open = { row ->

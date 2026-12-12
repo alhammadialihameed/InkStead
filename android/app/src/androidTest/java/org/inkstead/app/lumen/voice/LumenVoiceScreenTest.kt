@@ -98,11 +98,13 @@ class LumenVoiceScreenTest {
         show(enabled) { VoiceNotesScreen(repository) {} }
         if (enabled) {
             compose.waitForTag("voiceBrowser")
-            compose.waitForTag("voiceRecording")
+            compose.waitForTag("voiceConversation")
+            compose.onNodeWithTag("voiceBrowser").performScrollToNode(hasTestTag("voiceRecording"))
+            compose.onNodeWithTag("voiceBrowser").performScrollToIndex(0)
             compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
             capture("browser")
             if (compose.onAllNodesWithTag("voiceThread").fetchSemanticsNodes().isEmpty()) {
-                compose.onNodeWithText(if (arabic) "الوارد" else "Inbox", substring = true).performClick()
+                compose.onNode(hasTestTag("voiceConversation") and hasText(if (arabic) "الوارد" else "Inbox")).performClick()
             }
         }
         compose.waitForTag("voicePlay")
@@ -179,6 +181,39 @@ class LumenVoiceScreenTest {
         }
         compose.onNodeWithText(title).performClick()
         compose.waitUntil(5000) { VoicePlayer.state.value == null }
+    }
+
+    @Test fun searchOpensMatchingTextAndKeepsDraftWithItsConversation() {
+        val repo = library.repository
+        val speech = checkNotNull(SpeechBridge.support?.library(repo.library))
+        val inbox = speech.voiceInbox()
+        val lab = speech.createVoiceConversation("Lab")
+        speech.addVoiceText(lab.path, "Check the spectrum")
+        speech.addVoiceText(lab.path, "Review the slides")
+        speech.addVoiceText(inbox, "Lunch")
+        show { VoiceNotesScreen(repo) {} }
+        compose.waitForTag("voiceConversation")
+        compose.onNodeWithTag("voiceSearchField").performTextInput("spectrum")
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("voiceConversation") and hasText("Lab")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasTestTag("voiceConversation") and hasText("Lab")).performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Check the spectrum", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("voiceThreadSearch").assertTextContains("spectrum")
+        compose.onNodeWithTag("voiceText").performTextInput("Follow up")
+        if (compose.onAllNodesWithTag("voiceBack").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("voiceBack").performClick()
+        }
+        compose.onNodeWithTag("voiceSearchField").performTextClearance()
+        compose.onNode(hasTestTag("voiceConversation") and hasText("Inbox")).performClick()
+        compose.onNodeWithText("Follow up").assertDoesNotExist()
+        if (compose.onAllNodesWithTag("voiceBack").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("voiceBack").performClick()
+        }
+        compose.onNode(hasTestTag("voiceConversation") and hasText("Lab")).performClick()
+        compose.onNodeWithTag("voiceText").assertTextContains("Follow up")
     }
 
     @Test fun recording() {

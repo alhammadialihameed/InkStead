@@ -118,11 +118,12 @@ private fun AssistantHero(home: AssistantHome, open: (HomeAction) -> Unit) {
     val ask = HomeAction.Ask in home.engines
     val primary = if (ask) HomeAction.Ask else HomeAction.Summary
     val external = home.engines.getValue(primary).kind.isExternal
+    val mixed = home.engines[HomeAction.Summary]?.kind?.isExternal?.let { it != external } == true
     LumenGlow(false, Modifier.fillMaxWidth().testTag("aiHero")) {
-        Text(stringResource(if (external) R.string.ai_leaves_device else R.string.lumen_ai_here),
+        Text(stringResource(if (mixed) R.string.lumen_ai_assistant else if (external) R.string.ai_leaves_device else R.string.lumen_ai_here),
             color = ink.onSurfaceMuted, style = type.labelMedium)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(if (ask) R.string.lumen_ai_ask_title else R.string.lumen_ai_summary_title),
+            Text(stringResource(if (ask) R.string.ai_ask_notes else R.string.lumen_ai_summary_title),
                 Modifier.weight(1f, fill = false), style = type.titleLarge, color = ink.onSurface)
             LumenAiBadge()
         }
@@ -158,7 +159,7 @@ private fun ToolCard(action: HomeAction, place: Boolean, modifier: Modifier, ope
         Box(Modifier.size(40.dp).background(ink.aiContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink.ai)
         }
-        Text(stringResource(if (place && action == HomeAction.Ask) R.string.lumen_ai_ask_title else action.label), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+        Text(stringResource(if (place && action == HomeAction.Ask) R.string.ai_ask_notes else action.label), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
         Text(stringResource(description), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     }
 }

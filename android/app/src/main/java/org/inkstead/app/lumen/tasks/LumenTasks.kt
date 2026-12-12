@@ -84,14 +84,29 @@ import java.time.LocalDate
 @Composable
 internal fun LumenTasksHead(subtitle: String, actions: @Composable () -> Unit) {
     val ink = LocalInkColors.current
-    Column(Modifier.fillMaxWidth().testTag("lumenTasks")) {
+    val heading: @Composable () -> Unit = {
+        Text(subtitle, Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted,
+            style = MaterialTheme.typography.labelMedium)
+        LumenLargeTitle(stringResource(R.string.tasks), null)
+    }
+    val buttons: @Composable () -> Unit = {
         FlowRow(
             Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
             itemVerticalAlignment = Alignment.CenterVertically,
         ) { actions() }
-        Text(subtitle, Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted,
-            style = MaterialTheme.typography.labelMedium)
-        LumenLargeTitle(stringResource(R.string.tasks), null)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("lumenTasks")) {
+        if (maxWidth >= 460.dp * LocalDensity.current.fontScale) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { heading() }
+                Column(Modifier.weight(1f)) { buttons() }
+            }
+        } else {
+            Column {
+                buttons()
+                heading()
+            }
+        }
     }
 }
 

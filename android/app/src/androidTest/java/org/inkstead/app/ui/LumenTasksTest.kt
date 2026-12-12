@@ -256,6 +256,12 @@ class LumenTasksTest {
             capture("tasks")
             return
         }
+        capture("tasks-summary")
+        compose.onNodeWithTag("quickTaskAdd").performScrollTo()
+        val add = compose.onNodeWithTag("quickTaskAdd").fetchSemanticsNode().boundsInRoot
+        val new = compose.onNodeWithTag("newButton").fetchSemanticsNode().boundsInRoot
+        assertTrue(add.bottom <= new.top)
+        capture("tasks-quick-add")
         val day = compose.onNodeWithTag("taskDay$today")
         // Scroll one control past the week so the floating Add button cannot intercept a day.
         fun revealWeek() {

@@ -69,7 +69,7 @@ internal fun LumenVoice(
     query: String,
     onQuery: (String) -> Unit,
     onNew: () -> Unit,
-    onPick: (String) -> Unit,
+    onPick: (String, String) -> Unit,
     recordings: RecordingList,
     more: () -> Unit,
     open: (RecordingSummary) -> Unit,
@@ -79,6 +79,7 @@ internal fun LumenVoice(
     recording: Boolean,
     back: () -> Unit,
     preview: suspend (String) -> String?,
+    search: suspend (List<VoiceConversation>, String) -> Set<String>,
     conversation: @Composable ColumnScope.() -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -86,7 +87,15 @@ internal fun LumenVoice(
     var filter by remember { mutableStateOf("") }
     val inbox = stringResource(R.string.voice_inbox)
     val terms = filter.trim()
-    val shown = conversations.filter { (if (it.isInbox) inbox else it.title).contains(terms, ignoreCase = true) }
+    fun titleMatches(c: VoiceConversation) = (if (c.isInbox) inbox else c.title).contains(terms, ignoreCase = true)
+    var found by remember(terms, conversations) { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(terms, conversations, preview) {
+        if (terms.isNotEmpty()) {
+            kotlinx.coroutines.delay(220)
+            found = search(conversations.filterNot(::titleMatches), terms)
+        }
+    }
+    val shown = conversations.filter { titleMatches(it) || found?.contains(it.path) == true }
     val matches = recordings.rows.filter {
         it.title.contains(terms, true) || it.owner.substringAfterLast('/').contains(terms, true)
     }
@@ -116,7 +125,7 @@ internal fun LumenVoice(
                                 enabled = !recording, icon = painterResource(R.drawable.ic_plus))
                         }
                         if (!split && read != VoiceRead.Loaded) VoiceReadStatus(read, retry)
-                        if (read == VoiceRead.Loaded && terms.isNotEmpty() && shown.isEmpty() && matches.isEmpty()) {
+                        if (read == VoiceRead.Loaded && found != null && terms.isNotEmpty() && shown.isEmpty() && matches.isEmpty()) {
                             Text(stringResource(R.string.voice_search_empty_title), color = ink.onSurfaceMuted)
                         }
                     }
@@ -124,7 +133,8 @@ internal fun LumenVoice(
                         val snippet by produceState<String?>(null, c, preview) {
                             if (c.messages > 0) value = preview(c.path)
                         }
-                        Conversation(c, split && current == c.path, snippet, !recording, onPick,
+                        Conversation(c, split && current == c.path, snippet, !recording,
+                            { onPick(it, if (titleMatches(c)) "" else terms) },
                             Modifier.fillMaxWidth().lumenSegment(i, shown.size))
                     }
                     recordingSection(recordings.copy(rows = matches), more, open, enabled = !recording)
@@ -142,7 +152,7 @@ internal fun LumenVoice(
                                 color = ink.onSurfaceMuted)
                         }
                         InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.voice_search_placeholder),
-                            { find = !find; if (!find) onQuery("") }, modifier = Modifier.testTag("voiceFind"))
+                            { find = !(find || query.isNotEmpty()); if (!find) onQuery("") }, modifier = Modifier.testTag("voiceFind"))
                     }
                     if (find || query.isNotEmpty()) {
                         InkSearchField(query, onQuery, stringResource(R.string.voice_search_placeholder),
