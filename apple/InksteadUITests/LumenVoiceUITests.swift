@@ -15,7 +15,40 @@ final class LumenVoiceUITests: XCTestCase {
     }
 
     @MainActor
+    func testRecordingsOpenTheSourceNotebook() throws {
+        let app = try record()
+        app.buttons["editor.back"].firstMatch.tap()
+        if PhoneLibrary.usesTabletShell(app) {
+            LibraryTestSteps.showSidebar(app)
+            SidebarList.row(app, "sidebar.voiceNotes").tap()
+        } else {
+            PhoneTabs.tab(app, 4).tap()
+        }
+        let recordings = app.buttons["voice.recordings"].firstMatch
+        XCTAssertTrue(recordings.waitForExistence(timeout: 10))
+        recordings.tap()
+        let row = app.descendants(matching: .any)["voice.recording"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["voice.skipped"].firstMatch.exists)
+        let env = ProcessInfo.processInfo.environment
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+            let theme = env["SCREENSHOT_THEME"] ?? "light"
+            let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-voice-recordings.png")
+            try app.screenshot().pngRepresentation.write(to: file)
+        }
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["audio.player"].firstMatch.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testTheLumenRecordingControlsWorkAsBefore() throws {
+        _ = try record()
+    }
+
+    @MainActor
+    private func record() throws -> XCUIApplication {
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
@@ -80,5 +113,6 @@ final class LumenVoiceUITests: XCTestCase {
             }
         }
         XCTAssertTrue(capsule.waitForNonExistence(timeout: 10), "the recording did not stop")
+        return app
     }
 }
