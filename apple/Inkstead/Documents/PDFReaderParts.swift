@@ -747,14 +747,14 @@ enum LumenPageFilter: CaseIterable {
     case all, annotated, bookmarked
 
     @MainActor
-    func entries(in model: PDFReaderModel, annotated: Set<Int> = []) -> [ReaderPageEntry] {
+    func entries(in model: PDFReaderModel, annotated: LumenPageMarks = LumenPageMarks()) -> [ReaderPageEntry] {
         guard self != .all else { return model.pageEntries }
         return model.pageEntries.filter { entry in
             switch entry {
             case .pdf(let index):
-                return self == .bookmarked ? model.isBookmarked(index) : annotated.contains(index)
-            case .inserted:
-                return false
+                return self == .bookmarked ? model.isBookmarked(index) : annotated.pdf.contains(index)
+            case .inserted(let id, _, _):
+                return self == .annotated && annotated.inserted.contains(id)
             }
         }
     }
