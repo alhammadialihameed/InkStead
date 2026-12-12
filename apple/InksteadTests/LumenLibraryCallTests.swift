@@ -31,5 +31,24 @@ final class LumenLibraryCallTests: XCTestCase {
         XCTAssertTrue(applied.locked.isEmpty && applied.failed.isEmpty)
         XCTAssertEqual(note.text(), "#labels")
     }
+
+    func testDatabaseBlocksKeepTheirQuerySourceAndTextPath() throws {
+        let backend = try library()
+        let entry = try backend.createNote(in: "", title: "Lab")
+        let note = try backend.openNote(entry.path)
+        try note.setText("```base\nviews: [{type: list, name: Books}]\n```\n\n```base\n[\n```")
+        try note.save()
+        let list = try LumenDatabaseList.read(backend)
+        XCTAssertFalse(list.hasSkipped)
+        XCTAssertEqual(list.sources.map(\.id), [entry.path + "#0", entry.path + "#1"])
+        XCTAssertEqual(list.sources.map(\.views), [["Books"], []])
+        XCTAssertEqual(list.sources.last?.path, entry.path)
+    }
+
+    func testDatabaseSkipSummary() {
+        XCTAssertTrue(LumenDatabaseList(sources: [], locked: 1, unreadable: 0).hasSkipped)
+        XCTAssertTrue(LumenDatabaseList(sources: [], locked: 0, unreadable: 1).hasSkipped)
+        XCTAssertEqual(LumenDatabaseList.Source(id: "A#1.base", views: []).path, "A#1.base")
+    }
 }
 #endif

@@ -52,4 +52,19 @@ final class LumenLibraryCallUITests: XCTestCase {
         confirm.tap()
         _ = element("tags.outcome")
     }
+
+    func testDatabaseViewsShot() throws {
+        launch(tablet: "sidebar.knowledge.hub", phone: "notes.knowledge")
+        if PhoneLibrary.usesTabletShell(app) {
+            _ = element("knowledge.tabs")
+            app.buttons[language == "ar" ? "قواعد البيانات" : "Databases"].firstMatch.tap()
+        }
+        _ = element("knowledge.base")
+        let board = app.buttons.matching(NSPredicate(format: "label == %@", "Kanban")).firstMatch
+        XCTAssertTrue(board.waitForExistence(timeout: 10))
+        if !board.isHittable { app.swipeUp() }
+        try capture("database-views")
+        board.tap()
+        _ = element("base.back")
+    }
 }

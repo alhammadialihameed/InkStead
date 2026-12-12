@@ -6,7 +6,7 @@ import SwiftUI
 // LumenFlags.knowledge. iPad: the large title with Graph, Daily notes and Databases as tabs. iPhone: the board's list,
 // the Today's note hero on top. Only what the core already gives: the local graph of a note (the centre is one of the
 // notes opened lately, or any note tapped on the graph), the days of a month with a daily note, the daily note of a
-// day (made from the Daily template when there is none), and the recent database views.
+// day (made from the Daily template when there is none), and the library’s database views.
 
 extension LumenKnowledge {
     /// The place's id in the sidebar (`SidebarSelection.knowledge`).
@@ -134,7 +134,7 @@ struct LumenKnowledgePlaceView: View {
                     }
                 }
             case .bases:
-                ScrollView { LumenBaseList(data: data).frame(maxWidth: 640, alignment: .leading) }
+                ScrollView { LumenBaseList().lumenCard().frame(maxWidth: 640, alignment: .leading) }
             }
         }
         .padding(.horizontal, Tokens.Spacing.s6)
@@ -145,14 +145,13 @@ struct LumenKnowledgePlaceView: View {
 
 // MARK: - Data
 
-/// What the place shows, read from the core: the notes opened lately (the graph's centres), the recent database views,
+/// What the place shows, read from the core: the notes opened lately (the graph's centres),
 /// and the days of the shown month that have a daily note.
 @MainActor
 @Observable
 final class LumenKnowledgeData {
     var centres: [LibraryEntry] = []
     var centre: String?
-    var bases: [LibraryEntry] = []
     var month = LumenMonth.key(of: DayString.today)
     var daysWithNotes: Set<String> = []
     var error: String?
@@ -163,7 +162,6 @@ final class LumenKnowledgeData {
         centres = Array(recent.filter { $0.kind == .note }.prefix(8))
         // The centre stays what was chosen while it is in the library; at first it is the note opened last.
         if centre.map({ (try? backend.item($0)) == nil }) ?? true { centre = centres.first?.path }
-        bases = recent.filter { $0.fileExtension.lowercased() == "base" }
         loadMonth(store)
     }
 
@@ -405,42 +403,6 @@ enum TodayNoteBarText {
     static func longDay(_ day: String) -> String { LumenTodayNoteHero.longDate(day) }
 }
 
-// MARK: - Databases
-
-/// The database views opened lately (board `Database views`). The full list of a library's views needs a core call.
-struct LumenBaseList: View {
-    let data: LumenKnowledgeData
-
-    @Environment(LibraryStore.self) private var store
-    @Environment(\.inkColors) private var colors
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-            if data.bases.isEmpty {
-                Text(verbatim: LumenKnowledgeStrings.tr("Database views you open show here."))
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .padding(Tokens.Spacing.s4)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .lumenCard(radius: 18, padding: 0)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(data.bases) { entry in
-                        if entry.path != data.bases.first?.path { Divider().padding(.leading, 56) }
-                        LumenEntryRow(entry: entry)
-                            .contentShape(Rectangle())
-                            .onTapGesture { store.open(entry) }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("knowledge.base")
-                    }
-                }
-                .lumenCard(radius: 18, padding: 0)
-            }
-        }
-        .accessibilityIdentifier("knowledge.bases")
-    }
-}
-
 // MARK: - iPhone
 
 /// The iPhone's Knowledge list (board `hub`): the Today's note hero, then Explore (Graph, Daily notes) and the
@@ -479,13 +441,7 @@ struct LumenKnowledgeHub: View {
                 Text(verbatim: LumenKnowledgeStrings.tr("Explore"))
             }
             Section {
-                if data.bases.isEmpty {
-                    Text(verbatim: LumenKnowledgeStrings.tr("Database views you open show here."))
-                        .font(.subheadline)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                } else {
-                    ForEach(data.bases) { entry in LumenBaseHubRow(entry: entry) }
-                }
+                LumenBaseList()
             } header: {
                 Text(verbatim: LumenKnowledgeTab.bases.title)
             }
@@ -505,19 +461,5 @@ struct LumenKnowledgeHub: View {
                 }
             }
         }
-    }
-}
-
-/// A database view's row in the iPhone list.
-private struct LumenBaseHubRow: View {
-    let entry: LibraryEntry
-
-    @Environment(LibraryStore.self) private var store
-
-    var body: some View {
-        InkTapArea(inList: true) { store.open(entry) } label: {
-            LumenEntryRow(entry: entry).contentShape(Rectangle())
-        }
-        .accessibilityIdentifier("knowledge.base")
     }
 }
