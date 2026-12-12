@@ -73,7 +73,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
     val library = session.repository.library
-    val api = remember(library) { OcrBridge.of(library) } ?: return
+    val api = remember(library) { OcrBridge.of(library) }
     val path = item.path
     val docSettings = org.inkstead.app.ui.LocalAppSettings.current?.documents
     val offerOcr = docSettings?.offerScanOcr ?: true
@@ -103,12 +103,12 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
     // A scan that was just saved: "Saved to School as Lab 4 worksheet.pdf", then recognition.
     LaunchedEffect(path, offerOcr) {
         val pending = ScanResults.take(path)
-        if (pending != null) {
-            show(pending.message)
-            if (pending.recognize) {
-                start(pending.languages)
-                return@LaunchedEffect
-            }
+        // Saving a PDF still needs confirmation on builds without text recognition.
+        if (pending != null) showNow(pending.message)
+        if (api == null) return@LaunchedEffect
+        if (pending?.recognize == true) {
+            start(pending.languages)
+            return@LaunchedEffect
         }
         if (!offerOcr || ScanOcr.states[path]?.running == true || path in dismissed) {
             offer = false
@@ -123,6 +123,7 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
             }.getOrDefault(false)
         }
     }
+    if (api == null) return
     LaunchedEffect(ask) { if (ask > 0) start() }
 
     // Each recognized page reads its text again, so selection and Find have it at once.
