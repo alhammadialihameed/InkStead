@@ -23,7 +23,7 @@ struct LumenToolArt: View {
 
     private static let edge = rgb(0x0A0E1E)
     private static func rgb(_ value: Int) -> Color {
-        Color(red: Double(value >> 16) / 255, green: Double(value >> 8 & 255) / 255, blue: Double(value & 255) / 255)
+        InkColor(red: Double(value >> 16) / 255, green: Double(value >> 8 & 255) / 255, blue: Double(value & 255) / 255).color
     }
 
     private enum Finish {

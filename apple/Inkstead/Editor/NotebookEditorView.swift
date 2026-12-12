@@ -194,6 +194,7 @@ struct NotebookEditorView: View {
                 inspectorOpen: showsInspector,
                 onInspector: { withInkAnimation(Tokens.Motion.panel) { showsInspector.toggle() } }
             )
+            .zIndex(lumen ? 1 : 0)
             }
             // Flow 5: search inside this notebook, under the title bar (Search A3).
             if model.find.isOpen, !focused {
@@ -251,7 +252,7 @@ struct NotebookEditorView: View {
         .task(id: lumen) {
             if lumen, lumenTray == nil { lumenTray = LumenTrayState(store: LumenTrayStores.store(for: model.library)) }
         }
-        .background(colors.surfaceSunken)
+        .background(lumen ? (AppSettings.shared.darkPages ? colors.pageTinted : colors.page) : colors.surfaceSunken)
         .sheet(isPresented: Binding(get: { showsPanel && isCompact }, set: { showsPanel = $0 })) {
             NavigationStack {
                 PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change([$0]) },
@@ -570,7 +571,7 @@ struct NotebookEditorView: View {
                 .frame(width: 300)
                 .transition(.inkSlide(edge, Tokens.Motion.panel))
             if !panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
-        } else if !isCompact && !focused {
+        } else if !lumen && !isCompact && !focused {
             // The page strip stands in for the closed panel (flow 2, Writing A3).
             if panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
             PageStrip(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change([$0]) })
@@ -614,6 +615,7 @@ struct NotebookEditorView: View {
     /// notebook must-fix 2). Only a floating tray lies over the page.
     private var lumenPageInsets: EdgeInsets {
         guard showsLumenTray, let tray = lumenTray else { return EdgeInsets() }
+        if !model.currentPageIsWhiteboard && tray.dock == .bottom { return EdgeInsets() }
         return LumenTrayLayout.pageInsets(tray.dock, tray: tray.traySize, margin: LumenTrayLayout.margin(compact: isCompact),
                                           folded: tray.folded, direction: direction)
     }
@@ -627,15 +629,24 @@ struct NotebookEditorView: View {
         lumen && showsInspector && !isCompact && !focused && lumenInspectorRoom == 0
     }
 
+    // Only the canvas extends under the controls. The tray and inspector keep
+    // their own coordinate space, including when a search bar is open.
+    private var underlap: CGFloat {
+        guard lumen, !focused, !model.currentPageIsWhiteboard, !model.find.isOpen,
+              lumenTray?.dock != .top, ReminderArrival.shared.current == nil else { return 0 }
+        return isCompact ? 48 : 52
+    }
+
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
             InkCanvas(model: model, inspectorInset: LumenTrayLayout.inspectorScrollRoom(
                 floating: floatingInspector,
-                direction: direction))
+                direction: direction), fillsPaperWidth: lumen && !model.currentPageIsWhiteboard)
+                .padding(.top, -underlap)
                 .padding(LumenTrayLayout.visibleInsets(lumenPageInsets, floatingInspector: floatingInspector))
                 .ignoresSafeArea(edges: .bottom)
 
-            if isFirstNotebook, !model.hasEdits, !model.isReadOnly {
+            if !lumen, isFirstNotebook, !model.hasEdits, !model.isReadOnly {
                 FirstOpenHint()
                     .inFoldHalf()
                     .padding(.top, Tokens.Spacing.s8)
@@ -774,15 +785,14 @@ struct NotebookEditorView: View {
             }
             .inkAnimation(Tokens.Motion.bar, value: model.isReadOnly)
             .inkAnimation(Tokens.Motion.toast, value: model.toast)
-            // A whiteboard is one page: no page pill on it (board ink/whiteboard.js).
-            if lumen, !lumenWhiteboard, model.hasCanvas {
-                // Its own view: the page in view changes while the flow scrolls, and only the pill is drawn again,
-                // not the editor (as EditorTitleLines, #180).
-                LumenEditorPagePill(model: model, onTap: openOverview)
-                    .padding(Tokens.Spacing.s3)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity,
-                           alignment: lumenTray?.dock == .top ? .bottomLeading : .topLeading)
-                    .padding(.bottom, lumenTray?.dock == .top ? Tokens.Spacing.s3 : 0)
+            // On narrow pages the title already gives the page number.
+            if lumen, !isCompact, !model.currentPageIsWhiteboard, model.hasCanvas, !focused,
+               !floatingInspector, lumenTray?.dock == .bottom,
+               LumenTrayLayout.counterFits(width: deskWidth - lumenInspectorRoom - 48, tray: lumenTray?.traySize.width ?? 0, counter: 156) {
+                LumenPageNavigation(model: model, onTap: openOverview)
+                    .padding(.trailing, 24)
+                    .padding(.bottom, 24)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
             if showsLumenTray, let tray = lumenTray {
                 LumenTrayLayer(model: model, tray: tray, isCompact: isCompact,
@@ -790,14 +800,14 @@ struct NotebookEditorView: View {
                     .transition(.inkFade)
             }
         }
-        .editorTips()
+        .editorTips(lumen: lumen ? model : nil)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boardWidth = $0 }
         .inkAnimation(Tokens.Motion.crossfade, value: model.hasEdits)
         // Flow 2: the first-use line over the tray, once (Tips, flow 11).
         .task {
             guard !isWarmUp else { return }
             try? await Task.sleep(for: .milliseconds(600))
-            if !model.isReadOnly, !isCompact, placement == .floating, !isFirstNotebook, !model.hasEdits {
+            if !model.isReadOnly, !model.hasEdits, lumen || (!isCompact && placement == .floating && !isFirstNotebook) {
                 Tips.shared.show(.penSettings)
             }
         }
@@ -884,6 +894,7 @@ enum PaperSheet: Identifiable, Hashable {
 struct InkCanvas: UIViewRepresentable {
     let model: NotebookEditorModel
     let inspectorInset: UIEdgeInsets
+    var fillsPaperWidth = false
 
     @Environment(\.inkColors) private var colors
 
@@ -894,7 +905,7 @@ struct InkCanvas: UIViewRepresentable {
             page: UIColor(dark ? colors.pageTinted : colors.page),
             templateLine: UIColor(dark ? colors.templateLineTinted : colors.templateLine),
             lasso: UIColor(colors.lasso),
-            surface: UIColor(colors.surfaceSunken)
+            surface: UIColor(fillsPaperWidth ? (dark ? colors.pageTinted : colors.page) : colors.surfaceSunken)
         )
     }
 
@@ -902,11 +913,13 @@ struct InkCanvas: UIViewRepresentable {
         let view = InkCanvasView(frame: .zero)
         // The editor built out of sight after launch tells VoiceOver nothing.
         if context.environment.isEditorWarmUp { view.pageView.postLayoutChanged = {} }
+        view.fillsPaperWidth = fillsPaperWidth
         model.attach(view, appearance: appearance)
         return view
     }
 
     func updateUIView(_ view: InkCanvasView, context: Context) {
+        view.fillsPaperWidth = fillsPaperWidth
         view.inspectorInset = inspectorInset
         view.pageView.audioAccent = UIColor(colors.accent)
         model.updateAppearance(appearance)
@@ -1035,7 +1048,7 @@ private struct EditorTitleBar: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Tokens.Spacing.s4)
                     .padding(.bottom, Tokens.Spacing.s2)
-                    .background(lumen ? colors.surfaceSunken : colors.surface)
+                    .background(lumen ? Color.clear : colors.surface)
             }
         }
     }
@@ -1056,8 +1069,7 @@ private struct EditorTitleBar: View {
                 // The title opens Pages so the sidebar icon does not take another tap target.
                 InkTapArea(action: onPanel) {
                     HStack(spacing: Tokens.Spacing.s1) {
-                        EditorTitleLines(model: model, compact: true)
-                        Image(systemName: "chevron.down").font(.caption2)
+                        LumenNotebookTitle(model: model, compact: true)
                     }
                     .padding(.trailing, Tokens.Spacing.s2)
                     .frame(minHeight: Tokens.Size.hitTarget)
@@ -1074,7 +1086,10 @@ private struct EditorTitleBar: View {
                         .scaleEffect(x: HandLayout.panelOnRight(hand: WritingHandSetting.shared.hand,
                                                                 rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
                 }
-                EditorTitleLines(model: model)
+                Group {
+                    if lumen { LumenNotebookTitle(model: model, compact: false) }
+                    else { EditorTitleLines(model: model) }
+                }
                     .padding(.leading, Tokens.Spacing.s1)
                     .padding(.trailing, lumen && !narrow ? Tokens.Spacing.s3 : 0)
                     // Lumen on a wide iPad bar: room for the title before the buttons take it (about 240 pt). Not on
@@ -1083,16 +1098,21 @@ private struct EditorTitleBar: View {
                     .layoutPriority(1)
             }
             }
-            .modifier(LumenBarGroup(isOn: lumen))
+            .modifier(LumenBarGroup(isOn: lumen, compact: isCompact))
             .beforeFold()
             .layoutPriority(1)
 
             Spacer(minLength: Tokens.Spacing.s2)
 
+            if lumen, !isCompact, !model.isReadOnly {
+                HStack(spacing: 0) { writingButtons }
+                    .modifier(LumenBarGroup(isOn: true))
+            }
+
             PresenceBar(path: model.notebookPath)
                 .padding(.trailing, Tokens.Spacing.s2)
 
-            HStack(spacing: Tokens.Spacing.s1) {
+            HStack(spacing: lumen ? 0 : Tokens.Spacing.s1) {
                 if model.hasAudio, recorder.isRecording(in: model.notebookID) {
                     RecordingCapsule(recorder: recorder, isOpen: model.audio.showsRecordingCard) { model.audio.showsRecordingCard.toggle() }
                         .transition(.inkSlide(.top))
@@ -1128,14 +1148,26 @@ private struct EditorTitleBar: View {
                         .padding(.vertical, Tokens.Spacing.s1)
                         .background(Capsule().fill(colors.surfaceSunken))
                         .accessibilityIdentifier("editor.readOnly")
-                } else if !(lumen && isCompact) {
+                } else if !lumen {
                     writingButtons
+                } else if isCompact {
+                    if width >= 380 && !recordingOnPhone { writingButtons }
+                    if model.hasAudio && !model.isRecordingHere && width >= 380 { recordButton }
+                } else {
+                    if let page = model.currentPage, width >= 850 {
+                        BarButton(label: "Bookmark this page", id: "editor.bookmark", isOn: page.bookmarked,
+                                  action: { model.toggleBookmark(page.id) }) {
+                            Image(systemName: page.bookmarked ? "bookmark.fill" : "bookmark")
+                        }
+                    }
+                    if model.hasCanvas { insertMenu }
+                    if model.hasAudio && !model.isRecordingHere { recordButton }
                 }
                 // What goes onto the page, grouped on a sunken track (flow 2, Writing):
                 // text box, shapes and image in notebooks with the canvas, and the
                 // microphone. On a phone they live in the tray and More (M9).
                 // Find and Info are in More (Ali, 2026-11-26).
-                if !isCompact, !model.readMode, model.hasCanvas || model.hasAudio {
+                if !lumen, !isCompact, !model.readMode, model.hasCanvas || model.hasAudio {
                     divider
                     if model.hasCanvas || !model.isRecordingHere { insertGroup }
                     if model.hasAudio {
@@ -1159,12 +1191,12 @@ private struct EditorTitleBar: View {
                     divider
                 }
                 // Flow 6: cards from this page (Make A1, Tape A2).
-                if !isCompact, model.hasCanvas, model.library.study != nil, !model.isReadOnly {
+                if !lumen, !isCompact, model.hasCanvas, model.library.study != nil, !model.isReadOnly {
                     StudyBarPill(key: "Lasso picks cards", systemImage: "lasso", id: "editor.lassoCards", isOn: model.lassoPicksCards, tint: .accent, iconOnly: narrow) {
                         model.toggleLassoCards()
                     }
                 }
-                if model.tapeStrips > 0, model.library.study != nil, !(lumen && isCompact) {
+                if model.tapeStrips > 0, model.library.study != nil, !lumen {
                     StudyBarPill(key: "Tape", systemImage: "bandage", id: "editor.tape", isOn: model.showsTapeCard, tint: .tape, iconOnly: narrow) {
                         model.toggleTapeCard()
                     }
@@ -1205,7 +1237,7 @@ private struct EditorTitleBar: View {
                     .accessibilityLabel(Text("Share"))
                     .accessibilityIdentifier("editor.share")
                 }
-                if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty, !(lumen && isCompact) {
+                if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty, !lumen {
                     // Flow 14 (AUD-23): the note's views beside the page; on a phone between Undo and More.
                     BarButton(text: Text(verbatim: AIL10n.tr("Views")), id: "editor.views", isOn: viewsOpen, action: onViews) {
                         Image(systemName: "rectangle.stack").font(.body.weight(.medium))
@@ -1229,12 +1261,12 @@ private struct EditorTitleBar: View {
                             .inkThemed()
                     }
             }
-            .modifier(LumenBarGroup(isOn: lumen))
+            .modifier(LumenBarGroup(isOn: lumen, compact: isCompact))
         }
         .padding(.horizontal, Tokens.Spacing.s3)
         .frame(height: barHeight)
         // Lumen: the pills stand on the page's own backdrop, without a line under the bar.
-        .background(lumen ? colors.surfaceSunken : colors.surface)
+        .background(lumen ? Color.clear : colors.surface)
         .overlay(alignment: .bottom) {
             if !lumen { Rectangle().fill(colors.outline).frame(height: 1) }
         }
@@ -1345,7 +1377,7 @@ private struct EditorTitleBar: View {
     private var writingButtons: some View {
         // Draw with finger, on this device, at once (#195). A phone's
         // bar has no room; its switch is in the tray.
-        if model.hasCanvas, !isCompact {
+        if !lumen, model.hasCanvas, !isCompact {
             BarButton(text: Text(canvas: "Draw with finger"), id: "editor.fingerDrawing", isOn: model.fingerDraws,
                       action: model.toggleFingerDrawing) {
                 Image(systemName: "hand.draw").font(.body.weight(.medium))
@@ -1485,7 +1517,7 @@ private struct EditorTitleBar: View {
                             enabled: PageMenuRules.canChangePage(readOnly: model.isReadOnly), kind: .action(onChangePaper)))
 
         var work: [MoreRow] = []
-        if lumen, isCompact {
+        if lumen {
             if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty {
                 work.append(MoreRow(id: "editor.views", title: Text(verbatim: AIL10n.tr("Views")),
                                     symbol: "rectangle.stack", kind: .action(onViews)))
@@ -1502,7 +1534,7 @@ private struct EditorTitleBar: View {
             }
             work.append(MoreRow(id: "editor.more.audio", title: Text("Recordings and transcript"), symbol: "waveform",
                                 kind: .action(model.showRecordings)))
-            if isCompact, model.speechLibrary != nil {
+            if lumen || isCompact, model.speechLibrary != nil {
                 work.append(MoreRow(id: "editor.more.transcript", title: Text(verbatim: SpeechL10n.tr("Transcript")), symbol: "text.quote",
                                     kind: .action(model.toggleTranscript)))
             }
@@ -1547,7 +1579,11 @@ private struct EditorTitleBar: View {
                                     kind: .toggle(isOn: model.fingerDraws, model.toggleFingerDrawing)))
             }
         }
-        if isCompact, model.hasCanvas, model.library.study != nil, !model.isReadOnly {
+        if lumen && isCompact && model.hasCanvas {
+            work.append(MoreRow(id: "editor.more.finger", title: Text(canvas: "Draw with finger"), symbol: "hand.draw",
+                                kind: .toggle(isOn: model.fingerDraws, model.toggleFingerDrawing)))
+        }
+        if lumen || isCompact, model.hasCanvas, model.library.study != nil, !model.isReadOnly {
             // On a phone the study pills of the bar live here (flow 6).
             work.append(MoreRow(id: "editor.lassoCards", title: Text(verbatim: SL.tr("Lasso picks cards")), symbol: "lasso",
                                 kind: .toggle(isOn: model.lassoPicksCards, model.toggleLassoCards)))
@@ -1607,13 +1643,14 @@ private struct EditorTitleBar: View {
 /// inside the bar. Controls only; the solid token where glass gives way. Off: the group as it was.
 private struct LumenBarGroup: ViewModifier {
     let isOn: Bool
+    var compact = false
 
     func body(content: Content) -> some View {
         if isOn {
             LumenGlassGroup {
                 content
-                    .padding(.horizontal, 2)
-                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .padding(.horizontal, compact ? 2 : 4)
+                    .frame(minHeight: compact ? 48 : 52)
                     .lumenGlass(in: Capsule(), interactive: false)
             }
         } else {
@@ -1838,30 +1875,6 @@ private struct EditorPageHooks: ViewModifier {
     }
 }
 
-/// Lumen: the page pill ("3 / 12") over the page, its number rolling with the paging; a tap opens the overview. Its
-/// own view, so a page change while the flow scrolls draws only the pill again.
-private struct LumenEditorPagePill: View {
-    @Environment(LumenTrayState.self) private var tray: LumenTrayState?
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    let model: NotebookEditorModel
-    let onTap: () -> Void
-    /// Whether the last change went forward, so the number rolls that way.
-    @State private var forward = true
-
-    var body: some View {
-        let index = model.visiblePageIndex ?? model.currentIndex
-        let count = max(model.pages.count, 1)
-        let bottom = sizeClass == .regular && tray?.dock == .bottom
-        InkPagePill(page: index + 1, of: count,
-                    label: Text(verbatim: LumenNotebookStrings.tr("Page \(index + 1) of \(count)")),
-                    rollsForward: forward, action: onTap)
-            .onChange(of: index) { old, new in forward = new >= old }
-            .accessibilityIdentifier("editor.pagePill")
-            .modifier(LumenCounterPosition(tray: tray, bottom: bottom))
-    }
-}
-
 /// Lumen: room under the bars at the bottom of the page (toasts, the selection bar) for a tray docked there. Its own
 /// modifier, so a change of the tray's size draws only this again.
 private struct LumenTrayRoom: ViewModifier {
@@ -1879,23 +1892,6 @@ private struct LumenTrayRoom: ViewModifier {
 }
 
 /// Keep the counter beside a bottom tray, or just above it in a narrow pane.
-private struct LumenCounterPosition: ViewModifier {
-    let tray: LumenTrayState?
-    let bottom: Bool
-    @State private var width: CGFloat = 0
-    @State private var counter: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        let size = tray?.traySize ?? .zero
-        let lift = bottom && !LumenTrayLayout.counterFits(width: width, tray: size.width, counter: counter)
-        content
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { counter = $0 }
-            .padding(.bottom, lift ? min(size.height, size.width) + Tokens.Spacing.s4 : 0)
-            .frame(maxWidth: bottom ? .infinity : nil, maxHeight: bottom ? .infinity : nil, alignment: .bottomTrailing)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    }
-}
-
 extension LumenTrayLayout {
     static func counterFits(width: CGFloat, tray: CGFloat, counter: CGFloat) -> Bool {
         tray > 0 && counter > 0 && width >= tray + 2 * (counter + Tokens.Spacing.s2)

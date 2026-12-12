@@ -20,6 +20,17 @@ final class LumenToolArtTests: XCTestCase {
         XCTAssertEqual(try pixels(.eraser, .red), drawings[5])
     }
 
+    func testFlagOffKeepsTheClassicPageAndTabs() {
+        let canvas = InkCanvasView(frame: .zero)
+        XCTAssertFalse(canvas.fillsPaperWidth)
+        XCTAssertEqual(InkCanvasView.paperMargin(width: 402, fullWidth: canvas.fillsPaperWidth), Tokens.Spacing.s3)
+        XCTAssertEqual(InkCanvasView.paperMargin(width: 1180, fullWidth: canvas.fillsPaperWidth), Tokens.Spacing.s8)
+        XCTAssertEqual(InkCanvasView.paperMargin(width: 1180, fullWidth: true), 0)
+        XCTAssertTrue(WorkspaceScreen.showsTabStrip(lumen: false, count: 1))
+        XCTAssertFalse(WorkspaceScreen.showsTabStrip(lumen: true, count: 1))
+        XCTAssertTrue(WorkspaceScreen.showsTabStrip(lumen: true, count: 2))
+    }
+
     func testToolsPointIntoThePage() {
         XCTAssertEqual(LumenDockTool.angle(.top), 180)
         XCTAssertEqual(LumenDockTool.angle(.bottom), 0)

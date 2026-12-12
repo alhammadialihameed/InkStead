@@ -290,7 +290,7 @@ final class LumenNotebookShotsUITests: XCTestCase {
         }
         if pad {
             let tray = app.otherElements["lumen.tray"].firstMatch
-            let counter = app.descendants(matching: .any)["editor.pagePill"].firstMatch
+            let counter = app.descendants(matching: .any)["editor.pageNumber"].firstMatch
             XCTAssertTrue(counter.waitForExistence(timeout: 5))
             let page = counter.label
             for (name, edge) in [("left", CGVector(dx: 0, dy: 0.5)), ("right", CGVector(dx: 1, dy: 0.5)),
