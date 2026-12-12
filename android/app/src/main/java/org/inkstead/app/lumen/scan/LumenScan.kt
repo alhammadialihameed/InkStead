@@ -53,6 +53,8 @@ import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.scan.ScanDestination
 import org.inkstead.app.scan.ScanFilter
+import org.inkstead.app.scan.ScanFlow
+import org.inkstead.app.scan.ScanMode
 import org.inkstead.app.scan.ScanPage
 import org.inkstead.app.scan.ToolButton
 import org.inkstead.app.ui.LocalAppSettings
@@ -185,7 +187,7 @@ private fun ScanFilters(
                 val on = current == filter
                 val label = names.getValue(filter)
                 val short = when (filter) {
-                    ScanFilter.Original -> label
+                    ScanFilter.Original, ScanFilter.Colour -> label
                     ScanFilter.Greyscale -> stringResource(R.string.lumen_scan_gray)
                     ScanFilter.BlackAndWhite -> stringResource(R.string.lumen_scan_bw)
                 }
@@ -285,4 +287,43 @@ internal fun DiscardScan(count: Int, onKeep: () -> Unit, onDiscard: () -> Unit) 
             )
         }
     }
+}
+
+@Composable
+internal fun ScanModes(flow: ScanFlow, busy: Boolean) {
+    val ink = org.inkstead.app.design.InkTokens.Theme.DARK.colors
+    if (flow.retake < 0) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+        ) {
+            ScanMode.entries.forEach { mode ->
+                val selected = flow.mode == mode
+                val label = when (mode) {
+                    ScanMode.Document -> R.string.lumen_scan_document
+                    ScanMode.Whiteboard -> R.string.lumen_scan_board
+                    ScanMode.Book -> R.string.lumen_scan_book
+                }
+                Row(
+                    Modifier.clip(RoundedCornerShape(50))
+                        .background(if (selected) ink.accentContainer else ink.surfaceSunken)
+                        .lumenSelected(selected)
+                        .selectable(selected, enabled = !busy, role = Role.RadioButton) { flow.chooseMode(mode) }
+                        .heightIn(min = 48.dp).padding(horizontal = Spacing.s3).testTag("scanMode-$mode"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (selected) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = ink.onAccentContainer)
+                    Text(stringResource(label), color = if (selected) ink.onAccentContainer else ink.onSurface,
+                        style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+    val hint = when {
+        flow.retake >= 0 -> R.string.scan_hint
+        flow.mode == ScanMode.Book -> R.string.lumen_scan_fold
+        flow.mode == ScanMode.Whiteboard -> R.string.lumen_scan_ink
+        else -> R.string.scan_hint
+    }
+    Text(stringResource(hint), color = ink.onSurface, style = MaterialTheme.typography.bodySmall)
 }

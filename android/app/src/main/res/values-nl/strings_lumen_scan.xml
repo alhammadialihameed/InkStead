@@ -3,4 +3,14 @@
     <string name="lumen_scan_gray">Grijs</string>
     <string name="lumen_scan_bw">Zwart-wit</string>
     <string name="lumen_scan_all">Alle pagina’s</string>
+    <string name="lumen_scan_colour">Kleur</string>
+    <string name="lumen_scan_auto">Automatisch vastleggen</string>
+    <string name="lumen_scan_still">Houd stil</string>
+    <string name="lumen_scan_move">Verplaats de pagina</string>
+    <string name="lumen_scan_document">Document</string>
+    <string name="lumen_scan_board">Whiteboard</string>
+    <string name="lumen_scan_book">Boek</string>
+    <string name="lumen_scan_edges">Controleer de gevonden randen en pas ze met de hand aan.</string>
+    <string name="lumen_scan_fold">Breng beide pagina’s in beeld. Bij een duidelijke vouw worden ze gesplitst.</string>
+    <string name="lumen_scan_ink">Kleur maakt het bord lichter en de stiftlijnen donkerder.</string>
 </resources>

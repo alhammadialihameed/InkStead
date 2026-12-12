@@ -3,4 +3,14 @@
     <string name="lumen_scan_gray">Gray</string>
     <string name="lumen_scan_bw">B&amp;W</string>
     <string name="lumen_scan_all">All pages</string>
+    <string name="lumen_scan_colour">Colour</string>
+    <string name="lumen_scan_auto">Auto capture</string>
+    <string name="lumen_scan_still">Hold still</string>
+    <string name="lumen_scan_move">Move the page</string>
+    <string name="lumen_scan_document">Document</string>
+    <string name="lumen_scan_board">Whiteboard</string>
+    <string name="lumen_scan_book">Book</string>
+    <string name="lumen_scan_edges">Check the detected edges and adjust them by hand.</string>
+    <string name="lumen_scan_fold">Show both pages. A clear fold splits them into two pages.</string>
+    <string name="lumen_scan_ink">Colour brightens the board and deepens marker strokes.</string>
 </resources>

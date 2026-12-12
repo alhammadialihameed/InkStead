@@ -3,4 +3,14 @@
     <string name="lumen_scan_gray">رمادي</string>
     <string name="lumen_scan_bw">أبيض وأسود</string>
     <string name="lumen_scan_all">كل الصفحات</string>
+    <string name="lumen_scan_colour">ألوان</string>
+    <string name="lumen_scan_auto">التقاط تلقائي</string>
+    <string name="lumen_scan_still">ثبّت الكاميرا</string>
+    <string name="lumen_scan_move">حرّك الصفحة</string>
+    <string name="lumen_scan_document">مستند</string>
+    <string name="lumen_scan_board">سبورة</string>
+    <string name="lumen_scan_book">كتاب</string>
+    <string name="lumen_scan_edges">تحقق من الحواف المكتشفة واضبطها يدويًا.</string>
+    <string name="lumen_scan_fold">أظهر الصفحتين معًا. تُفصلان عند ظهور طيّة واضحة.</string>
+    <string name="lumen_scan_ink">يجعل مرشح الألوان السبورة أفتح وخطوط القلم أغمق.</string>
 </resources>
