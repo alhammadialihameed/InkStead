@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_tasks_quick">Taak toevoegen</string>
+    <string name="lumen_tasks_add">Toevoegen</string>
+    <string name="lumen_tasks_overdue">Te laat · %1$s</string>
+    <string name="lumen_tasks_reminder">Herinnering om %1$s</string>
+    <string name="lumen_tasks_muted">Meldingen uit · %1$s</string>
+</resources>
