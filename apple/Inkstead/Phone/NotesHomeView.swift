@@ -74,17 +74,7 @@ struct NotesHomeView: View {
                     label(.allNotes, count: allNotesCount)
                 }
                 .accessibilityIdentifier("notes.allNotes")
-                // Tags is a place outside the first Lumen release: hidden under the Lumen shell unless those show.
-                if flags.showsExtraPlaces { row(.tags) }
-                // Knowledge as one place (LumenFlags.knowledge): the board's list, its hero on top.
-                if LumenKnowledge.isOn {
-                    NavigationLink {
-                        LumenKnowledgePlaceView()
-                    } label: {
-                        Label(LumenKnowledgeStrings.tr("Knowledge"), systemImage: "point.3.connected.trianglepath.dotted")
-                    }
-                    .accessibilityIdentifier("notes.knowledge")
-                }
+                if !flags.shell { additionalPlaces }
             }
             Section {
                 if folders.isEmpty {
@@ -128,10 +118,16 @@ struct NotesHomeView: View {
             // Decision 2 (2026-11-26): Trash and My library as one small group at the end; My library is the
             // library switcher's menu (decision 10), as the iPad sidebar's top row.
             Section {
+                if flags.shell { additionalPlaces }
                 row(.trash)
                 SidebarCollabBlock()
+            } header: {
+                if flags.shell {
+                    Text("More").font(.footnote.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
+                }
             }
         }
+        .modifier(NotesHomeRows(lumen: flags.shell))
         .scrollContentBackground(.hidden)
         .background(lumen ? colors.surfaceGrouped : colors.surface)
         .navigationTitle(Text("Notes"))
@@ -199,6 +195,37 @@ struct NotesHomeView: View {
         }
     }
 
+    @ViewBuilder
+    private var additionalPlaces: some View {
+        if flags.showsExtraPlaces { row(.tags) }
+        if LumenKnowledge.isOn {
+            NavigationLink {
+                LumenKnowledgePlaceView()
+            } label: {
+                if flags.shell {
+                    Label {
+                        Text(verbatim: LumenKnowledgeStrings.tr("Knowledge"))
+                    } icon: {
+                        LumenSettingsTile("point.3.connected.trianglepath.dotted", hue: .purple)
+                    }
+                } else {
+                    Label(LumenKnowledgeStrings.tr("Knowledge"), systemImage: "point.3.connected.trianglepath.dotted")
+                }
+            }
+            .accessibilityIdentifier("notes.knowledge")
+        }
+    }
+
+    private func hue(_ section: LibrarySection) -> LumenTileHue {
+        switch section {
+        case .recent: .slate
+        case .pinned: .orange
+        case .allNotes: .blue
+        case .tags: .teal
+        default: .gray
+        }
+    }
+
     private func row(_ section: LibrarySection, count: Int? = nil) -> some View {
         NavigationLink(value: LibraryRoute.section(section)) {
             label(section, count: count)
@@ -210,7 +237,7 @@ struct NotesHomeView: View {
     private func count(_ value: Int) -> some View {
         // In the app's own digits ("٢٣" in Arabic), as the other counts.
         Text(verbatim: L10n.number(value))
-            .font(.body.monospacedDigit())
+            .font(flags.shell ? .subheadline.weight(.medium).monospacedDigit() : .body.monospacedDigit())
             .foregroundStyle(colors.onSurfaceMuted)
     }
 
@@ -228,11 +255,30 @@ struct NotesHomeView: View {
                     }
                 }
             } icon: {
-                LumenPlaceIcon(systemImage: flags.shell && section == .allNotes ? "doc.text" : section.systemImage,
-                               fill: flags.shell && section == .allNotes ? colors.accent : LumenPlaceIcon.fill(for: section))
+                if flags.shell {
+                    LumenSettingsTile(section == .allNotes ? "doc.text" : section.systemImage, hue: hue(section))
+                } else {
+                    LumenPlaceIcon(systemImage: section.systemImage, fill: LumenPlaceIcon.fill(for: section))
+                }
             }
         } else {
             Label(section.title, systemImage: section.systemImage)
+        }
+    }
+}
+
+private struct NotesHomeRows: ViewModifier {
+    let lumen: Bool
+    @ScaledMetric(relativeTo: .body) private var labelSize: CGFloat = 15.5
+
+    func body(content: Content) -> some View {
+        if lumen {
+            content
+                .font(.system(size: labelSize, weight: .medium))
+                .environment(\.defaultMinListRowHeight, 52)
+                .listSectionSpacing(14)
+        } else {
+            content
         }
     }
 }
