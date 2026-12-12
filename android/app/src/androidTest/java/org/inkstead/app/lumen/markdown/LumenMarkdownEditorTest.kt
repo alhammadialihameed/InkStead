@@ -92,7 +92,7 @@ class LumenMarkdownEditorTest {
         open(lumenOn(EditorMode.Advanced))
         newNote("Thesis")
         waitForTag("lumenNoteBar")
-        // A tap in the note brings the formatting bar; Strikethrough and Code sit on it in Lumen.
+        // A tap in the note brings the formatting bar.
         compose.onNodeWithTag("lumenStartWriting").performClick()
         compose.onNodeWithTag("lumenUseTemplate").assertExists()
         compose.onNodeWithTag("noteText").performTextReplacement("---\nstatus: Draft\ntags: [thesis, outline]\n---\n# Thesis\nChapters.")
@@ -100,9 +100,25 @@ class LumenMarkdownEditorTest {
         compose.onNodeWithTag("propertyTag-thesis").assertExists()
         compose.onNodeWithTag("lumenAddProperty").assertExists()
         waitForTag("formattingBar")
-        compose.onNodeWithTag("fmtStrike").assertExists()
-        compose.onNodeWithTag("fmtCode").assertExists()
-        compose.onNodeWithTag("fmtHideKeyboard").assertExists()
+        // The phone bar holds the board's most used actions, all on screen without scrolling, and More at its end.
+        listOf("fmtBullets", "fmtTask", "fmtLink", "fmtMore", "fmtHideKeyboard").forEach {
+            compose.onNodeWithTag(it).assertIsDisplayed()
+        }
+        assertTrue(gone("fmtStrike"))
+        // More opens the sheet with the rest, each named for TalkBack; using one closes it.
+        compose.onNodeWithTag("fmtMore").performClick()
+        waitForTag("fmtMoreSheet")
+        compose.onNodeWithTag("fmtStrike").assertTextContains("Strikethrough")
+        listOf("fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers", "insertTable").forEach { compose.onNodeWithTag(it).assertExists() }
+        compose.onNodeWithTag("fmtCode").performClick()
+        compose.waitUntil(5_000) { gone("fmtMoreSheet") }
+        // The phone's outline sheet takes the Lumen outline too.
+        compose.onNodeWithTag("noteMore").performClick()
+        compose.onNodeWithTag("toggleOutline").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("outlineItem", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        // A heading jumps the caret there and closes the sheet.
+        compose.onAllNodesWithTag("outlineItem", useUnmergedTree = true)[0].performClick()
+        compose.waitUntil(5_000) { gone("outline") }
         // Add property opens Note info at its Info tab.
         compose.onNodeWithTag("lumenAddProperty").performClick()
         waitForTag("infoPanel")
