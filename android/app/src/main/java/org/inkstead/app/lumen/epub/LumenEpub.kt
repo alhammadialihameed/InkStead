@@ -36,7 +36,7 @@ import org.inkstead.app.lumen.reader.LumenReaderTitle
 import org.inkstead.app.reader.ReaderButton
 
 internal fun bookSubtitle(chapter: String?, author: String?): String =
-    listOfNotNull(chapter, author).filter(String::isNotBlank).joinToString(" · ")
+    listOfNotNull(chapter?.trim(), author?.trim()).filter(String::isNotEmpty).distinct().joinToString(" · ")
 
 @Composable
 internal fun LumenBookTitle(title: String, chapter: String?, author: String?, modifier: Modifier) {

@@ -947,6 +947,7 @@ private fun NoteEditor(
     ) {
         val width = WidthClass.of(maxWidth)
         val wide = width == WidthClass.Expanded
+        val sideInfo = wide || (settings.lumen.markdown && maxWidth >= 760.dp)
         // A fold across the editor (a half-open foldable): the title bar takes its phone form, so its buttons
         // keep to the halves (InkFold.kt).
         val fold = rememberFoldWatch()
@@ -1414,7 +1415,7 @@ private fun NoteEditor(
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     org.inkstead.app.study.NoteSidePanel(side, beside = true, onClose = { noteSide = null }, modifier = Modifier.width(380.dp).fillMaxHeight())
                 }
-                if (wide && infoOpen && info != null) {
+                if (sideInfo && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     Column(Modifier.width(340.dp).fillMaxHeight().then(panel)) {
                         InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown)
@@ -1613,41 +1614,44 @@ private fun NoteEditor(
         noteSide?.takeIf { !wide }?.let { side ->
             org.inkstead.app.study.NoteSidePanel(side, beside = false, onClose = { noteSide = null })
         }
-        if (!wide && infoOpen && info != null) {
+        if (!sideInfo && infoOpen && info != null) {
             // Fully open, so the graph's 480dp fit on a phone (M9).
             InkBottomSheet(
                 onDismissRequest = { infoOpen = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             ) {
-                InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown)
-                if (settings.lumen.markdown && infoTab == InfoTab.Versions) {
-                    InspectorVersions(repository, path, showsHistory, ::openHistory, Modifier.height(480.dp))
-                } else if (infoTab == InfoTab.Graph) {
-                    GraphPanel(
-                        repository, path,
-                        onOpen = {
-                            infoOpen = false
-                            openGraphNode(it)
-                        },
-                        onExpand = { graphFullScreen = true },
-                        modifier = Modifier.height(480.dp),
-                    )
-                } else {
-                    InfoPanel(
-                        info = info,
-                        onOpenRef = {
-                            infoOpen = false
-                            navigation.onOpenPath(it.sourcePath, it.line)
-                        },
-                        onTag = navigation.onTag,
-                        onLinkMention = ::linkMention,
-                        onEditYaml = ::editYaml,
-                                onAddProperty = ::setProperty,
-                                onAddTag = ::addTag,
-                                onTagSheet = { tagSheetTag = it },
-                        modifier = Modifier.heightIn(max = 560.dp),
-                        section = infoTab,
-                    )
+                // The modal lives outside the editor's composition local.
+                CompositionLocalProvider(org.inkstead.app.lumen.markdown.LocalLumenMarkdown provides lumenLook) {
+                    InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown)
+                    if (settings.lumen.markdown && infoTab == InfoTab.Versions) {
+                        InspectorVersions(repository, path, showsHistory, ::openHistory, Modifier.height(480.dp))
+                    } else if (infoTab == InfoTab.Graph) {
+                        GraphPanel(
+                            repository, path,
+                            onOpen = {
+                                infoOpen = false
+                                openGraphNode(it)
+                            },
+                            onExpand = { graphFullScreen = true },
+                            modifier = Modifier.height(480.dp),
+                        )
+                    } else {
+                        InfoPanel(
+                            info = info,
+                            onOpenRef = {
+                                infoOpen = false
+                                navigation.onOpenPath(it.sourcePath, it.line)
+                            },
+                            onTag = navigation.onTag,
+                            onLinkMention = ::linkMention,
+                            onEditYaml = ::editYaml,
+                            onAddProperty = ::setProperty,
+                            onAddTag = ::addTag,
+                            onTagSheet = { tagSheetTag = it },
+                            modifier = Modifier.heightIn(max = 560.dp),
+                            section = infoTab,
+                        )
+                    }
                 }
             }
         }

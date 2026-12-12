@@ -14,6 +14,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.editor.LocalInkRepository
@@ -129,11 +131,17 @@ class ReaderParityTest {
         val item = LibraryItem("Physics 201/$name", name, ItemKind.File, "Physics 201", 0, 0, file.length())
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides library.repository) {
-                shot.Theme { PdfReaderScreen(library.repository, item, 11) {} }
+                shot.Theme { PdfReaderScreen(library.repository, item, 0) {} }
             }
         }
         compose.waitForTag("inkSurface", 20_000)
         compose.onNodeWithTag("lumen.pdfTitle").assertTextContains(name).assertTextContains("Physics 201", substring = true)
+        // Navigate through the file title, then check that the grid follows the displayed page.
+        compose.onNodeWithTag("lumen.pdfTitle").performClick()
+        compose.waitForTag("goToPageField")
+        compose.onNodeWithTag("goToPageField").performTextReplacement("12")
+        compose.onNodeWithTag("goToPageField").performImeAction()
+        compose.waitForIdle()
         compose.onNodeWithTag("pdfBookmark").performClick()
         capture(shot, "pdf", "reader")
         compose.onNodeWithTag("lumen.pagePill").performClick()
@@ -145,12 +153,17 @@ class ReaderParityTest {
         compose.waitForIdle()
         compose.waitForTag("pdf.grid.11")
         compose.onNodeWithTag("pdf.grid.10").assertDoesNotExist()
-        compose.onNodeWithTag("pdfSidebarButton").performClick()
+        val sheet = compose.onAllNodesWithTag("pdfPanelClose").fetchSemanticsNodes().isNotEmpty()
+        compose.onNodeWithTag(if (sheet) "pdfPanelClose" else "pdfSidebarButton").performClick()
         compose.waitForTag("inkSurface")
         compose.waitForIdle()
         val mode = if (compose.onAllNodesWithTag("pdf.mode.write").fetchSemanticsNodes().isEmpty()) "toolAnnotate" else "pdf.mode.write"
         compose.onNodeWithTag(mode).performClick()
         compose.waitForTag("lumen.tray")
+        if (sheet) {
+            compose.onNodeWithTag("lumen.pdfBar").assertDoesNotExist()
+            compose.onNodeWithTag("pdf.mode.write").assertIsSelected()
+        }
         capture(shot, "pdf", "writing")
         compose.onNodeWithTag("toolAnnotate").performClick()
         compose.waitForIdle()
@@ -176,9 +189,7 @@ class ReaderParityTest {
             tags: [thesis, outline]
             ---
             # Thesis outline
-
             Working title: *Finite-time Carnot engines with a single trapped bead*. Main question: does the **Carnot bound** still hold when the cycle runs in seconds? See [[Lab meeting 3 Dec]] and [[Reading list]].
-
             ## Chapters
 
             | Chapter | Status | Words |

@@ -58,6 +58,7 @@ class LumenEpubScreenTest {
             doc.save()
         }
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Epub, enabled) }
+        if (shot == ReadingShot.Dark) settings.updateDarkPages(org.inkstead.app.document.DarkPages.Tinted)
         ContentFragmentActivity.content = {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 shot.Theme { EpubReaderScreen(library.repository, item, onBack = {}) }
@@ -192,7 +193,61 @@ class LumenEpubScreenTest {
             was open. A blue car turned into the drive and for a moment the glass caught the sun.</p>
             <p>My sister called my name. I raised a hand and watched the two children run across the field.
             They had found the old wooden basket already. Between them they carried it down to the stream,
-            stopping every few steps to collect another apple.</p></body></html>
+            stopping every few steps to collect another apple.</p>
+            <p>They were arguing about the colour of the fruit. The younger one said that the red apples
+            were sweeter. His sister said the colour came from the sun, and offered him two halves of the
+            same apple to prove it. They ate both halves before they remembered to compare them.</p>
+            <p>My sister took the map from me. We stood with our backs to the wind and tried to find the
+            place where the path had turned. A stand of willow had grown up on the far bank, its branches
+            trailing in the water. The gate was gone, but the iron hinge was still there in the post.</p>
+            <p>She remembered the crossing. In summer, she said, the stones were dry and warm enough to sit
+            on. There had been a tin cup on a chain beside the spring and a little bench where the old men
+            from the village left their coats when they came to help with the harvest.</p>
+            <p>We walked back by the long way. At the top of the hill the children put down their basket
+            and ran ahead. From the house came the sound of the kettle beginning to boil. I could smell
+            the smoke from the stove before we opened the door.</p>
+            <p>On the kitchen table my sister had arranged the things she had found in the car. There were
+            three rolls of brown paper, a ball of string and a box of pencils sharpened at both ends.
+            Between the rolls lay an envelope with my name on it in her careful hand.</p>
+            <p>Inside was a photograph of the orchard taken from the roof of the shed. It must have been
+            late in the season, because the ground under the trees was dotted with fallen fruit. I could
+            make out the ladder against the wall and the shadow of a man standing on the lowest rung.</p>
+            <p>We made tea and took the cups into the front room. The children were on the floor sorting
+            buttons into the hollows of an egg carton. They had made a place for every colour except grey.
+            Grey buttons went into a saucer on the windowsill, where they shone like small coins.</p>
+            <p>I asked my sister about the letters. She said the schoolmaster had kept a garden behind
+            the school, and that every autumn the older children came here to take cuttings. They carried
+            them back in damp newspaper and planted them along the playing field.</p>
+            <p>Neither of us had been back to the school in years. We found the number in the old address
+            book beside the telephone. The woman who answered remembered our father. She said there were
+            still six trees along the edge of the field and one beside the door to the kitchen.</p>
+            <p>By four the light was going. My sister brought in another armful of wood while I put the
+            letters in order. There was one for every year except the year the bridge washed away.
+            In its place I found a bill from the carpenter and a sketch of a wooden arch.</p>
+            <p>The children wanted to know what we would do with the fruit. We took out the largest pan
+            and filled the sink with water. The apples floated to the surface, turning slowly as the
+            tap ran. One by one we lifted them out and laid them on a towel to dry.</p>
+            <p>My father used to cut an apple across the middle so we could see the star inside. He
+            would hold the two halves together and twist them until the seeds fell into his palm.
+            I tried it now and the smallest child counted seven seeds, all the same dark brown.</p>
+            <p>We set the pan over a low flame. The first pieces softened almost at once. The rest
+            kept their shape until the children had gone to bed and my sister and I had finished
+            wrapping the cups. Then the whole kitchen filled with the smell of warm apples.</p>
+            <p>In the morning I woke early to a sound at the back door. A woman in a yellow coat was
+            standing on the step with a parcel under her arm. She had come from the school, she said,
+            and thought we might like to see what the children had been working on.</p>
+            <p>The parcel contained a book of drawings. Each child had chosen a tree and drawn it once
+            a month for a year. On the first page a neat row of bare branches reached into a grey sky.
+            On the last page there was the same tree again, this time with a bird in it.</p>
+            <p>We turned the pages slowly. One child had drawn the entire playing field in every picture,
+            including the white lines and the two goals. Another had drawn only the tip of a branch,
+            following a single bud from the first hint of green to the day the last leaf fell.</p>
+            <p>I went to the shed for the book of dates. We compared the first frost with the drawings
+            for October, then went back through the maps until we found the year the trees had been
+            planted. There was enough room on the facing page to write down all seven names.</p>
+            <p>After breakfast we took the ladder out again. The children held it steady while my sister
+            climbed to the highest branch she could reach. She cut three straight shoots and handed
+            them down to me. I wrapped them in the last of the damp newspaper.</p></body></html>
         """)
     }
 }
