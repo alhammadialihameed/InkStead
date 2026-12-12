@@ -39,6 +39,13 @@ extension LumenImport {
     static func groupTitle(_ group: ImportAppGroup) -> String {
         group == .text ? LumenImportStrings.tr("Text and Markdown") : group.title
     }
+
+    /// What an app's card says it brings. "Other files" from this table: the Arabic in the shared table starts with
+    /// "PDF" and glues و to the Latin names (وePub, وMarkdown), so the line read left to right and broke apart; here it
+    /// starts with a right-to-left mark and keeps a space after each و, as "النصوص و Markdown".
+    static func what(_ app: ImportApp) -> String {
+        app == .other ? LumenImportStrings.tr("PDF, ePub, images, Markdown, Apple Notes, Keep, Bear or Notion exports") : app.what
+    }
 }
 
 /// The banner's picture in Lumen: three source tiles side by side, whole (no clipped stack), an arrow, then the
@@ -110,7 +117,7 @@ struct LumenImportSourceCard: View {
                 Text(verbatim: app.name)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                Text(verbatim: app.what)
+                Text(verbatim: LumenImport.what(app))
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .fixedSize(horizontal: false, vertical: true)
