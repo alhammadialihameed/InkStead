@@ -2,4 +2,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="lumen_voice_conversations">المحادثات</string>
+    <string name="recording_skips">مصادر تم تخطّيها · مقفلة: %1$d · غير قابلة للقراءة: %2$d</string>
+    <string name="recording_empty">لا توجد تسجيلات</string>
+    <string name="recording_loading">جارٍ تحميل التسجيلات…</string>
+    <string name="recording_retry">تعذّر تحميل التسجيلات. حاول مجددًا</string>
+    <string name="recording_more">تحميل المزيد من التسجيلات</string>
 </resources>

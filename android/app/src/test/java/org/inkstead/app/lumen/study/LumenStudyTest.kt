@@ -19,6 +19,13 @@ import java.util.Locale
 
 class LumenStudyTest {
     @Test
+    fun retentionCountsReviewsOnly() {
+        val stats = org.inkstead.app.study.StudyStatsInfo(retentionPeriod = 83.6f, ratingsPeriod = 20)
+        assertEquals(DeckRetention(null, 0), stats.deckRetention())
+        assertEquals(DeckRetention(84, 6), stats.copy(reviewsPeriod = 6).deckRetention())
+    }
+
+    @Test
     fun studyHasItsOwnSwitch() {
         val flags = AppSettings.inMemory().lumen
         assertFalse(flags.study)

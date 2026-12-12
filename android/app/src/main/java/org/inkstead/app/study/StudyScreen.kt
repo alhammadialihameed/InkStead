@@ -69,6 +69,8 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbEmpty
 import org.inkstead.app.knowledge.TextPromptDialog
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.lumen.study.DeckRetention
+import org.inkstead.app.lumen.study.deckRetention
 import org.inkstead.app.lumen.study.LumenStudy
 import org.inkstead.app.ui.LocalAppSettings
 import java.time.LocalDate
@@ -89,6 +91,7 @@ data class StudyHome(
     val phases: Map<String, String> = emptyMap(),
     val stats: StudyStatsInfo = StudyStatsInfo(),
     val samples: Map<String, Flashcard> = emptyMap(),
+    val retention: Map<String, DeckRetention?> = emptyMap(),
 ) {
     /** About how long today's cards take, from the time per card so far. */
     val minutes: Int
@@ -98,7 +101,7 @@ data class StudyHome(
         }
 
     companion object {
-        fun load(study: StudyLibrary, now: Long): StudyHome? {
+        fun load(study: StudyLibrary, now: Long, includeRetention: Boolean = false): StudyHome? {
             val overview = runCatching { study.overview(now) }.getOrNull() ?: return null
             val queue = runCatching { study.queue("", 0, now) }.getOrDefault(StudyQueueInfo())
             val stats = runCatching { study.stats("", 7, now) }.getOrDefault(StudyStatsInfo())
@@ -109,7 +112,10 @@ data class StudyHome(
             }.toMap()
             val upNext = queue.cards.take(5)
             val phases = upNext.associate { it.id to (runCatching { study.cardState(it.id, now).phase }.getOrNull() ?: "new") }
-            return StudyHome(overview, upNext, phases, stats, samples)
+            val retention = if (includeRetention) overview.shelf.associate { deck ->
+                deck.deck to runCatching { study.stats(deck.deck, 30, now).deckRetention() }.getOrNull()
+            } else emptyMap()
+            return StudyHome(overview, upNext, phases, stats, samples, retention)
         }
     }
 }
@@ -153,7 +159,10 @@ fun StudyScreen(
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.toast_action_failed)
-    var home by remember { mutableStateOf<StudyHome?>(null) }
+    val lumen = LocalAppSettings.current?.lumen?.study == true
+    if (lumen && org.inkstead.app.design.LocalAppLocked.current) return
+    val protection = if (lumen) repository.librarySwitches to repository.encryptionRevision else null
+    var home by remember(repository, lumen, protection) { mutableStateOf<StudyHome?>(null) }
     var tab by remember { mutableIntStateOf(0) }
     // The statistics' range and deck, set in the header row beside the tabs.
     var statsDays by remember { mutableIntStateOf(30) }
@@ -200,12 +209,13 @@ fun StudyScreen(
         }
     }
 
-    LaunchedEffect(repository.revision, repository.settingsRevision, reload) {
-        home = repository.studying { StudyHome.load(this, System.currentTimeMillis()) } ?: StudyHome()
+    LaunchedEffect(repository, lumen, protection, repository.revision, repository.settingsRevision, reload) {
+        val result = repository.studying { StudyHome.load(this, System.currentTimeMillis(), lumen) }
+        home = result ?: StudyHome()
+        if (lumen && result == null) snackbar.showSnackbar(failed)
     }
 
     Column(modifier.fillMaxSize().background(ink.surface).testTag("studyScreen")) {
-        val lumen = LocalAppSettings.current?.lumen?.study == true
         if (!lumen || tab == 1) StudyHeader(tab = tab, onTab = { tab = it }) {
             if (tab == 1) StatsControls(statsDays, { statsDays = it }, statsDeck, home?.overview?.decks.orEmpty()) { statsDeck = it }
         }

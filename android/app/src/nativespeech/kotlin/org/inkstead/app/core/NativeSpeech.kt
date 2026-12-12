@@ -4,6 +4,9 @@ package org.inkstead.app.core
 
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkPageHandle
+import org.inkstead.app.speech.RecordingPage
+import org.inkstead.app.speech.RecordingSummary
+import org.inkstead.app.speech.recordingWindows
 import org.inkstead.app.speech.LiveTranscript
 import org.inkstead.app.speech.ModelDownload
 import org.inkstead.app.speech.ModelDownloadState
@@ -212,6 +215,19 @@ private fun TranscriptFormat.toFfi(): FfiTranscriptFormat = when (this) {
 }
 
 private class NativeSpeechLibrary(private val lib: InkLibrary) : SpeechLibrary {
+    override fun recordingsOverview(offset: Long, limit: Int): RecordingPage {
+        val page = lib.recordingsOverview(offset.u64(), limit.u32(), object : org.inkstead.core.RecordingSampler {
+            override fun windows(file: String, count: UInt) = recordingWindows(file, count)
+        })
+        return RecordingPage(
+            page.rows.map { row ->
+                RecordingSummary(row.path, row.owner, row.id, row.title, row.startedMs, row.durationMs.toLong(),
+                    row.local, row.hasTranscript, row.waveform?.map { (it.toInt() and 255) / 255f })
+            },
+            page.total.toLong(), page.skippedLocked.toInt(), page.skippedUnreadable.toInt(),
+        )
+    }
+
     override fun voiceInbox(): String = lib.voiceInbox()
     override fun voiceConversations(): List<VoiceConversation> = lib.voiceConversations().map { it.toApp() }
     override fun createVoiceConversation(title: String): VoiceConversation = lib.createVoiceConversation(title).toApp()

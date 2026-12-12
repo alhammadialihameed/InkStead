@@ -21,6 +21,8 @@ pub struct TaskItem {
     pub page_id: Option<String>,
     pub text: String,
     pub done: bool,
+    pub steps_done: u32,
+    pub steps_total: u32,
     pub due: Option<String>,
     pub scheduled: Option<String>,
     pub start: Option<String>,
@@ -37,6 +39,27 @@ pub struct TaskItem {
     pub object_id: Option<String>,
 }
 
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct TaskStep {
+    pub id: String,
+    pub text: String,
+    pub done: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct TaskSteps {
+    pub revision: String,
+    pub steps: Vec<TaskStep>,
+}
+
+#[derive(Clone, Debug, uniffi::Enum)]
+pub enum StepEdit {
+    Add { text: String },
+    Rename { id: String, text: String },
+    SetDone { id: String, done: bool },
+    Remove { id: String },
+}
+
 impl From<t::TaskItem> for TaskItem {
     fn from(x: t::TaskItem) -> Self {
         TaskItem {
@@ -47,6 +70,8 @@ impl From<t::TaskItem> for TaskItem {
             page_id: x.page_id,
             text: x.text,
             done: x.done,
+            steps_done: x.steps_done,
+            steps_total: x.steps_total,
             due: x.due,
             scheduled: x.scheduled,
             start: x.start,
@@ -283,6 +308,42 @@ pub struct AgendaItem {
 
 #[uniffi::export]
 impl InkLibrary {
+    /// Direct children in document order. Use the Markdown task's path and id.
+    pub fn task_steps(&self, path: String, task_id: String) -> Result<TaskSteps, InksteadError> {
+        self.with(|lib| {
+            let snapshot = lib.task_steps(&path, &task_id)?;
+            Ok(TaskSteps {
+                revision: snapshot.revision,
+                steps: snapshot
+                    .steps
+                    .into_iter()
+                    .map(|s| TaskStep {
+                        id: s.id,
+                        text: s.text,
+                        done: s.done,
+                    })
+                    .collect(),
+            })
+        })
+    }
+
+    /// Pass the revision from task_steps and read again after editing.
+    pub fn edit_task_step(
+        &self,
+        path: String,
+        task_id: String,
+        revision: String,
+        edit: StepEdit,
+    ) -> Result<(), InksteadError> {
+        let edit = match edit {
+            StepEdit::Add { text } => t::StepEdit::Add { text },
+            StepEdit::Rename { id, text } => t::StepEdit::Rename { id, text },
+            StepEdit::SetDone { id, done } => t::StepEdit::SetDone { id, done },
+            StepEdit::Remove { id } => t::StepEdit::Remove { id },
+        };
+        self.with(|lib| Ok(lib.edit_task_step(&path, &task_id, &revision, edit)?))
+    }
+
     /// Tasks from notes, todo.txt files and notebook checkboxes.
     pub fn tasks(&self, filter: TaskFilter) -> Result<Vec<TaskItem>, InksteadError> {
         self.with(|lib| {
@@ -499,6 +560,39 @@ mod tests {
                 reason: "folder".into()
             }]
         );
+    }
+
+    #[test]
+    fn step_edits_refresh_the_task_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let lib = crate::open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        let path = lib.create_note(String::new(), "Work".into()).unwrap().path;
+        let note = lib.open_note(path.clone()).unwrap();
+        note.set_text("- [ ] Plan".into());
+        note.save().unwrap();
+        let id = lib.tasks(TaskFilter::default()).unwrap().remove(0).id;
+        let read = || lib.task_steps(path.clone(), id.clone()).unwrap();
+        let edit = |action| {
+            lib.edit_task_step(path.clone(), id.clone(), read().revision, action)
+                .unwrap()
+        };
+        edit(StepEdit::Add {
+            text: "Draft".into(),
+        });
+        edit(StepEdit::Rename {
+            id: read().steps[0].id.clone(),
+            text: "Publish".into(),
+        });
+        let step = read().steps.remove(0);
+        assert_eq!(step.text, "Publish");
+        edit(StepEdit::SetDone {
+            id: step.id.clone(),
+            done: true,
+        });
+        let parent = lib.tasks(TaskFilter::default()).unwrap().remove(0);
+        assert_eq!((parent.steps_done, parent.steps_total), (1, 1));
+        edit(StepEdit::Remove { id: step.id });
+        assert!(read().steps.is_empty());
     }
 
     #[test]

@@ -163,7 +163,7 @@ fn at_value(ms: i64) -> String {
         .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
-fn parse_at(v: &str) -> i64 {
+pub(crate) fn parse_at(v: &str) -> i64 {
     DateTime::parse_from_rfc3339(v).map_or(0, |d| d.timestamp_millis())
 }
 
@@ -282,6 +282,24 @@ impl Library {
     }
 
     fn message_of(&self, conversation: &str, b: &Block, jobs: &[Job]) -> Option<VoiceMessage> {
+        let mut msg = Self::voice_block(conversation, b)?;
+        if let Some(audio) = &msg.audio {
+            if let Some(job) = jobs.iter().rev().find(|j| &j.audio == audio) {
+                msg.transcript = job.state.into();
+                msg.done_ms = job.done_ms;
+                msg.message = job.message.clone();
+            } else if let Ok(Some(s)) = sidecar::read(&paths::fs_path(self.root(), audio)) {
+                msg.transcript = match (s.complete, s.transcript.cues.is_empty()) {
+                    (true, true) => TranscriptState::NoSpeech,
+                    (true, false) => TranscriptState::Done,
+                    (false, _) => TranscriptState::Paused,
+                };
+            }
+        }
+        Some(msg)
+    }
+
+    pub(crate) fn voice_block(conversation: &str, b: &Block) -> Option<VoiceMessage> {
         let kind = VoiceKind::parse(&b.kind)?;
         let folder = paths::parent(conversation);
         let target = b
@@ -294,7 +312,7 @@ impl Library {
             VoiceKind::Photo => (None, target),
             VoiceKind::Text => (None, None),
         };
-        let mut msg = VoiceMessage {
+        Some(VoiceMessage {
             id: b.id().to_owned(),
             kind,
             at_ms: b.attr("at").map_or(0, parse_at),
@@ -311,21 +329,7 @@ impl Library {
             message: String::new(),
             audio,
             photo,
-        };
-        if let Some(audio) = &msg.audio {
-            if let Some(job) = jobs.iter().rev().find(|j| &j.audio == audio) {
-                msg.transcript = job.state.into();
-                msg.done_ms = job.done_ms;
-                msg.message = job.message.clone();
-            } else if let Ok(Some(s)) = sidecar::read(&paths::fs_path(self.root(), audio)) {
-                msg.transcript = match (s.complete, s.transcript.cues.is_empty()) {
-                    (true, true) => TranscriptState::NoSpeech,
-                    (true, false) => TranscriptState::Done,
-                    (false, _) => TranscriptState::Paused,
-                };
-            }
-        }
-        Some(msg)
+        })
     }
 
     /// The title of the conversation that holds the voice note `audio`.

@@ -91,6 +91,44 @@ class LumenVoiceScreenTest {
         compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
     }
 
+    // A 1.6 s stereo 440 Hz sine with a linear fade-in, encoded as AAC in an M4A container.
+    @Test fun risingToneWindowsAndConversation() {
+        val repo = library.repository
+        val speech = checkNotNull(SpeechBridge.support?.library(repo.library))
+        val owner = speech.createVoiceConversation(title).path
+        val file = File(repo.libraryRoot, "Voice notes/audio/rising.m4a")
+        file.parentFile!!.mkdirs()
+        instrumentation.context.assets.open("voice/rising.m4a").use { input ->
+            file.outputStream().use { input.copyTo(it) }
+        }
+        val windows = recordingWindows(file.path, 32u)
+        assertEquals(32, windows.size)
+        assertTrue(windows.all { it.size in 1..2048 && it.all { sample -> sample in -1f..1f } })
+        assertTrue(windows.last().maxOf { kotlin.math.abs(it) } > windows.first().maxOf { kotlin.math.abs(it) })
+        assertTrue(recordingWindows(file.path + ".missing", 32u).isEmpty())
+        repo.library.openNote(owner).apply {
+            setText("<!-- inkstead:voice id=v_1 at=2026-10-25T09:14:02.120Z dur=1.6 -->\n### Morning\n![[audio/rising.m4a]]\n")
+            save()
+        }
+        repeat(16) { speech.addVoiceText(owner, "Follow-up $it") }
+        val row = speech.recordingsOverview(0, 1).rows.single()
+        assertEquals(32, row.waveform?.size)
+        show { VoiceNotesScreen(repo) {} }
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithTag("showRecordings").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithTag("voiceRecording").fetchSemanticsNodes().isNotEmpty()
+        }
+        if (compose.onAllNodesWithTag("showRecordings").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("showRecordings").performClick()
+        }
+        compose.waitForTag("voiceRecording")
+        compose.onNodeWithTag("recordingWave", useUnmergedTree = true).assertIsDisplayed()
+        org.inkstead.app.lumen.ReadingShot.Light.save("voice", "recordings-overview")
+        compose.onNodeWithTag("voiceRecording").performClick()
+        compose.waitForTag("voicePlay")
+        compose.onNodeWithTag("voicePlay").assertIsDisplayed()
+    }
+
     @Test fun classicConversation() {
         notes(false)
         compose.onNodeWithTag("lumenVoice").assertDoesNotExist()

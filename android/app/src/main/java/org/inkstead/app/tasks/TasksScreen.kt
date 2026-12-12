@@ -112,6 +112,7 @@ import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.knowledge.TaskFields
 import org.inkstead.app.knowledge.TaskFilter
 import org.inkstead.app.knowledge.TaskItem
+import org.inkstead.app.knowledge.StepEdit
 import org.inkstead.app.knowledge.TextPromptDialog
 import org.inkstead.app.knowledge.isolate
 import org.inkstead.app.knowledge.know
@@ -192,6 +193,8 @@ private fun TasksContent(
     // T2 (Ali 2026-11-27): a tap on a task opens the inspector (side panel on tablets, sheet on phones).
     var inspecting by if (lumen) rememberSaveable { mutableStateOf<String?>(null) }
         else remember { mutableStateOf<String?>(null) }
+    var savingStep by remember { mutableStateOf(false) }
+    var stepWarning by remember(inspecting) { mutableStateOf<Int?>(null) }
     var includeCompleted by rememberSaveable { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -250,6 +253,34 @@ private fun TasksContent(
         filter = f
         sources = s
         TaskViews.current = null
+    }
+
+    fun saveStep(task: TaskItem, expected: String, action: StepEdit) {
+        if (savingStep) return
+        savingStep = true
+        stepWarning = null
+        val generation = repository.librarySwitches
+        val lock = repository.encryptionRevision
+        // Keep the write alive through the document notification that invalidates the inspector.
+        scope.launch {
+            try {
+                repository.know {
+                    check(generation == repository.librarySwitches && lock == repository.encryptionRevision)
+                    editTaskStep(task.path, task.id, expected, action)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                val message = stepFailure(failure)
+                if (inspecting == task.id) stepWarning = message
+                scope.launch { snackbar.showSnackbar(uiResources.getString(message)) }
+            } finally {
+                savingStep = false
+                if (generation == repository.librarySwitches && lock == repository.encryptionRevision) {
+                    repository.changed()
+                }
+            }
+        }
     }
 
     fun setDone(task: TaskItem, done: Boolean) {
@@ -450,6 +481,13 @@ private fun TasksContent(
                 onDate = { picking = inspected to null },
                 onCorrect = { correcting = inspected },
                 onOpenPath = onOpenPath,
+                steps = {
+                    if (lumen && inspected.source == "markdown") {
+                        TaskStepEditor(repository, inspected, savingStep, stepWarning) { expected, action ->
+                            saveStep(inspected, expected, action)
+                        }
+                    }
+                },
                 modifier = Modifier.align(Alignment.TopEnd).then(if (split) Modifier.width(inset) else Modifier),
             )
         }

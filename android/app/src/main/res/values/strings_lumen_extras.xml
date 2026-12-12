@@ -3,4 +3,8 @@
     <string name="lumen_area_extras">Extras</string>
     <string name="lumen_extras_empty_tags">No tags yet</string>
     <string name="lumen_extras_empty_trash">Trash is empty</string>
+    <string name="trash_restore_all">Restore all</string>
+    <string name="trash_restore_plan">Restore: %1$d. Skip: %2$d. Locked items and entire folders containing locked items stay in Trash until you unlock them.</string>
+    <string name="trash_restore_result">Restored: %1$d · Skipped because locked: %2$d · Failed: %3$d</string>
+    <string name="trash_close">Close</string>
 </resources>

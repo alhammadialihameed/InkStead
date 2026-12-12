@@ -473,7 +473,7 @@ mod win_file_id {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-struct FileStamp {
+pub(crate) struct FileStamp {
     len: u64,
     modified: Option<SystemTime>,
     #[cfg(unix)]
@@ -489,6 +489,10 @@ struct FileStamp {
 }
 
 impl FileStamp {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
     #[cfg(not(windows))]
     fn from_metadata(metadata: &fs::Metadata) -> Self {
         Self {
@@ -519,7 +523,7 @@ impl FileStamp {
         }
     }
 
-    fn from_path(path: &Path) -> io::Result<Self> {
+    pub(crate) fn from_path(path: &Path) -> io::Result<Self> {
         #[cfg(windows)]
         {
             use std::os::windows::fs::OpenOptionsExt;

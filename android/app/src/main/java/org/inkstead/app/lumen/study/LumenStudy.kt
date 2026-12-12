@@ -103,14 +103,14 @@ internal fun LumenStudy(
                         Row(horizontalArrangement = gap) {
                             Column(Modifier.weight(1.45f), verticalArrangement = gap) {
                                 plan()
-                                DeckList(overview.shelf, onDeck, onSettings, onNewDeck)
+                                DeckList(overview.shelf, home.retention, onDeck, onSettings, onNewDeck)
                             }
                             Column(Modifier.weight(1f), verticalArrangement = gap) { stats() }
                         }
                     } else {
                         plan()
                         stats()
-                        DeckList(overview.shelf, onDeck, onSettings, onNewDeck)
+                        DeckList(overview.shelf, home.retention, onDeck, onSettings, onNewDeck)
                     }
                 }
             }
@@ -253,7 +253,7 @@ private fun Forecast(counts: List<Int>) {
 }
 
 @Composable
-private fun DeckList(decks: List<DeckInfo>, onDeck: (DeckInfo) -> Unit, onSettings: (DeckInfo) -> Unit, onNew: () -> Unit) {
+private fun DeckList(decks: List<DeckInfo>, retention: Map<String, DeckRetention?>, onDeck: (DeckInfo) -> Unit, onSettings: (DeckInfo) -> Unit, onNew: () -> Unit) {
     val ink = LocalInkColors.current
     val hues = listOf(LumenTileHue.Orange, LumenTileHue.Cobalt, LumenTileHue.Green)
     Column {
@@ -275,6 +275,15 @@ private fun DeckList(decks: List<DeckInfo>, onDeck: (DeckInfo) -> Unit, onSettin
                         Column {
                             Text(title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
                             Detail(deckLine(deck))
+                            if (deck.deck in retention) {
+                                val stat = retention[deck.deck]
+                                Detail(when {
+                                    stat == null -> stringResource(R.string.deck_retention_failed)
+                                    stat.reviews == 0 -> stringResource(R.string.deck_no_reviews)
+                                    stat.percent == null -> stringResource(R.string.deck_retention_failed)
+                                    else -> stringResource(R.string.deck_retention_count, stat.percent, stat.reviews)
+                                })
+                            }
                         }
                     }
                     InkIconButton(painterResource(R.drawable.ic_settings), "${stringResource(R.string.study_deck_settings)} · $title",

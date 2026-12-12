@@ -99,6 +99,7 @@ private class NativeStudyLibrary(private val lib: InkLibrary) : StudyLibrary {
             rightPerDay = s.rightPerDay.map(UInt::toInt),
             againPerDay = s.againPerDay.map(UInt::toInt),
             retentionPeriod = s.retentionPeriod,
+            reviewsPeriod = s.reviewsPeriod.toInt(),
             targetRetention = s.targetRetention,
             forecast = s.forecast.map(UInt::toInt),
             ratingsPeriod = s.ratingsPeriod.toInt(),
