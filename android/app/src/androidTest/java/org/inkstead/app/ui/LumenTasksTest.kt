@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,7 +22,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performClick
@@ -45,6 +49,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class LumenTasksTest {
     @get:Rule val compose = createComposeRule()
+    private val restoration by lazy { StateRestorationTester(compose) }
     private val library = FlowLibrary("lumen-tasks")
 
     @After
@@ -56,7 +61,7 @@ class LumenTasksTest {
         if (language != null) config.setLocale(Locale.forLanguageTag(language))
         val resources = context.createConfigurationContext(config).resources
         val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Tasks, lumen) }
-        compose.setContent {
+        restoration.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings, LocalNewAsFab provides true,
                 LocalConfiguration provides config, LocalResources provides resources,
@@ -146,7 +151,22 @@ class LumenTasksTest {
         capture("summary")
         compose.onNodeWithTag("taskTileUpcoming").assertTextContains("1").performScrollTo().performClick()
         compose.onNodeWithTag("taskTileUpcoming").assertIsSelected()
+        compose.onNodeWithTag("taskList").performScrollToNode(hasText("Read chapter", substring = true))
         compose.onNodeWithText("Read chapter", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Review notes", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Read chapter", substring = true).performClick()
+        compose.waitForTag("taskInspector")
+        compose.onNodeWithTag("taskInspectorText").assertTextContains("Read chapter", substring = true)
+        restoration.emulateSavedInstanceStateRestore()
+        compose.waitForTag("taskInspectorText")
+        compose.onNodeWithTag("taskInspectorText").assertTextContains("Read chapter", substring = true)
+        capture("inspector")
+        if (compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
+            val list = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+            val inspector = compose.onNodeWithTag("taskInspector").fetchSemanticsNode().boundsInRoot
+            assertTrue(list.right <= inspector.left || inspector.right <= list.left)
+            compose.onNodeWithTag("taskTileToday").performScrollTo().performClick()
+            compose.waitForNoTag("taskInspector")
+        }
     }
 }

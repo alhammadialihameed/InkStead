@@ -78,3 +78,6 @@ internal fun TaskTiles(tasks: List<TaskItem>, today: LocalDate, active: TaskSumm
         }
     }
 }
+
+internal fun visibleTask(id: String?, shown: List<TaskItem>?): TaskItem? =
+    if (id == null) null else shown?.singleOrNull { it.id == id }

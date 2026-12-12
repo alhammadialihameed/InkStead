@@ -21,4 +21,12 @@ class TaskSummaryTest {
     @Test fun unscheduledFlagBelongsToFlaggedAndAll() {
         assertEquals(listOf(TaskSummary.Flagged, TaskSummary.All), TaskSummary.entries.filter { it.includes(task.copy(priority = 5), today) })
     }
+
+    @Test fun restoredSelectionResolvesOnlyAgainstCurrentVisibleRows() {
+        val edited = task.copy(priority = 1)
+        assertEquals(edited, visibleTask(task.id, listOf(edited)))
+        assertEquals(null, visibleTask(task.id, null))
+        assertEquals(null, visibleTask(task.id, emptyList()))
+        assertEquals(null, visibleTask(task.id, listOf(task.copy(id = "other"))))
+    }
 }
