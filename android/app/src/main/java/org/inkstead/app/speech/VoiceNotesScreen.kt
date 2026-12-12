@@ -137,6 +137,7 @@ import org.inkstead.inkdesign.RecordingBarTokens
 @Composable
 fun VoiceNotesScreen(repository: InkRepository, show: (String) -> Unit) {
     val lumen = voiceEnabled()
+    if (lumen && org.inkstead.app.design.LocalAppLocked.current) return
     val switches = if (lumen) repository.librarySwitches else null
     val protection = if (lumen) repository.encryptionRevision else null
     val lib = remember(repository, switches, protection) {
@@ -234,10 +235,11 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
     var retranscribing by remember { mutableStateOf<VoiceMessage?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val lumen = voiceEnabled()
     val conv = state.conversations.firstOrNull { it.path == state.current }
     val convTitle = if (conv == null || conv.isInbox) stringResource(R.string.voice_inbox) else conv.title
     val filteredMessages = remember(state.messages, state.loadedOwner, state.current, searchQuery, convTitle) {
-        if (state.loadedOwner != state.current) return@remember emptyList<VoiceMessage>()
+        if (lumen && state.loadedOwner != state.current) return@remember emptyList<VoiceMessage>()
         SpeechLogic.filterVoiceMessages(state.messages, searchQuery, convTitle)
     }
     val days = remember(filteredMessages) { SpeechLogic.days(filteredMessages) }
@@ -250,7 +252,7 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
     LaunchedEffect(rows, state.current) {
         if (target == null && rows > 0 && searchQuery.isBlank()) listState.scrollToItem(rows - 1)
     }
-    LaunchedEffect(target, state.loadedOwner, state.messages) {
+    LaunchedEffect(target, state.current, state.loadedOwner, state.messages) {
         val wanted = target ?: return@LaunchedEffect
         if (state.loadedOwner == state.current) {
             val index = if (wanted.owner == state.current) recordingIndex(days, wanted.id) else null
@@ -259,7 +261,6 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
         }
     }
 
-    val lumen = voiceEnabled()
     val conversation: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         Box(Modifier.weight(1f).fillMaxWidth().background(if (lumen) ink.surfaceGrouped else ink.surfaceSunken)) {
             if (state.loaded && searchQuery.isNotBlank() && filteredMessages.isEmpty()) {

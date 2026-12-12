@@ -50,7 +50,7 @@ internal fun rememberRecordings(repo: InkRepository, speech: SpeechLibrary, revi
                 previous.copy(loading = false, failed = true)
             }
         }
-        list to { request++ }
+        list to { request += 1 }
     }
 
 internal fun recordingIndex(days: List<Pair<java.time.LocalDate, List<VoiceMessage>>>, id: String): Int? {

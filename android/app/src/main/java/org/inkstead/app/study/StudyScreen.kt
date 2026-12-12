@@ -160,6 +160,7 @@ fun StudyScreen(
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.toast_action_failed)
     val lumen = LocalAppSettings.current?.lumen?.study == true
+    if (lumen && org.inkstead.app.design.LocalAppLocked.current) return
     val protection = if (lumen) repository.librarySwitches to repository.encryptionRevision else null
     var home by remember(repository, lumen, protection) { mutableStateOf<StudyHome?>(null) }
     var tab by remember { mutableIntStateOf(0) }
