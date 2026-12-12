@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -106,6 +107,8 @@ import org.inkstead.app.lumen.notebook.LumenTrayLayer
 import org.inkstead.app.lumen.notebook.LumenTrayLayout
 import org.inkstead.app.lumen.notebook.LumenTrayState
 import org.inkstead.app.lumen.pdf.LumenPdfLayout
+import org.inkstead.app.lumen.pdf.PdfPagesSheet
+import org.inkstead.app.lumen.pdf.PdfWritingBar
 import org.inkstead.app.lumen.pdf.pdfSubtitle
 import org.inkstead.app.lumen.reader.LumenReaderTitle
 import androidx.compose.foundation.clickable
@@ -542,7 +545,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     val lumenPdf = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true
     val desk = if (lumenPdf && !org.inkstead.app.design.LocalEink.current) {
         if (ink.surfaceGrouped.luminance() < 0.5f) ink.surfaceGrouped
-        else lerp(ink.surfaceGrouped, ink.outlineStrong, 0.3f)
+        else lerp(ink.surfaceGrouped, ink.outlineStrong, 0.22f)
     } else ink.surfaceSunken
     val canvasColors = CanvasColors(
         desk = desk.toArgb(),
@@ -746,7 +749,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 )
                 // "Contents and pages" after the title (`f4_pdf_reader`).
                 // Lumen: on a phone the page bar at the bottom has it.
-                if (!(lumenPdf && compact) || sidebar) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
+                if (!(lumenPdf && compact) || annotating) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
                 val moreItems = buildList {
                     if (lumenPdf) {
                         if (session.pageCount > 0) add(OverflowItem(
@@ -834,20 +837,31 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             org.inkstead.app.scan.ScanTextBar(session, item, recognizeAsk) { show(it) }
             Row(Modifier.weight(1f)) {
                 val panelEdge = if (panelAtEnd) InkEdge.End else InkEdge.Start
+                val phoneSheet = lumenPdf && compact
+                val panelContent: @Composable () -> Unit = {
+                    PdfSidebar(
+                        session = session,
+                        item = item,
+                        tab = sidebarTab,
+                        onTab = { sidebarTab = it },
+                        onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
+                        onPageMenu = { page, action -> pageAction(page, action) },
+                        modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(if (lumenPdf) 332.dp else 340.dp),
+                        onMessage = ::show,
+                    )
+                }
+                if (phoneSheet && sidebar) {
+                    val openedAt = remember { session.currentPage }
+                    LaunchedEffect(session.currentPage) {
+                        if (session.currentPage != openedAt) sidebar = false
+                    }
+                    PdfPagesSheet(item.name, onClose = { sidebar = false }, content = panelContent)
+                }
                 val sidePanel: @Composable () -> Unit = {
-                    AnimatedVisibility(sidebar, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
+                    AnimatedVisibility(sidebar && !phoneSheet, enter = inkSlideIn(panelEdge, Motion.panel), exit = inkSlideOut(panelEdge, Motion.panel)) {
                         Row(Modifier.fillMaxHeight()) {
                             if (!compact && panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                            PdfSidebar(
-                                session = session,
-                                item = item,
-                                tab = sidebarTab,
-                                onTab = { sidebarTab = it },
-                                onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
-                                onPageMenu = { page, action -> pageAction(page, action) },
-                                modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(if (lumenPdf) 332.dp else 340.dp),
-                                onMessage = ::show,
-                            )
+                            panelContent()
                             if (!compact && !panelAtEnd) Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                         }
                     }
@@ -859,7 +873,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     }
                 }
                 if (!panelAtEnd) sidePanel()
-                if (!(compact && sidebar)) {
+                if (lumenPdf || !compact || !sidebar) {
                     // Lumen: the pages inside the room a docked tray leaves, the tray itself over them.
                     var pageArea by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
                     val areaDensity = androidx.compose.ui.platform.LocalDensity.current.density
@@ -876,6 +890,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             Modifier
                                 .fillMaxSize()
                                 .absolutePadding(left = trayRoom.left.dp, top = trayRoom.top.dp, right = trayRoom.right.dp, bottom = trayRoom.bottom.dp)
+                                // Keep page, text selection and taps in the same coordinate system.
+                                // A broad tablet fits a 600 dp page plus the surface's two 24 dp gutters.
+                                .then(
+                                    if (lumenPdf && !compact && state.currentPage.width <= session.notebook.sizeOrGuess(pageNumber).width) {
+                                        Modifier.wrapContentWidth().widthIn(max = 648.dp).fillMaxWidth()
+                                    } else Modifier,
+                                )
                                 // Select, Excerpt and Form have their own overlays for taps.
                                 .highlightTaps(
                                     enabled = session.tool == ReaderTool.Ink,
@@ -1019,6 +1040,10 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             }
                             // Main, Nav A2: an inserted page shows over the PDF page it follows.
                             session.insertedShown?.let { id -> InsertedPageView(session, id, ::show, penSettings, canvasColors) }
+                            val writingBar = lumenPdf && annotating
+                            if (writingBar && !chromeHidden) {
+                                PdfWritingBar(toggleAnnotate, Modifier.align(Alignment.TopEnd).padding(Spacing.s2))
+                            }
                             // Lumen: the bars at the bottom rise over a floating tray low on the page.
                             val barLift = if (lumenTray != null && showsLumenTray) {
                                 LumenPdfLayout.lift(lumenTray.dock, pageArea, lumenTray.traySize, LumenTrayLayout.margin(compact || narrow), lumenTray.folded, LumenPdfLayout.BAR_BAND)
@@ -1060,12 +1085,11 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     if (penBoxOpen && session.tool == ReaderTool.Ink) AwayFromHandBox(popover) { readerPenBox() }
                                     readerTray()
                                 }
-                                if (lumenPdf && !chromeHidden && session.pageCount > 0) {
+                                if (lumenPdf && !writingBar && !chromeHidden && session.pageCount > 0) {
                                     LumenPdfPageBar(
                                         page = pageNumber,
                                         count = session.pageCount,
                                         compact = compact,
-                                        annotating = annotating,
                                         sidebar = sidebar,
                                         bookmarked = bookmarked,
                                         onPrevious = { session.goToPage(pageNumber - 1) },
@@ -1074,10 +1098,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                             sidebarTab = PdfPanel.Pages
                                             sidebar = true
                                         },
-                                        onAnnotate = {
-                                            toggleAnnotate()
-                                            show(uiResources.getString(if (session.reading) R.string.canvas_read else R.string.canvas_writing))
-                                        },
+                                        onAnnotate = toggleAnnotate,
                                         onSidebar = { sidebar = !sidebar },
                                         onBookmark = toggleBookmark,
                                     )
@@ -1086,7 +1107,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             if (session.tool == ReaderTool.Select) {
                                 // Mark A1: the hint while the finger selects text.
                                 // Lumen: above the page bar, which stays at the bottom while text is selected.
-                                val overBar = if (lumenPdf && !chromeHidden) LumenPdfLayout.BAR_BAND.dp else 0.dp
+                                val overBar = if (lumenPdf && !writingBar && !chromeHidden) LumenPdfLayout.BAR_BAND.dp else 0.dp
                                 SelectHint(Modifier.align(Alignment.BottomEnd).padding(bottom = overBar).padding(Spacing.s4))
                             }
                             takeover.prompt?.let { p ->

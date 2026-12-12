@@ -424,7 +424,11 @@ private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, P
                         session.insertedShown?.let { entry.inserted == it } ?: (entry.pdfPage == session.currentPage)
                     }
                 } else pages.indexOf(session.currentPage)
-                if (grid.layoutInfo.visibleItemsInfo.none { it.index == index }) grid.scrollToItem(index.coerceAtLeast(0))
+                val layout = grid.layoutInfo
+                val visible = layout.visibleItemsInfo.any {
+                    it.index == index && it.offset.y >= 0 && it.offset.y + it.size.height <= layout.viewportEndOffset
+                }
+                if (!visible) grid.scrollToItem(index.coerceAtLeast(0))
             }
         }
         LazyVerticalGrid(

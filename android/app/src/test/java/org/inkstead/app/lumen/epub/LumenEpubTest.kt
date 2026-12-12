@@ -26,6 +26,8 @@ class LumenEpubTest {
         assertEquals("Chapter 1 · Author", bookSubtitle("Chapter 1", "Author"))
         assertEquals("Author", bookSubtitle(" ", "Author"))
         assertEquals("", bookSubtitle(null, null))
+        assertEquals("First frost · Mara Reed", bookSubtitle(" First frost ", " Mara Reed\n"))
+        assertEquals("Mara Reed", bookSubtitle("Mara Reed", "Mara Reed"))
     }
 
     @Test

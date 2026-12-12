@@ -215,7 +215,10 @@ class LumenPdfReaderTest {
             assertTrue("the $name tray $tray keeps off the screen's edges", tray.left >= edge && tray.right <= window - edge)
             // The bar's buttons keep their size, beside a rail too.
             val button = 40 * compose.density.density
-            for (tag in listOf("pdfPreviousPage", "pdfNextPage", "toolAnnotate")) {
+            val buttons = if (gone("lumen.pdfBar")) {
+                listOf("pdf.mode.read", "pdf.mode.write", "toolAnnotate")
+            } else listOf("pdfPreviousPage", "pdfNextPage", "toolAnnotate")
+            for (tag in buttons) {
                 assertTrue("$tag is squeezed beside the $name tray: ${bounds(tag)}", bounds(tag).width >= button)
             }
             if (!gone("pdfBookmark")) assertTrue("the bookmark is squeezed beside the $name tray", bounds("pdfBookmark").width >= button)

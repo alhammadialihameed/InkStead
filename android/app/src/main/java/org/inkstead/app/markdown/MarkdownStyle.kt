@@ -95,7 +95,12 @@ fun styleMarkdown(
                     val height = if (arabic) LumenMarkdownText.arabicLineHeight(heading = true) else headingLineHeight(s.level)
                     builder.addStyle(ParagraphStyle(lineHeight = height), lineStart, lineEnd)
                 }
-                SpanStyle(fontSize = headingSize(s.level), fontWeight = if (lumen) LumenMarkdownText.headingWeight else FontWeight.SemiBold)
+                val latinHeading = lumen && live && LumenMarkdownText.firstStrongIsRtl(text.subSequence(lineStart, lineEnd)) == false
+                SpanStyle(
+                    fontSize = headingSize(s.level),
+                    fontWeight = if (lumen) LumenMarkdownText.headingWeight else FontWeight.SemiBold,
+                    fontFamily = if (latinHeading) FontFamily.SansSerif else null,
+                )
             }
             MdSpanKind.Bold -> SpanStyle(fontWeight = FontWeight.Bold)
             MdSpanKind.Italic -> SpanStyle(fontStyle = FontStyle.Italic)

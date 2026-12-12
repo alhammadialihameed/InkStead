@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
@@ -92,6 +95,50 @@ private fun PdfModes(writing: Boolean, toggle: () -> Unit) {
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
+        }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun PdfPagesSheet(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    org.inkstead.app.design.InkBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleLarge, color = LocalInkColors.current.onSurface,
+            )
+            ReaderButton(R.drawable.ic_close, R.string.close, tag = "pdfPanelClose", onClick = onClose)
+        }
+        Box(Modifier.fillMaxHeight(0.58f)) { content() }
+    }
+}
+
+/** While writing, the tray takes the pager's place. The mode controls stay clear of the docked pens. */
+@Composable
+internal fun PdfWritingBar(onDone: () -> Unit, modifier: Modifier) {
+    val ink = LocalInkColors.current
+    Row(
+        modifier.horizontalScroll(rememberScrollState()).background(ink.surfaceSunken, RoundedCornerShape(50)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PdfModes(writing = true, toggle = onDone)
+        Box(
+            Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp).testTag("toolAnnotate")
+                .clickable(role = Role.Button, onClick = onDone),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.done),
+                Modifier.background(ink.accentFill, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 7.dp),
+                style = MaterialTheme.typography.labelLarge, color = ink.onAccentFill,
+            )
         }
     }
 }
@@ -160,7 +207,6 @@ fun LumenPdfPageBar(
     page: Int,
     count: Int,
     compact: Boolean,
-    annotating: Boolean,
     sidebar: Boolean,
     bookmarked: Boolean,
     onPrevious: () -> Unit,
@@ -199,20 +245,8 @@ fun LumenPdfPageBar(
                 }
             }
             BarRule()
-            if (showModes) PdfModes(annotating, onAnnotate)
-            if (showModes && annotating) {
-                Box(
-                    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("toolAnnotate")
-                        .clickable(role = Role.Button, onClick = onAnnotate).padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(stringResource(R.string.done), style = MaterialTheme.typography.labelLarge, color = ink.accent)
-                }
-            } else ReaderButton(
-                if (annotating) R.drawable.ic_check else R.drawable.ic_kb_pen,
-                if (annotating) R.string.done else R.string.canvas_write,
-                tag = "toolAnnotate", onClick = onAnnotate,
-            )
+            if (showModes) PdfModes(writing = false, toggle = onAnnotate)
+            ReaderButton(R.drawable.ic_kb_pen, R.string.canvas_write, tag = "toolAnnotate", onClick = onAnnotate)
             if (compact) {
                 ReaderButton(
                     if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
