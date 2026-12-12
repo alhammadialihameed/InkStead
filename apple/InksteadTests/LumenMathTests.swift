@@ -18,6 +18,25 @@ final class LumenMathTests: XCTestCase {
     }
 
     /// "= 7.5" between a left-to-right isolate and its end, so it stays whole in an Arabic line.
+    func testTypingLeavesCorrectedInkAndItsSourceIntact() {
+        let source = MathSource.strokes(["first", "second"])
+        var draft = MathReadingDraft()
+        XCTAssertEqual(draft.insertion(for: source), source)
+        XCTAssertEqual(draft.switchInput(from: "v = 3"), "")
+        XCTAssertEqual(draft.insertion(for: source), .typed)
+        XCTAssertEqual(draft.switchInput(from: "x + 1"), "v = 3")
+        XCTAssertEqual(draft.insertion(for: source), source)
+        XCTAssertEqual(draft.switchInput(from: "v = 8"), "x + 1")
+        XCTAssertEqual(draft.switchInput(from: "x + 2"), "v = 8")
+    }
+
+    func testDistinctReadingsKeepTheSelectedFormulaFirst() {
+        let candidates = [InkMathCandidate(latex: "v = 3", conf: 0.9), InkMathCandidate(latex: "v = 8", conf: 0.6),
+                          InkMathCandidate(latex: "v = 3", conf: 0.5), InkMathCandidate(latex: "", conf: 0.1)]
+        XCTAssertEqual(MathReadingDraft.choices(candidates, current: "v = 8"), ["v = 8", "v = 3"])
+        XCTAssertTrue(MathReadingDraft.choices([], current: "").isEmpty)
+    }
+
     func testAFormulaIsIsolatedLeftToRight() {
         let text = LumenMathText.isolated("= 7.5")
         XCTAssertEqual(text.unicodeScalars.first?.value, 0x2066)
