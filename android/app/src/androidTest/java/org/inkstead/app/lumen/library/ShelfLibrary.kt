@@ -57,7 +57,8 @@ internal fun FlowLibrary.populateShelf() {
     }
     checkNotNull(AudioBridge.support?.library(lib)).importRecording(notebook.id, tone.path, "Lecture 14 audio")
     val pdf = dir.resolve("Kinetic theory.pdf")
-    PdfDocument().use { document ->
+    val document = PdfDocument()
+    try {
         val sheet = document.startPage(PdfDocument.PageInfo.Builder(612, 792, 1).create())
         val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 31f; isFakeBoldText = true }
         sheet.canvas.drawText("3. Kinetic theory", 40f, 64f, pen)
@@ -72,6 +73,8 @@ internal fun FlowLibrary.populateShelf() {
         for (i in 0..150) sheet.canvas.drawCircle(45f + i * 3f, 490f - 115f * sin(i / 48f), 2f, pen)
         document.finishPage(sheet)
         pdf.outputStream().use(document::writeTo)
+    } finally {
+        document.close()
     }
     val chapter = lib.importFile(pdf.path, "Physics 201")
     val epub = dir.resolve("The Orchard.epub")
