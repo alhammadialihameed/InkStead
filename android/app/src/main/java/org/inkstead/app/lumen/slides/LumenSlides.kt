@@ -223,7 +223,7 @@ internal fun DeckOverview(
         }
         LazyVerticalGrid(
             modifier = Modifier.weight(1f).widthIn(max = 1120.dp),
-            columns = GridCells.Adaptive(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 172.dp else 208.dp),
+            columns = GridCells.Adaptive(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 172.dp else 200.dp),
             state = rememberLazyGridState(initialFirstVisibleItemIndex = if (current == 0) 0 else current + 1),
             contentPadding = PaddingValues(16.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),

@@ -138,10 +138,10 @@ internal fun BoardLabels(frames: List<CanvasObject>, transform: ViewTransform) {
             if (width >= 60.dp) Text(
                 title,
                 Modifier.absoluteOffset {
-                    IntOffset(transform.toScreenX(frame.x).roundToInt(), transform.toScreenY(frame.y).roundToInt() - 24.dp.roundToPx())
+                    IntOffset(transform.toScreenX(frame.x).roundToInt(), transform.toScreenY(frame.y).roundToInt() - 21.dp.roundToPx())
                 }.widthIn(max = width).background(ink.onSurface, RoundedCornerShape(50))
-                    .padding(horizontal = 16.dp, vertical = 7.dp).testTag("whiteboard.frameLabel"),
-                color = ink.surface, style = MaterialTheme.typography.labelLarge,
+                    .padding(horizontal = 11.dp, vertical = 5.dp).testTag("whiteboard.frameLabel"),
+                color = ink.surface, style = MaterialTheme.typography.labelSmall,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

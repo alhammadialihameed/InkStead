@@ -52,7 +52,9 @@ internal fun CanvasSheet(
     }
     val config = LocalConfiguration.current
     if (config.screenWidthDp < 600) {
-        InkBottomSheet(onClose, Modifier.heightIn(max = config.screenHeightDp.dp * .88f), sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { body() }
+        InkBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Box(Modifier.heightIn(max = config.screenHeightDp.dp * .80f)) { body() }
+        }
     } else {
         InkDialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
             Row(Modifier.fillMaxSize().imePadding()) {

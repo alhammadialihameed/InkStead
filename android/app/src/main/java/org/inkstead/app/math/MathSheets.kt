@@ -291,6 +291,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
     val parseFailure = if (trimmed.isEmpty() || latex != null) null else runCatching { math.latex(trimmed, settings) }.exceptionOrNull() as? MathFailure
     val can = if (trimmed.isEmpty()) MathAbilities() else runCatching { math.abilities(trimmed, settings) }.getOrDefault(MathAbilities())
 
+    val handwriting = lumenMathOn() && request is MathRequest.Strokes
     fun compute(block: () -> MathOutcome) {
         outcome = try {
             block()
@@ -299,8 +300,8 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         }
     }
 
-    val handwriting = lumenMathOn() && request is MathRequest.Strokes
     SheetFrame("mathSheet", onClose, handwriting) {
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
         var symbols by remember(request) { mutableStateOf(false) }
         if (!handwriting) Text(stringResource(R.string.math_formula), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
         val source: @Composable ColumnScope.() -> Unit = {
@@ -393,7 +394,10 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         }
         @Composable fun action(label: String, icon: Int, tag: String, enabled: Boolean = true, run: () -> Unit) {
             if (handwriting) {
-                org.inkstead.app.lumen.math.FormulaAction(label, icon, tag, enabled, run)
+                org.inkstead.app.lumen.math.FormulaAction(label, icon, tag, enabled) {
+                    if (tag == "mathEvaluate" || tag == "mathSolve") focus.clearFocus()
+                    run()
+                }
             } else {
                 InkButton(label, run, style = InkButtonStyle.Secondary, enabled = enabled, modifier = if (tag == "mathCopy") Modifier else Modifier.testTag(tag))
             }
