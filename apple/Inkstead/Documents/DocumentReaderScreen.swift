@@ -35,6 +35,7 @@ struct PDFReaderScreen: View {
     let onClose: () -> Void
 
     @State private var model: PDFReaderModel?
+    @State private var initialPage = 0
     @State private var failure: String?
     @State private var locked: PDFDocument?
     @State private var password = ""
@@ -56,7 +57,7 @@ struct PDFReaderScreen: View {
             if let model {
                 PDFReaderView(
                     model: model, backTitle: backTitle,
-                    startPage: model.startPage(requested: startPosition), onClose: close
+                    startPage: initialPage, onClose: close
                 )
             } else {
                 NavigationStack {
@@ -191,7 +192,7 @@ struct PDFReaderScreen: View {
                 // A password kept on this device opens it at once.
                 if let saved = PDFPasswordKeychain.password(for: path) {
                     if pdf.unlock(withPassword: saved) {
-                        start(backend: backend, pdf: pdf)
+                        await start(backend: backend, pdf: pdf)
                         return
                     }
                     PDFPasswordKeychain.set(nil, for: path)
@@ -199,7 +200,7 @@ struct PDFReaderScreen: View {
                 locked = pdf
                 pendingBackend = backend
             } else {
-                start(backend: backend, pdf: pdf)
+                await start(backend: backend, pdf: pdf)
             }
         case .failure(let error):
             Self.log.error("PDF did not open: \(error.userMessage, privacy: .private)")
@@ -210,8 +211,15 @@ struct PDFReaderScreen: View {
     @State private var pendingBackend: DocumentBackend?
     private static let log = Logger(subsystem: "org.inkstead.app", category: "documents")
 
-    private func start(backend: DocumentBackend, pdf: PDFDocument) {
-        let opened = PDFReaderModel(library: library, backend: backend, pdf: pdf)
+    private func start(backend: DocumentBackend, pdf: PDFDocument) async {
+        guard !pdf.isLocked, !Task.isCancelled else { return }
+        let library = library
+        let opening = await Task.detached(priority: .userInitiated) {
+            PDFOpeningState(library: library, backend: backend)
+        }.value
+        guard !Task.isCancelled, !pdf.isLocked else { return }
+        let opened = PDFReaderModel(library: library, backend: backend, pdf: pdf, opening: opening)
+        initialPage = opened.startPage(requested: startPosition, readingPage: opening.readingPage)
         MarginPDFPage.register(opened.marginTable, for: pdf)
         opened.load()
         model = opened
@@ -313,7 +321,7 @@ struct PDFReaderScreen: View {
         password = ""
         locked = nil
         pendingBackend = nil
-        start(backend: backend, pdf: document)
+        Task { await start(backend: backend, pdf: document) }
     }
 
     private func close() {

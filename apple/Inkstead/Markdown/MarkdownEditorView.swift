@@ -415,15 +415,21 @@ struct MarkdownEditorView: View {
             store.notePosition(path: model.path)
             model.startPresence()
         }
+        .task(id: model.path) {
+            // A PDF's annotations open for reading if the original still exists.
+            let path = model.path
+            annotatedPDF = nil
+            guard path.lowercased().hasSuffix(".pdf.md") else { return }
+            let pdf = String(path.dropLast(3))
+            let library = UncheckedSendable(model.library)
+            let exists = await Task.detached(priority: .userInitiated) {
+                (try? library.value.item(pdf)) != nil
+            }.value
+            guard exists, !Task.isCancelled, model.path == path else { return }
+            annotatedPDF = pdf
+            if model.mode != .reading { model.setMode(.reading) }
+        }
         .onAppear {
-            // P7: the annotations file of a PDF opens in reading mode.
-            if model.path.lowercased().hasSuffix(".pdf.md") {
-                let pdf = String(model.path.dropLast(3))
-                if (try? model.library.item(pdf)) != nil {
-                    annotatedPDF = pdf
-                    if model.mode != .reading { model.setMode(.reading) }
-                }
-            }
             if graphFollows {
                 graphFollows = false
                 infoTab = .graph
@@ -1037,6 +1043,17 @@ private struct MarkdownTitleBar: View {
 
     @Environment(\.workspacePane) private var pane
 
+    @State private var readerFiles: LumenReaderFiles?
+
+    private var fileRequest: LumenReaderFiles.Request? {
+        guard LumenMarkdown.isOn, !isCompact else { return nil }
+        return LumenReaderFiles.Request(store: store, library: model.library, path: model.path)
+    }
+
+    private var currentFiles: LumenReaderFiles? {
+        readerFiles?.request == fileRequest ? readerFiles : nil
+    }
+
     private var lumenBar: some View {
         LumenReaderHeader {
             backButton
@@ -1068,6 +1085,12 @@ private struct MarkdownTitleBar: View {
         .font(.body)
         .background(colors.surface)
         .accessibilityElement(children: .contain)
+        .task(id: fileRequest) {
+            guard let request = fileRequest else { readerFiles = nil; return }
+            let result = await LumenReaderFiles.read(request, in: model.library, markdown: true)
+            guard !Task.isCancelled, request == fileRequest else { return }
+            readerFiles = result
+        }
         .accessibilityIdentifier("markdown.titleBar")
         .readsAIState(aiService, into: $aiState)
     }
@@ -1207,7 +1230,7 @@ private struct MarkdownTitleBar: View {
 
     @ViewBuilder
     private var shareMenu: some View {
-        if let url = model.library.fileURL(for: model.path) {
+        if let url = LumenMarkdown.isOn ? currentFiles?.shareURL : model.library.fileURL(for: model.path) {
             InkMenuButton {
                 ShareLink(item: url) {
                     Label("Share", systemImage: "square.and.arrow.up")

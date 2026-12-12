@@ -46,7 +46,7 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         }
 
         let look = ["-lumen.fresh", "-lumen.shell", "-ui.theme", theme]
-        let pdf = try LumenPDF.open(language: language, extra: look)
+        let pdf = try LumenPDF.open(language: language, extra: look + ["-demo.annotatedPage"])
         XCTAssertEqual(pdf.buttons.matching(identifier: "pdf.pagePill").count, 1)
         try captureReader("PDF", "read")
         LumenPDF.annotate(pdf)
