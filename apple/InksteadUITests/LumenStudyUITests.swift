@@ -99,7 +99,7 @@ enum LumenStudy {
     static func open(language: String = "en", extra: [String] = []) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
-        app.launchArguments += ["-demo.seed", "-lumen.study"] + extra + UITestLaunch.fresh(language: language)
+        app.launchArguments += ["-lumen.fresh", "-demo.seed", "-lumen.study"] + extra + UITestLaunch.fresh(language: language)
         UITestLaunch.silenceLogs(app)
         app.launch()
         if PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showSidebar(app) }

@@ -109,7 +109,7 @@ final class LumenSettingsUITests: XCTestCase {
     private func launch() -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
-        app.launchArguments += UITestLaunch.fresh() + ["-lumen.settings"]
+        app.launchArguments += UITestLaunch.fresh() + ["-lumen.fresh", "-lumen.settings"]
         UITestLaunch.silenceLogs(app)
         app.launch()
         // Settings is in the sidebar in the tablet shell, which can be hidden.
@@ -172,7 +172,7 @@ final class LumenSettingsShotsUITests: XCTestCase {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments += UITestLaunch.fresh(language: language) + ["-lumen.settings", "-ui.theme", theme]
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-lumen.fresh", "-lumen.settings", "-ui.theme", theme]
         UITestLaunch.silenceLogs(app)
         app.launch()
         let settings = app.buttons["settings.open"].firstMatch
@@ -297,6 +297,9 @@ final class LumenSettingsShotsUITests: XCTestCase {
 /// on a phone.
 @MainActor
 func settingsSearchField(_ app: XCUIApplication) -> XCUIElement {
-    let own = app.textFields["settings.search.field"].firstMatch
-    return own.waitForExistence(timeout: 2) ? own : app.searchFields.firstMatch
+    let own = app.descendants(matching: .any)["settings.search.field"].firstMatch
+    if UIDevice.current.userInterfaceIdiom == .pad { return own }
+    return own.waitForExistence(timeout: 2) ? own : app.searchFields.matching(
+        NSPredicate(format: "identifier != 'library.search'")
+    ).firstMatch
 }

@@ -143,7 +143,9 @@ enum LibraryTestSteps {
             new.tap()
             _ = firstRows.firstMatch.waitForExistence(timeout: 3)
         }
-        if underMore.contains(id) {
+        // Lumen places these actions directly below a divider. An existing
+        // developer profile can have that menu even in another area's test.
+        if underMore.contains(id), !app.buttons[id].firstMatch.exists {
             let more = app.buttons.matching(NSPredicate(
                 format: "identifier == 'new.more' OR (label IN %@ AND identifier == '')",
                 [englishLabels["new.more"], arabicLabels["new.more"]].compactMap { $0 })).firstMatch

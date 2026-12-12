@@ -303,6 +303,11 @@ final class LibraryStore {
                     // The notes' own editor choices go with them (batch 11: MarkdownModes red, a new
                     // "Untitled.md" opened in Advanced).
                     MarkdownEditorModel.forgetAllStoredModes()
+                    // A classic test profile switching to Lumen for the first time
+                    // must not inherit another test's last tab after relaunch.
+                    if TestSwitches.has("-lumen.fresh"), !LumenFlags.shared.shell {
+                        UserDefaults.standard.removeObject(forKey: LumenPhoneTab.lastKey)
+                    }
                 }
                 #endif
                 folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
