@@ -65,8 +65,6 @@ const ANSWER_WAIT: Duration = Duration::from_secs(15);
 /// Nothing at all from the server for this long (it answers every ping):
 /// the connection is dead.
 const SILENCE: Duration = Duration::from_secs(60);
-static LATE_JOIN: std::sync::Barrier = std::sync::Barrier::new(2);
-
 /// Messages sent and not yet acknowledged, at most.
 const WINDOW: usize = 512;
 /// Bytes of envelopes in one `PushBundle`, at most.
@@ -291,17 +289,10 @@ impl Engine {
 
     /// Waits until the first catch-up after starting is done.
     pub(crate) async fn wait_live(&self, timeout: Duration) -> bool {
-        let start = std::time::Instant::now();
-        if timeout == Duration::from_secs(60) && std::env::var_os("FORCE_LATE").is_some() {
-            LATE_JOIN.wait();
-        }
         let mut rx = self.live.subscribe();
-        eprintln!("SUB {} {}ms initial={}",self.config().device_name,timeout.as_millis(), *rx.borrow());
-        let result = tokio::time::timeout(timeout, rx.wait_for(|v| *v))
+        tokio::time::timeout(timeout, rx.wait_for(|v| *v))
             .await
-            .is_ok_and(|r| r.is_ok());
-        eprintln!("WAIT {} {}ms result={result}",self.config().device_name,start.elapsed().as_millis());
-        result
+            .is_ok_and(|r| r.is_ok())
     }
 
     // Status.
@@ -1104,11 +1095,7 @@ impl Engine {
                     self.send_presence(ws).await?;
                     self.set_state(SyncState::Online, None);
                     self.synced();
-                    let _ = self.live.send(true);
-                    eprintln!("PUBLISH {} retained={}",cfg.device_name,*self.live.borrow());
-                    if cfg.device_name.starts_with("Sara") && std::env::var_os("FORCE_LATE").is_some() {
-                        LATE_JOIN.wait();
-                    }
+                    self.mark_live();
                     if let Err(e) = self.refresh_devices().await {
                         self.set_state(SyncState::Online, Some(short(&e.to_string())));
                     }
@@ -1451,10 +1438,11 @@ impl Engine {
         Arc::clone(&self.outbox)
     }
 
-    /// A LAN peer or cloud folder caught up: like the server's first
-    /// catch-up for `wait_live`.
+    /// Record the first catch-up on any transport for `wait_live`.
     pub(crate) fn mark_live(&self) {
-        let _ = self.live.send(true);
+        // A join can subscribe after catch-up. send would discard the
+        // value while there are no receivers.
+        self.live.send_replace(true);
     }
 
     pub(crate) fn mark_synced(&self) {

@@ -187,19 +187,8 @@ fn settle(devices: &[&Device]) {
 
 #[test]
 fn two_people_edit_one_note_at_the_same_time() {
-    let start = Instant::now();
-    let mut last = start;
-    let mut phase = |label: &str| {
-        let now = Instant::now();
-        eprintln!("PHASE {label} {} {}", (now-last).as_millis(), (now-start).as_millis());
-        last = now;
-    };
-    let _bin = server_binary();
-    phase("build");
     let server = start_server();
-    phase("server");
     let ali = owner(&server, "Ali");
-    phase("owner");
     ali.lib.create_note("", "Plan").unwrap();
     assert!(!ali.lib.is_shared());
 
@@ -217,13 +206,10 @@ fn two_people_edit_one_note_at_the_same_time() {
     assert_eq!(parsed.server_url, server.url);
     assert_eq!(ali.lib.invites().unwrap().len(), 1);
 
-    phase("invite");
     let sara = join(&ali, &invite.link, "Sara", true);
-    phase("join");
     wait_until("the note on Sara's device", 15_000, || {
         sara.read("Plan.md").as_deref() == Some("# Plan\n")
     });
-    phase("note");
     assert_eq!(sara.lib.id(), ali.lib.id());
     assert_eq!(sara.lib.my_role(), Some(MemberRole::Editor));
     // The used invite is closed.
@@ -240,7 +226,6 @@ fn two_people_edit_one_note_at_the_same_time() {
         };
         names(&ali) == ["Ali", "Sara"] && names(&sara) == ["Ali", "Sara"]
     });
-    phase("members");
     let members = sara.lib.members();
     assert!(members[0].this_person);
     assert_eq!(
@@ -269,7 +254,6 @@ fn two_people_edit_one_note_at_the_same_time() {
             }
         });
     });
-    phase("edit");
     let took = wait_until("the same text on both devices", 20_000, || {
         if note_ali.has_remote_edits() {
             note_ali.take_remote_edits().unwrap();
@@ -287,11 +271,7 @@ fn two_people_edit_one_note_at_the_same_time() {
         assert!(text.contains(&format!("S{i} ")), "{text}");
     }
     assert!(text.starts_with("# Plan\n"), "{text}");
-    phase("agree");
-    settle(&[&ali]);
-    phase("settle_ali");
-    settle(&[&sara]);
-    phase("settle_sara");
+    settle(&[&ali, &sara]);
     assert_eq!(ali.read("Plan.md"), sara.read("Plan.md"));
 
     // Presence: Ali's cursor in the note, Sara's pen on a page.
@@ -306,7 +286,6 @@ fn two_people_edit_one_note_at_the_same_time() {
         })
     });
     eprintln!("a cursor reached the other person in {took:?}");
-    phase("cursor");
     let book = sara.lib.create_notebook_in("", "Sketches").unwrap();
     sara.lib.presence_view(Some(&book.path), Some("p1"));
     sara.lib.presence_stroke_begin(0xff00_80ff, 2.5);
@@ -325,7 +304,6 @@ fn two_people_edit_one_note_at_the_same_time() {
                 && p.pointer == Some(PagePoint { x: 29.0, y: 58.0 })
         })
     });
-    phase("stroke");
     sara.lib.presence_stroke_end();
     wait_until("the stroke ends on Ali's screen", 10_000, || {
         ali.lib
@@ -335,14 +313,10 @@ fn two_people_edit_one_note_at_the_same_time() {
     });
     // Nobody sees themselves.
     assert!(ali.lib.peers().iter().all(|p| p.name != "Ali"));
-    phase("end");
     sara.lib.presence_leave();
     wait_until("Sara left Ali's screen", 10_000, || {
         ali.lib.peers().is_empty()
     });
-    phase("leave");
-    drop((note_ali,note_sara,sara,ali,server));
-    phase("drop");
 }
 
 #[test]
