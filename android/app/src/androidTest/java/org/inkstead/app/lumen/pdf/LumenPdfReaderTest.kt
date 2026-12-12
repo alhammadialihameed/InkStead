@@ -141,9 +141,15 @@ class LumenPdfReaderTest {
         val label = compose.onNodeWithTag("pdfLabel-Bookmarks", useUnmergedTree = true).fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
         label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-        assertEquals(1, layouts.single().lineCount)
-        assertFalse(layouts.single().hasVisualOverflow)
         pdfShot("$variant-annotated")
+        val layout = layouts.single()
+        assertEquals(1, layout.lineCount)
+        assertFalse(layout.isLineEllipsized(0))
+        assertEquals(layout.layoutInput.text.length, layout.getLineEnd(0, visibleEnd = true))
+        // Check horizontal clipping in either direction, allowing fractional-pixel rounding.
+        val left = layout.getLineLeft(0)
+        val right = layout.getLineRight(0)
+        assertTrue("Bookmarks spans $left..$right in ${layout.size}", left >= -1f && right <= layout.size.width + 1f)
         compose.onNodeWithTag("pdf.filter.All").performClick()
         compose.waitForTag("pdf.grid.0")
     }
