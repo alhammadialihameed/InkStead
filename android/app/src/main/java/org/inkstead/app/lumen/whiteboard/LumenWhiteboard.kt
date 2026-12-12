@@ -26,7 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -129,7 +131,7 @@ internal fun frameName(frame: CanvasObject): String? =
 @Composable
 internal fun BoardLabels(frames: List<CanvasObject>, transform: ViewTransform) {
     val ink = LocalInkColors.current
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
         frames.forEach { frame ->
             val title = androidx.compose.runtime.remember(frame.json) { frameName(frame) } ?: return@forEach
             val width = with(LocalDensity.current) { (frame.w * transform.scale).toDp() }
@@ -167,6 +169,7 @@ internal fun BoardActions(
                 InkIconButton(
                     painterResource(icon), stringResource(label), click,
                     modifier = Modifier.background(if (on) ink.accent else ink.accentContainer, RoundedCornerShape(16.dp))
+                        .semantics { if (tag != "insert" && tag != "note") selected = on }
                         .testTag("whiteboard.$tag"),
                     tint = if (on) ink.onAccent else ink.onAccentContainer,
                 )

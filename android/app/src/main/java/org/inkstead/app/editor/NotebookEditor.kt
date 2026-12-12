@@ -992,6 +992,7 @@ fun NotebookEditorScreen(
     ) {
         androidx.compose.runtime.SideEffect { EditorCompositions.body++ }
         val widthClass = WidthClass.of(maxWidth)
+        val stackBoardControls = maxWidth < 860.dp
         val compact = widthClass.isCompact
         // A fold across the editor (a half-open foldable): the tool tray takes its phone form and moves into one
         // half, so no tool sits on the hinge (InkFold.kt).
@@ -2026,7 +2027,7 @@ fun NotebookEditorScreen(
                                             }
                                         },
                                         modifier = Modifier.align(if (top) Alignment.TopEnd else Alignment.BottomEnd)
-                                            .padding(end = end, top = if (top) inset else 0.dp, bottom = if (top || !showBoardActions) 0.dp else if (maxWidth < 860.dp) inset + 76.dp else 0.dp)
+                                            .padding(end = end, top = if (top) inset else 0.dp, bottom = if (top || !showBoardActions) 0.dp else if (stackBoardControls) inset + 76.dp else 0.dp)
                                             .padding(Spacing.s3),
                                     ) {
                                         if (!empty && cv.state.prefs.showMinimap && cv.viewW > 0f) {
@@ -2597,14 +2598,14 @@ private fun TitleBar(
                 modifier = Modifier.testTag("notebookTitle"),
             )
             if (boardContext != null) boardContext() else {
-            val context = stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size)
-            Text(
-                if (folder.isBlank()) context else "$folder · $context",
-                style = if (lumen) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp) else MaterialTheme.typography.labelMedium,
-                color = ink.onSurfaceMuted,
-                maxLines = 1,
-                modifier = Modifier.testTag("pageContext"),
-            )
+                val context = stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size)
+                Text(
+                    if (folder.isBlank()) context else "$folder · $context",
+                    style = if (lumen) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp) else MaterialTheme.typography.labelMedium,
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                    modifier = Modifier.testTag("pageContext"),
+                )
             }
         }
         recordCapsule?.invoke()

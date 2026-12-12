@@ -438,6 +438,21 @@ class LumenNotebookTrayTest {
     }
 
     @Test
+    fun onlyWatercolorOffersTextureAndWetness() {
+        open(lumen = true, at = LumenTrayDock.Bottom)
+        compose.runOnIdle { controller.selectTool(EditorTool.Watercolor) }
+        compose.onNodeWithTag("tool-Watercolor").performClick()
+        compose.onNodeWithTag("watercolorWetness").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("watercolorTexture").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("highlighterMode").assertDoesNotExist()
+        compose.onNodeWithTag("lumen.penCard.close").performClick()
+        compose.onNodeWithTag("tool-Highlighter").performClick()
+        compose.onNodeWithTag("tool-Highlighter").performClick()
+        compose.onNodeWithTag("watercolorTexture").assertDoesNotExist()
+        compose.onNodeWithTag("watercolorWetness").assertDoesNotExist()
+    }
+
+    @Test
     fun thePenSheetKeepsSavedPensReachable() {
         open(lumen = true, at = LumenTrayDock.Bottom)
         // The stub's saved pens have short names; give them the core's, the ones that did not fit.

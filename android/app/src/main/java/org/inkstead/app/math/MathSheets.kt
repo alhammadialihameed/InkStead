@@ -384,7 +384,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         if (others.isNotEmpty()) {
             Text(stringResource(R.string.math_other_readings), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
             LeftToRight {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Row(if (handwriting) Modifier.horizontalScroll(rememberScrollState()) else Modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     others.forEach { c ->
                         InkButton(runCatching { math.displayText(c.latex, settings) }.getOrDefault(c.latex), { formula = c.latex; outcome = null }, style = InkButtonStyle.Secondary)
                     }
@@ -395,7 +395,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
             if (handwriting) {
                 org.inkstead.app.lumen.math.FormulaAction(label, icon, tag, enabled, run)
             } else {
-                InkButton(label, run, style = InkButtonStyle.Secondary, enabled = enabled, modifier = Modifier.testTag(tag))
+                InkButton(label, run, style = InkButtonStyle.Secondary, enabled = enabled, modifier = if (tag == "mathCopy") Modifier else Modifier.testTag(tag))
             }
         }
         val actions: @Composable () -> Unit = {
