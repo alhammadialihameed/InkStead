@@ -590,6 +590,68 @@ mod ink_cards {
     }
 
     #[test]
+    fn distant_strokes_on_a_dotted_board_export_without_expanding_the_pattern() {
+        let (_d, _a, lib) = lib();
+        let (nb, page, ids) = notebook(
+            &lib,
+            &[
+                (Tool::Ballpoint, (-450_000., 100.), (-449_980., 105.)),
+                (Tool::Ballpoint, (450_000., 500.), (450_020., 505.)),
+            ],
+        );
+        {
+            let book = lib
+                .open_notebook_shared(&crate::NotebookId::parse(&nb).unwrap())
+                .unwrap();
+            let book = book.lock().unwrap();
+            let id = crate::PageId::parse(&page).unwrap();
+            book.make_whiteboard(&id).unwrap();
+            let blank = book.pdf_bytes(&Default::default()).unwrap();
+            book.set_template(&id, "dotted").unwrap();
+            let preview = book.page_svg(&id).unwrap();
+            assert!(preview.len() < 100_000 && !preview.contains("h0M"));
+            let pdf = book.pdf_bytes(&Default::default()).unwrap();
+            assert_eq!(
+                crate::pdf::notebook::tests::contents(&pdf),
+                crate::pdf::notebook::tests::contents(&blank)
+            );
+            assert!(
+                book.export_whiteboard(&id, Some([-450_000., 0., 900_000., 600.]), true, "pdf")
+                    .unwrap()
+                    .len()
+                    < 100_000
+            );
+        }
+        let made = lib
+            .make_ink_card(&NewInkCard {
+                question: InkSide::Selection {
+                    selection: InkSelection {
+                        notebook: nb,
+                        page,
+                        strokes: vec![ids[0].clone()],
+                        bbox: [-450_010., 90., -449_970., 115.],
+                        png: None,
+                    },
+                    text: None,
+                },
+                answer: InkSide::Text("Answer".into()),
+                deck_file: String::new(),
+                both_ways: false,
+                include_background: true,
+            })
+            .unwrap();
+        let media = std::fs::read_dir(lib.root().join("Flashcards/_media"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let picture = std::fs::read_to_string(media).unwrap();
+        assert!(picture.contains("<svg") && !picture.contains("h0M") && picture.len() < 100_000);
+        assert!(lib.root().join(made.deck_file).is_file());
+    }
+
+    #[test]
     fn a_card_from_two_lassos() {
         let (_d, _a, lib) = lib();
         let (nb, page, ids) = notebook(
