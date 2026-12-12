@@ -50,6 +50,9 @@ struct LumenFolderTile: View {
     let entry: LibraryEntry
     let showsCount: Bool
     let target: Bool
+    var folderCount: Int? = nil
+    var contrast = LumenControlContrast()
+    @Environment(\.self) private var environment
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -59,13 +62,18 @@ struct LumenFolderTile: View {
         let width = LumenTileMetrics.width(isCompact: compact)
         let unit = width / 120
         let tint = entry.folderColor?.color ?? colors.accent
-        VStack(alignment: .leading, spacing: 6) {
+        let caption = Self.captionTint(tint.resolve(in: environment))
+        let onFolder = showsCount && !typeSize.isAccessibilitySize
+        VStack(spacing: 4) {
             ZStack(alignment: .bottomLeading) {
                 paper(width * 0.8, angle: -4)
                 paper(width * 0.78, angle: 3)
                 LumenFolderBack().fill(tint).frame(width: width, height: width * 0.75)
                 RoundedRectangle(cornerRadius: 6 * unit)
-                    .fill(tint).brightness(0.055)
+                    .fill(LinearGradient(stops: [
+                        .init(color: tint, location: 0.1),
+                        .init(color: onFolder && !contrast.needsEdge ? Color(caption) : tint, location: 0.50)
+                    ], startPoint: .top, endPoint: .bottom))
                     .frame(width: 112 * unit, height: 62 * unit)
                     .padding(4 * unit)
                 if let symbol = entry.folderSymbol {
@@ -76,14 +84,17 @@ struct LumenFolderTile: View {
                         .padding(.bottom, 26 * unit)
                         .accessibilityHidden(true)
                 }
-                if showsCount && !typeSize.isAccessibilitySize {
+                if onFolder {
                     Text("\(entry.childCount) items")
                         .font(.caption2.weight(.semibold))
                         .lineLimit(1)
-                        .foregroundStyle(colors.onSurface)
-                        .padding(.horizontal, 5).padding(.vertical, 2)
-                        .background(colors.surface, in: Capsule())
-                        .padding(10 * unit)
+                        .foregroundStyle(contrast.needsEdge ? colors.onSurface : Tokens.Ink.inkWhite)
+                        .padding(.horizontal, contrast.needsEdge ? 5 : 0)
+                        .padding(.vertical, contrast.needsEdge ? 2 : 0)
+                        .background(contrast.needsEdge ? colors.surface : Color.clear, in: Capsule())
+                        .padding(.horizontal, 12 * unit)
+                        .padding(.bottom, 11 * unit)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(width: width, height: compact ? 86 : 104, alignment: .bottomLeading)
@@ -97,14 +108,34 @@ struct LumenFolderTile: View {
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(colors.onSurface)
-            if showsCount && typeSize.isAccessibilitySize {
-                Text("\(entry.childCount) items").font(.caption)
+            if showsCount {
+                detail.font(.caption).foregroundStyle(colors.onSurfaceMuted)
             }
         }
-        .frame(width: typeSize.isAccessibilitySize ? width * 1.6 : width, alignment: .leading)
+        .multilineTextAlignment(.center)
+        .frame(width: typeSize.isAccessibilitySize ? width * 1.6 : width)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text(entry.kind.title))
+    }
+
+    private var detail: Text {
+        let total = Int(entry.childCount)
+        guard let folderCount, folderCount > 0, folderCount <= total else { return Text("\(total) items") }
+        return Text(verbatim: LumenLibraryStrings.tr("\(folderCount) folders")) + Text(verbatim: " · ")
+            + Text("\(total - folderCount) items")
+    }
+
+    // Scale all three linear channels together to preserve the stored hue. White needs
+    // a background luminance below 0.183 for 4.5:1, including on the dark palette's yellow.
+    static func captionTint(_ tint: Color.Resolved) -> Color.Resolved {
+        let luminance = 0.2126 * tint.linearRed + 0.7152 * tint.linearGreen + 0.0722 * tint.linearBlue
+        let factor = min(0.92, 0.175 / max(0.001, luminance))
+        var shaded = tint
+        shaded.linearRed *= factor
+        shaded.linearGreen *= factor
+        shaded.linearBlue *= factor
+        return shaded
     }
 
     private func paper(_ width: CGFloat, angle: Double) -> some View {

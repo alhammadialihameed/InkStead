@@ -91,6 +91,7 @@ struct FolderScreen: View {
 
     @State private var items: [LibraryEntry] = []
     @State private var lockedBooks: [LibraryEntry] = []
+    @State private var folderCounts: [String: Int] = [:]
     @State private var rootFolders: [LibraryEntry] = []
     @State private var loadedAccess: LumenAccess?
     private var privacy: LumenLibraryPrivacy { LumenLibraryPrivacy(store.encryption) }
@@ -461,7 +462,7 @@ struct FolderScreen: View {
                 ForEach(folders) { entry in
                     InkTapArea { activate(entry) } label: {
                         LumenFolderTile(entry: entry, showsCount: privacy.showsCount(in: entry.path),
-                                        target: dropTarget == entry.path)
+                                        target: dropTarget == entry.path, folderCount: folderCounts[entry.path])
                     }
                     .contextMenu { menu(for: entry) }
                     .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
@@ -1113,6 +1114,15 @@ struct FolderScreen: View {
         return true
     }
 
+    private struct Listing {
+        var items: [LibraryEntry]
+        var recents: [LibraryEntry]
+        var hasFolders: Bool
+        var rootFolders: [LibraryEntry] = []
+        var lockedBooks: [LibraryEntry] = []
+        var folderCounts: [String: Int] = [:]
+    }
+
     private func load() async {
         guard let backend = store.backend else { return }
         let path = path
@@ -1121,29 +1131,34 @@ struct FolderScreen: View {
         let access = LumenAccess(store)
         let lumen = isLumen
         guard !lumen || (!access.locked && !protectedFolder) else { return }
-        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry], Bool, [LibraryEntry], [LibraryEntry]) in
+        let result = await Task.detached(priority: .userInitiated) { () -> Listing in
             // Decision 4: All notes is every note across the folders; a folder is its own items. Pinned first in
             // both (decision 5: no separate Pinned section, the badge says it).
-            let all: (notes: [LibraryEntry], hasFolders: Bool)? = isRoot ? AllNotes.list(backend, sort: sort) : nil
+            var counts: [String: Int] = [:]
+            let all = isRoot ? AllNotes.list(backend, sort: sort) { folder, count in
+                if lumen, count > 0 { counts[folder] = count }
+            } : nil
             let items = all?.notes ?? AllNotes.pinnedFirst(AllNotes.markPinned((try? backend.listFolder(path, sort: sort)) ?? [], backend), foldersFirst: sort.foldersFirst)
             // Ordered by when they were opened or edited here (item C2),
             // so ask for all and keep the first few.
             let recents = isRoot ? (try? backend.recent(limit: 50)) ?? [] : []
-            guard lumen else { return (items, recents, all?.hasFolders ?? false, [], []) }
+            guard lumen else { return Listing(items: items, recents: recents, hasFolders: all?.hasFolders ?? false) }
             let privacy = LumenLibraryPrivacy(backend.encryptionInfo())
             let folders = isRoot ? ((try? backend.listFolder("", sort: sort)) ?? []).filter {
                 $0.kind == .folder && privacy.allows($0)
             } : []
             let lockedBooks = items.filter { $0.kind == .notebook && $0.locked && !privacy.hides($0.parent) }
-            return (items.filter(privacy.allows), recents.filter(privacy.allows), !folders.isEmpty, folders, lockedBooks)
+            return Listing(items: items.filter(privacy.allows), recents: recents.filter(privacy.allows),
+                           hasFolders: !folders.isEmpty, rootFolders: folders, lockedBooks: lockedBooks, folderCounts: counts)
         }.value
         guard !Task.isCancelled, access == LumenAccess(store) else { return }
         loadedAccess = access
-        rootFolders = result.3
-        lockedBooks = result.4
-        items = result.0
-        recents = Array(RecentActivity.visible(result.1).prefix(8))
-        hasFolders = result.2
+        rootFolders = result.rootFolders
+        lockedBooks = result.lockedBooks
+        folderCounts = result.folderCounts
+        items = result.items
+        recents = Array(RecentActivity.visible(result.recents).prefix(8))
+        hasFolders = result.hasFolders
         mounts = store.mounts(in: path)
         isLoaded = true
     }

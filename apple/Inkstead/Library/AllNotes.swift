@@ -10,7 +10,8 @@ enum AllNotes {
     static let entryLimit = 10_000
 
     /// Every note, notebook and file under the library's top, sorted as `sort` asks, pinned first.
-    static func list(_ backend: LibraryBackend, sort: SortSpec) -> (notes: [LibraryEntry], hasFolders: Bool) {
+    static func list(_ backend: LibraryBackend, sort: SortSpec,
+                     didList: (String, Int) -> Void = { _, _ in }) -> (notes: [LibraryEntry], hasFolders: Bool) {
         // The pin is read from the library's pinned list: a listed item may not carry it (batch 3: a notebook pinned
         // from its menu didn't lead All notes).
         let pinned = pinnedPaths(backend)
@@ -21,7 +22,9 @@ enum AllNotes {
         while !folders.isEmpty, visited < folderLimit, notes.count < entryLimit {
             let folder = folders.removeFirst()
             visited += 1
-            for entry in (try? backend.listFolder(folder, sort: SortSpec())) ?? [] {
+            guard let children = try? backend.listFolder(folder, sort: SortSpec()) else { continue }
+            let queued = folders.count
+            for entry in children {
                 if entry.kind == .folder {
                     hasFolders = true
                     folders.append(entry.path)
@@ -31,6 +34,8 @@ enum AllNotes {
                     notes.append(entry)
                 }
             }
+            // The shelf needs direct subfolder counts, without another walk of the library.
+            didList(folder, folders.count - queued)
         }
         return (sorted(notes, by: sort), hasFolders)
     }
