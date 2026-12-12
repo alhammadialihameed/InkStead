@@ -9,6 +9,7 @@ import android.os.SystemClock
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
@@ -71,6 +72,7 @@ class LumenImportSheetTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
+                LocalContext provides localized,
                 LocalResources provides localized.resources,
                 LocalConfiguration provides config,
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,

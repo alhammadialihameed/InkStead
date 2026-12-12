@@ -1274,6 +1274,7 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     flow.archivePasswordPrompt?.let { prompt ->
         ArchivePasswordDialog(
             prompt = prompt,
+            lumen = lumen,
             onDismiss = { flow.cancelArchivePassword() },
             onSkip = { flow.skipArchivePassword() },
             onSubmit = { flow.submitArchivePassword(it) },
@@ -1282,6 +1283,7 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     flow.duplicatePrompt?.let { prompt ->
         DuplicateImportDialog(
             prompt = prompt,
+            lumen = lumen,
             onDecide = { choice, applyToRest -> flow.decideDuplicate(choice, applyToRest) },
         )
     }
@@ -1305,6 +1307,7 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
 @Composable
 private fun DuplicateImportDialog(
     prompt: ImportDuplicatePrompt,
+    lumen: Boolean,
     onDecide: (ImportDuplicateChoice, Boolean) -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -1315,7 +1318,7 @@ private fun DuplicateImportDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 Text(
-                    stringResource(R.string.imp_duplicate_body, prompt.name),
+                    stringResource(R.string.imp_duplicate_body, if (lumen) isolate(prompt.name) else prompt.name),
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink.onSurfaceMuted,
                 )
@@ -1331,7 +1334,8 @@ private fun DuplicateImportDialog(
                     ) {
                         InkCheckbox(checked = applyToRest, onCheckedChange = null)
                         Text(
-                            pluralStringResource(R.plurals.imp_duplicate_apply_rest, prompt.remainingDuplicates, prompt.remainingDuplicates),
+                            pluralStringResource(R.plurals.imp_duplicate_apply_rest, prompt.remainingDuplicates, prompt.remainingDuplicates)
+                                .let { if (lumen) importCounts(it) else it },
                             style = MaterialTheme.typography.bodyMedium,
                             color = ink.onSurface,
                         )
@@ -1361,6 +1365,7 @@ private fun DuplicateImportDialog(
 @Composable
 private fun ArchivePasswordDialog(
     prompt: ArchivePasswordPrompt,
+    lumen: Boolean,
     onDismiss: () -> Unit,
     onSkip: () -> Unit,
     onSubmit: (String) -> Unit,
@@ -1373,7 +1378,7 @@ private fun ArchivePasswordDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                 Text(
-                    stringResource(R.string.ex_encrypted_import_body, prompt.fileName),
+                    stringResource(R.string.ex_encrypted_import_body, if (lumen) isolate(prompt.fileName) else prompt.fileName),
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink.onSurfaceMuted,
                 )
@@ -1968,7 +1973,7 @@ private fun ImportingStep(flow: ImportFlow, lumen: Boolean) {
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
                     tiles.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
-                    repeat(if (lumen) 0 else 3 - tiles.size) { Spacer(Modifier.weight(1f)) }
+                    if (!lumen) repeat(3 - tiles.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -2158,6 +2163,7 @@ private data class LookRow(
     val detail: String,
     val entries: List<String> = emptyList(),
     val action: LookAction? = null,
+    val userTitle: Boolean = false,
 )
 
 private fun lookRows(context: Context, outcome: ImportOutcome): List<LookRow> = buildList {
@@ -2166,6 +2172,7 @@ private fun lookRows(context: Context, outcome: ImportOutcome): List<LookRow> = 
             LookRow(
                 R.drawable.ic_notebook, report.title, report.issues.joinToString("\n") { NotebookFiles.issueLine(context.resources, it) },
                 action = report.items.firstOrNull()?.let { LookAction.Open(it.path) },
+                userTitle = true,
             ),
         )
     }
@@ -2230,7 +2237,7 @@ private fun statLabel(context: Context, stat: ImportStat): String = when (stat.k
 private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome, lumen: Boolean) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    val rows = remember(outcome) { lookRows(context, outcome) }
+    val rows = remember(outcome, context) { lookRows(context, outcome) }
     val title = headline(outcome)
     var unlockHelp by remember { mutableStateOf<String?>(null) }
     unlockHelp?.let { help ->
@@ -2295,8 +2302,13 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome, lumen: Boolean)
         }
         if (!lumen) HorizontalDivider(color = ink.surfaceSunken)
         Column(Modifier.padding(start = Spacing.s6, end = Spacing.s6, top = 18.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-            val columns = if (lumen && LocalDensity.current.fontScale >= 1.3f) 1 else 3
-            outcome.stats.chunked(columns).forEach { row ->
+            val stats = outcome.stats
+            val columns = when {
+                !lumen -> 3
+                LocalDensity.current.fontScale >= 1.3f -> 1
+                else -> stats.size.coerceIn(1, 3)
+            }
+            stats.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
                     row.forEach { stat ->
                         val label = statLabel(context, stat)
@@ -2324,7 +2336,11 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome, lumen: Boolean)
                         Column {
                             rows.forEachIndexed { i, row ->
                                 if (i > 0) HorizontalDivider(color = ink.warningContainer)
-                                LookRowView(row, Modifier.testTag("finding-$i")) { action ->
+                                // Only generated headings contain counts. Notebook titles are user text.
+                                val display = if (lumen && !row.userTitle) {
+                                    row.copy(title = importCounts(row.title))
+                                } else row
+                                LookRowView(display, Modifier.testTag("finding-$i")) { action ->
                                     when (action) {
                                         is LookAction.Open -> flow.openItem(action.path)
                                         is LookAction.Unlock -> unlockHelp = unlockSteps(context, action.app)
