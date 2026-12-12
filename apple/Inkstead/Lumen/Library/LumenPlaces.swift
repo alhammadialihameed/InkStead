@@ -75,7 +75,7 @@ struct LumenRecentScreen: View {
                         Section {
                             ForEach(entries) { entry in
                                 InkTapArea(inList: true) { store.open(entry, from: L10n.tr("Recent")) } label: {
-                                    LumenEntryRow(entry: entry)
+                                    LumenEntryRow(entry: entry, showsPosition: true)
                                 }
                                 .listRowBackground(colors.surfaceRaised)
                                 .accessibilityIdentifier("recent.item")
@@ -110,12 +110,22 @@ struct LumenRecentScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: RecentActivity.changedNotification).receive(on: RunLoop.main)) { _ in
             activityRevision += 1
         }
-        .task(id: "\(store.revision)|\(activityRevision)") {
-            guard let backend = store.backend else { return }
-            let recents = await Task.detached(priority: .userInitiated) { (try? backend.recent(limit: 50)) ?? [] }.value
-            guard !Task.isCancelled else { return }
-            items = RecentActivity.visible(recents)
-            isLoaded = true
+        .task(id: LumenReadKey(store, activity: activityRevision)) {
+            let access = LumenAccess(store)
+            guard !access.locked, let backend = store.backend else {
+                items = []
+                return
+            }
+            do {
+                let recents = try await Task.detached(priority: .userInitiated) { try backend.recent(limit: 50) }.value
+                guard !Task.isCancelled, access == LumenAccess(store) else { return }
+                items = RecentActivity.visible(recents)
+                isLoaded = true
+            } catch {
+                guard !Task.isCancelled, access == LumenAccess(store) else { return }
+                items = []
+                store.show(error.userMessage)
+            }
         }
     }
 }

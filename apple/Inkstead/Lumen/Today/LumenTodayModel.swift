@@ -39,7 +39,12 @@ final class LumenTodayModel {
         var tasks: [TaskEntry] = []
         var agenda: [AgendaEntry] = []
         var days: [CalendarDayEntry] = []
-        var preview: String?
+        var daily: LumenDay?
+        var dailyError: String?
+        var preview: String? {
+            if case .available(_, let excerpt) = daily?.note { return excerpt }
+            return nil
+        }
         var modified: Date?
         var study: StudyOverviewInfo?
         var minutes = 0
@@ -78,10 +83,17 @@ final class LumenTodayModel {
         return (task.due ?? task.scheduled ?? task.start) == day
     }
 
-    func load(_ backend: LibraryBackend?, handoff: HandoffInfo? = nil) async {
+    private(set) var access: LumenAccess?
+
+    func load(_ backend: LibraryBackend?, handoff: HandoffInfo? = nil, access: LumenAccess? = nil) async {
+        if self.access != access {
+            snapshot = Snapshot()
+            isLoaded = false
+            self.access = access
+        }
         generation += 1
         let request = generation
-        guard let backend else { return }
+        guard let backend, access?.locked != true else { return }
         let box = UncheckedSendable(backend)
         let date = selected
         let day = self.day
@@ -120,14 +132,13 @@ final class LumenTodayModel {
                 }
                 result.agenda.sort { ($0.start ?? "24:00") < ($1.start ?? "24:00") }
             }
-            // dailyNote creates a missing file. Ask the core for the next existing note after yesterday instead.
-            let previous = DayString.adding(days: -1, to: day)
-            if let dates = try? knowledge.dailyNoteDates(month: String(day.prefix(7))), dates.contains(day),
-               let entry = try? knowledge.adjacentDaily(previous + ".md", step: 1),
-               !entry.locked, !entry.encrypted, !entry.titleHidden {
-                result.preview = library.preview(of: entry.path)
-                if entry.modifiedMs > 0 { result.modified = entry.modified }
-            }
+            do {
+                let daily = try LumenDay.read(library, date: day)
+                result.daily = daily
+                if case .available(let path, _) = daily.note, let entry = try? library.item(path), entry.modifiedMs > 0 {
+                    result.modified = entry.modified
+                }
+            } catch { result.dailyError = error.userMessage }
             return result
         }.value
         guard !Task.isCancelled, generation == request, self.day == day else { return }
