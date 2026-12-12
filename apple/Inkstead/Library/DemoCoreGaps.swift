@@ -76,11 +76,18 @@ extension DemoContent {
             ("The simple pendulum", "A simple pendulum is a point mass hung from a light string. Pulled aside and released, it swings back and forth about its lowest point. For small angles the motion is very nearly simple harmonic, and that is what makes the pendulum such a good clock."),
             ("Damped oscillations", "Every real pendulum loses energy to the air and to its pivot. The swing dies out slowly, and the time it takes tells how strong the damping is."),
         ]
+        // English text set left to right: the natural alignment followed the app's language and made the same PDF
+        // right-aligned when the app ran in Arabic (review 2, PDF must-fix 6). A PDF looks the same in every language.
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .left
+        paragraph.baseWritingDirection = .leftToRight
         return UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
             for (title, text) in pages {
                 context.beginPage()
-                (title as NSString).draw(at: CGPoint(x: 72, y: 72), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 20)])
-                (text as NSString).draw(in: CGRect(x: 72, y: 120, width: bounds.width - 144, height: 400), withAttributes: [.font: font])
+                (title as NSString).draw(at: CGPoint(x: 72, y: 72),
+                                         withAttributes: [.font: UIFont.boldSystemFont(ofSize: 20), .paragraphStyle: paragraph])
+                (text as NSString).draw(in: CGRect(x: 72, y: 120, width: bounds.width - 144, height: 400),
+                                        withAttributes: [.font: font, .paragraphStyle: paragraph])
             }
         }
     }

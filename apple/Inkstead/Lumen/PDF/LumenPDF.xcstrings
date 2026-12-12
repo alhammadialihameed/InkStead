@@ -415,29 +415,6 @@
         }
       }
     },
-    "Still a PDF: the text stays selectable and searchable." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يزال ملف PDF: يبقى النص قابلًا للتحديد والبحث."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Still a PDF: the text stays selectable and searchable."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nog steeds een pdf: de tekst blijft te selecteren en te doorzoeken."
-          }
-        }
-      }
-    },
     "The text stays selectable and searchable. Your writing and the pages you add are kept beside the file, so the PDF itself never changes." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -549,6 +526,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schrijven als in een notitieboek"
+          }
+        }
+      }
+    },
+    "Write mode on. You can add pages between the PDF pages." : {
+      "comment" : "The snackbar when Write mode starts (review 2, PDF must-fix 1: the agreed wording).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وضع الكتابة مفعّل. يمكنك إضافة صفحات بين صفحات PDF."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write mode on. You can add pages between the PDF pages."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrijfmodus aan. Je kunt pagina's tussen de PDF-pagina's toevoegen."
           }
         }
       }

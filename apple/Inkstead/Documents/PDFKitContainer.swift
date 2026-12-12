@@ -42,9 +42,10 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     private let recognizedTint = CAShapeLayer()
     private var didStart = false
     private var startPage = 0
-    /// The width and fit scale the pages were last laid out for.
-    private var laidOutWidth: CGFloat = 0
-    private var laidOutFit: CGFloat = 0
+    private var laidOutSize: CGSize = .zero
+    // PDFKit can already have applied the new fit before layoutSubviews runs.
+    // Only a scale change at a stable size changes the person's zoom.
+    private var stableZoom: (scale: CGFloat, fit: CGFloat) = (1, 1)
     /// Follows scrolling, so the reading position is the page that is mostly
     /// on screen, also when PDFKit posts no page change (item C1).
     private var scrollObservation: NSKeyValueObservation?
@@ -88,6 +89,10 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     private func setUp() {
         pdfView.translatesAutoresizingMaskIntoConstraints = false
+        // A PDF's pages are the same in every language: PDFKit must not lay them out right to left in Arabic
+        // (review 2, PDF must-fix 6). Selections and long presses in right-to-left text are the PDF's own.
+        semanticContentAttribute = .forceLeftToRight
+        pdfView.semanticContentAttribute = .forceLeftToRight
         addSubview(pdfView)
         NSLayoutConstraint.activate([
             pdfView.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -325,23 +330,22 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
     }
 
     override func layoutSubviews() {
-        let widthChanges = didStart && bounds.width > 0 && abs(bounds.width - laidOutWidth) > 0.5
-        if widthChanges, !isResizing {
+        let sizeChanges = didStart && !bounds.isEmpty && bounds.size != laidOutSize
+        if sizeChanges, !isResizing {
             // The spot from before the resize; read now it may already be off.
             stableAnchor = stableAnchor ?? centerAnchor()
             isResizing = true
         }
-        let anchor = widthChanges ? stableAnchor : nil
+        let anchor = sizeChanges ? stableAnchor : nil
         super.layoutSubviews()
-        if widthChanges {
-            widthChanged(keeping: anchor)
+        if sizeChanges {
+            sizeChanged(keeping: anchor)
             settleResize(on: anchor)
         }
         if didStart { placeEdgeHandle() }
-        guard !didStart, bounds.width > 0 else { return }
+        guard !didStart, !bounds.isEmpty else { return }
         didStart = true
-        laidOutWidth = bounds.width
-        laidOutFit = pdfView.scaleFactorForSizeToFit
+        laidOutSize = bounds.size
         pdfView.minScaleFactor = pdfView.scaleFactorForSizeToFit * 0.25
         if startPage > 0 {
             go(toPage: startPage, rect: nil)
@@ -350,6 +354,16 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         // page label and the reading position would stay on page 1.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            // A document opens fitted to the width. The jump to the start page goes to a destination, and PDFKit
+            // takes that destination's zoom: scale 1 with autoScales off, which on an iPhone cut the page on the
+            // right (measured: scale 1.000, fit 0.657; review 2, PDF must-fix 2). Fit again, then back to the page.
+            let fit = self.pdfView.scaleFactorForSizeToFit
+            if fit > 0, !self.pdfView.autoScales || abs(self.pdfView.scaleFactor - fit) > 0.001 {
+                self.pdfView.autoScales = false
+                self.pdfView.autoScales = true
+                if self.startPage > 0 { self.go(toPage: self.startPage, rect: nil) }
+            }
+            self.stableZoom = (1, 1)
             self.stableAnchor = self.centerAnchor()
             self.pageChanged()
             self.observeScrolling()
@@ -370,33 +384,24 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         guard pdfView.bounds.height > 0, let index = visiblePageIndex(), let page = model.pdf.page(at: index) else { return nil }
         let shown = pdfView.convert(page.bounds(for: pdfView.displayBox), from: page).intersection(pdfView.bounds)
         guard !shown.isNull else { return nil }
-        return (page, pdfView.convert(CGPoint(x: pdfView.bounds.midX, y: shown.midY), to: page))
+        // At the start of the document keep the heading visible when the view gets shorter.
+        let atStart = index == 0 && shown.minY > pdfView.bounds.minY
+        let point = CGPoint(x: shown.midX, y: atStart ? shown.minY : shown.midY)
+        return (page, pdfView.convert(point, to: page))
     }
 
-    /// The sidebar opened or closed, or the window changed size. PDFKit
-    /// keeps the old scale, so the pages would run under the sidebar: fit
-    /// them to the new width again, or keep the person's zoom relative to it,
-    /// on the same spot of the same page.
-    private func widthChanged(keeping anchor: (page: PDFPage, point: CGPoint)?) {
+    /// Use the pre-resize zoom throughout the animation. PDFKit can change both
+    /// the scale and autoScales when it lays out the new bounds.
+    private func sizeChanged(keeping anchor: (page: PDFPage, point: CGPoint)?) {
         pdfView.layoutIfNeeded()
-        let destination = anchor == nil ? pdfView.currentDestination : nil
         let fit = pdfView.scaleFactorForSizeToFit
         guard fit > 0 else { return }
+        laidOutSize = bounds.size
         pdfView.minScaleFactor = fit * 0.25
-        if pdfView.autoScales {
-            // Setting it again makes PDFKit fit the pages to the new width.
-            pdfView.autoScales = false
-            pdfView.autoScales = true
-        } else if laidOutFit > 0 {
-            pdfView.scaleFactor = PDFFit.rescaled(pdfView.scaleFactor, oldFit: laidOutFit, newFit: fit)
-        }
-        laidOutWidth = bounds.width
-        laidOutFit = fit
+        pdfView.scaleFactor = PDFFit.rescaled(stableZoom.scale, oldFit: stableZoom.fit, newFit: fit)
         if let anchor {
             pdfView.layoutIfNeeded()
             restore(anchor)
-        } else if let destination {
-            pdfView.go(to: destination)
         }
     }
 
@@ -418,7 +423,7 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     /// The person scrolled or zoomed: a new spot to keep, a page to record.
     private func scrolled() {
-        guard !isResizing else { return }
+        guard !isResizing, bounds.size == laidOutSize else { return }
         stableAnchor = centerAnchor()
         pageChanged()
         if model.textSelection != nil { updateSelectionFrame() }
@@ -457,6 +462,9 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         let maxY = max(scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height,
                        -scrollView.adjustedContentInset.top)
         var offset = scrollView.contentOffset
+        let inset = scrollView.adjustedContentInset
+        let maxX = scrollView.contentSize.width + inset.right - scrollView.bounds.width
+        offset.x = max(-inset.left, min(offset.x + spot.x - pdfView.bounds.midX, maxX))
         offset.y = min(max(offset.y + delta, -scrollView.adjustedContentInset.top), maxY)
         scrollView.setContentOffset(offset, animated: false)
     }
@@ -596,6 +604,9 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     private func scaleChanged() {
         let scale = pdfView.scaleFactor
+        if didStart, !isResizing, bounds.size == laidOutSize, pdfView.scaleFactorForSizeToFit > 0 {
+            stableZoom = (scale, pdfView.scaleFactorForSizeToFit)
+        }
         for overlay in overlays.values { overlay.zoomChanged(scale) }
     }
 
