@@ -41,7 +41,7 @@ struct LumenTrayLayer: View {
             let shift = clearing(desk, area: area)
             let limit = LumenTrayLayout.rowLimit(desk: desk, inspector: inspector, margin: margin)
             ZStack(alignment: .topLeading) {
-                if tray.isDragging { dropZones(area) }
+                if tray.isDragging { LumenTrayTargets(area: area, compact: isCompact, hotDock: tray.hotDock) }
                 Group {
                     if tray.folded {
                         LumenTrayMini(model: model, dock: visibleDock, compact: isCompact) {
@@ -84,33 +84,6 @@ struct LumenTrayLayer: View {
 
     /// The pen card's motion: it grows out of the tray in `long` (260 ms), and shrinks back the same way.
     static let card = Tokens.Motion.Named.tween(duration: Tokens.Motion.long, curve: Tokens.Motion.easeOut, exit: Tokens.Motion.easeIn)
-
-    // MARK: Drop zones
-
-    /// The four edges a dragged tray can dock to; the one it would land in now in the tint (board pen.js `zones`).
-    private func dropZones(_ area: CGSize) -> some View {
-        let thick: CGFloat = 6
-        let along = 0.4
-        return ZStack(alignment: .topLeading) {
-            zone(.top, CGRect(x: area.width * (1 - along) / 2, y: margin / 2, width: area.width * along, height: thick))
-            zone(.bottom, CGRect(x: area.width * (1 - along) / 2, y: area.height - margin / 2 - thick, width: area.width * along, height: thick))
-            zone(.left, CGRect(x: margin / 2, y: area.height * (1 - along) / 2, width: thick, height: area.height * along))
-            zone(.right, CGRect(x: area.width - margin / 2 - thick, y: area.height * (1 - along) / 2, width: thick, height: area.height * along))
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .inkAnimation(Tokens.Motion.quick.named, value: tray.hotDock)
-        .transition(.inkFade)
-    }
-
-    private func zone(_ dock: LumenTrayDock, _ rect: CGRect) -> some View {
-        let hot = tray.hotDock == dock
-        return Capsule()
-            .fill(hot ? TrayDockTokens.target(colors) : colors.tintSoft)
-            .frame(width: rect.width, height: rect.height)
-            .scaleEffect(hot ? 1.0 : 0.9)
-            .position(x: rect.midX, y: rect.midY)
-    }
 
     // MARK: The pen card
 

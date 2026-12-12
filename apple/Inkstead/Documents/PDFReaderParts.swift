@@ -212,18 +212,24 @@ struct PDFPenTray: View {
         }
         .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
         .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
-        .frame(maxWidth: vertical ? nil : 497, maxHeight: vertical ? 497 : nil)
+        .frame(maxWidth: vertical ? nil : (compact ? 324 : 585), maxHeight: vertical ? (compact ? 324 : 497) : nil)
     }
 
     @ViewBuilder private var railSwatches: some View {
         let style = model.style(for: pen)
-        ForEach(InkPalette.quickColors(for: pen)) { entry in
-            ColorSwatch(entry: entry, isSelected: InkColor.normalized(style.color) == entry.hex) {
-                model.setColor(entry.hex, for: pen)
+        let current = InkColor.opaque(style.color)
+        colorWheel(style: style, current: true)
+        let swatches = LumenToolRow.swatches(current: current, recent: [], highlighter: pen == .highlighter)
+        ForEach(swatches.prefix(compact || vertical ? 2 : 4), id: \.self) { hex in
+            InkTapArea {
+                model.setColor(hex, for: pen)
                 if model.tool.penTool == nil { model.tool = .pen(pen) }
+            } label: {
+                LumenInkDot(ink: inkColor(hex))
             }
+            .accessibilityLabel(InkPalette.title(for: hex))
         }
-        colorWheel(style: style)
+        if !vertical && !compact { colorWheel(style: style) }
     }
 
     // MARK: Classic
@@ -338,7 +344,7 @@ struct PDFPenTray: View {
     }
 
     /// All colors of the pen and its widths.
-    private func colorWheel(style: InkStyle) -> some View {
+    private func colorWheel(style: InkStyle, current: Bool = false) -> some View {
         InkMenuButton {
             Section {
                 ForEach(pen == .highlighter ? InkPalette.highlighters : InkPalette.pens) { entry in
@@ -370,19 +376,23 @@ struct PDFPenTray: View {
                 }
             }
         } label: {
-            Circle()
-                .fill(AngularGradient(
-                    colors: [Tokens.Ink.inkRed, Tokens.Ink.inkOrange, Tokens.Ink.hlYellow, Tokens.Ink.inkGreen,
-                             Tokens.Ink.inkLightBlue, Tokens.Ink.inkPurple, Tokens.Ink.inkRed],
-                    center: .center
-                ))
-                .overlay(Circle().fill(colors.surfaceRaised).padding(9))
-                .frame(width: 30, height: 30)
-                .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                .contentShape(Circle())
+            if current {
+                LumenInkDot(ink: inkColor(InkColor.opaque(style.color)), current: true)
+            } else {
+                Circle()
+                    .fill(AngularGradient(
+                        colors: [Tokens.Ink.inkRed, Tokens.Ink.inkOrange, Tokens.Ink.hlYellow, Tokens.Ink.inkGreen,
+                                 Tokens.Ink.inkLightBlue, Tokens.Ink.inkPurple, Tokens.Ink.inkRed],
+                        center: .center
+                    ))
+                    .overlay(Circle().fill(colors.surfaceRaised).padding(9))
+                    .frame(width: lumen ? 21 : 30, height: lumen ? 21 : 30)
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Circle())
+            }
         }
         .accessibilityLabel(Text("More colors"))
-        .accessibilityIdentifier("pdf.tool.colors")
+        .accessibilityIdentifier(current ? "pdf.tool.current" : "pdf.tool.colors")
     }
 }
 

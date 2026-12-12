@@ -200,7 +200,10 @@ struct LumenToolRow: View {
             }
         }
         .popover(isPresented: $model.showsMoreTools) {
-            MoreToolsView(model: model, lumen: true) { model.showsMoreTools = false }
+            MoreToolsView(model: model, lumen: true, onCustomize: {
+                model.showsMoreTools = false
+                customize = true
+            }) { model.showsMoreTools = false }
                 .inkThemed()
                 .presentationDetents([.medium, .large])
         }
@@ -208,10 +211,7 @@ struct LumenToolRow: View {
 
     @ViewBuilder private var palette: some View {
         InkTapArea { tray.fullPenBox = !model.showsPenBox; model.showsPenBox.toggle() } label: {
-            Circle().fill(ink(current)).frame(width: 24, height: 24)
-                .background(Circle().fill(colors.surfaceRaised).padding(-2.5))
-                .background(Circle().fill(ink(current)).padding(-5))
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+            LumenInkDot(ink: ink(current), current: true)
         }
         .accessibilityLabel(Text("Pen box"))
         .accessibilityValue(L10n.color(InkPalette.name(for: current)))
@@ -223,8 +223,7 @@ struct LumenToolRow: View {
                 else { tray.recent = [current] + tray.recent.filter { $0 != current }.prefix(7) }
                 if model.tool == .shape { model.setShapeColor(hex) } else { model.setColor(hex) }
             } label: {
-                Circle().fill(ink(hex)).frame(width: 21, height: 21)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
+                LumenInkDot(ink: ink(hex))
             }
             .accessibilityLabel(L10n.color(InkPalette.name(for: hex)))
         }
@@ -233,7 +232,7 @@ struct LumenToolRow: View {
                 Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))
                     .frame(width: 21, height: 21).frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("Colors"))
+            .accessibilityLabel(Text("More colors"))
         }
     }
 

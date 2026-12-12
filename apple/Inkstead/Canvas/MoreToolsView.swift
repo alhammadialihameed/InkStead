@@ -7,6 +7,7 @@ import SwiftUI
 struct MoreToolsView: View {
     @Bindable var model: NotebookEditorModel
     var lumen = false
+    var onCustomize: (() -> Void)? = nil
     var onDone: () -> Void = {}
 
     @Environment(\.inkColors) private var colors
@@ -24,6 +25,15 @@ struct MoreToolsView: View {
     private var panel: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                if lumen {
+                    InkToggle(isOn: Binding(get: { model.fingerDraws }, set: { value in
+                        if value != model.fingerDraws { model.toggleFingerDrawing() }
+                    })) { Text(canvas: "Draw with finger") }
+                    .accessibilityIdentifier("editor.fingerDrawing")
+                    if let onCustomize {
+                        InkButton(DL.tr("Customize toolbar…"), variant: .quiet, action: onCustomize)
+                    }
+                }
                 section(CanvasL10n.tr("Pens")) {
                     ForEach(lumen ? InkTool.notebookPens + [.tape] : [InkTool.calligraphy, .softpaint, .brush, .watercolor, .tape]) { pen in
                         tile(icon: InkIcon.forTool(pen), title: pen.name, id: "tool.\(pen.rawValue)", pen: pen, selected: model.tool == .pen(pen)) {
