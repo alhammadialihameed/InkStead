@@ -112,6 +112,13 @@ class LumenMarkdownEditorTest {
         listOf("fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers", "insertTable").forEach { compose.onNodeWithTag(it).assertExists() }
         compose.onNodeWithTag("fmtCode").performClick()
         compose.waitUntil(5_000) { gone("fmtMoreSheet") }
+        // The phone's outline sheet takes the Lumen outline too.
+        compose.onNodeWithTag("noteMore").performClick()
+        compose.onNodeWithTag("toggleOutline").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("outlineItem", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        // A heading jumps the caret there and closes the sheet.
+        compose.onAllNodesWithTag("outlineItem", useUnmergedTree = true)[0].performClick()
+        compose.waitUntil(5_000) { gone("outline") }
         // Add property opens Note info at its Info tab.
         compose.onNodeWithTag("lumenAddProperty").performClick()
         waitForTag("infoPanel")

@@ -345,7 +345,8 @@ fun LumenSheetAction(icon: Int, label: String, tag: String, onClick: () -> Unit)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(84.dp)
+            // Four to a row of the sheet, whatever the phone's width, so a long name keeps its words whole.
+            .fillMaxWidth(0.25f)
             .clip(RoundedCornerShape(16.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}

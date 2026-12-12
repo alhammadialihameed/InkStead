@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -1573,7 +1574,13 @@ private fun NoteEditor(
 
         if (!wide && outlineOpen) {
             InkBottomSheet(onDismissRequest = { outlineOpen = false }) {
-                OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp), cursor = value.selection.start)
+                // The sheet sits outside the editor's Lumen scope; the phone's outline takes the Lumen look too.
+                CompositionLocalProvider(
+                    org.inkstead.app.lumen.markdown.LocalLumenMarkdown provides
+                        if (settings.lumen.markdown) org.inkstead.app.lumen.markdown.LumenMarkdownLook(wide = false) else null,
+                ) {
+                    OutlinePanel(headings, ::jump, Modifier.heightIn(max = 520.dp), cursor = value.selection.start)
+                }
             }
         }
         if (!wide && viewsOpen && noteViews != null) {
@@ -2364,30 +2371,44 @@ private fun LumenPhoneFormatBar(
     }
     if (sheet) {
         val done = { sheet = false }
-        InkBottomSheet(onDismissRequest = done, modifier = Modifier.testTag("fmtMoreSheet")) {
-            Text(
-                stringResource(R.string.format_more),
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = ink.onSurface,
-                modifier = Modifier.padding(horizontal = Spacing.s5, vertical = Spacing.s2).semantics { heading() },
-            )
-            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3)) {
-                listOf<Triple<Int, Int, (TextEdit) -> TextEdit>>(
-                    Triple(R.drawable.ic_strikethrough, R.string.format_strike) { e -> MarkdownEditing.wrap(e, "~~") },
-                    Triple(R.drawable.ic_highlighter, R.string.format_highlight) { e -> MarkdownEditing.wrap(e, "==") },
-                    Triple(R.drawable.ic_code, R.string.format_code) { e -> MarkdownEditing.wrap(e, "`") },
-                    Triple(R.drawable.ic_callout_quote, R.string.format_quote) { e -> MarkdownEditing.toggleLinePrefix(e, "> ") },
-                    Triple(R.drawable.ic_globe, R.string.format_link) { e -> MarkdownEditing.insertLink(e) },
-                    Triple(R.drawable.ic_list, R.string.format_numbers) { e -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
-                ).zip(listOf("fmtStrike", "fmtHighlight", "fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers")).forEach { (item, testTag) ->
-                    val (icon, label, action) = item
-                    org.inkstead.app.lumen.markdown.LumenSheetAction(icon, stringResource(label), testTag) {
-                        onAction(action)
-                        done()
+        InkBottomSheet(
+            onDismissRequest = done,
+            modifier = Modifier.testTag("fmtMoreSheet"),
+            // Open in full: half open, the last row would sit under the edge of the screen.
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) {
+            // Large text makes the tiles taller than the screen, so they scroll.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    stringResource(R.string.format_more),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = ink.onSurface,
+                    modifier = Modifier.padding(horizontal = Spacing.s5, vertical = Spacing.s2).semantics { heading() },
+                )
+                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3)) {
+                    listOf<Triple<Int, Int, (TextEdit) -> TextEdit>>(
+                        Triple(R.drawable.ic_strikethrough, R.string.format_strike) { e -> MarkdownEditing.wrap(e, "~~") },
+                        Triple(R.drawable.ic_highlighter, R.string.format_highlight) { e -> MarkdownEditing.wrap(e, "==") },
+                        Triple(R.drawable.ic_code, R.string.format_code) { e -> MarkdownEditing.wrap(e, "`") },
+                        Triple(R.drawable.ic_callout_quote, R.string.format_quote) { e -> MarkdownEditing.toggleLinePrefix(e, "> ") },
+                        Triple(R.drawable.ic_globe, R.string.format_link) { e -> MarkdownEditing.insertLink(e) },
+                        Triple(R.drawable.ic_list, R.string.format_numbers) { e -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
+                    ).zip(listOf("fmtStrike", "fmtHighlight", "fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers")).forEach { (item, testTag) ->
+                        val (icon, label, action) = item
+                        org.inkstead.app.lumen.markdown.LumenSheetAction(icon, stringResource(label), testTag) {
+                            onAction(action)
+                            done()
+                        }
                     }
                 }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.s3)
+                        .padding(bottom = Spacing.s5)
+                        .windowInsetsPadding(WindowInsets.navigationBars),
+                ) { extra(true, done) }
             }
-            Box(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3).padding(bottom = Spacing.s5)) { extra(true, done) }
         }
     }
 }
