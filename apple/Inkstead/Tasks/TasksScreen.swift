@@ -209,15 +209,34 @@ final class TasksModel {
                       let range = Range(span.range, in: input) else { return nil }
                 return String(input[range])
             }
-            // Keep unsupported repeat phrases and never consume a project or context in the matched range.
-            if let match, repeatChoice != .custom, let range = Range(match.range, in: input) {
-                let phrase = String(input[range])
-                let rest = [input[..<range.lowerBound], input[range.upperBound...]]
-                    .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
-                title = tokens.contains { phrase.contains($0) } ? input : rest
-            } else {
+            guard let match, repeatChoice != .custom, let range = Range(match.range, in: input) else {
                 title = input
+                return
             }
+            let phrase = String(input[range])
+            let middle = Self.interveningText(phrase, match: match, lang: lang, now: now)
+            let parts = [String(input[..<range.lowerBound]), middle, String(input[range.upperBound...])]
+            let result = parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+            title = tokens.allSatisfy { result.contains($0) } ? result : input
+        }
+
+        // Core returns a single enclosing UTF-16 range, even for "tomorrow call Sam at 5pm".
+        // Ask it for the two spans separately before removing anything between them.
+        @MainActor private static func interveningText(_ phrase: String, match: NaturalDateMatch, lang: String, now: Date) -> String {
+            guard match.time != nil else { return "" }
+            for split in phrase.indices.lazy.filter({ phrase[$0].isWhitespace }).prefix(8) {
+                let left = String(phrase[..<split])
+                guard let first = KnowledgeCore.parseNaturalDate(left, lang: lang, nowMs: now.epochMs),
+                      first.start == 0, first.end == left.utf16.count else { continue }
+                let right = String(phrase[split...])
+                guard let second = KnowledgeCore.parseNaturalDate(right, lang: lang, nowMs: now.epochMs),
+                      second.end == right.utf16.count, let span = Range(second.range, in: right) else { continue }
+                let date = first.time == nil ? first : second
+                let time = first.time == nil ? second : first
+                guard date.time == nil, date.date == match.date, time.time == match.time else { continue }
+                return String(right[..<span.lowerBound])
+            }
+            return ""
         }
 
         var line: String {

@@ -35,11 +35,12 @@ enum SearchKindFilter: String, CaseIterable, Identifiable {
     // The index has one file kind. A recording may also be embedded in a notebook.
     var clientOnly: Bool { self == .pdf || self == .recording }
 
-    func matches(_ hit: InkSourceHit) -> Bool {
+    func matches(_ hit: InkSourceHit, recordings: Set<String>) -> Bool {
         switch self {
         case .pdf: return hit.kind == .file && hit.path.lowercased().hasSuffix(".pdf")
         case .recording:
             if hit.source == .transcript { return true }
+            if hit.kind == .notebook, hit.source == .title { return recordings.contains(hit.path) }
             let ext = (hit.path as NSString).pathExtension.lowercased()
             return hit.kind == .file && ["aac", "m4a", "mp3", "wav", "flac", "ogg", "caf", "opus"].contains(ext)
         default: return true
@@ -192,9 +193,10 @@ struct SearchFilterSet: Equatable {
         query: String,
         entriesByPath: [String: LibraryEntry],
         folderColors: [String: String],
+        recordings: Set<String> = [],
         now: Date = .now
     ) -> [InkSourceHit] {
-        var current = kind.clientOnly ? hits.filter(kind.matches) : hits
+        var current = kind.clientOnly ? hits.filter { kind.matches($0, recordings: recordings) } : hits
         if titlesOnly {
             let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
             let directTitle = current.filter { $0.source == .title }

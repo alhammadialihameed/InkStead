@@ -50,6 +50,10 @@ final class LumenSearchTests: XCTestCase {
         }
         let hits = [hit("A.PDF", .title), hit("B.pdf", .scan), hit("C.ink", .transcript),
                     hit("D.m4a", .title), hit("E.epub", .title), hit("C.ink", .handwriting)]
+        let titles = [hit("C.ink", .title), hit("Silent.ink", .title)]
+        let audio = SearchFilterSet(kind: .recording)
+        XCTAssertEqual(audio.filterHits(titles, query: "", entriesByPath: [:], folderColors: [:],
+                                        recordings: ["C.ink"]).map(\.path), ["C.ink"])
         for (kind, expected) in [(SearchKindFilter.pdf, ["A.PDF", "B.pdf"]), (.recording, ["C.ink", "D.m4a"])] {
             let filters = SearchFilterSet(kind: kind)
             XCTAssertEqual(filters.filterHits(hits, query: "", entriesByPath: [:], folderColors: [:]).map(\.path), expected)
@@ -58,7 +62,6 @@ final class LumenSearchTests: XCTestCase {
         }
     }
 
-    @MainActor
     func testTheLumenPlaceBuildsOnBothWidths() throws {
         let store = LibraryStore()
         for sizeClass in [UserInterfaceSizeClass.regular, .compact] {

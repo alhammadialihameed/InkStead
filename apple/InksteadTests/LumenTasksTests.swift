@@ -49,6 +49,7 @@ final class LumenTasksTests: XCTestCase {
             XCTAssertEqual(draft.due, DayString.adding(days: 1, to: DayString.today))
             XCTAssertEqual(draft.time, "17:00")
         }
+        XCTAssertEqual(TasksModel.Draft("Tomorrow call Sam at 5pm", lang: "en").title, "call Sam")
         let plain = TasksModel.Draft("  Water plants  ", lang: "en")
         XCTAssertEqual(plain.line, "Water plants")
         XCTAssertEqual(plain.due, DayString.today)
