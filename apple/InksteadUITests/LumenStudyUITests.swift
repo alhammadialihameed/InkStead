@@ -16,6 +16,17 @@ final class LumenStudyUITests: XCTestCase {
     }
 
     @MainActor
+    func testNewDeckHasNoReviewPercentage() {
+        let app = LumenStudy.open()
+        let deck = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH 'study.deck.' AND label CONTAINS 'No reviews'"
+        )).firstMatch
+        LumenStudy.scroll(app, to: deck)
+        XCTAssertTrue(deck.waitForExistence(timeout: 5))
+        XCTAssertFalse(deck.label.contains("%"))
+    }
+
+    @MainActor
     func testTodaysCardStartsASessionAndADeckRowStartsItsOwn() throws {
         let app = LumenStudy.open()
         XCTAssertTrue(app.descendants(matching: .any)["study.hero"].firstMatch.waitForExistence(timeout: 10), "no today card")
@@ -157,6 +168,8 @@ final class LumenStudyShotsUITests: XCTestCase {
         LumenStudy.scroll(app, to: deck)
         Thread.sleep(forTimeInterval: 0.5)
         try capture("decks", app)
+        app.swipeUp()
+        try capture("retention", app)
     }
 
     @MainActor
