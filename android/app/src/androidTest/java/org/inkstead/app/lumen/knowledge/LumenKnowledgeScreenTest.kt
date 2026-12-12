@@ -48,7 +48,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class LumenKnowledgeScreenTest {
+class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val folder = File(context.filesDir, "knowledge-${System.nanoTime()}").apply { mkdirs() }

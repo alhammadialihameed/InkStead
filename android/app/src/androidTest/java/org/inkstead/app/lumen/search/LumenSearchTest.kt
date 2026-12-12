@@ -35,7 +35,7 @@ import java.io.File
 
 /** Search with lumen.search on is the Lumen screen on the same search; off, the screen stays as it was. */
 @RunWith(AndroidJUnit4::class)
-class LumenSearchTest {
+class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule
     val compose = createComposeRule()
 

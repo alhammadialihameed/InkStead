@@ -29,7 +29,7 @@ import java.util.Locale
 
 /** Exercise all four heat levels and the labels for a deck with two zero counts. */
 @RunWith(AndroidJUnit4::class)
-class LumenStudyContentTest {
+class LumenStudyContentTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule
     val compose = createComposeRule()
 
