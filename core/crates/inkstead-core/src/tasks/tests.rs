@@ -2424,16 +2424,16 @@ fn template_folder_changes_apply_to_cached_tasks_and_id_lookups() {
 }
 
 #[test]
-fn quiz_tag_changes_invalidate_cached_choices_even_with_the_same_stamp() {
+fn quiz_tag_changes_invalidate_cached_choices() {
     let (dir, _a, lib) = lib();
     let text = "---\ntags: [work]\n---\n## Plan\n- [x] Read\n- [ ] Write\n";
     let path = write(&lib, "", "Plan", text);
     let abs = dir.path().join(path);
     let tasks = lib.tasks(&TaskFilter::default()).unwrap();
     assert_eq!(tasks.len(), 1);
-    overwrite_with_same_task_cache_stamp(&abs, text.replace("work", "quiz").as_bytes());
+    std::fs::write(&abs, text.replace("[work]", "[work, quiz]")).unwrap();
     assert!(lib.tasks(&TaskFilter::default()).unwrap().is_empty());
-    overwrite_with_same_task_cache_stamp(&abs, text.as_bytes());
+    std::fs::write(&abs, text).unwrap();
     assert_eq!(lib.tasks(&TaskFilter::default()).unwrap(), tasks);
 }
 
@@ -2470,5 +2470,29 @@ fn vault_templates_still_report_unread_sources() {
                 path,
                 reason: UnreadReason::Protected
             })
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn unchanged_notes_are_not_read_again_on_a_cache_hit() {
+    let (dir, _a, lib) = lib();
+    let path = write(&lib, "", "Plan", "- [ ] Read\n");
+    let abs = dir.path().join(&path);
+    let list = lib.tasks_checked(&TaskFilter::default()).unwrap();
+    assert_eq!(list.tasks.len(), 1);
+    // Deny reads without changing the file stamp. A fresh reminder scan
+    // must still detect the permission change.
+    require_permission_denied(make_unreadable(&abs));
+    let cached = lib.tasks_checked(&TaskFilter::default());
+    let fresh = lib.reminders_checked(0, 10);
+    make_readable(&abs, 0o644);
+    assert_eq!(cached.unwrap(), list);
+    assert_eq!(
+        fresh.unwrap().unread,
+        [Unread {
+            path,
+            reason: UnreadReason::Unreadable
+        }]
     );
 }

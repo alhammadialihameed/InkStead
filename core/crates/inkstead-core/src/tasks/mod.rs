@@ -395,9 +395,16 @@ pub fn is_calendar_file(name: &str) -> bool {
     n == "calendar.txt" || n.ends_with(".calendar.txt")
 }
 
-type FileTasks = (Option<blake3::Hash>, Arc<Vec<TaskItem>>);
+#[derive(PartialEq, Eq)]
+struct TaskStamp {
+    modified: i64,
+    size: u64,
+    template: bool,
+}
 
-/// Text files are reused by content. Notebook entries only help locate ids.
+type FileTasks = (TaskStamp, Arc<Vec<TaskItem>>);
+
+/// A folder setting can change a note's role without changing the file.
 fn cache() -> &'static Mutex<HashMap<(String, String), FileTasks>> {
     static CACHE: OnceLock<Mutex<HashMap<(String, String), FileTasks>>> = OnceLock::new();
     CACHE.get_or_init(Mutex::default)
@@ -642,7 +649,29 @@ impl Library {
         if protected {
             return unread_file(UnreadReason::Protected);
         }
-        let mut digest = None;
+        let Ok(meta) = std::fs::metadata(&abs) else {
+            return unread_file(UnreadReason::Unreadable);
+        };
+        let stamp = TaskStamp {
+            modified: crate::util::mtime_ms(&meta),
+            size: meta.len(),
+            template: kind == ItemKind::Note && paths::is_within(rel, template_folder),
+        };
+        if use_cache
+            && matches!(kind, ItemKind::Note | ItemKind::Text)
+            && let Err(reason) =
+                check_task_source_siblings(&abs, cloud_folder, UnreadReason::Unreadable, false)
+        {
+            return unread_file(reason);
+        }
+        if use_cache
+            && kind != ItemKind::Notebook
+            && let Some((cached, tasks)) =
+                cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key)
+            && *cached == stamp
+        {
+            return (Arc::clone(tasks), None);
+        }
         let mut unread: Option<UnreadReason> = None;
         let tasks = match kind {
             ItemKind::Note | ItemKind::Text => {
@@ -655,29 +684,15 @@ impl Library {
                         .filter(|text| kind == ItemKind::Note || !text.contains('\0'))
                         .ok_or(UnreadReason::Unreadable)
                 });
-                let text = match source {
-                    Ok(text) => text,
-                    Err(reason) => return unread_file(reason),
-                };
-                // Check readability and protection even for templates, but never
-                // reuse their tasks after the configured folder changes.
-                if kind == ItemKind::Note && paths::is_within(rel, template_folder) {
-                    evict();
-                    return (Arc::new(Vec::new()), None);
-                }
-                // A front matter edit can preserve both size and modification time.
-                digest = Some(blake3::hash(text.as_bytes()));
-                if use_cache
-                    && let Some((cached, tasks)) =
-                        cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key)
-                    && *cached == digest
-                {
-                    return (Arc::clone(tasks), None);
-                }
-                if kind == ItemKind::Note {
-                    markdown_tasks(rel, &text)
-                } else {
-                    todo_tasks(rel, &text)
+                match source {
+                    // Templates still go through the protection and readability checks.
+                    Ok(_) if stamp.template => Vec::new(),
+                    Ok(text) if kind == ItemKind::Note => markdown_tasks(rel, &text),
+                    Ok(text) => todo_tasks(rel, &text),
+                    Err(reason) => {
+                        unread = Some(reason);
+                        Vec::new()
+                    }
                 }
             }
             ItemKind::Notebook => {
@@ -802,7 +817,7 @@ impl Library {
             cache()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .insert(key, (digest, Arc::clone(&tasks)));
+                .insert(key, (stamp, Arc::clone(&tasks)));
         } else {
             evict();
         }
