@@ -44,6 +44,8 @@ pub struct TrashEntry {
     pub trashed_ms: i64,
     /// Whole days until the 30-day purge, rounded up; 0 when due.
     pub days_left: u32,
+    /// A protected source or descendant while the vault is closed.
+    pub locked: bool,
 }
 
 /// `.inkstead/trash/<id>.json`.
@@ -117,13 +119,20 @@ impl Library {
             } else {
                 ItemKind::File
             });
+        let recording_book = meta
+            .as_ref()
+            .filter(|_| id.starts_with("a-"))
+            .and_then(|m| m.extra.get("notebook"))
+            .and_then(|v| v.as_str());
+        let locked = self.trash_locked(id, recording_book);
         let title = meta
             .as_ref()
             .and_then(|m| m.extra.get("title"))
             .and_then(|t| t.as_str())
-            .filter(|_| id.starts_with("a-"));
+            .filter(|_| !locked && id.starts_with("a-"));
         let display = match kind {
             ItemKind::Note => name.strip_suffix(".md").unwrap_or(&name).to_owned(),
+            ItemKind::Notebook if locked => name.strip_suffix(".ink").unwrap_or(&name).to_owned(),
             ItemKind::Notebook => {
                 let book = item_path.join(crate::doc::notebook::BOOK_FILE);
                 fs::read(&book)
@@ -150,6 +159,7 @@ impl Library {
                 },
                 trashed_ms,
                 days_left: days_left(trashed_ms, now),
+                locked,
             },
             item_path,
         ))
@@ -293,6 +303,7 @@ impl Library {
             original_parent: item.parent,
             trashed_ms,
             days_left: RETENTION_DAYS,
+            locked: self.trash_locked(id.as_str(), None),
         })
     }
 

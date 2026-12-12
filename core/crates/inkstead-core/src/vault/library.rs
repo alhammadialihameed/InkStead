@@ -569,6 +569,41 @@ impl Library {
         self.is_sealed(path)
     }
 
+    /// Recompute on each listing. Manifest protection can precede the files,
+    /// while legacy entries and deleted recordings may only have files.
+    pub(crate) fn trash_locked(&self, id: &str, recording_book: Option<&str>) -> bool {
+        let vault = self.log().vault();
+        if vault.is_unlocked() {
+            return false;
+        }
+        let tree = self.tree();
+        let protected_book =
+            |nb: &str| vault.is_sealed(&format!("book:{nb}")) || vault.is_locked_book(nb);
+        if recording_book.is_some_and(protected_book) {
+            return true;
+        }
+        if let Ok(item) = ItemId::parse(id) {
+            let folders = vault.known_folders().unwrap_or_default();
+            let protected = |key: &ItemId| {
+                vault.is_sealed(&note_doc_id(key))
+                    || folders.iter().any(|f| f == key.as_str())
+                    || tree
+                        .entry(key)
+                        .and_then(|e| e.notebook.as_deref())
+                        .is_some_and(protected_book)
+            };
+            if protected(&item)
+                || (tree
+                    .entry(&item)
+                    .is_some_and(|e| e.kind == ItemKind::Folder)
+                    && tree.subtree(&item).iter().any(protected))
+            {
+                return true;
+            }
+        }
+        holds_sealed_files(&self.trash_dir().join(id))
+    }
+
     /// Refuses to share `rel` when it is sealed or holds anything sealed: an encrypted note,
     /// notebook or folder, or a locked notebook. Their files would be copied into a library
     /// that has no key for them (or no lock).
@@ -1975,6 +2010,10 @@ fn page_ids_on_disk(dir: &Path) -> Vec<String> {
 /// Whether `path` is or holds an encrypted file (`.age`): a note, a notebook's pages and
 /// assets, a recording.
 fn holds_sealed_files(path: &std::path::Path) -> bool {
+    // A link in a trash entry must not lead the scan outside the library.
+    if path.is_symlink() {
+        return true;
+    }
     if path.is_file() {
         return path.extension().is_some_and(|e| e == "age");
     }

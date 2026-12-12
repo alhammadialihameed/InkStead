@@ -1190,3 +1190,25 @@ fn a_typed_card_is_made_in_one_step_and_undo_takes_it_out_again() {
             .is_err()
     );
 }
+
+#[test]
+fn deck_retention_counts_only_reviews_in_the_requested_period() {
+    let (_d, _a, lib) = lib();
+    let retention = |deck, days, now| {
+        let s = lib.study_stats(deck, days, now).unwrap();
+        (s.retention_period, s.reviews_period)
+    };
+    assert_eq!(retention("", 30, NOW), (None, 0));
+    write(&lib, "", "Bio", "#flashcards/bio\n\nQ::A\n");
+    let id = &lib.study_queue("bio", 0, NOW).unwrap().cards[0].id;
+    let first = lib.study_rate(id, 4, 1000, NOW).unwrap();
+    assert_eq!(first.phase, Phase::Review);
+    assert_eq!(retention("bio", 30, NOW), (None, 0));
+    let next = lib.study_rate(id, 3, 1000, first.due).unwrap();
+    assert_eq!(retention("bio", 1, first.due), (Some(100.0), 1));
+    lib.study_rate(id, 1, 1000, next.due).unwrap();
+    assert_eq!(retention("bio", 1, next.due), (Some(0.0), 1));
+    assert_eq!(retention("bio", 365, next.due), (Some(50.0), 2));
+    assert_eq!(retention("other", 365, next.due), (None, 0));
+    assert_eq!(retention("bio", 1, next.due + DAY), (None, 0));
+}

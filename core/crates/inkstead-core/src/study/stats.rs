@@ -31,6 +31,8 @@ pub struct StudyStats {
     pub retention: Vec<Option<f32>>,
     /// Retention over the last `days` days and the target.
     pub retention_period: Option<f32>,
+    /// Number of review ratings behind retention_period, excluding learning steps.
+    pub reviews_period: u32,
     pub target_retention: f32,
     /// Cards due on each of the next 30 days (today first, overdue
     /// included).
@@ -212,6 +214,7 @@ impl Library {
             forecast,
             stability,
             difficulty,
+            reviews_period: r_all,
             ratings_period: n_period,
             ratings_per_day: n_period as f32 / period as f32,
             ms_per_card: if n_period == 0 {

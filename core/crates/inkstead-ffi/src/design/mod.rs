@@ -4,11 +4,13 @@ mod board;
 mod overview;
 mod pdf_pages;
 mod reading;
+mod recordings;
 mod tags;
 
 pub use overview::*;
 pub use pdf_pages::*;
 pub use reading::*;
+pub use recordings::*;
 pub use tags::*;
 
 #[cfg(test)]
@@ -80,4 +82,41 @@ mod tests {
         assert_eq!(all.sources[0].source, visible.path);
         assert_eq!(locked, snapshot(dir.path()));
     }
+}
+
+#[test]
+fn trash_lock_tracks_the_vault_for_single_items_and_mixed_folders() {
+    let (_dir, lib) = library();
+    let password = "correct horse battery staple".to_owned();
+    lib.set_up_encryption(password.clone(), false).unwrap();
+    let folder = lib.create_folder(String::new(), "Mixed".into()).unwrap();
+    lib.create_note(folder.path.clone(), "Plain".into())
+        .unwrap();
+    let child = lib
+        .create_note(folder.path.clone(), "Protected".into())
+        .unwrap();
+    lib.encrypt_item(child.path).unwrap();
+    let book = lib
+        .create_notebook_in(String::new(), "Book".into())
+        .unwrap();
+    lib.encrypt_item(book.path.clone()).unwrap();
+    let note = lib.create_note(String::new(), "Diary".into()).unwrap();
+    let sealed = lib.encrypt_item(note.path).unwrap();
+    let plain = lib.create_note(String::new(), "Public".into()).unwrap();
+    let public_id = lib.trash_item(plain.path).unwrap().id;
+    for path in [folder.path, book.path, sealed.path] {
+        assert!(!lib.trash_item(path).unwrap().locked);
+    }
+    let check = |closed| {
+        let entries = lib.list_trash().unwrap();
+        assert_eq!(entries.len(), 4);
+        for entry in entries {
+            assert_eq!(entry.locked, closed && entry.id != public_id);
+        }
+    };
+    check(false);
+    lib.lock_encryption().unwrap();
+    check(true);
+    lib.unlock_encryption(password).unwrap();
+    check(false);
 }

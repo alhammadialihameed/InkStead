@@ -13,6 +13,7 @@ pub mod adts;
 pub mod hit;
 pub mod link;
 pub mod mp4;
+mod overview;
 pub mod pcm;
 pub mod replay;
 mod session;
@@ -25,6 +26,7 @@ use crate::error::{Error, Result};
 
 pub use hit::{AudioHit, HitIndex};
 pub use link::TimeLink;
+pub use overview::{RecordingPage, RecordingRow};
 pub use replay::{ItemReplay, ReplayItem, ReplayMode, ReplaySettings};
 pub use session::{
     Recorder, RecordingStart, RecordingStatus, RepairedRecording, StopResult, clock_ms,
