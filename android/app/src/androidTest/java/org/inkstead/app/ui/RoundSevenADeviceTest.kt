@@ -108,4 +108,11 @@ class RoundSevenADeviceTest {
         compose.waitForText(expected)
         shot("tasks-today-count")
     }
+
+    @Test fun coldLibraryRead() {
+        compose.setContent { InksteadTheme { LibraryProgress() } }
+        compose.onNodeWithTag("libraryReading").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.library_loading)).assertIsDisplayed()
+        shot("library-reading")
+    }
 }

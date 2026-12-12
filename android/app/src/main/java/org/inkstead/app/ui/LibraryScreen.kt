@@ -502,6 +502,7 @@ fun LibraryScreen(
         if (largeTitle && (failed || list?.isEmpty() == true)) org.inkstead.app.lumen.shell.LumenNoLargeTitle()
         when {
             failed -> PlaceholderScreen(text = stringResource(R.string.library_error))
+            showLibraryProgress(lumen, list, failed) -> LibraryProgress()
             list == null -> Box(Modifier.fillMaxSize())
             // Folders but no notes yet: All notes says so, the library is not new.
             list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 && lumen -> org.inkstead.app.lumen.library.LumenEmptyBlock(
@@ -1282,3 +1283,13 @@ private const val LIST_RETRIES = 3
 private const val LIST_RETRY_MS = 300L
 
 private fun listingKey(folder: String, sort: Any): String = "$folder\u0000$sort"
+
+internal fun showLibraryProgress(lumen: Boolean, items: List<LibraryItem>?, failed: Boolean) =
+    lumen && items == null && !failed
+
+@Composable
+internal fun LibraryProgress() {
+    Box(Modifier.fillMaxSize().padding(Spacing.s6), contentAlignment = Alignment.Center) {
+        org.inkstead.inkdesign.InkProgress(stringResource(R.string.library_loading), null, Modifier.testTag("libraryReading"))
+    }
+}

@@ -76,4 +76,11 @@ class RoundSevenATest {
         val shown = tasks.filter { it.text == "Math" } + tasks.first().copy(done = true)
         assertEquals(org.inkstead.app.tasks.TaskHeaderCounts(1, 1), org.inkstead.app.tasks.taskHeaderCounts(shown))
     }
+
+    @Test fun onlyColdLibraryReadsNeedProgress() {
+        assertTrue(showLibraryProgress(true, null, false))
+        assertFalse(showLibraryProgress(true, emptyList(), false))
+        assertFalse(showLibraryProgress(true, null, true))
+        assertFalse(showLibraryProgress(false, null, false))
+    }
 }
