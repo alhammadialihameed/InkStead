@@ -21,6 +21,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
@@ -32,6 +34,7 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.waitForDrawnText
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
@@ -80,7 +83,7 @@ class LumenExtrasScreenTest {
         show(true)
         compose.onNodeWithTag("lumenTrash").performScrollToNode(hasTestTag("restoreAll"))
         compose.onNodeWithTag("restoreAll").performClick()
-        compose.onNodeWithTag("confirm").assertIsDisplayed()
+        compose.waitForDrawnText(compose.onNodeWithTag("confirm"))
         org.inkstead.app.lumen.ReadingShot.Light.save("extras", "restore-all")
         compose.onNodeWithTag("confirm").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("lumenEmpty").fetchSemanticsNodes().isNotEmpty() }
@@ -91,7 +94,9 @@ class LumenExtrasScreenTest {
         compose.setContent {
             InksteadTheme { LumenTrash(listOf(folder), Modifier, {}, {}, {}, {}) }
         }
-        compose.onNodeWithTag("trashLocked").assertIsDisplayed()
+        compose.onNodeWithText(folder.name, substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription(folder.name, substring = true).assertDoesNotExist()
+        compose.waitForDrawnText(compose.onNodeWithTag("trashLocked"))
         compose.onNodeWithTag("restore").assertDoesNotExist()
         org.inkstead.app.lumen.ReadingShot.Light.save("extras", "locked-folder")
     }
@@ -107,7 +112,10 @@ class LumenExtrasScreenTest {
     fun permanentDeletionStillRequiresConfirmation() {
         show(true)
         compose.onAllNodesWithTag("deletePermanently")[0].performClick()
-        compose.onNodeWithTag("confirm").assertIsDisplayed()
+        compose.waitForDrawnText(compose.onNodeWithTag("confirm"))
+        if (InstrumentationRegistry.getArguments().getString("lumenShots") == "true") {
+            org.inkstead.app.lumen.ReadingShot.Light.save("round-8", "delete-permanently")
+        }
     }
 
     @Test

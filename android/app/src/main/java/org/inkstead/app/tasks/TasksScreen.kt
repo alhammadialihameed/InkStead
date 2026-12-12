@@ -124,6 +124,7 @@ import org.inkstead.app.lumen.tasks.LumenTaskSort
 import org.inkstead.app.lumen.tasks.LumenTasksEmpty
 import org.inkstead.app.lumen.tasks.LumenTasksHead
 import org.inkstead.app.lumen.tasks.TaskPreview
+import org.inkstead.app.lumen.tasks.TaskShortcut
 import org.inkstead.app.lumen.tasks.TaskShortcuts
 import org.inkstead.app.lumen.tasks.TaskSummary
 import org.inkstead.app.lumen.tasks.TaskTiles
@@ -184,6 +185,8 @@ private fun TasksContent(
     var filter by remember { mutableStateOf(view?.filter ?: TaskFilter()) }
     var sources by remember { mutableStateOf(view?.sources ?: emptyList()) }
     var summary by rememberSaveable(lumen, TaskViews.current, TaskViews.resets) { mutableStateOf<TaskSummary?>(null) }
+    val phone = lumen && org.inkstead.app.ui.currentWidthClass().isCompact
+    var shortcut by rememberSaveable(phone, TaskViews.current, TaskViews.resets) { mutableStateOf<TaskShortcut?>(null) }
     val version = if (lumen) repository.revision else 0
     var everything by remember(version) { mutableStateOf<List<TaskItem>?>(null) }
     var loadFailed by remember(version) { mutableStateOf(false) }
@@ -227,7 +230,14 @@ private fun TasksContent(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            loadFailed = lumen
+            if (lumen) {
+                if (version == repository.revision) {
+                    loadFailed = true
+                    everything = null
+                    TaskViews.update(null)
+                }
+                return@LaunchedEffect
+            }
             emptyList()
         }
         if (lumen && version != repository.revision) return@LaunchedEffect
@@ -239,16 +249,21 @@ private fun TasksContent(
         val both = filter.copy(includeDone = true)
         all?.filter { TaskFilters.matches(it, both, sources) }
     } else null
-    val shown = if (lumen) candidates?.filter { summary?.includes(it, today) ?: (filter.includeDone || !it.done) }
+    val filtered = TaskFilters.active(filter, sources)
+    val shortcutsVisible = phone && view == null && !filtered && summary == null
+    val activeShortcut = shortcut.takeIf { shortcutsVisible }
+    val shown = if (lumen) candidates?.filter {
+        activeShortcut?.includes(it) ?: summary?.includes(it, today) ?: (filter.includeDone || !it.done)
+    }
         else all?.filter { TaskFilters.matches(it, filter, sources) }
     val open = all.orEmpty().filter { !it.done }
-    val filtered = TaskFilters.active(filter, sources)
     val checkedOff = stringResource(R.string.kb_checked_off)
     val undo = stringResource(R.string.undo)
     val failed = stringResource(R.string.kb_action_failed)
 
     // Any change by hand leaves the saved view.
     fun change(f: TaskFilter = filter, s: List<String> = sources) {
+        shortcut = null
         if (f.includeDone != filter.includeDone) summary = null
         includeCompleted = f.includeDone
         filter = f
@@ -330,7 +345,6 @@ private fun TasksContent(
     }
 
     val listState = rememberLazyListState()
-    val phone = lumen && org.inkstead.app.ui.currentWidthClass().isCompact
 
     @Composable
     fun Header() {
@@ -355,18 +369,24 @@ private fun TasksContent(
             onAdd = { adding = true },
         )
         if (candidates != null) {
-            TaskTiles(candidates, today, summary ?: TaskSummary.All.takeUnless { filter.includeDone }, phone) {
+            TaskTiles(candidates, today, summary ?: TaskSummary.All.takeUnless { filter.includeDone || activeShortcut != null }, phone) {
+                shortcut = null
                 summary = it
                 folded = emptySet()
                 // Jump past the full header even when large text makes it taller than the window.
                 if (phone) listState.requestScrollToItem(1)
             }
         }
-        if (phone && candidates != null && !loadFailed && view == null && !filtered && summary == null) {
+        if (shortcutsVisible && candidates != null) {
             val todo = settings[KnowledgeSettings.TODO_PATH]
             val calendar = settings[KnowledgeSettings.CALENDAR_PATH]
             TaskShortcuts(
                 TaskViews.saved, TaskViews.counts, todo, calendar,
+                tasks = candidates, today = today, active = activeShortcut,
+                onSelect = { next ->
+                    shortcut = next.takeUnless { it == activeShortcut }
+                    folded = emptySet()
+                },
                 viewIcon = TaskViews::iconRes,
                 onView = { TaskViews.current = it },
                 onTodo = { KnowledgeNav.openDoc(org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.TODO, todo)) },
@@ -377,7 +397,7 @@ private fun TasksContent(
         if (!notificationsOn && !bannerClosed && settings.bool(KnowledgeSettings.REMIND_HERE) && open.any { it.reminder != null }) {
             NotificationsOffBanner(lumen, onClose = { bannerClosed = true })
         }
-        FilterRow(
+        if (!lumen || candidates != null) FilterRow(
             lumen = lumen,
             tasks = open,
             filter = filter,
@@ -417,10 +437,13 @@ private fun TasksContent(
                 ) {
                     if (lumen) item(key = "tasksHead") { Header() }
                     if (loadFailed) {
-                        item { org.inkstead.app.knowledge.KbNotice(failed, warning = true) }
+                        item {
+                            InkButton(stringResource(R.string.kb_try_again), { revision++ },
+                                modifier = Modifier.testTag("retryTasks"))
+                        }
                     } else if (list != null && list.isEmpty()) {
                         item {
-                            LumenTasksEmpty(filtered || summary != null) {
+                            LumenTasksEmpty(filtered || summary != null || activeShortcut != null) {
                                 summary = null
                                 change(TaskFilter(), emptyList())
                             }

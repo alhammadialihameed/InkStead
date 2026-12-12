@@ -720,7 +720,8 @@ private fun TrashContent(repository: InkRepository, snackbar: SnackbarHostState,
     confirmDelete?.let { e ->
         ConfirmDialog(
             title = stringResource(R.string.delete_permanently_title),
-            text = stringResource(R.string.delete_permanently_text, isolate(e.name)),
+            text = stringResource(R.string.delete_permanently_text,
+                isolate(if (extrasOn && e.locked) stringResource(R.string.enc_value_locked) else e.name)),
             confirmLabel = stringResource(R.string.delete_permanently),
             onDismiss = { confirmDelete = null },
         ) {

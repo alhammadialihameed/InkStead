@@ -3,4 +3,13 @@
 <resources>
     <string name="lumen_area_ai">AI</string>
     <string name="lumen_ai_made">Gemaakt met AI</string>
+    <string name="lumen_ai_assistant">Assistent</string>
+    <string name="lumen_ai_privacy">Privacy</string>
+    <string name="lumen_ai_exclusions">Uitgesloten labels en mappen: %1$d</string>
+    <string name="lumen_ai_requests">Bekijk eerdere verzoeken</string>
+    <string name="lumen_ai_engine">Engine</string>
+    <string name="lumen_ai_here">Op dit apparaat</string>
+    <string name="lumen_ai_ask">Antwoorden uit je notities, met bronnen</string>
+    <string name="lumen_ai_summary">Bekijk de kernpunten van deze notitie</string>
+    <string name="lumen_ai_views">Bekijk deze notitie in andere vormen</string>
 </resources>

@@ -810,7 +810,10 @@ fun ConfirmDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            InkButton(confirmLabel, onConfirm, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("confirm"))
+            InkButton(
+                confirmLabel, onConfirm, modifier = Modifier.testTag("confirm"),
+                style = if (destructive) InkButtonStyle.QuietDanger else InkButtonStyle.Quiet,
+            )
         },
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
