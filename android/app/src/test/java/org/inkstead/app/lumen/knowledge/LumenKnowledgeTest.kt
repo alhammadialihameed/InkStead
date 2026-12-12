@@ -25,6 +25,12 @@ class LumenKnowledgeTest {
         assertEquals(setOf(LumenArea.Knowledge), LumenFlags.areasIn("lumen.knowledge"))
     }
 
+    @Test fun portraitKeepsTheSummaryBelowTheGraph() {
+        assertTrue(org.inkstead.app.knowledge.stackGraph(900f, 1300f))
+        assertTrue(org.inkstead.app.knowledge.stackGraph(720f, 600f))
+        assertFalse(org.inkstead.app.knowledge.stackGraph(960f, 720f))
+    }
+
     @Test fun eitherPhoneSectionExpandsToTheSamePair() {
         assertEquals(LinkLayout.Graph, linkLayout(false, false))
         assertEquals(LinkLayout.Mentions, linkLayout(false, true))
