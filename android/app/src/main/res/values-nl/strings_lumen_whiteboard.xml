@@ -1,0 +1,6 @@
+<resources>
+    <string name="lumen_area_whiteboard">Whiteboard</string>
+    <string name="lumen_board_empty">Een leeg bord</string>
+    <string name="lumen_board_hint">Schrijf of teken waar je wilt. Knijp om te zoomen en sleep om te bewegen.</string>
+    <string name="lumen_board_zoom">Zoom %1$s</string>
+</resources>

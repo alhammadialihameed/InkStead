@@ -1,0 +1,6 @@
+<resources>
+    <string name="lumen_area_whiteboard">Whiteboard</string>
+    <string name="lumen_board_empty">An empty board</string>
+    <string name="lumen_board_hint">Write or draw anywhere. Pinch to zoom and drag to move around.</string>
+    <string name="lumen_board_zoom">Zoom %1$s</string>
+</resources>
