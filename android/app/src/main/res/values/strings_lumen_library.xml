@@ -13,4 +13,6 @@
     <string name="lumen_lib_everything_else">Everything else</string>
     <string name="lumen_lib_badge_locked">Locked</string>
     <string name="lumen_lib_done_selecting">Done selecting</string>
+    <string name="lumen_lib_empty_title">Your library is empty</string>
+    <string name="lumen_lib_empty_body">Start a notebook to write by hand, a note to type, or bring your notes from another app.</string>
 </resources>

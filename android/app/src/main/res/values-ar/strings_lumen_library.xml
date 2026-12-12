@@ -12,4 +12,6 @@
     <string name="lumen_lib_everything_else">كل ما عدا ذلك</string>
     <string name="lumen_lib_badge_locked">مقفل</string>
     <string name="lumen_lib_done_selecting">إنهاء التحديد</string>
+    <string name="lumen_lib_empty_title">مكتبتك فارغة</string>
+    <string name="lumen_lib_empty_body">ابدأ دفترًا للكتابة بخط اليد، أو ملاحظة للكتابة بلوحة المفاتيح، أو انقل ملاحظاتك من تطبيق آخر.</string>
 </resources>

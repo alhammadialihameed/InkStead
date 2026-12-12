@@ -21,6 +21,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import java.time.ZonedDateTime
+import org.inkstead.app.lumen.library.shelfAccess
+import org.inkstead.app.lumen.library.lumenSegment
+import org.inkstead.app.speech.SpeechBridge
+import org.inkstead.app.study.StudyBridge
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -62,7 +71,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.WeekFields
 import java.util.Locale
@@ -108,11 +116,9 @@ import org.inkstead.app.ui.isolate
 import org.inkstead.app.ui.sync.relativeTime
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
-import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkEmptyState
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenCanvas
-import org.inkstead.inkdesign.LumenCard
 import org.inkstead.inkdesign.LumenGlow
 import org.inkstead.inkdesign.LumenToastStack
 import org.inkstead.inkdesign.LumenToastState
@@ -122,10 +128,12 @@ import org.inkstead.inkdesign.LumenToastState
  * otherwise the Today screen as it was. The old screen stays untouched behind the switch.
  */
 @Composable
-fun TodayPlace(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier) {
+fun TodayPlace(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier,
+    onOpenStudy: (() -> Unit)? = null,
+) {
     if (LocalAppSettings.current?.lumen?.today == true) {
         androidx.compose.runtime.key(repository, repository.librarySwitches, repository.encryptionRevision) {
-            TodayLumen(repository, onOpenPath, modifier)
+            TodayLumen(repository, onOpenPath, modifier, onOpenStudy)
         }
     } else {
         TodayScreen(repository, onOpenPath, modifier)
@@ -140,20 +148,29 @@ fun TodayPlace(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
  * Everything comes from the library; with nothing yet it shows the empty state.
  */
 @Composable
-fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier) {
+fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier,
+    onOpenStudy: (() -> Unit)? = null,
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
     val locale = LocalConfiguration.current.locales[0]
-    val today = LocalDate.now()
+    var clock by remember { mutableStateOf(ZonedDateTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L)
+            clock = ZonedDateTime.now()
+        }
+    }
+    val today = clock.toLocalDate()
     var selected by rememberSaveable(today) { mutableStateOf(today.toString()) }
     val day = LocalDate.parse(selected)
     val week = weekOf(day, locale)
     var marked by remember(week) { mutableStateOf(emptySet<String>()) }
     val drafts = remember(repository) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     var writing by remember { mutableStateOf(false) }
-    val zone = ZoneId.systemDefault()
+    val zone = clock.zone
     val toasts = remember { LumenToastState() }
 
     var taskRetry by remember { mutableIntStateOf(0) }
@@ -162,7 +179,38 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     var noteRetry by remember { mutableIntStateOf(0) }
     var pending by remember(day) { mutableStateOf(emptyList<TaskItem>()) }
     val struck = pending.mapTo(mutableSetOf()) { it.id }
-    val summary = repository.overview(day, noteRetry) { dayPreview(day.toString()) }
+    var studyRetry by remember { mutableIntStateOf(0) }
+    var typing by remember(day) { mutableStateOf(false) }
+    val dailyFolder = settings[KnowledgeSettings.DAILY_FOLDER]
+    val summary = repository.overview(day, noteRetry, dailyFolder) {
+        val access = shelfAccess()
+        val daily = dayPreview(day.toString())
+        if (daily.locked || !access.allows(daily.path ?: dailyFolder)) {
+            DailyPreview(null, true, "", 0, 0, emptyList())
+        } else daily
+    }
+    val studyRead: Result<Workload?>? = if (day == today && StudyBridge.core.isNative) repository.overview(day, studyRetry) {
+        workload(System.currentTimeMillis())
+    } else Result.success(null)
+    val study = studyRead?.getOrNull()?.takeIf { it.waiting > 0 }
+    val recordingRead = repository.overview<org.inkstead.app.speech.RecordingSummary?>(day, zone) {
+        val speech = SpeechBridge.support?.library(this) ?: return@overview null
+        val (from, until) = TodayCalendarEvents.dayRangeMs(day, zone)
+        val access = shelfAccess()
+        // The core returns unlocked recordings newest first. Stop at the first day boundary.
+        var offset = 0L
+        while (true) {
+            val page = speech.recordingsOverview(offset, if (offset == 0L && day == today) 1 else 16)
+            for (row in page.rows) {
+                if (row.startedMs < from) return@overview null
+                if (row.startedMs < until && access.allows(row.owner)) return@overview row
+            }
+            offset += page.rows.size
+            if (page.rows.isEmpty() || offset >= page.total) break
+        }
+        null
+    }
+    val recording = recordingRead?.getOrNull()
     val preview = summary?.getOrNull()
     var showSystemCalendar by remember { mutableStateOf(settings.bool(KnowledgeSettings.TODAY_SHOW_CALENDAR)) }
     var systemEvents by remember(day) { mutableStateOf<List<PlannerEvent>>(emptyList()) }
@@ -185,10 +233,15 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             (dates + events).toSet()
         }
     }
-    val recentRead = repository.overview(repository.recentRevision, recentRetry) { recent(RECENT_LOOKED_AT) }
+    val recentRead = repository.overview(repository.recentRevision, recentRetry) {
+        val access = shelfAccess()
+        recent(RECENT_LOOKED_AT).filter(access::visible)
+    }
     val hero = recentRead?.getOrNull()?.let(TodayLumenModel::hero)
     val taskRead = repository.overview(day, revision, taskRetry) {
+        val access = shelfAccess()
         KnowledgeBridge.library(this).tasks(TaskFilter()).filter { task ->
+            if (!access.allows(task.path)) return@filter false
             TaskGroups.dateOf(task)?.let { it == day || (day == today && it.isBefore(today)) } == true
         }
     }
@@ -196,6 +249,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     val calendar = settings[KnowledgeSettings.CALENDAR_PATH]
     val agendaRead = repository.overview(day, calendar, agendaRetry) {
         val date = day.toString()
+        val access = shelfAccess()
         with(KnowledgeBridge.library(this)) {
             val entries = agenda(date, date).filter { it.source == "calendar" }.toMutableList()
             if (entries.none { it.path == calendar }) {
@@ -206,11 +260,11 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     entries.sortBy { it.start ?: "24:00" }
                 }
             }
-            entries
+            entries.filter { access.allows(it.path) }
         }
     }
     val agenda = agendaRead?.getOrNull().orEmpty()
-    val loaded = todayReady(listOf(recentRead, taskRead, agendaRead, summary))
+    val loaded = todayReady(listOf(recentRead, taskRead, agendaRead, summary, studyRead)) && recordingRead != null
     LaunchedEffect(showSystemCalendar, day, calendarPermissionTick) {
         if (!showSystemCalendar || !CalendarEvents.hasPermission(context)) {
             systemEvents = emptyList()
@@ -227,6 +281,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     }
 
     val failed = stringResource(R.string.kb_action_failed)
+    val photo = todayPhoto(repository, { onOpenPath(it, null) }, { toasts.show(failed) })
     fun openDaily(date: LocalDate) {
         val root = repository.libraryRoot
         val lock = repository.encryptionRevision
@@ -305,7 +360,8 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     val agendaCount = agenda.size + systemEvents.size
     LumenCanvas(modifier.fillMaxSize().testTag("todayLumen")) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val wide = maxWidth >= WIDE
+            val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val wide = maxWidth >= WIDE * fontScale
             val side = if (maxWidth >= 600.dp) Spacing.s6 else Spacing.s4
             Column(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s4),
@@ -314,7 +370,11 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     .verticalScroll(rememberScrollState())
                     .padding(start = side, end = side, top = Spacing.s4, bottom = if (fab) FabClearance else Spacing.s6),
             ) {
+                val weekStrip: @Composable () -> Unit = {
+                    WeekRow(week, day, marked, locale) { selected = it.toString() }
+                }
                 TodayTitle(
+                    week = if (wide) weekStrip else null,
                     over = overLine(day, locale),
                     current = day == today,
                     onGoToDate = { monthOpen = true },
@@ -324,22 +384,29 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     onToggleSystemCalendar = { toggleSystemCalendar(!showSystemCalendar) },
                     onOpenCalendarTxt = { onOpenPath(settings[KnowledgeSettings.CALENDAR_PATH], null) },
                 )
-                WeekRow(week, day, marked, locale) { selected = it.toString() }
-                if (day == today && loaded && preview?.canCreate == true && preview.agenda.isEmpty() &&
+                if (!wide) weekStrip()
+                if (day == today && loaded && study == null && recording == null && preview?.canCreate == true && preview.agenda.isEmpty() &&
                     TodayLumenModel.empty(hero, false, tasks, agendaCount)) {
-                    composer()
                     InkEmptyState(
                         title = stringResource(R.string.lumen_today_empty_title),
                         text = stringResource(R.string.lumen_today_empty_text),
                         primaryLabel = stringResource(R.string.lumen_today_empty_start),
                         onPrimary = { openDaily(today) },
-                        modifier = Modifier.lumenReveal().testTag("todayLumenEmpty"),
+                        quietLabel = stringResource(R.string.kb_open_calendar_txt),
+                        onQuiet = { onOpenPath(calendar, null) },
+                        art = {
+                            Box(Modifier.size(80.dp).background(ink.accentContainer, RoundedCornerShape(28.dp)),
+                                contentAlignment = Alignment.Center) {
+                                Icon(painterResource(R.drawable.ic_today), null, Modifier.size(36.dp), tint = ink.onAccentContainer)
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 440.dp)
+                            .lumenReveal().testTag("todayLumenEmpty"),
                     )
+                    composer()
                 } else {
                     if (recentRead?.isSuccess != true) {
                         TodayReadStatus(R.string.lumen_today_continue, recentRead == null, "Recent") { recentRetry++ }
-                    } else if (hero == null) {
-                        Text(stringResource(R.string.empty_recent), color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayNoRecent"))
                     }
                     hero?.let { item ->
                         HeroCard(repository, item, live = TodayLumenModel.live(repository.syncStatus), onOpen = { onOpenPath(item.path, null) })
@@ -349,11 +416,15 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                             TodayReadStatus(R.string.kb_daily_note, summary == null, "Note") { noteRetry++ }
                         }
                         if (preview != null) {
-                            DailyNoteCard(preview) {
-                                if (preview.path != null) onOpenPath(preview.path, null) else openDaily(day)
-                            }
-                            if (!preview.locked) composer()
+                            DailyNoteCard(preview,
+                                onOpen = { if (preview.path != null) onOpenPath(preview.path, null) else openDaily(day) },
+                                onType = { typing = !typing }, onPhoto = photo,
+                                composer = if (typing) composer else null,
+                            )
                         }
+                        if (studyRead?.isFailure == true) {
+                            TodayReadStatus(R.string.study_cards_due, false, "Study") { studyRetry++ }
+                        } else if (study != null) StudyCard(study, onOpenStudy)
                         if (taskRead?.isSuccess != true) {
                             TodayReadStatus(R.string.lumen_today_tasks, taskRead == null, "Tasks") { taskRetry++ }
                         } else TasksSection(tasks, struck, today, locale, onTick = ::tick, onOpen = { onOpenPath(it.path, it.line) })
@@ -362,7 +433,12 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                         if (agendaRead?.isSuccess != true) {
                             TodayReadStatus(R.string.lumen_today_agenda, agendaRead == null, "Agenda") { agendaRetry++ }
                         }
-                        if (agendaRead?.isSuccess == true || systemEvents.isNotEmpty()) AgendaSection(agenda, systemEvents, zone, onOpen = { onOpenPath(it.path, it.line) })
+                        if (agendaRead?.isSuccess == true || systemEvents.isNotEmpty()) {
+                            AgendaSection(agenda, systemEvents, day, zone, clock.toLocalTime().takeIf { day == today }) {
+                                onOpenPath(it.path, it.line)
+                            }
+                        }
+                        if (recording != null) LatestRecording(recording) { onOpenPath(it, null) }
                     }
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6), verticalAlignment = Alignment.Top) {
@@ -408,6 +484,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
 /** The places' large title: the date as the over-line, "Today" under it, and the place's two actions. */
 @Composable
 private fun TodayTitle(
+    week: (@Composable () -> Unit)?,
     over: String,
     current: Boolean,
     onGoToDate: () -> Unit,
@@ -423,9 +500,10 @@ private fun TodayTitle(
     val onBaseline: (Measured) -> Int = { it.measuredHeight * 3 / 4 }
     Row(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).alignBy(LastBaseline).semantics(mergeDescendants = true) { heading() }) {
-            Text(over, style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayLumenDate"))
-            Text(stringResource(if (current) R.string.kb_today else R.string.kb_daily_note), style = MaterialTheme.typography.headlineLarge, color = ink.onSurface, modifier = Modifier.testTag("todayLumenTitle").lumenLargeTitle())
+            Text(over.uppercase(LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayLumenDate"))
+            Text(stringResource(if (current) R.string.kb_today else R.string.kb_daily_note), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = ink.onSurface, modifier = Modifier.testTag("todayLumenTitle").lumenLargeTitle())
         }
+        if (week != null) Box(Modifier.width(350.dp).align(Alignment.CenterVertically)) { week() }
         InkIconButton(
             painterResource(R.drawable.ic_kb_calendar),
             stringResource(R.string.lumen_today_go_to_date),
@@ -466,86 +544,39 @@ private fun HeroCard(repository: InkRepository, item: LibraryItem, live: Boolean
     val folder = item.parent.takeIf { it.isNotEmpty() }?.let { LibraryPaths.fileName(it) }
     val edited = stringResource(R.string.lumen_today_edited, relativeTime(item.modifiedMs, now))
     LumenGlow(live = live, modifier = Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Icon(painterResource(kindIcon(item)), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.lumen_today_continue), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
-        }
-        Text(
-            item.name,
-            style = MaterialTheme.typography.headlineSmall,
-            color = ink.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = Spacing.s2),
-        )
-        Text(
-            listOfNotNull(progress, folder?.let(::isolate), edited).joinToString(" · "),
-            style = MaterialTheme.typography.bodyMedium,
-            color = ink.onSurfaceMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        InkButton(
-            stringResource(R.string.handoff_open),
-            onOpen,
-            icon = painterResource(kindIcon(item)),
-            modifier = Modifier.padding(top = Spacing.s4).testTag("todayLumenContinue"),
-        )
-    }
-}
-
-/** Today's note: one tap opens it, or makes it from the daily template. */
-@Composable
-private fun DailyNoteCard(preview: DailyPreview, onOpen: () -> Unit) {
-    val ink = LocalInkColors.current
-    LumenCard(Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !preview.locked, role = Role.Button, onClick = onOpen)
-                .heightIn(min = 72.dp)
-                .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
-                .testTag("openDaily"),
-        ) {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(ink.accentContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_note), contentDescription = null, tint = ink.onAccentContainer, modifier = Modifier.size(22.dp))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val separate = maxWidth >= 520.dp * LocalDensity.current.fontScale && progress != null
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(painterResource(kindIcon(item)), null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
+                        Text(stringResource(R.string.lumen_today_continue).uppercase(LocalConfiguration.current.locales[0]),
+                            style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                    }
+                    Text(item.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
+                        color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    Text(listOfNotNull(folder?.let(::isolate), progress.takeUnless { separate }, edited).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    InkButton(stringResource(R.string.doc_continue), onOpen, icon = painterResource(kindIcon(item)),
+                        modifier = Modifier.padding(top = 10.dp).testTag("todayLumenContinue"))
+                }
+                if (separate && progress != null) Text(progress, Modifier.width(144.dp).testTag("todayPosition"),
+                    style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = ink.onSurface)
             }
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.kb_daily_note), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
-                Text(
-                    when {
-                        preview.locked -> stringResource(R.string.lk_day_locked)
-                        preview.canCreate -> stringResource(R.string.md_daily_create)
-                        else -> preview.excerpt.ifBlank { stringResource(R.string.kb_daily_continue) }
-                    },
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = ink.onSurfaceMuted,
-                )
-                Text(stringResource(R.string.lk_day_counts, preview.tasks, preview.events),
-                    style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
-            }
-            if (!preview.locked) Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = ink.onSurfaceMuted)
         }
     }
 }
 
 /** A section title with an optional count that rolls when it changes. */
 @Composable
-private fun SectionTitle(title: String, count: Int? = null) {
+internal fun SectionTitle(title: String, count: Int? = null) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.s2, start = Spacing.s1, end = Spacing.s1).semantics(mergeDescendants = true) { heading() },
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = ink.onSurface, modifier = Modifier.weight(1f))
         if (count != null) {
             LumenRoll(count, modifier = Modifier.testTag("todayLumenCount")) {
                 Text(it.toString(), style = MaterialTheme.typography.titleMedium, color = ink.onSurfaceMuted)
@@ -566,7 +597,7 @@ private fun TasksSection(
 ) {
     val ink = LocalInkColors.current
     SectionTitle(stringResource(R.string.lumen_today_tasks), TodayLumenModel.openCount(tasks, struck))
-    LumenCard(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (tasks.isEmpty()) {
             Text(
                 stringResource(R.string.kb_nothing_due),
@@ -576,7 +607,7 @@ private fun TasksSection(
             )
         }
         val dayFormat = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale) }
-        tasks.forEach { task ->
+        tasks.forEachIndexed { index, task ->
             val done = task.done || task.id in struck
             val due = TaskGroups.dateOf(task)
             val overdue = due?.isBefore(today) == true && !done
@@ -585,20 +616,25 @@ private fun TasksSection(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .lumenSegment(index, tasks.size)
+                    .heightIn(min = 64.dp)
                     .padding(horizontal = Spacing.s2, vertical = Spacing.s1)
                     .testTag("todayTask:${task.id}"),
             ) {
-                InkCheckbox(
-                    checked = done,
-                    // Always a handler, so a ticked box keeps its 48 dp target and the row does not shift; Undo unticks.
-                    onCheckedChange = { if (!done) onTick(task) },
-                    modifier = Modifier.semantics { contentDescription = task.text },
-                )
+                Box(Modifier.size(48.dp).toggleable(value = done, enabled = !done, role = Role.Checkbox,
+                    onValueChange = { onTick(task) }).semantics { contentDescription = task.text },
+                    contentAlignment = Alignment.Center) {
+                    val edge = if (overdue) ink.danger else ink.onSurfaceMuted
+                    Box(Modifier.size(28.dp).then(if (done) Modifier.background(ink.accent, CircleShape)
+                        else Modifier.border(2.dp, edge, CircleShape)), contentAlignment = Alignment.Center) {
+                        if (done) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = ink.onAccent)
+                    }
+                }
                 Column(
                     Modifier
                         .weight(1f)
                         .clickable(role = Role.Button) { onOpen(task) }
+                        .heightIn(min = 48.dp)
                         .padding(vertical = Spacing.s1),
                 ) {
                     Text(
@@ -622,51 +658,6 @@ private fun TasksSection(
                 }
             }
         }
-    }
-}
-
-/** Today's agenda: calendar.txt entries, then the device calendar's events when that is on. */
-@Composable
-private fun AgendaSection(agenda: List<AgendaItem>, events: List<PlannerEvent>, zone: ZoneId, onOpen: (AgendaItem) -> Unit) {
-    val ink = LocalInkColors.current
-    val allDay = stringResource(R.string.kb_all_day)
-    SectionTitle(stringResource(R.string.lumen_today_agenda))
-    LumenCard(Modifier.fillMaxWidth().testTag("todayLumenAgenda")) {
-        if (agenda.isEmpty() && events.isEmpty()) {
-            Text(
-                stringResource(R.string.lumen_today_agenda_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = ink.onSurfaceMuted,
-                modifier = Modifier.padding(Spacing.s4),
-            )
-        }
-        agenda.forEach { a ->
-            AgendaRow(
-                time = TodayLumenModel.timeRange(a.start, a.end) ?: allDay,
-                title = TodayLumenModel.agendaTitle(a.title, a.start != null),
-                modifier = Modifier.clickable(role = Role.Button) { onOpen(a) },
-            )
-        }
-        events.forEach { event ->
-            AgendaRow(
-                time = if (event.allDay) allDay else TodayLumenModel.ltr(TodayCalendarEvents.timeLabel(event, zone, allDay)),
-                title = event.title,
-                modifier = Modifier.testTag("todaySystemEvent:${event.id}"),
-            )
-        }
-    }
-}
-
-@Composable
-private fun AgendaRow(time: String, title: String, modifier: Modifier = Modifier) {
-    val ink = LocalInkColors.current
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-    ) {
-        Text(time, style = MaterialTheme.typography.labelLarge, color = ink.accent, modifier = Modifier.widthIn(min = 72.dp))
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, modifier = Modifier.weight(1f))
     }
 }
 
@@ -743,7 +734,10 @@ private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, 
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(Spacing.s4)
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("todayWeek")) {
-        val width = maxOf(48.dp, maxWidth / 7)
+        val width = (maxWidth / 7).coerceIn(48.dp, 54.dp)
+        val dayStyle = if (LocalDensity.current.fontScale > 1.15f || locale.language == "ar") {
+            java.time.format.TextStyle.NARROW
+        } else java.time.format.TextStyle.SHORT
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             week.forEach { date ->
                 val chosen = date == day
@@ -751,17 +745,18 @@ private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, 
                 val description = overLine(date, locale) + if (hasEntry) ", " + stringResource(R.string.daily_marked) else ""
                 val color = if (chosen) ink.onAccent else ink.onSurface
                 Column(
-                    Modifier.width(width).heightIn(min = 56.dp).clip(shape)
+                    Modifier.width(width).heightIn(min = 58.dp)
+                        .selectable(chosen, role = Role.RadioButton) { pick(date) }
+                        .padding(horizontal = 2.dp).clip(shape)
                         .background(if (chosen) ink.accent else Color.Transparent)
                         .then(if (chosen) Modifier.border(1.dp, ink.accent, shape) else Modifier)
-                        .selectable(chosen, role = Role.RadioButton) { pick(date) }
-                        .padding(vertical = Spacing.s2)
+                        .padding(vertical = 6.dp)
                         .semantics(mergeDescendants = true) { contentDescription = description }
                         .testTag("week-$date"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(date.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, locale),
-                        style = MaterialTheme.typography.labelSmall, color = color)
+                    Text(date.dayOfWeek.getDisplayName(dayStyle, locale),
+                        style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(String.format(locale, "%d", date.dayOfMonth), style = MaterialTheme.typography.titleMedium, color = color)
                     Box(Modifier.size(5.dp).background(if (hasEntry) color else Color.Transparent, CircleShape))
                 }
