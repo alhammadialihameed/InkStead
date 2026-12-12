@@ -908,7 +908,11 @@ private fun AppFrameBody(
     BackHandler(enabled = showSettings) { showSettings = false }
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(docShown, showSettings) { if (!docShown) runCatching { focus.requestFocus() } }
+    // Search takes keyboard focus. Return it to the frame when the field leaves so Ctrl+F can reopen it.
+    val searching = place == Place.Search
+    LaunchedEffect(docShown, showSettings, searching) {
+        if (!docShown && !searching) runCatching { focus.requestFocus() }
+    }
     // An editor that closed held back touches (TouchGate); they go to the library once it has
     // been laid out, a frame after it was composed.
     LaunchedEffect(docShown) {
@@ -919,7 +923,6 @@ private fun AppFrameBody(
     }
     val shortcuts = Modifier
         .focusRequester(focus)
-        .focusable()
         .onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed || docShown || syncCode != null || showBackup || showEncryption || showAppLock || showLocation) return@onPreviewKeyEvent false
             when {
@@ -930,6 +933,7 @@ private fun AppFrameBody(
                 else -> false
             }
         }
+        .focusable()
 
     // M9: the tabs at launch; a window from "Open in new window" shows its one item instead.
     LaunchedEffect(workspace) {
