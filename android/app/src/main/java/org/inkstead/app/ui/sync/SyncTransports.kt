@@ -101,12 +101,19 @@ fun syncOffer(): SyncOffer =
 @Composable
 fun ChooseHowToSync(selected: SyncMethod, onSelect: (SyncMethod) -> Unit) {
     val ink = LocalInkColors.current
-    Text(stringResource(R.string.sync_choose_title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+    // Lumen: in line with the section title above and the words on the card under it.
+    val lumen = lumenSyncOn()
+    Text(
+        stringResource(R.string.sync_choose_title),
+        style = MaterialTheme.typography.titleMedium,
+        color = ink.onSurface,
+        modifier = if (lumen) Modifier.padding(start = Spacing.s4) else Modifier,
+    )
     Spacer(Modifier.height(Spacing.s3))
     val offer = remember { syncOffer() }
     TransportCard {
         // Lumen lists only the ways this build has; the classic page dims the others.
-        val methods = if (lumenSyncOn()) LumenSync.ways(offer) else SyncMethod.entries
+        val methods = if (lumen) LumenSync.ways(offer) else SyncMethod.entries
         methods.forEachIndexed { i, method ->
             if (i > 0) HorizontalDivider(color = ink.outline)
             val dimmed = SyncChoice.dimmed(method, offer)
@@ -128,7 +135,7 @@ fun ChooseHowToSync(selected: SyncMethod, onSelect: (SyncMethod) -> Unit) {
         stringResource(R.string.sync_choose_e2e),
         style = MaterialTheme.typography.bodySmall,
         color = ink.onSurfaceMuted,
-        modifier = Modifier.padding(top = Spacing.s2, start = Spacing.s1),
+        modifier = Modifier.padding(top = Spacing.s2, start = if (lumen) Spacing.s4 else Spacing.s1),
     )
     Spacer(Modifier.height(Spacing.s4))
 }

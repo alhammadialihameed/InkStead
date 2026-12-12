@@ -10,6 +10,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -128,7 +131,9 @@ class LumenSyncScreenTest {
         waitForTag("addDevice")
         // The other device may be a phone or a computer, so the words don't say tablet.
         compose.onNodeWithText("Scan this code with your other device").assertIsDisplayed()
-        assertTrue(compose.onAllNodesWithText("tablet", substring = true).fetchSemanticsNodes().isEmpty())
+        // Only in the sheet: on a tablet the page behind it says This tablet.
+        val tablet = compose.onAllNodes(hasText("tablet", substring = true) and hasAnyAncestor(hasTestTag("addDevice")))
+        assertTrue(tablet.fetchSemanticsNodes().isEmpty())
         // Beside the long way to the six words, Done keeps its width on a phone.
         val done = compose.onNodeWithTag("pairDone").fetchSemanticsNode().boundsInRoot
         assertTrue("$done", done.width > done.height)
