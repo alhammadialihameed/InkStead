@@ -21,4 +21,21 @@ final class LumenWhiteboardTests: XCTestCase {
         XCTAssertNil(LumenWhiteboardZoom.percent(areaWidth: 800, viewport: .zero), "no zoom before the board is laid out")
         XCTAssertNil(LumenWhiteboardZoom.percent(areaWidth: 0, viewport: CGRect(x: 0, y: 0, width: 10, height: 10)))
     }
+
+    /// The empty board's title and line are drawn on the page: at least 4.5:1 against it in every theme, with the
+    /// dark theme's light page and with Dark pages.
+    func testTheEmptyBoardsTextReadsOnThePage() {
+        for (name, theme) in [("light", Tokens.light), ("dark", Tokens.dark), ("paper", Tokens.paper),
+                              ("hcLight", Tokens.hcLight), ("hcDark", Tokens.hcDark), ("eink", Tokens.eink)] {
+            for darkPages in [false, true] {
+                let page = LumenBoardInk.page(theme, darkPages: darkPages)
+                let ink = LumenBoardInk.colors(page: page, theme: theme)
+                XCTAssertGreaterThanOrEqual(LumenBoardInk.contrast(ink.onSurface, page), 4.5, "\(name) title, dark pages \(darkPages)")
+                XCTAssertGreaterThanOrEqual(LumenBoardInk.contrast(ink.onSurfaceMuted, page), 4.5, "\(name) line, dark pages \(darkPages)")
+            }
+        }
+        // The dark theme keeps the page white: the title is the light theme's dark text, not the dark theme's white.
+        let ink = LumenBoardInk.colors(page: LumenBoardInk.page(Tokens.dark, darkPages: false), theme: Tokens.dark)
+        XCTAssertLessThan(LumenBoardInk.luminance(ink.onSurface), 0.1)
+    }
 }

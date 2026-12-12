@@ -620,16 +620,10 @@ struct NotebookEditorView: View {
             }
 
             if lumenWhiteboard, model.hasCanvas {
-                if model.strokeCount == 0, !model.isReadOnly {
-                    LumenEmptyBoard()
-                        .padding(.horizontal, Tokens.Spacing.s4)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .transition(.inkFade)
-                }
-                LumenWhiteboardCorner(model: model, areaWidth: boardWidth, showsMinimap: CanvasSettings.shared.showMinimap)
+                LumenWhiteboardOverlay(model: model, areaWidth: boardWidth, showsMinimap: CanvasSettings.shared.showMinimap)
                     .padding(Tokens.Spacing.s4)
                     .padding(.bottom, model.isReadOnly ? 0 : 104)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.currentPageIsWhiteboard, CanvasSettings.shared.showMinimap, model.hasCanvas {
                 MinimapView(model: model)
                     .padding(Tokens.Spacing.s4)

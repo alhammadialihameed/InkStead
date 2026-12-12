@@ -15,18 +15,61 @@ enum LumenWhiteboardZoom {
     }
 }
 
-/// The board's lower trailing corner: the glass minimap above the zoom pill (board `wb-map`, `zoomCtl`).
-struct LumenWhiteboardCorner: View {
+/// What the board shows over its page: the empty board while it has no strokes, and in the lower trailing corner the
+/// glass minimap above the zoom pill (board `wb-map`, `zoomCtl`). One column, so the empty board's lines sit above
+/// the corner and never under it, at any text size or in landscape.
+struct LumenWhiteboardOverlay: View {
     let model: NotebookEditorModel
     /// The board area's width, for the zoom.
     let areaWidth: CGFloat
     let showsMinimap: Bool
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: Tokens.Spacing.s2) {
-            if showsMinimap { MinimapView(model: model, lumen: true) }
-            LumenWhiteboardZoomPill(model: model, areaWidth: areaWidth)
+        let empty = model.strokeCount == 0
+        VStack(spacing: Tokens.Spacing.s3) {
+            if empty, !model.isReadOnly {
+                Spacer(minLength: 0)
+                LumenEmptyBoard()
+                    .frame(maxWidth: .infinity)
+                    .transition(.inkFade)
+            }
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: Tokens.Spacing.s2) {
+                // An empty board has nothing to map.
+                if showsMinimap, !empty { MinimapView(model: model, lumen: true) }
+                LumenWhiteboardZoomPill(model: model, areaWidth: areaWidth)
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
+    }
+}
+
+/// The colors for text drawn on the board's page rather than on the app's surfaces. The dark theme keeps pages light
+/// unless Dark pages is on, so the page, not the theme, decides: the theme's own colors when they suit its brightness,
+/// else the light or dark theme's.
+enum LumenBoardInk {
+    static func colors(page: Color, theme: Tokens.Color) -> Tokens.Color {
+        let pageIsLight = luminance(page) > 0.5
+        if (luminance(theme.surface) > 0.5) == pageIsLight { return theme }
+        return pageIsLight ? Tokens.light : Tokens.dark
+    }
+
+    /// The page of the board in `theme`, as the canvas draws it.
+    static func page(_ theme: Tokens.Color, darkPages: Bool) -> Color {
+        darkPages ? theme.pageTinted : theme.page
+    }
+
+    /// Relative luminance (WCAG 2), for contrast.
+    static func luminance(_ color: Color) -> CGFloat {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a)
+        func lin(_ c: CGFloat) -> CGFloat { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+    }
+
+    static func contrast(_ a: Color, _ b: Color) -> CGFloat {
+        let la = luminance(a), lb = luminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
     }
 }
 
@@ -77,10 +120,15 @@ struct LumenWhiteboardZoomPill: View {
 /// An empty board (board `empty`): the drawing, a title and what can be done here. It lets touches through to the
 /// canvas.
 struct LumenEmptyBoard: View {
+    @Environment(\.inkColors) private var theme
+
     var body: some View {
+        // On the page, in the page's colors: the dark theme's light text was lost on its light page.
+        let ink = LumenBoardInk.colors(page: LumenBoardInk.page(theme, darkPages: AppSettings.shared.darkPages), theme: theme)
         // The app's empty state (UI-16), with the whiteboard's own symbol from New.
         InkEmptyState(systemImage: "square.dashed", title: Text(verbatim: LumenNotebookStrings.tr("An empty board")),
                       message: Text(verbatim: LumenNotebookStrings.tr("Write or draw anywhere. Pinch to zoom, drag to move around.")))
+            .environment(\.inkColors, ink)
             .frame(maxWidth: 360)
             .allowsHitTesting(false)
             .accessibilityElement(children: .combine)

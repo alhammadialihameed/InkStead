@@ -24,25 +24,47 @@ final class LumenWhiteboardUITests: XCTestCase {
         XCTAssertTrue(element("whiteboard.empty").waitForExistence(timeout: 5), "no empty board")
         XCTAssertTrue(element("whiteboard.zoom").exists, "no zoom in the pill")
         XCTAssertTrue(app.buttons["canvas.fitContent"].firstMatch.exists, "no Fit the board")
-        XCTAssertTrue(element("canvas.minimap").exists, "no minimap")
+        XCTAssertFalse(element("canvas.minimap").exists, "an empty board has nothing to map")
         XCTAssertTrue(element("lumen.tray").exists, "not the notebook's Lumen tray")
         XCTAssertFalse(element("editor.pagePill").exists, "a whiteboard is one page: no page pill")
+        LumenWhiteboard.assertTheEmptyBoardIsAboveTheCorner(app)
 
         LumenWhiteboard.scribble(app, canvas)
         XCTAssertTrue(element("whiteboard.empty").waitForNonExistence(timeout: 5), "the empty board stayed after a stroke")
+        XCTAssertTrue(element("canvas.minimap").waitForExistence(timeout: 5), "no minimap once the board has strokes")
         app.buttons["canvas.fitContent"].firstMatch.tap()
         XCTAssertTrue(element("whiteboard.zoom").exists)
     }
 }
 
+extension LumenWhiteboardUITests {
+    /// At the largest text size the empty board's lines still end above the zoom pill.
+    @MainActor
+    func testTheEmptyBoardStaysClearOfTheZoomAtTheLargestTextSize() {
+        let (app, _) = LumenWhiteboard.open(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertTrue(app.descendants(matching: .any)["whiteboard.empty"].firstMatch.waitForExistence(timeout: 5), "no empty board")
+        LumenWhiteboard.assertTheEmptyBoardIsAboveTheCorner(app)
+    }
+}
+
 enum LumenWhiteboard {
+    /// The empty board's text ends above the zoom pill: the corner never covers it.
+    @MainActor
+    static func assertTheEmptyBoardIsAboveTheCorner(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let empty = app.descendants(matching: .any)["whiteboard.empty"].firstMatch
+        let fit = app.buttons["canvas.fitContent"].firstMatch
+        XCTAssertTrue(empty.exists && fit.exists, file: file, line: line)
+        XCTAssertLessThanOrEqual(empty.frame.maxY, fit.frame.minY + 1,
+                                 "the zoom pill covers the empty board: \(empty.frame) over \(fit.frame)", file: file, line: line)
+    }
+
     /// Launches with the whiteboard flag and opens a new whiteboard from All notes.
     @MainActor
-    static func open(language: String = "en", theme: String? = nil) -> (XCUIApplication, XCUIElement) {
+    static func open(language: String = "en", theme: String? = nil, extra: [String] = []) -> (XCUIApplication, XCUIElement) {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", "always", "-lumen.whiteboard"] + UITestLaunch.fresh(language: language)
-            + (theme.map { ["-ui.theme", $0] } ?? [])
+            + (theme.map { ["-ui.theme", $0] } ?? []) + extra
         UITestLaunch.silenceLogs(app)
         app.launch()
         if !PhoneLibrary.usesTabletShell(app) {
