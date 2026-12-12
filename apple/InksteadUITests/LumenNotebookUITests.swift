@@ -84,7 +84,12 @@ final class LumenNotebookUITests: XCTestCase {
         let tray = app.otherElements["lumen.tray"].firstMatch
         LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 1, dy: 0.5)))
         XCTAssertEqual(tray.value as? String, "Pen tray docked on the right")
+        // The dock value changes before the first measurement of the upright tray.
+        let right = app.windows.firstMatch.frame.maxX - 16
+        let deadline = Date().addingTimeInterval(4)
+        while abs(tray.frame.maxX - right) > 1, Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
         let docked = tray.frame
+        XCTAssertEqual(docked.maxX, right, accuracy: 1)
         app.buttons["editor.inspector"].firstMatch.tap()
         let panel = app.descendants(matching: .any)["inspector"].firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 5), "no inspector")

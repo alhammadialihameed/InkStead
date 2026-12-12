@@ -91,7 +91,7 @@ final class LumenTodayUITests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 5), "no Today in the sidebar")
             row.tap()
         } else {
-            let tab = app.tabBars.buttons.element(boundBy: 0)
+            let tab = app.buttons["lumen.tab.today"].firstMatch
             XCTAssertTrue(tab.waitForExistence(timeout: 10), "no tab bar")
             tab.tap()
         }
