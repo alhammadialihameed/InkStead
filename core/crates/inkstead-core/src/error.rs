@@ -6,6 +6,9 @@ use std::path::PathBuf;
 /// Errors returned by the core.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("unlock the library and make all its files available before undoing an import")]
+    ImportUndoUnavailable,
+
     #[error("{}: {source}", path.display())]
     Io {
         path: PathBuf,

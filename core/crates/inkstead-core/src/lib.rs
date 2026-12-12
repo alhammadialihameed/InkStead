@@ -41,6 +41,7 @@ pub mod hlc;
 pub mod ids;
 pub mod ignore;
 pub mod import;
+pub mod import_runs;
 pub mod index;
 pub mod ink;
 pub mod inkblock;

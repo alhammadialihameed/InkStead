@@ -356,9 +356,13 @@ impl Library {
             .map(|(id, r)| (r.path.to_lowercase(), id.clone()))
             .collect();
         let disk = self.scan_disk();
+        let pending = self.pending_import_items(&tree);
         let mut seen: HashSet<ItemId> = HashSet::new();
         let mut added: Vec<(String, ItemKind)> = Vec::new();
         for (rel, kind) in &disk {
+            if tree.id_at(rel).is_some_and(|id| pending.contains(id)) {
+                continue;
+            }
             let lower = rel.to_lowercase();
             if let Some(id) = live_by_path.get(&lower).cloned() {
                 let rec = &records[&id];
@@ -405,7 +409,12 @@ impl Library {
         }
         let mut removed: Vec<(ItemId, ItemRecord)> = records
             .iter()
-            .filter(|(id, r)| !r.trashed && !seen.contains(*id) && tree.entry(id).is_some())
+            .filter(|(id, r)| {
+                !r.trashed
+                    && !seen.contains(*id)
+                    && !pending.contains(*id)
+                    && tree.entry(id).is_some()
+            })
             .map(|(id, r)| (id.clone(), r.clone()))
             .collect();
         removed.sort_by_key(|a| depth(&a.1.path));
@@ -522,6 +531,10 @@ impl Library {
             }
             self.record_files(&rel, e.kind);
             report.documents.push(rel);
+        }
+        let bound = self.bind_staged_imports(&new_ids, &new_entries);
+        if self.active_run().is_some() {
+            bound?;
         }
         // Gone from disk: to the trash, unless an item above went too.
         let now = now_ms();
@@ -1012,9 +1025,13 @@ impl Library {
             .filter_map(|r| ItemId::parse(&r.item).ok().map(|id| (id, r)))
             .collect();
 
+        let pending = self.pending_import_items(&tree);
         // Edit wins over delete (ORG-05).
         let mut restored = false;
         for id in tree.trashed.clone() {
+            if pending.contains(&id) {
+                continue;
+            }
             let Some(entry) = tree.entry(&id) else {
                 continue;
             };
@@ -1058,6 +1075,9 @@ impl Library {
         leaving.sort_by(|a, b| depth(&a.1).cmp(&depth(&b.1)).then_with(|| a.1.cmp(&b.1)));
         let mut gone_paths: Vec<String> = Vec::new();
         for (id, path) in leaving {
+            if pending.contains(&id) {
+                continue;
+            }
             if gone_paths.iter().any(|g| paths::is_within(&path, g)) {
                 self.cache.remove_item(id.as_str())?;
                 cur.remove(&id);
@@ -1114,6 +1134,9 @@ impl Library {
             .collect();
         wanted.sort_by(|a, b| depth(&a.1).cmp(&depth(&b.1)).then_with(|| a.1.cmp(&b.1)));
         for (id, desired) in wanted {
+            if pending.contains(&id) {
+                continue;
+            }
             let Some(entry) = tree.entry(&id).cloned() else {
                 continue;
             };
@@ -1172,7 +1195,9 @@ impl Library {
                         cur.insert(id.clone(), (desired.clone(), false));
                         // The documents may have changed while it was in
                         // the trash (that is often why it came back).
-                        self.rewrite_within(&tree, &desired)?;
+                        if !self.restore_import_edit(&id, &desired, &to)? {
+                            self.rewrite_within(&tree, &desired)?;
+                        }
                         self.record_subtree(&tree, &id, &desired, &mut cur)?;
                         report.documents.push(desired.clone());
                         report.tree = true;
@@ -1210,6 +1235,9 @@ impl Library {
         // Trash entries that went away (deleted for good elsewhere), and
         // trashed items this device has not written yet.
         for (id, (trash_id, trashed)) in cur.clone() {
+            if pending.contains(&id) {
+                continue;
+            }
             if trashed && tree.entry(&id).is_none() {
                 let _ = fs::remove_dir_all(self.trash_root().join(&trash_id));
                 let _ = fs::remove_file(self.trash_root().join(format!("{trash_id}.json")));
@@ -1218,6 +1246,9 @@ impl Library {
             }
         }
         for id in &tree.trashed {
+            if pending.contains(id) {
+                continue;
+            }
             if cur.contains_key(id) {
                 continue;
             }

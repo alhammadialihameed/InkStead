@@ -581,6 +581,17 @@ impl Library {
         file: &Path,
         title: &str,
     ) -> Result<Recording> {
+        self.track_import("recording", || {
+            self.import_recording_inner(notebook, file, title)
+        })
+    }
+
+    fn import_recording_inner(
+        &self,
+        notebook: &NotebookId,
+        file: &Path,
+        title: &str,
+    ) -> Result<Recording> {
         let size = fs::metadata(file).at(file)?.len();
         if size > super::MAX_IMPORT_BYTES {
             return Err(Error::InvalidArgument(
@@ -639,9 +650,22 @@ impl Library {
         self.log().require_document_write(&doc)?;
         let dir = self.notebook_dir(notebook)?.join(DIR);
         fs::create_dir_all(&dir).at(&dir)?;
-        self.log()
-            .write_document_file(&doc, &dir.join(&r.file), &bytes)?;
+        let audio = dir.join(&r.file);
+        let (protection, _) = self.log().write_document_file(&doc, &audio, &bytes)?;
+        let stored = |path: PathBuf| {
+            if protection == Protection::Sealed {
+                crate::vault::files::age_path(&path)
+            } else {
+                path
+            }
+        };
+        self.imported_bundle(&stored(audio), &r.file, "recording")?;
         self.save_recording(notebook, &r)?;
+        let name = format!("{}.json", r.id);
+        let metadata = stored(dir.join(&name));
+        if metadata.is_file() {
+            self.imported_bundle(&metadata, &name, "recording")?;
+        }
         Ok(r)
     }
 

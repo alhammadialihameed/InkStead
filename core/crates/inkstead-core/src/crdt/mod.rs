@@ -126,6 +126,7 @@ pub(crate) struct DocState {
     pub doc_id: String,
     pending: Arc<Mutex<Vec<Vec<u8>>>>,
     loaded_records: usize,
+    _live_ink: Option<log::LiveInk>,
 }
 
 /// A new Yrs document with the core's options (UTF-16 offsets).
@@ -140,6 +141,7 @@ impl DocState {
     /// Creates the document and replays every update stored for `doc_id`.
     /// Updates made after this call are collected for [`DocState::flush`].
     pub fn load(log: &CrdtLog, doc_id: String, roots: impl FnOnce(&Doc)) -> Result<Self> {
+        let live_ink = log.track_ink(&doc_id);
         let doc = new_doc();
         // Root types must be created before any transaction is open.
         roots(&doc);
@@ -184,6 +186,7 @@ impl DocState {
             message: format!("cannot observe updates: {e}"),
         })?;
         Ok(DocState {
+            _live_ink: live_ink,
             doc,
             doc_id,
             pending,

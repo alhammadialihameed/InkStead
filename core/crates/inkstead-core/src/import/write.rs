@@ -261,6 +261,7 @@ fn write_notebook(
     }
     nb.save()?;
     drop(nb);
+    lib.imported_notebook(&item.path)?;
     lib.item(&item.path)
 }
 
@@ -278,6 +279,7 @@ fn write_pdf(
     let item_id = lib
         .item_id(&item.path)
         .ok_or_else(|| Error::NotFound(format!("document {}", item.path)))?;
+    let companions = lib.new_import_companions(&item.path);
     // The ink pages are written the way a document writes them, without
     // the PDF engine, which HarmonyOS does not have. When the engine is
     // there it gives the real page size.
@@ -318,6 +320,7 @@ fn write_pdf(
         // Writes File.pdf.md with the ink pages.
         doc.save()?;
     }
+    lib.record_import_companions(companions)?;
     lib.item(&item.path)
 }
 

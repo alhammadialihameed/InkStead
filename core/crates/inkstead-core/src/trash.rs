@@ -235,6 +235,22 @@ impl Library {
         tree.path(parent).map(str::to_owned)
     }
 
+    /// Both ordinary trash and conditional import undo use the same
+    /// replicated ORG-05 change. The caller holds the tree lock.
+    pub(crate) fn commit_trash(&self, id: &ItemId, sv: &str, trashed_ms: i64) -> Result<()> {
+        let tree = self.tree();
+        let parent = tree.entry(id).and_then(|e| e.parent.as_ref());
+        self.manifest.trash(
+            id,
+            trashed_ms,
+            sv,
+            self.device_id().as_str(),
+            parent,
+            crate::crdt::origin::LOCAL_UI,
+        );
+        self.commit_manifest()
+    }
+
     /// Moves an item to the trash. Links to it are left as they are (they
     /// show as missing until it is restored). Other devices move it to
     /// their trash too; an edit made there before they learn of it brings
@@ -263,18 +279,9 @@ impl Library {
             }
         }
         let tree = self.tree();
-        let parent = tree.entry(&id).and_then(|e| e.parent.clone());
         let sv = self.trash_state_vectors(&tree, &id)?;
         let trashed_ms = now_ms();
-        self.manifest.trash(
-            &id,
-            trashed_ms,
-            &sv,
-            self.device_id().as_str(),
-            parent.as_ref(),
-            crate::crdt::origin::LOCAL_UI,
-        );
-        self.commit_manifest()?;
+        self.commit_trash(&id, &sv, trashed_ms)?;
         let report = self.apply_tree(&std::collections::HashSet::new())?;
         self.after_reconcile(&report);
         self.index_refresh(&[item.path.as_str()]);
@@ -514,6 +521,7 @@ impl Library {
     }
 
     fn remove_trash_files(&self, id: &str) -> Result<()> {
+        self.cache.remove(&format!("undo-restore:{id}"))?;
         let dir = self.trash_dir().join(id);
         match fs::remove_dir_all(&dir) {
             Ok(()) => {}
