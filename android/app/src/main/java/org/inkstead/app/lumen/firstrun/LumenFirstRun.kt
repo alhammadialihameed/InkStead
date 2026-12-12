@@ -29,7 +29,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import org.inkstead.inkdesign.InkSegmented
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -95,6 +98,7 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenGlowLight
+import org.inkstead.inkdesign.LumenBrandArt
 import org.inkstead.inkdesign.LumenMotion
 import org.inkstead.inkdesign.LumenMotionMode
 import org.inkstead.inkdesign.LumenSurfaces
@@ -155,7 +159,7 @@ fun LumenFirstRun(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 ) {
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(Spacing.s5),
+                        verticalArrangement = Arrangement.spacedBy(if (step == FirstRunStep.Welcome) 16.dp else Spacing.s5),
                         modifier = Modifier
                             .widthIn(max = columnWidth(step, tablet))
                             .fillMaxWidth()
@@ -238,7 +242,7 @@ private fun Welcome(tablet: Boolean, onStart: () -> Unit, onPair: () -> Unit) {
     val ink = LocalInkColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth().padding(top = if (tablet) 48.dp else Spacing.s6),
+        modifier = Modifier.fillMaxWidth().padding(top = if (tablet) 48.dp else 40.dp),
     ) {
         ArchTile(if (tablet) 88.dp else 72.dp)
         Signature(Modifier.padding(top = Spacing.s3).width(200.dp).height(56.dp))
@@ -251,19 +255,19 @@ private fun Welcome(tablet: Boolean, onStart: () -> Unit, onPair: () -> Unit) {
             color = ink.accent,
             modifier = Modifier.padding(top = Spacing.s2),
         )
-        Headline(tablet, Modifier.padding(top = Spacing.s2))
+        Headline(tablet, Modifier.padding(top = 10.dp, bottom = 4.dp))
     }
     val promises = listOf(
-        R.drawable.ic_file to R.string.onb_promise_file,
-        R.drawable.ic_offline to R.string.onb_promise_offline,
-        R.drawable.ic_import to R.string.onb_promise_bring,
+        R.drawable.ic_lumen_fr_description to R.string.lumen_fr_file,
+        R.drawable.ic_lumen_fr_cloud_off to R.string.lumen_fr_offline,
+        R.drawable.ic_lumen_fr_move_to_inbox to R.string.lumen_fr_bring,
     )
     if (tablet) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s5), modifier = Modifier.fillMaxWidth().testTag("onboardingPromises")) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s5), modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("onboardingPromises")) {
             promises.forEachIndexed { i, (icon, text) -> Promise(icon, text, i, Modifier.weight(1f)) }
         }
     } else {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth().testTag("onboardingPromises")) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3), modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag("onboardingPromises")) {
             promises.forEachIndexed { i, (icon, text) -> Promise(icon, text, i, Modifier.fillMaxWidth()) }
         }
     }
@@ -279,10 +283,14 @@ private fun Welcome(tablet: Boolean, onStart: () -> Unit, onPair: () -> Unit) {
             modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().heightIn(min = 56.dp).testTag("onboardingStart"),
         )
         InkButton(
-            stringResource(R.string.onb_place_pair), onPair,
-            modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().heightIn(min = 56.dp).testTag("welcomePair"),
-            style = InkButtonStyle.Secondary,
-        )
+            onClick = onPair,
+            modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().heightIn(min = 56.dp)
+                .background(ink.surfaceSunken, CircleShape).testTag("welcomePair"),
+            style = InkButtonStyle.Quiet,
+        ) {
+            Text(stringResource(R.string.lumen_fr_returning), color = ink.onSurface,
+                style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        }
         Text(
             stringResource(R.string.lumen_fr_privacy), Modifier.padding(top = Spacing.s3).testTag("welcomePrivacy"),
             style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, textAlign = TextAlign.Center,
@@ -302,8 +310,8 @@ private fun Headline(tablet: Boolean, modifier: Modifier = Modifier) {
     val style = MaterialTheme.typography.displaySmall.copy(
         fontWeight = FontWeight.Bold,
         fontSize = if (tablet) 56.sp else 40.sp,
-        lineHeight = if (tablet) 60.sp else 46.sp,
-        letterSpacing = if (tablet) (-1.5).sp else (-1).sp,
+        lineHeight = if (tablet) 60.sp else 42.sp,
+        letterSpacing = if (tablet) (-1.5).sp else (-1.2).sp,
         textAlign = TextAlign.Center,
     )
     Column(
@@ -311,7 +319,11 @@ private fun Headline(tablet: Boolean, modifier: Modifier = Modifier) {
         modifier = modifier.semantics(mergeDescendants = true) { heading() },
     ) {
         Text(first, style = style, color = ink.onSurface)
-        Text(second, style = style, color = ink.accent)
+        if (LumenGlowLight.shows(ink)) {
+            val colors = if (ink.surface.luminance() < 0.5f) LumenBrandArt.headlineDark
+                else LumenBrandArt.headlineLight
+            Text(second, style = style.copy(brush = Brush.horizontalGradient(colors)))
+        } else Text(second, style = style, color = ink.accent)
     }
 }
 
@@ -321,11 +333,11 @@ private fun Promise(@DrawableRes icon: Int, @StringRes text: Int, index: Int, mo
     val ink = LocalInkColors.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.lumenStagger(index),
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
-        Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+        Text(stringResource(text), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 0.sp), color = ink.onSurface)
     }
 }
 
@@ -334,17 +346,34 @@ private fun Promise(@DrawableRes icon: Int, @StringRes text: Int, index: Int, mo
 private fun WelcomeLanguage(settings: AppSettings) {
     val current = LanguageChoice.forWelcome(LocalConfiguration.current.locales[0]?.toLanguageTag())
     val choices = LanguageChoice.entries.filterNot { it == LanguageChoice.System }
-    Column(Modifier.widthIn(max = 528.dp).fillMaxWidth().testTag("onboardingLanguage")) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_globe), null, Modifier.size(18.dp), tint = LocalInkColors.current.onSurfaceMuted)
-            Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted)
+    val ink = LocalInkColors.current
+    Column(
+        Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(horizontal = 4.dp)
+            .padding(bottom = 8.dp).testTag("onboardingLanguage"),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_lumen_fr_translate), null, Modifier.size(20.dp), tint = ink.onSurfaceMuted)
+            Text(stringResource(R.string.lumen_fr_language), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         }
-        InkSegmented(
-            options = choices.map { languageLabel(it) },
-            selected = choices.indexOf(current),
-            onSelect = { settings.updateLanguage(choices[it]) },
-            tags = choices.map { "onboarding-language-${it.name}" },
-        )
+        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            choices.forEach { choice ->
+                val selected = choice == current
+                Box(
+                    Modifier.heightIn(min = 48.dp).clip(CircleShape)
+                        .selectable(selected, role = Role.RadioButton) { settings.updateLanguage(choice) }
+                        .testTag("onboarding-language-${choice.name}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        languageLabel(choice),
+                        Modifier.background(if (selected) ink.accentFill else ink.surfaceSunken, CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 20.sp),
+                        color = if (selected) ink.onAccentFill else ink.onSurface,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -442,11 +471,17 @@ private fun ArchTile(size: Dp) {
     val arch = remember { Path() }
     val part = remember { Path() }
     val door = remember { Path() }
+    val shape = RoundedCornerShape(size * 0.225f)
+    val colorMark = LumenGlowLight.shows(ink)
+    val tile = if (colorMark) Modifier.shadow(5.dp, shape)
+        .background(Brush.linearGradient(LumenBrandArt.tile))
+        .background(Brush.verticalGradient(0f to LumenBrandArt.highlight.first(), 0.5f to Color.Transparent))
+    else Modifier.background(ink.accentFill, shape)
+    val archColor = if (colorMark) LumenBrandArt.arch else ink.onAccentFill
     Box(
         Modifier
             .size(size)
-            .clip(RoundedCornerShape(size * 0.28f))
-            .background(ink.accentFill)
+            .then(tile).clip(shape)
             .testTag("lumenFirstRunMark"),
     ) {
         Canvas(Modifier.matchParentSize()) {
@@ -457,10 +492,10 @@ private fun ArchTile(size: Dp) {
             measure.setPath(arch, false)
             part.reset()
             measure.getSegment(0f, measure.length * drawn.value, part, true)
-            drawPath(arch, ink.onAccentFill, alpha = filled.value)
-            drawPath(part, ink.onAccentFill, style = Stroke(width = 4f * k, join = StrokeJoin.Round, cap = StrokeCap.Round))
-            drawPath(door, InkTokens.Ink.hlYellow, alpha = filled.value)
-            drawCircle(ink.accentFill, radius = 5.5f * k, center = Offset(60f * k, 46f * k), alpha = filled.value)
+            drawPath(arch, archColor, alpha = filled.value)
+            drawPath(part, archColor, style = Stroke(width = 4f * k, join = StrokeJoin.Round, cap = StrokeCap.Round))
+            drawPath(door, if (colorMark) LumenBrandArt.door else InkTokens.Ink.hlYellow, alpha = filled.value)
+            drawCircle(if (colorMark) LumenBrandArt.tile[1] else ink.accentFill, radius = 5.5f * k, center = Offset(60f * k, 46f * k), alpha = filled.value)
         }
     }
 }

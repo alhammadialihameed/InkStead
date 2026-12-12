@@ -6,5 +6,10 @@
     <string name="lumen_fr_headline_second">في ملفات عادية.</string>
     <string name="lumen_fr_place_sub">اختر أين تبدأ مكتبتك. يمكنك تغيير ذلك لاحقًا من الإعدادات.</string>
     <string name="lumen_fr_start">ابدأ</string>
-    <string name="lumen_fr_privacy">لا حاجة إلى حساب أو خدمات Google. لا تتبّع.</string>
+    <string name="lumen_fr_file">كل دفتر ملف تفتحه من دوننا</string>
+    <string name="lumen_fr_offline">يعمل دون اتصال ويتزامن متى أردت</string>
+    <string name="lumen_fr_bring">انقل ملاحظاتك من تطبيقك الحالي</string>
+    <string name="lumen_fr_language">لغة التطبيق</string>
+    <string name="lumen_fr_returning">أستخدم Inkstead بالفعل</string>
+    <string name="lumen_fr_privacy">بلا حساب. بلا تتبّع. بلا حاجة إلى خدمات Google.</string>
 </resources>
