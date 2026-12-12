@@ -3,6 +3,7 @@
 package org.inkstead.app.lumen.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,10 +66,10 @@ import org.inkstead.inkdesign.lumenSelected
 val LocalLumenSettings = staticCompositionLocalOf { false }
 
 /** The row inset of a divider in a Lumen card: past the tile, so the tiles stand in one column. */
-private val DividerInset = 58.dp
+private val DividerInset = 72.dp
 
 /**
- * The leading column of Lumen Settings: the search field, then the groups in six cards with their tiles, and in a
+ * The leading column of Lumen Settings: the search field, then one continuous list with coloured tiles, and in a
  * debug build Developer last; the search results while there is a query (as the classic list). On a tablet [split] is
  * true and [selected] is the open group (null while Developer is open); on a phone a row opens its group on top, with
  * a chevron.
@@ -91,38 +92,38 @@ fun LumenSettingsGroupList(
             SettingsSearchResults(query, onPick)
             return@Column
         }
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4), modifier = Modifier.padding(top = Spacing.s4)) {
-            LumenSettingsRoot.sections.forEach { block ->
-                LumenCard(Modifier.fillMaxWidth()) {
-                    block.forEachIndexed { i, group ->
-                        if (i > 0) HorizontalDivider(color = SettingsRowsTokens.divider(LocalInkColors.current), modifier = Modifier.padding(start = DividerInset))
-                        LumenGroupRow(
-                            title = stringResource(group.title),
-                            detail = groupDetail(group),
-                            icon = group.icon,
-                            hue = group.lumenHue,
-                            split = split,
-                            on = split && selected == group,
-                            tag = "settingsGroup-${group.name}",
-                        ) { onSelect(group) }
-                    }
-                }
+        LumenCard(Modifier.padding(top = Spacing.s3).fillMaxWidth().testTag("settingsCategories")) {
+            LumenSettingsRoot.sections.flatten().forEachIndexed { index, group ->
+                if (index > 0) CategoryDivider()
+                LumenGroupRow(
+                    title = stringResource(group.title),
+                    detail = groupDetail(group),
+                    icon = group.icon,
+                    hue = group.lumenHue,
+                    split = split,
+                    on = split && selected == group,
+                    tag = "settingsGroup-${group.name}",
+                ) { onSelect(group) }
             }
             if (onDeveloper != null) {
-                LumenCard(Modifier.fillMaxWidth()) {
-                    LumenGroupRow(
-                        title = stringResource(R.string.lumen_settings_developer),
-                        icon = R.drawable.ic_code,
-                        hue = LumenTileHue.Gray,
-                        split = split,
-                        on = split && developerOpen,
-                        tag = "settingsDeveloper",
-                        onClick = onDeveloper,
-                    )
-                }
+                CategoryDivider()
+                LumenGroupRow(
+                    title = stringResource(R.string.lumen_settings_developer),
+                    icon = R.drawable.ic_code,
+                    hue = LumenTileHue.Gray,
+                    split = split,
+                    on = split && developerOpen,
+                    tag = "settingsDeveloper",
+                    onClick = onDeveloper,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun CategoryDivider() {
+    HorizontalDivider(color = SettingsRowsTokens.divider(LocalInkColors.current), modifier = Modifier.padding(start = DividerInset))
 }
 
 /** Read the choices directly so split screens update while the detail pane stays open. */
@@ -150,7 +151,17 @@ private fun groupDetail(group: SettingsGroup): String? {
             listOfNotNull(hand, finger).joinToString(" · ")
         }
         SettingsGroup.Sync -> org.inkstead.app.editor.LocalInkRepository.current?.let { org.inkstead.app.ui.sync.syncTitle(it.syncStatus) }
-        else -> null
+        SettingsGroup.General -> stringResource(R.string.settings_language_and_startup)
+        SettingsGroup.Toolbar -> stringResource(R.string.display_customize_toolbar)
+        SettingsGroup.Gestures -> stringResource(R.string.settings_keyboard_shortcuts)
+        SettingsGroup.Markdown -> stringResource(R.string.graph_show_daily_notes)
+        SettingsGroup.Documents -> stringResource(R.string.doc_set_page_turn)
+        SettingsGroup.Audio -> stringResource(R.string.privacy_leaves_speech_title)
+        SettingsGroup.Study -> stringResource(R.string.timer_study_timer)
+        SettingsGroup.Backup -> stringResource(R.string.ex_export_library)
+        SettingsGroup.Privacy -> stringResource(R.string.lumen_settings_app_lock)
+        SettingsGroup.Accessibility -> stringResource(R.string.a11y_talkback) + " · " + stringResource(R.string.a11y_text_size)
+        SettingsGroup.About -> stringResource(R.string.about_licenses)
     }
 }
 
@@ -162,23 +173,22 @@ private fun LumenGroupRow(title: String, detail: String? = null, icon: Int, hue:
         horizontalArrangement = Arrangement.spacedBy(Spacing.s4),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(4.dp)
-            .lumenSelected(on, corner = 16.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .lumenSelected(on, corner = 4.dp)
+            .clip(RoundedCornerShape(4.dp))
             .clickable(role = if (split) Role.Tab else Role.Button, onClick = onClick)
             .then(if (split) Modifier.semantics { this.selected = on } else Modifier)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = Spacing.s3, vertical = Spacing.s2)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
             .testTag(tag),
     ) {
-        LumenSettingsTile(painterResource(icon), hue)
+        LumenSettingsTile(painterResource(icon), hue, Modifier.size(40.dp).clip(CircleShape))
         Column(Modifier.weight(1f)) {
             Text(
                 title,
                 style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
                 color = SettingsRowsTokens.title(ink),
             )
-            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         }
         if (!split) {
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = SettingsRowsTokens.chevron(ink), modifier = Modifier.size(18.dp))

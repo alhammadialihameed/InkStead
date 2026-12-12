@@ -115,6 +115,7 @@ import org.inkstead.app.lumen.importer.LumenImportProgress
 import org.inkstead.app.lumen.importer.LumenImportResult
 import org.inkstead.app.lumen.importer.ImportHistory
 import org.inkstead.app.lumen.importer.ImportJournal
+import org.inkstead.app.lumen.importer.EarlierImports
 import org.inkstead.app.lumen.importer.LumenImportHistory
 import org.inkstead.app.lumen.importer.LumenImportSources
 import org.inkstead.app.lumen.importer.importCounts
@@ -1391,16 +1392,17 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     val lumen = LocalAppSettings.current?.lumen?.importer == true
     val ink = LocalInkColors.current
     val history = if (lumen && flow.step == ImportStep.Pick) flow.history.page else null
+    val picker = lumen && flow.step == ImportStep.Pick && history == null
     InkDialog(
         onDismissRequest = { if (history != null) flow.history.back() else flow.close() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        BoxWithConstraints(Modifier.padding(Spacing.s4), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(if (picker) Modifier.fillMaxSize() else Modifier.padding(Spacing.s4), contentAlignment = Alignment.Center) {
             Surface(
                 color = if (lumen) ink.surfaceGrouped else ink.surfaceRaised,
                 contentColor = ink.onSurface,
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
+                shape = RoundedCornerShape(if (picker) 0.dp else 20.dp),
+                modifier = if (picker) Modifier.fillMaxSize().testTag("importSheet") else Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .heightIn(max = minOf(maxHeight, 720.dp))
@@ -1409,7 +1411,7 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
                 if (history != null) {
                     LumenImportHistory(flow.history, history, flow::close)
                 } else Column {
-                    if (flow.step != ImportStep.Report) SheetHeader(flow, lumen)
+                    if (!picker && flow.step != ImportStep.Report) SheetHeader(flow, lumen)
                     when (flow.step) {
                         ImportStep.Pick -> PickStep(flow, onExportLibrary, lumen)
                         ImportStep.Source -> SourceStep(flow, lumen)
@@ -1635,19 +1637,22 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?, lumen: Bo
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val apps = flow.apps
     val groups = ImportApps.groups(flow.query, apps) { app -> uiResources.getString(app.what) + " " + uiResources.getString(app.accepts) }
+    val inset = if (lumen && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 32.dp else Spacing.s4
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(
-            horizontal = if (lumen) Spacing.s4 else Spacing.s6,
-        ).padding(top = if (lumen) Spacing.s1 else 20.dp, bottom = Spacing.s6),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            horizontal = if (lumen) inset else Spacing.s6,
+        ).padding(top = if (lumen) Spacing.s2 else 20.dp, bottom = Spacing.s6),
+        verticalArrangement = Arrangement.spacedBy(if (lumen) Spacing.s3 else Spacing.s4),
     ) {
         if (lumen) {
+            Row(Modifier.fillMaxWidth().testTag("lumenImport"), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.imp_banner_title), Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+                )
+                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), flow::close, Modifier.testTag("importClose"))
+            }
             ImportAvailability()
-            InkButton(
-                stringResource(R.string.ih_title), flow.history::open,
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("importHistory"),
-                style = InkButtonStyle.Secondary,
-            )
             Text(stringResource(R.string.lumen_import_hint), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
         } else Banner()
         SearchBox(flow.query, onChange = { flow.query = it }, lumen = lumen)
@@ -1661,6 +1666,7 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?, lumen: Bo
         }
         if (lumen) {
             LumenImportSources(groups.flatMap { it.apps }, flow::choose)
+            EarlierImports(flow.history)
         } else BoxWithConstraints {
             val columns = if (maxWidth >= 480.dp && LocalDensity.current.fontScale < 1.5f) 2 else 1
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {

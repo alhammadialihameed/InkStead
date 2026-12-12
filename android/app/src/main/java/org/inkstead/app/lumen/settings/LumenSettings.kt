@@ -13,9 +13,9 @@ import org.inkstead.inkdesign.LumenTileHue
 // default. The Lumen rows show the same settings through the same calls as the classic ones: they change how a row
 // looks, never what it saves. The pure parts below are what the unit tests check against the classic rows.
 
-/** The groups as the Lumen list shows them: in six cards, each group with its coloured tile. */
+/** The groups as the Lumen list shows them: each group with its coloured tile. */
 object LumenSettingsRoot {
-    /** The cards of the list, top to bottom: every group once, in the classic order (as Apple Lumen). */
+    /** The sections of the list, top to bottom: every group once, in the classic order (as Apple Lumen). */
     val sections: List<List<SettingsGroup>> = listOf(
         listOf(SettingsGroup.General),
         listOf(SettingsGroup.Appearance, SettingsGroup.Pen),

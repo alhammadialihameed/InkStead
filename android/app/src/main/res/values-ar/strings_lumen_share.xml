@@ -8,4 +8,6 @@
     <string name="lumen_share_layers">طبقات</string>
     <string name="lumen_share_original">الأصل</string>
     <string name="lumen_share_result">%1$s · %2$s</string>
+    <string name="lumen_share_by_me">شاركتها أنا</string>
+    <string name="lumen_share_with_me">تمت مشاركتها معي</string>
 </resources>

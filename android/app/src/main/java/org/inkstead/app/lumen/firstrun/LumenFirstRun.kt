@@ -29,7 +29,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
+import org.inkstead.inkdesign.InkSegmented
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -74,7 +74,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
-import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Size
@@ -84,7 +83,6 @@ import org.inkstead.app.design.inkAnimates
 import org.inkstead.app.design.lumenStagger
 import org.inkstead.app.library.SyncPick
 import org.inkstead.app.ui.AppSettings
-import org.inkstead.app.ui.ChoiceRow
 import org.inkstead.app.ui.FirstRunEnd
 import org.inkstead.app.ui.FirstRunStep
 import org.inkstead.app.ui.FirstRunSteps
@@ -164,7 +162,14 @@ fun LumenFirstRun(
                             .padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s8),
                     ) {
                         when (step) {
-                            FirstRunStep.Welcome -> Welcome(tablet) { step = FirstRunStep.Library }
+                            FirstRunStep.Welcome -> Welcome(
+                                tablet,
+                                onStart = { step = FirstRunStep.Library },
+                                onPair = {
+                                    place = Place.Pair
+                                    step = FirstRunStep.Library
+                                },
+                            )
                             FirstRunStep.Library -> PlaceStep(place, folderOffered, { place = it }) { step = FirstRunStep.Hand }
                             FirstRunStep.Hand -> HandStep(onContinue = ::afterHand)
                             FirstRunStep.Sync -> ChooseSyncStep(
@@ -229,11 +234,11 @@ private fun TopRow(step: FirstRunStep, withSync: Boolean, onBack: () -> Unit, on
 }
 
 @Composable
-private fun Welcome(tablet: Boolean, onStart: () -> Unit) {
+private fun Welcome(tablet: Boolean, onStart: () -> Unit, onPair: () -> Unit) {
     val ink = LocalInkColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth().padding(top = if (tablet) 56.dp else Spacing.s8),
+        modifier = Modifier.fillMaxWidth().padding(top = if (tablet) 48.dp else Spacing.s6),
     ) {
         ArchTile(if (tablet) 88.dp else 72.dp)
         Signature(Modifier.padding(top = Spacing.s3).width(200.dp).height(56.dp))
@@ -242,11 +247,11 @@ private fun Welcome(tablet: Boolean, onStart: () -> Unit) {
         val eyebrow = stringResource(R.string.lumen_fr_eyebrow)
         Text(
             if (ltr) eyebrow.uppercase() else eyebrow,
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = if (ltr) 1.2.sp else 0.sp),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = if (ltr) 0.6.sp else 0.sp),
             color = ink.accent,
             modifier = Modifier.padding(top = Spacing.s2),
         )
-        Headline(tablet, Modifier.padding(top = Spacing.s3))
+        Headline(tablet, Modifier.padding(top = Spacing.s2))
     }
     val promises = listOf(
         R.drawable.ic_file to R.string.onb_promise_file,
@@ -267,12 +272,21 @@ private fun Welcome(tablet: Boolean, onStart: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = Modifier.fillMaxWidth().lumenStagger(promises.size),
     ) {
+        LocalAppSettings.current?.let { WelcomeLanguage(it) }
         InkButton(
-            stringResource(R.string.onb_start),
+            stringResource(R.string.lumen_fr_start),
             onStart,
             modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().heightIn(min = 56.dp).testTag("onboardingStart"),
         )
-        LocalAppSettings.current?.let { WelcomeLanguage(it) }
+        InkButton(
+            stringResource(R.string.onb_place_pair), onPair,
+            modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().heightIn(min = 56.dp).testTag("welcomePair"),
+            style = InkButtonStyle.Secondary,
+        )
+        Text(
+            stringResource(R.string.lumen_fr_privacy), Modifier.padding(top = Spacing.s3).testTag("welcomePrivacy"),
+            style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -319,34 +333,17 @@ private fun Promise(@DrawableRes icon: Int, @StringRes text: Int, index: Int, mo
 @Composable
 private fun WelcomeLanguage(settings: AppSettings) {
     val current = LanguageChoice.forWelcome(LocalConfiguration.current.locales[0]?.toLanguageTag())
-    val label = languageLabel(current)
-    val description = stringResource(R.string.onb_language_current, label)
-    var choosing by rememberSaveable { mutableStateOf(false) }
-    InkButton(onClick = { choosing = true }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("onboardingLanguage")) {
-        Icon(painterResource(R.drawable.ic_globe), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.clearAndSetSemantics { contentDescription = description })
-    }
-    if (choosing) {
-        InkAlertDialog(
-            onDismissRequest = { choosing = false },
-            title = { Text(stringResource(R.string.settings_language)) },
-            text = {
-                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-                    LanguageChoice.entries.filter { it != LanguageChoice.System }.forEach { choice ->
-                        ChoiceRow(
-                            label = languageLabel(choice),
-                            selected = choice == current,
-                            onClick = {
-                                choosing = false
-                                settings.updateLanguage(choice)
-                            },
-                            tag = "onboarding-language-${choice.name}",
-                        )
-                    }
-                }
-            },
-            confirmButton = { InkButton(stringResource(R.string.cancel), { choosing = false }, style = InkButtonStyle.Quiet) },
+    val choices = LanguageChoice.entries.filterNot { it == LanguageChoice.System }
+    Column(Modifier.widthIn(max = 528.dp).fillMaxWidth().testTag("onboardingLanguage")) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_globe), null, Modifier.size(18.dp), tint = LocalInkColors.current.onSurfaceMuted)
+            Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted)
+        }
+        InkSegmented(
+            options = choices.map { languageLabel(it) },
+            selected = choices.indexOf(current),
+            onSelect = { settings.updateLanguage(choices[it]) },
+            tags = choices.map { "onboarding-language-${it.name}" },
         )
     }
 }

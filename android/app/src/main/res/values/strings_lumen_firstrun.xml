@@ -6,4 +6,6 @@
     <string name="lumen_fr_headline_first">Your notes, by pen,</string>
     <string name="lumen_fr_headline_second">in plain files.</string>
     <string name="lumen_fr_place_sub">Pick where your library starts. You can change it later in Settings.</string>
+    <string name="lumen_fr_start">Start</string>
+    <string name="lumen_fr_privacy">No account needed. No tracking. No Google services required.</string>
 </resources>

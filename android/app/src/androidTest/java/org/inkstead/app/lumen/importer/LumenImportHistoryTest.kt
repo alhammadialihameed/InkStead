@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.importer
 
+import org.inkstead.app.lumen.share.reviewShot
+import org.inkstead.app.lumen.share.exchangeReview
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Handler
@@ -45,6 +47,10 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LumenImportHistoryTest {
+    companion object {
+        @JvmField @org.junit.ClassRule val orientation = org.inkstead.app.lumen.share.ExchangeOrientation()
+    }
+
     @get:Rule val compose = createComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -210,5 +216,19 @@ class LumenImportHistoryTest {
         node("historyPreview").assertDoesNotExist()
         assertEquals(1L, (flow.history.page as HistoryPage.Report).value.outcomes.moved)
         shot(variant, "previous")
+    }
+
+    @Test fun recentImportFollowsTheSources() {
+        val flow = show(exchangeReview ?: "light")
+        val source = File(dir, "Lecture.md").apply { writeText("# Lecture") }
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", source)
+        click("importApp-Other")
+        compose.runOnIdle { flow.onPicked(listOf(uri), tree = false) }
+        compose.waitUntil(10_000) { flow.picked != null }
+        click("importStart")
+        click("reportMore")
+        await("importRecent")
+        node("importApp-Goodnotes").assertIsDisplayed()
+        compose.reviewShot("Import")
     }
 }

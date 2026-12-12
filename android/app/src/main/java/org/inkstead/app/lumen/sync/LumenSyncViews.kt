@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -75,10 +77,13 @@ fun LumenSyncStatusCard(
     val ink = LocalInkColors.current
     val line = SyncText.line(status)
     val count = maxOf(status.deviceCount, devices.size)
-    val headline = if (line == SyncText.Line.UpToDate) pluralStringResource(R.plurals.sync_in_step, count, count) else syncDetail(status, now)
+    val synced = line == SyncText.Line.UpToDate
+    val headline = if (synced) {
+        stringResource(R.string.home_synced) + " · " + pluralStringResource(R.plurals.shell_devices, count, count)
+    } else syncDetail(status, now)
     val words: @Composable ColumnScope.() -> Unit = {
         Text(
-            syncTitle(status),
+            if (synced) stringResource(R.string.privacy_leaves_sync_title) else syncTitle(status),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = when (line) {
                 SyncText.Line.Offline, SyncText.Line.OfflineWaiting -> ink.warning
@@ -89,7 +94,7 @@ fun LumenSyncStatusCard(
         )
         Text(
             headline,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
             color = ink.onSurface,
             modifier = Modifier.semantics { heading() }.testTag("syncHeroTitle"),
         )
@@ -140,7 +145,10 @@ fun LumenSyncStatusCard(
         LumenGlow(live = busy, Modifier.fillMaxWidth().testTag("syncHero")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Icon(
                             painterResource(syncIcon(status)),
                             contentDescription = null,
@@ -293,9 +301,9 @@ fun LumenSyncRow(
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
     ) {
-        LumenSettingsTile(painterResource(icon), hue)
+        LumenSettingsTile(painterResource(icon), hue, Modifier.size(40.dp).clip(CircleShape))
         Column(Modifier.weight(1f), content = words)
         if (chevron) {
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.size(18.dp))

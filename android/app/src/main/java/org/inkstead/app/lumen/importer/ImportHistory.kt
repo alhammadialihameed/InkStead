@@ -91,6 +91,17 @@ internal class ImportHistory(
     private var failedRun: String? = null
     private var applying = false
 
+    suspend fun recent(): List<HistoryRun> = withContext(io) {
+        try {
+            journal().runs(0, 2)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The full history page owns errors and retry.
+            emptyList()
+        }
+    }
+
     fun open() {
         if (page != null) return
         page = HistoryPage.ListRuns
