@@ -97,6 +97,7 @@ object LumenDeveloper {
         LumenArea.Share -> R.string.lumen_area_share
         LumenArea.Sync -> R.string.lumen_area_sync
         LumenArea.Slides -> R.string.lumen_area_slides
+        LumenArea.Epub -> R.string.lumen_area_epub
         LumenArea.ExtraPlaces -> R.string.lumen_area_extra_places
     }
 }
