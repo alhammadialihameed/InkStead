@@ -275,6 +275,14 @@ class LumenNotebookTrayTest {
     }
 
     @Test
+    fun theWriteHintStaysClearOfThePagePillAndTheTray() {
+        open(lumen = true, at = LumenTrayDock.Top)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("writeHint").fetchSemanticsNodes().isNotEmpty() }
+        val hint = bounds("writeHint")
+        for (other in listOf("lumen.pagePill", "lumen.tray")) assertFalse("the hint $hint over $other ${bounds(other)}", hint.overlaps(bounds(other)))
+    }
+
+    @Test
     fun thePenCardGrowsOutOfTheTray() {
         open(lumen = true, at = LumenTrayDock.Bottom)
         // The stub's saved pens have short names; give them the core's, the ones that did not fit.

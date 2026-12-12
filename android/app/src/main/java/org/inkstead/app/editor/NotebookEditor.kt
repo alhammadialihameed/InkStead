@@ -1678,6 +1678,8 @@ fun NotebookEditorScreen(
                                         // Lumen: above a tray docked at the bottom (or folded there).
                                         showsLumenTray && lumenTray != null && lumenTray.dock == LumenTrayDock.Bottom ->
                                             lumenTray.traySize.height.dp + LumenTrayLayout.margin(trayCompact).dp + Spacing.s3
+                                        // Lumen on a phone: above the page pill, at the bottom under a tray at the top.
+                                        lumen && trayCompact && cv != null && lumenTray?.dock == LumenTrayDock.Top -> 48.dp + Spacing.s3 * 2
                                         lumen -> 18.dp
                                         docked && !reading -> 0.dp
                                         else -> 18.dp
