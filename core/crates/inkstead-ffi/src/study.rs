@@ -642,6 +642,8 @@ pub struct StudyStats {
     pub months: Vec<String>,
     pub retention: Vec<Option<f32>>,
     pub retention_period: Option<f32>,
+    /// Number of review ratings behind retention_period, excluding learning steps.
+    pub reviews_period: u32,
     pub target_retention: f32,
     pub forecast: Vec<u32>,
     /// Upper edges in days: 1, 3, 7, 14, 30, 90, 180, 365, then more.
@@ -959,6 +961,7 @@ impl InkLibrary {
                 months: x.months,
                 retention: x.retention,
                 retention_period: x.retention_period,
+                reviews_period: x.reviews_period,
                 target_retention: x.target_retention,
                 forecast: x.forecast,
                 stability: x.stability,
