@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalAnimationApi
@@ -40,6 +41,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -206,7 +208,7 @@ fun LumenNavigationRail(
 
 /**
  * A row of the Lumen drawer (kit .m-di): icon, label and a count or badge, in a pill. Selected: the selection pill's
- * fill with its 1.5 dp accent edge (lumenSelected), the label bold; e-ink: black pill, white label.
+ * fill with the accent bar at its leading edge (lumenSelected), the label bold; e-ink: black pill, white label.
  */
 @Composable
 fun LumenDrawerRow(
@@ -274,12 +276,15 @@ fun LumenDrawerRow(
 
 /**
  * The Lumen top app bar (kit .m-tab): the place's title, Back when the place has a parent, the place's own [actions],
- * then Search, Quick open and Settings when given.
+ * then Search, Quick open and Settings when given. [titleShown] is false while the place shows its own large title
+ * ([LumenTitleCollapse]); a change on the same place fades, and with Reduce motion or in e-ink it happens at once.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LumenTopBar(
-    title: String?,
+    title: String,
+    modifier: Modifier = Modifier,
+    titleShown: Boolean = true,
     onBack: (() -> Unit)? = null,
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
@@ -289,8 +294,23 @@ fun LumenTopBar(
     val ink = LocalInkColors.current
     TopAppBar(
         title = {
-            if (title != null) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("barTitle"))
+            // Keyed by the title: another place's title is there at once, the switch of places has its own fade.
+            key(title) {
+                val fade = Motion.quick.named.takeIf { lumenMotionMode() == LumenMotionMode.Full }
+                AnimatedVisibility(
+                    visible = titleShown,
+                    enter = fade?.let { inkFadeIn(it) } ?: EnterTransition.None,
+                    exit = fade?.let { inkFadeOut(it) } ?: ExitTransition.None,
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("barTitle"),
+                    )
+                }
             }
         },
         navigationIcon = {
@@ -316,6 +336,6 @@ fun LumenTopBar(
             actionIconContentColor = ink.onSurface,
             navigationIconContentColor = ink.onSurface,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }

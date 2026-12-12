@@ -135,10 +135,20 @@ fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit,
         items(headings, key = { it.offset }) { h ->
             val here = h.offset == current
             if (lumen) {
-                // Lumen: the heading under the caret on a soft pill, inset from the panel's edges.
+                // Lumen: the heading under the caret on a soft pill, inset from the panel's edges. Like a line of the
+                // note, a heading goes the way its first strong letter reads: an Arabic one starts (and indents) from
+                // the right in an English app, an English one from the left in an Arabic app.
+                val dir = when (org.inkstead.app.lumen.markdown.LumenMarkdownText.firstStrongIsRtl(h.text)) {
+                    true -> androidx.compose.ui.unit.LayoutDirection.Rtl
+                    false -> androidx.compose.ui.unit.LayoutDirection.Ltr
+                    null -> androidx.compose.ui.platform.LocalLayoutDirection.current
+                }
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides dir) {
                 Text(
                     h.text,
-                    style = if (h.level == 1) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                    style = org.inkstead.app.lumen.markdown.LumenMarkdownText.body(
+                        if (h.level == 1) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                    ),
                     color = if (here) ink.accent else ink.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -150,8 +160,10 @@ fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit,
                         .semantics { selected = here }
                         .clickable(role = Role.Button) { onJump(h.offset) }
                         .heightIn(min = 40.dp)
-                        .padding(start = (8 + (h.level - 1) * 14).dp, end = Spacing.s2, top = Spacing.s2, bottom = Spacing.s2),
+                        .padding(start = (8 + (h.level - 1) * 14).dp, end = Spacing.s2, top = Spacing.s2, bottom = Spacing.s2)
+                        .testTag("outlineItem"),
                 )
+                }
                 return@items
             }
             Text(
