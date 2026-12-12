@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_import">الاستيراد</string>
+    <string name="lumen_import_hint">اختر مكان ملاحظاتك الآن. ينسخها Inkstead ويترك النسخ الأصلية في مكانها.</string>
+    <string name="lumen_import_stopped">توقّف الاستيراد.</string>
+</resources>

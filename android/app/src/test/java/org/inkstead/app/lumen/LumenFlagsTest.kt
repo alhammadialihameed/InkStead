@@ -25,7 +25,7 @@ class LumenFlagsTest {
     @Test
     fun everyAreaHasItsOwnFlagAndAllStartOff() {
         assertEquals(
-            listOf("shell", "firstRun", "library", "today", "search", "markdown", "settings", "notebook", "pdf", "share", "sync", "tasks", "study", "extraPlaces"),
+            listOf("shell", "firstRun", "library", "today", "search", "markdown", "settings", "notebook", "pdf", "share", "sync", "tasks", "study", "import", "extraPlaces"),
             LumenArea.entries.map { it.key.removePrefix("lumen.") },
         )
         val flags = flags()

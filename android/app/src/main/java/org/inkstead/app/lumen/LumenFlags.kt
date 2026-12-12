@@ -24,6 +24,7 @@ enum class LumenArea(val key: String) {
     Sync("lumen.sync"),
     Tasks("lumen.tasks"),
     Study("lumen.study"),
+    Import("lumen.import"),
 
     /**
      * The places outside the first Lumen release (study, voice, graph and the rest). With the Lumen shell on they are
@@ -75,6 +76,7 @@ class LumenFlags(
     val sync: Boolean get() = isOn(LumenArea.Sync)
     val tasks: Boolean get() = isOn(LumenArea.Tasks)
     val study: Boolean get() = isOn(LumenArea.Study)
+    val importer: Boolean get() = isOn(LumenArea.Import)
 
     /**
      * Whether the places outside the first Lumen release show: always without the Lumen shell, as today; with it,
