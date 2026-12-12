@@ -19,18 +19,18 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Locale
-import org.inkstead.app.design.InksteadTheme
-import org.inkstead.app.lumen.LumenArea
-import org.inkstead.app.ui.AppSettings
-import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.canvas.CanvasController
+import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.CanvasScreenState
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCanvas
 import org.inkstead.app.ink.StubCore
+import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.math.MathRequest
 import org.inkstead.app.math.MathSheets
+import org.inkstead.app.ui.AppSettings
+import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -54,7 +54,7 @@ class LumenMathSheetTest {
         val library = core.openLibrary("test", null)
         val notebook = library.openNotebook(library.createNotebook("Math").id)
         val screen = compose.runOnIdle {
-            val controller = EditorController(core, library, notebook, ExecutorSaveScheduler(), { it() }, canvas = StubCanvas)
+            val controller = EditorController(core, library, notebook, ExecutorSaveScheduler(), { it.run() }, canvas = StubCanvas)
             editor = controller
             CanvasScreenState(CanvasController(controller)).apply { math = MathRequest.Typed }
         }
