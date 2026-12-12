@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -95,14 +98,65 @@ internal fun FrameControls(
     }
 }
 
+internal data class BoardExport(val area: InkRect?, val paper: Boolean, val png: Boolean) {
+    val format get() = if (png) "png" else "pdf"
+    val mime get() = if (png) "image/png" else "application/pdf"
+}
+
+internal fun exportAreas(view: InkRect, frames: List<CanvasObject>): List<InkRect?> =
+    listOf(null, view) + frames.map { it.visualBounds }
+
 @Composable
-internal fun BoardExportSheet(onShare: () -> Unit, onNotebook: () -> Unit, onClose: () -> Unit) {
-    InkSheet(title = stringResource(R.string.nb_export_title), cancelLabel = stringResource(R.string.cancel),
+internal fun BoardExportSheet(
+    areas: List<InkRect?>,
+    busy: Boolean,
+    failed: Boolean,
+    onExport: (BoardExport, Boolean) -> Unit,
+    onNotebook: () -> Unit,
+    onClose: () -> Unit,
+) {
+    var area by remember { mutableIntStateOf(0) }
+    var png by remember { mutableStateOf(false) }
+    var paper by remember { mutableStateOf(true) }
+    val choice = BoardExport(areas[area], paper, png)
+    InkSheet(title = stringResource(R.string.lumen_board_export), cancelLabel = stringResource(R.string.cancel),
         onCancel = onClose, shape = InkSheetShape.Bottom) {
-        Column(Modifier.fillMaxWidth().padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Text(stringResource(R.string.canvas_board_background), color = LocalInkColors.current.onSurface)
-            InkButton(stringResource(R.string.canvas_whole), onShare, Modifier.fillMaxWidth().testTag("whiteboard.whole"))
-            InkButton(stringResource(R.string.canvas_notebook_export), onNotebook, Modifier.fillMaxWidth(), style = InkButtonStyle.Quiet)
+        Column(Modifier.fillMaxWidth().padding(Spacing.s3),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            InkSegmented(
+                listOf("PDF", "PNG"), if (png) 1 else 0, { png = it == 1 },
+                enabled = !busy, tags = listOf("whiteboard.pdf", "whiteboard.png"),
+            )
+            Column(Modifier.selectableGroup()) {
+                areas.indices.forEach { index ->
+                    val (label, tag) = when (index) {
+                        0 -> stringResource(R.string.lumen_board_all) to "whole"
+                        1 -> stringResource(R.string.lumen_board_view) to "view"
+                        else -> stringResource(R.string.canvas_frame_name, index - 1) to "frame.${index - 1}"
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().testTag("whiteboard.$tag")
+                            .selectable(area == index, enabled = !busy, role = Role.RadioButton) { area = index }
+                            .padding(vertical = Spacing.s3),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                    ) {
+                        InkRadio(area == index, null, enabled = !busy)
+                        Text(label, color = LocalInkColors.current.onSurface)
+                    }
+                }
+            }
+            InkSwitchRow(stringResource(R.string.lumen_board_paper), paper, { paper = it },
+                modifier = Modifier.testTag("whiteboard.paper"), enabled = !busy)
+            if (failed) Text(stringResource(R.string.ex_export_failed), Modifier.testTag("whiteboard.failed"))
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                InkButton(stringResource(R.string.save), { onExport(choice, true) },
+                    Modifier.weight(1f).testTag("whiteboard.save"), enabled = !busy)
+                InkButton(stringResource(R.string.nb_share), { onExport(choice, false) },
+                    Modifier.weight(1f).testTag("whiteboard.share"), enabled = !busy, style = InkButtonStyle.Secondary)
+            }
+            InkButton(stringResource(R.string.canvas_notebook_export), onNotebook, Modifier.fillMaxWidth(),
+                enabled = !busy, style = InkButtonStyle.Quiet)
         }
     }
 }

@@ -158,3 +158,10 @@ internal fun LumenImportResult(title: String, subtitle: String, needsReview: Boo
         InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, Modifier.testTag("reportClose"))
     }
 }
+
+internal enum class PdfImport { Read, Recover, Notebook }
+
+internal data class PdfPrompt(val name: String, val recoverable: Boolean) {
+    val primary get() = if (recoverable) PdfImport.Recover else PdfImport.Read
+    val secondary get() = if (recoverable) PdfImport.Read else PdfImport.Notebook
+}

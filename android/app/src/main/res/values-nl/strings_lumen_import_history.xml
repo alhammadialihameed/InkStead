@@ -56,4 +56,5 @@
     <string name="ih_texts">Tekstblokken: %1$d</string>
     <string name="ih_settings">Overgeslagen instellingen: %1$d</string>
     <string name="ih_trash">Overgeslagen in de prullenbak: %1$d</string>
+    <string name="ih_pdf_notebook">Notitieboek uit PDF</string>
 </resources>

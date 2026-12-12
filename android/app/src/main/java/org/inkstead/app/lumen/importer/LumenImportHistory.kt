@@ -46,20 +46,26 @@ internal fun historyState(state: String) = when (state) {
     else -> R.string.ih_unknown
 }
 
+internal fun historySource(source: String): Int? = when (source) {
+    "file" -> R.string.ih_file
+    "folder" -> R.string.ih_folder
+    "archive" -> R.string.ih_archive
+    "encrypted_archive" -> R.string.ih_encrypted
+    "backup" -> R.string.ih_backup
+    "notebook" -> R.string.ih_notebook
+    "pdf-notebook" -> R.string.ih_pdf_notebook
+    "office" -> R.string.ih_office
+    "web_page" -> R.string.ih_web
+    "recording", "spoken_recording" -> R.string.ih_audio
+    "pack" -> R.string.ih_pack
+    else -> null
+}
+
 @Composable
-private fun sourceName(source: String): String = when (source) {
-    "file" -> stringResource(R.string.ih_file)
-    "folder" -> stringResource(R.string.ih_folder)
-    "archive" -> stringResource(R.string.ih_archive)
-    "encrypted_archive" -> stringResource(R.string.ih_encrypted)
-    "backup" -> stringResource(R.string.ih_backup)
-    "notebook" -> stringResource(R.string.ih_notebook)
-    "pdf", "pdf_export" -> importLtr("PDF")
-    "office" -> stringResource(R.string.ih_office)
-    "web_page" -> stringResource(R.string.ih_web)
-    "recording", "spoken_recording" -> stringResource(R.string.ih_audio)
-    "pack" -> stringResource(R.string.ih_pack)
-    else -> ImportApp.entries.firstOrNull { it.name.equals(source, ignoreCase = true) }
+private fun sourceName(source: String): String {
+    historySource(source)?.let { return stringResource(it) }
+    if (source == "pdf" || source == "pdf_export") return importLtr("PDF")
+    return ImportApp.entries.firstOrNull { it.name.equals(source, ignoreCase = true) }
         ?.let { importLtr(it.title) } ?: stringResource(R.string.ih_export)
 }
 

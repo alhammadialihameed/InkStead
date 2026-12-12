@@ -13,6 +13,16 @@ import org.junit.Test
 
 class LumenImportTest {
     @Test
+    fun plainPdfDefaultsToReadAndOnlyOffersConversionWithoutRecoverableInk() {
+        val plain = PdfPrompt("plain.pdf", false)
+        assertEquals(PdfImport.Read, plain.primary)
+        assertEquals(PdfImport.Notebook, plain.secondary)
+        val ink = PdfPrompt("ink.pdf", true)
+        assertEquals(PdfImport.Recover, ink.primary)
+        assertEquals(PdfImport.Read, ink.secondary)
+    }
+
+    @Test
     fun importStartsOffAndCanBeEnabledAloneOrWithAll() {
         val flags = AppSettings.inMemory().lumen
         assertFalse(flags.importer)
