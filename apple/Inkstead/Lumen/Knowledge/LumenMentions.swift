@@ -42,7 +42,7 @@ struct LumenMentionColumn: View {
                         if !LibraryPath.parent(path).isEmpty {
                             Text(verbatim: LibraryPath.parent(path)).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                         }
-                        InkButton(variant: .quiet) { store.open(path: path) } label: {
+                        InkButton(variant: .quiet) { store.openKnowledgeItem(path: path) } label: {
                             Label(tr("Open"), systemImage: "doc.text")
                         }
                         .accessibilityIdentifier("knowledge.centre.open")
@@ -80,7 +80,7 @@ struct LumenMentionColumn: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 8)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                InkTapArea { store.open(path: row.sourcePath, line: row.line) } label: {
+                InkTapArea { store.openKnowledgeItem(path: row.sourcePath, line: row.line) } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
                             Circle().fill(colors.accent).frame(width: 10, height: 10).accessibilityHidden(true)

@@ -199,7 +199,7 @@ struct LumenKnowledgeGraphTab: View {
                         NoteGraphPanel(path: centre, onOpen: { node in
                             if node.kind == .missing { return }
                             if node.depth == 0 || node.kind != .note {
-                                store.open(path: node.path)
+                                store.openKnowledgeItem(path: node.path)
                             } else {
                                 data.centre = node.path
                             }
@@ -243,7 +243,7 @@ struct LumenKnowledgeGraphTab: View {
             .accessibilityIdentifier("knowledge.centre")
             if showsOpen {
                 Spacer(minLength: Tokens.Spacing.s2)
-                InkButton(variant: .quiet) { store.open(path: centre) } label: {
+                InkButton(variant: .quiet) { store.openKnowledgeItem(path: centre) } label: {
                     Label(LumenKnowledgeStrings.tr("Open"), systemImage: "doc.text")
                 }
                 .accessibilityIdentifier("knowledge.centre.open")

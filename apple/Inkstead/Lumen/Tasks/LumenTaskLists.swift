@@ -110,7 +110,7 @@ struct LumenTaskLists: View {
                 if views.isEmpty {
                     Text(verbatim: LumenTasksStrings.tr("No saved views")).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                 } else {
-                    VStack(spacing: 0) {
+                    LazyVStack(spacing: 0) {
                         ForEach(views) { view in
                             let count = model.count(TaskFilters(view: view).matches)
                             row(view.name, icon: view.icon, hue: .teal, count: count) { choose(.all, view) }
