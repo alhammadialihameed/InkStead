@@ -1,6 +1,167 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Write on images of the pages and add new pages." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب على صور الصفحات وأضف صفحات جديدة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write on images of the pages and add new pages."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrijf op afbeeldingen van de pagina’s en voeg pagina’s toe."
+          }
+        }
+      }
+    },
+    "Edit the original pen strokes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عدّل ضربات القلم الأصلية."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit the original pen strokes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerk de oorspronkelijke penstreken."
+          }
+        }
+      }
+    },
+    "PDF pages were copied as images. The original PDF is unchanged." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُسخت صفحات ملف PDF كصور. لم يتغير الملف الأصلي."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF pages were copied as images. The original PDF is unchanged."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pdf-pagina’s zijn als afbeeldingen gekopieerd. De oorspronkelijke pdf is ongewijzigd."
+          }
+        }
+      }
+    },
+    "Keep the text and links in the PDF." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احتفظ بالنص والروابط في ملف PDF."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the text and links in the PDF."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behoud de tekst en links in de pdf."
+          }
+        }
+      }
+    },
+    "This PDF does not allow copying. Open it as a PDF instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يسمح ملف PDF هذا بالنسخ. افتحه كملف PDF."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF does not allow copying. Open it as a PDF instead."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf staat kopiëren niet toe. Open het bestand als pdf."
+          }
+        }
+      }
+    },
+    "This PDF is too large to copy into a notebook. Try a smaller PDF." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف PDF هذا كبير جدًا لنسخه إلى دفتر. جرّب ملف PDF أصغر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF is too large to copy into a notebook. Try a smaller PDF."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf is te groot om naar een notitieboek te kopiëren. Probeer een kleinere pdf."
+          }
+        }
+      }
+    },
+    "There are no pages to copy in this PDF." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد صفحات لنسخها في ملف PDF هذا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no pages to copy in this PDF."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze pdf heeft geen pagina’s om te kopiëren."
+          }
+        }
+      }
+    },
     "Import" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1226,7 +1387,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "صفحات"
+            "value" : "الصفحات"
           }
         },
         "en" : {
@@ -1699,6 +1860,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Andere apparaten hebben mogelijk offline koppelingen naar deze onderdelen die nog niet zijn gesynchroniseerd."
+          }
+        }
+      }
+    },
+    "Import editable ink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استيراد الحبر القابل للتعديل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import editable ink"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerkbare inkt importeren"
+          }
+        }
+      }
+    },
+    "Make a notebook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إنشاء دفتر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make a notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitieboek maken"
+          }
+        }
+      }
+    },
+    "Open as PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح كملف PDF"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open as PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Openen als PDF"
+          }
+        }
+      }
+    },
+    "The original PDF stays unchanged. A notebook copy turns each page into an image. You lose text selection, links and interactive forms in the copy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبقى ملف PDF الأصلي كما هو. في نسخة الدفتر تتحول كل صفحة إلى صورة، وتفقد إمكانية تحديد النص واستخدام الروابط والنماذج التفاعلية."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The original PDF stays unchanged. A notebook copy turns each page into an image. You lose text selection, links and interactive forms in the copy."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De originele PDF blijft ongewijzigd. In een notitieboek wordt elke pagina een afbeelding. In de kopie verlies je tekstselectie, links en interactieve formulieren."
+          }
+        }
+      }
+    },
+    "This PDF contains handwriting you can edit after import." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتوي ملف PDF هذا على كتابة يدوية يمكنك تعديلها بعد الاستيراد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF contains handwriting you can edit after import."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze PDF bevat handschrift dat je na het importeren kunt bewerken."
+          }
+        }
+      }
+    },
+    "Notebook from PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفتر من ملف PDF"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notebook from PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitieboek uit PDF"
           }
         }
       }

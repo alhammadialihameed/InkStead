@@ -70,6 +70,29 @@
         }
       }
     },
+    "Area" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المنطقة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Area"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebied"
+          }
+        }
+      }
+    },
     "Black ballpoint" : {
       "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
       "extractionState" : "manual",
@@ -349,6 +372,29 @@
         }
       }
     },
+    "Export board" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصدير اللوحة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export board"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bord exporteren"
+          }
+        }
+      }
+    },
     "Fit the board" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -580,6 +626,29 @@
         }
       }
     },
+    "Pan and zoom before exporting to choose the visible area." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حرّك اللوحة وغيّر التكبير قبل التصدير لاختيار الجزء الظاهر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pan and zoom before exporting to choose the visible area."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verschuif het bord en zoom in of uit vóór het exporteren om het zichtbare gebied te kiezen."
+          }
+        }
+      }
+    },
     "Paper" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -599,6 +668,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Papier"
+          }
+        }
+      }
+    },
+    "Paper colour" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لون الورق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paper colour"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papierkleur"
           }
         }
       }
@@ -834,6 +926,29 @@
         }
       }
     },
+    "Visible area" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجزء الظاهر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visible area"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zichtbaar gebied"
+          }
+        }
+      }
+    },
     "Whiteboard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -853,6 +968,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Whiteboard"
+          }
+        }
+      }
+    },
+    "Whole board" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اللوحة كاملة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole board"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hele bord"
           }
         }
       }

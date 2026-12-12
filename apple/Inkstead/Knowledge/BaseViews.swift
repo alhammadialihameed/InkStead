@@ -17,6 +17,8 @@ final class BaseModel {
     let library: LibraryBackend
     let source: String
     var viewName = ""
+    var openedFromList = false
+    private var loadGeneration = 0
     private(set) var result = BaseQueryResult.empty
     private(set) var isLoading = false
     var errorMessage: String?
@@ -56,10 +58,16 @@ final class BaseModel {
 
     func load() async {
         guard let knowledge = library.knowledge else { return }
+        loadGeneration += 1
+        let request = loadGeneration
+        func current() -> Bool { !openedFromList || (!Task.isCancelled && request == loadGeneration) }
         isLoading = true
+        defer { if request == loadGeneration { isLoading = false } }
         let source = source, view = viewName, limit = Self.pageSize
         do {
-            result = try await Task.detached { try knowledge.baseQuery(source: source, view: view, offset: 0, limit: limit) }.value
+            let queried = try await Task.detached { try knowledge.baseQuery(source: source, view: view, offset: 0, limit: limit) }.value
+            guard current(), !openedFromList || viewName == view else { return }
+            result = queried
             kinds = [:]
             ratingColumns = [:]
             valueLists = [:]
@@ -67,9 +75,18 @@ final class BaseModel {
                 viewName = first.name
             }
         } catch {
+            guard current() else { return }
+            if openedFromList { result = .empty; file = nil }
             errorMessage = error.userMessage
         }
-        if isFileSource, let note = try? library.openNote(source) {
+        if isFileSource, openedFromList {
+            let backend = UncheckedSendable(library)
+            do {
+                let text = try await Task.detached { try backend.value.openNote(source).text() }.value
+                guard current() else { return }
+                file = BaseFile(text: text)
+            } catch { if current() { errorMessage = error.userMessage } }
+        } else if isFileSource, let note = try? library.openNote(source) {
             file = BaseFile(text: note.text())
         }
         let library = UncheckedSendable(library), paths = result.rows.map(\.path)
@@ -85,12 +102,12 @@ final class BaseModel {
             }
             return (tasks, keys)
         }.value
+        guard current() else { return }
         kinds = [:]
         ratingColumns = [:]
         valueLists = [:]
         tasks = read.0
         properties = read.1
-        isLoading = false
     }
 
     // MARK: Columns
@@ -345,6 +362,7 @@ final class BaseModel {
 struct BaseScreen: View {
     let library: LibraryBackend
     let source: String
+    var initialView: String? = nil
     var onClose: (() -> Void)? = nil
     let onOpenNote: (String) -> Void
 
@@ -364,7 +382,13 @@ struct BaseScreen: View {
         .background(LumenKnowledge.isOn ? colors.surfaceGrouped : colors.surface)
         .editorTips()
         .task {
-            if model == nil { model = BaseModel(library: library, source: source) }
+            if model == nil {
+                model = BaseModel(library: library, source: source)
+                if let initialView {
+                    model?.openedFromList = true
+                    model?.viewName = initialView
+                }
+            }
             await model?.load()
         }
     }

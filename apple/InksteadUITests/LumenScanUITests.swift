@@ -82,7 +82,9 @@ enum LumenScan {
         app.launchArguments += ["-scan.samples", "-lumen.scan"] + extra + UITestLaunch.fresh(language: language)
         UITestLaunch.silenceLogs(app)
         app.launch()
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
+        // Settings lives in the collapsible sidebar. New stays in the library toolbar.
+        let ready = PhoneLibrary.usesTabletShell(app) ? "library.new" : "settings.open"
+        XCTAssertTrue(app.buttons[ready].firstMatch.waitForExistence(timeout: 15), "app did not start")
         let new = app.buttons["library.new"].firstMatch
         if !PhoneLibrary.usesTabletShell(app), !new.waitForExistence(timeout: 2) {
             PhoneLibrary.showNotes(app)

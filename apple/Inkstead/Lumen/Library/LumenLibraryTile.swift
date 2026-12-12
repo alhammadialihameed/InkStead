@@ -115,6 +115,7 @@ struct LumenTileBadgeView: View {
 struct LumenEntryRow: View {
     let entry: LibraryEntry
     var isDropTarget = false
+    var showsPosition = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -148,6 +149,7 @@ struct LumenEntryRow: View {
                 .font(.caption.weight(.medium))
                 .foregroundStyle(colors.onSurfaceMuted)
                 .lineLimit(wrappingAtLargeSizes: 1)
+                if showsPosition { LumenReadingLabel(entry: entry) }
             }
             Spacer(minLength: 0)
             if entry.kind == .folder {
@@ -225,6 +227,7 @@ struct LumenRecentTile: View {
                 .foregroundStyle(colors.onSurface)
                 .lineLimit(1)
                 .padding(.top, 10)
+            LumenReadingLabel(entry: entry)
             ActivityText(entry: entry)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(colors.onSurfaceMuted)

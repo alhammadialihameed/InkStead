@@ -27,7 +27,12 @@ extension DemoContent {
         if (try? backend.item("Mechanics.pdf")) == nil {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("Mechanics.pdf")
             try? textPDF().write(to: url)
-            _ = try? backend.importFile(at: url.path(percentEncoded: false), into: "")
+            if let entry = try? backend.importFile(at: url.path(percentEncoded: false), into: ""),
+               TestSwitches.has("-demo.annotatedPage"), let library = backend as? DocumentLibrary,
+               let pdf = try? library.openDocument(entry.path) {
+                _ = try? pdf.addHighlight(page: 0, rects: [CGRect(x: 72, y: 72, width: 205, height: 24)],
+                                          cfi: nil, quote: "The simple pendulum", color: "#FFE66D", note: "")
+            }
             try? FileManager.default.removeItem(at: url)
         }
         // PDFReaderUITests: a PDF locked with the password "inkstead" and one that is damaged.

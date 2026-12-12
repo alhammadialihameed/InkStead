@@ -17,6 +17,12 @@ private func rect(_ r: CGRect) -> Rect {
     Rect(x: Float(r.minX), y: Float(r.minY), width: Float(r.width), height: Float(r.height))
 }
 
+extension CoreNotebookBackend {
+    func boardData(page: String, area: CGRect?, options: BoardExportOptions) throws -> Data {
+        try notebook.exportWhiteboard(page: page, area: area.map(rect), background: options.paper, format: options.format.rawValue)
+    }
+}
+
 private func cgRect(_ r: Rect) -> CGRect {
     CGRect(x: CGFloat(r.x), y: CGFloat(r.y), width: CGFloat(r.width), height: CGFloat(r.height))
 }

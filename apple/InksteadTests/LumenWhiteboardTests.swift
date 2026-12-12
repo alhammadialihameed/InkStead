@@ -1,10 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import UIKit
 import XCTest
+#if canImport(InksteadCore)
+import InksteadCore
+#endif
 @testable import Inkstead
 
 /// The whiteboard's Lumen chrome (A16): its flag, off by default and its own, and the zoom the pill shows.
 final class LumenWhiteboardTests: XCTestCase {
+    func testBoardExportKeepsNegativeCoordinatesAndNeverWidensAnEmptySelection() throws {
+        var options = BoardExportOptions()
+        XCTAssertNil(try options.area(in: .zero))
+        XCTAssertEqual(options.format, .png)
+        XCTAssertTrue(options.paper)
+        options.visibleOnly = true
+        let view = CGRect(x: -120, y: -320, width: 400, height: 900)
+        XCTAssertEqual(try options.area(in: view), view)
+        XCTAssertThrowsError(try options.area(in: .zero))
+    }
+
+    #if canImport(InksteadCore)
+    func testCoreExportsBoardAndNegativeCrop() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let library = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let entry = try library.createWhiteboard(in: "", title: "Board")
+        let book = try XCTUnwrap(library.openNotebook(id: XCTUnwrap(entry.notebookID)) as? CoreNotebookBackend)
+        let page = try XCTUnwrap(book.pages().first?.id)
+        let pdf = try book.boardData(page: page, area: nil, options: BoardExportOptions(format: .pdf))
+        XCTAssertTrue(pdf.starts(with: Data("%PDF".utf8)))
+        let crop = CGRect(x: -100, y: -50, width: 120, height: 80)
+        let png = try book.boardData(page: page, area: crop, options: BoardExportOptions(visibleOnly: true, paper: false))
+        XCTAssertEqual(UIImage(data: png)?.size, crop.size)
+    }
+    #endif
+
     func testTheWhiteboardHasItsOwnFlagOffByDefault() {
         XCTAssertEqual(LumenArea.whiteboard.key, "lumen.whiteboard")
         let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenWhiteboardTests")!, savedValues: [:], allOn: false, launched: [])

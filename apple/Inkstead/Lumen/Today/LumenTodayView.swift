@@ -42,32 +42,34 @@ struct LumenTodayView: View {
                     // No over-line in the bar before iOS 26: the date heads the page, once.
                     overlineText
                 }
-                LumenTodayWeek(model: model)
-                    .background(alignment: .topLeading) {
-                        if sizeClass != .regular { spokenOverline }
-                    }
-                if model.isToday && (model.hero != nil || model.snapshot.modified == nil) { hero }
-                if sizeClass == .regular && !typeSize.isAccessibilitySize {
-                    HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
-                        VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                            dailyAndStudy
-                            tasksSection
+                if model.access == LumenAccess(store), model.access?.locked == false {
+                    LumenTodayWeek(model: model)
+                        .background(alignment: .topLeading) {
+                            if sizeClass != .regular { spokenOverline }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        LumenTodayAgenda(model: model).frame(maxWidth: 330)
+                    if model.isToday && (model.hero != nil || model.snapshot.modified == nil) { hero }
+                    if sizeClass == .regular && !typeSize.isAccessibilitySize {
+                        HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                                dailyAndStudy
+                                tasksSection
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            LumenTodayAgenda(model: model).frame(maxWidth: 330)
+                        }
+                    } else {
+                        dailyAndStudy
+                        tasksSection
+                        LumenTodayAgenda(model: model)
                     }
-                } else {
-                    dailyAndStudy
-                    tasksSection
-                    LumenTodayAgenda(model: model)
-                }
-                openedSection
-                if model.isEmpty {
-                    InkEmptyState(systemImage: "sun.max",
-                                  title: Text(verbatim: LumenTodayStrings.tr("Nothing for today yet")),
-                                  message: Text(verbatim: LumenTodayStrings.tr("Notes, notebooks and files you open or edit today show up here.")))
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("lumen.today.empty")
+                    openedSection
+                    if model.isEmpty {
+                        InkEmptyState(systemImage: "sun.max",
+                                      title: Text(verbatim: LumenTodayStrings.tr("Nothing for today yet")),
+                                      message: Text(verbatim: LumenTodayStrings.tr("Notes, notebooks and files you open or edit today show up here.")))
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("lumen.today.empty")
+                    }
                 }
             }
             .frame(maxWidth: sizeClass == .regular ? 980 : .infinity, alignment: .leading)
@@ -104,8 +106,8 @@ struct LumenTodayView: View {
         .onChange(of: store.handoff) { activityRevision += 1 }
         .onChange(of: store.studyRevision) { activityRevision += 1 }
         .onChange(of: KnowledgeSettings.shared.revision) { activityRevision += 1 }
-        .task(id: "\(store.revision)|\(activityRevision)|\(model.day)") {
-            await model.load(store.backend, handoff: store.handoff)
+        .task(id: LumenReadKey(store, day: model.day, activity: activityRevision)) {
+            await model.load(store.backend, handoff: store.handoff, access: LumenAccess(store))
             shown = true
         }
     }
@@ -176,9 +178,11 @@ struct LumenTodayView: View {
                             Label(PlacesBidi.name(handoff.deviceName), systemImage: "arrow.triangle.2.circlepath")
                                 .font(.subheadline)
                         }
-                        if let page = model.snapshot.page {
-                            Text(verbatim: DayWords.tr("Page \(page)")).font(.subheadline)
-                        }
+                    }
+                    if let page = model.snapshot.page, model.snapshot.remote?.path == entry.path {
+                        Text(verbatim: DayWords.tr("Page \(page)")).font(.subheadline)
+                    } else {
+                        LumenReadingLabel(entry: entry)
                     }
                     HStack(spacing: Tokens.Spacing.s1) {
                         Text(entry.kind.title)
@@ -205,9 +209,7 @@ struct LumenTodayView: View {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 Text(verbatim: LumenTodayStrings.tr("Today's note"))
                     .font(.title2.weight(.bold))
-                Text(verbatim: LumenTodayStrings.tr("Write or type the first lines of today."))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+                dailySummary
                 captureButtons(primaryDaily: true)
                     .padding(.top, Tokens.Spacing.s2)
             }
@@ -237,11 +239,7 @@ struct LumenTodayView: View {
                         .accessibilityLabel(Text(verbatim: date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppSettings.shared.locale))))
                 }
             }
-            if let preview = model.snapshot.preview, !preview.isEmpty {
-                Text(verbatim: preview)
-                    .lineLimit(wrappingAtLargeSizes: 3)
-                    .foregroundStyle(colors.onSurfaceMuted)
-            }
+            dailySummary
             captureButtons(primaryDaily: false)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -265,20 +263,22 @@ struct LumenTodayView: View {
         }
     }
 
-    private func openDaily(_ primary: Bool) -> some View {
-        InkButton(LumenTodayStrings.tr("Open"), variant: primary ? .primary : .quiet) {
-            if model.isToday {
-                KnowledgeActions.shared.request = .daily
-            } else if let knowledge = store.backend?.knowledge, !AppLockController.shared.isLockedNow {
-                do {
-                    let entry = try knowledge.dailyNote(date: model.day)
-                    store.changed()
-                    store.open(entry, from: TaskDates.display(model.day))
-                } catch { store.errorMessage = error.userMessage }
+    @ViewBuilder private var dailySummary: some View {
+        if model.access == LumenAccess(store) {
+            if let day = model.snapshot.daily {
+                // Today already shows the complete agenda alongside the note.
+                LumenDaySummary(day: day, showsAgenda: false)
+            } else if let failure = model.snapshot.dailyError {
+                Text(verbatim: failure).font(.footnote)
             }
         }
-        .accessibilityLabel(Text(verbatim: model.isToday ? LumenTodayStrings.tr("Open today's note") : DayWords.tr("Open daily note")))
-        .accessibilityIdentifier("lumen.today.daily")
+    }
+
+    @ViewBuilder private func openDaily(_ primary: Bool) -> some View {
+        if model.access == LumenAccess(store), let day = model.snapshot.daily {
+            LumenDailyAction(date: model.day, note: day.note, primary: primary, identifier: "lumen.today.daily")
+                .id(model.day)
+        }
     }
 
     @ViewBuilder
@@ -377,16 +377,17 @@ struct LumenTodayView: View {
     /// Ticks `task` off: the strike first, the file after the settle, Undo in the toast either way.
     private func tick(_ task: TaskEntry) {
         guard !model.struck.contains(task.id) else { return undo(task) }
+        guard let library = store.backend else { return }
         model.strike(task)
         store.toast = LibraryToast(message: LumenTodayStrings.tr("Task done"), actionTitle: LumenTodayStrings.tr("Undo")) {
-            undo(task)
+            if store.backend === library { undo(task) }
         }
         Task {
             try? await Task.sleep(for: LumenTodayModel.settle)
-            guard model.struck.contains(task.id), let library = store.backend else { return }
+            guard model.struck.contains(task.id), store.backend === library else { return }
             _ = try? NotebookTasks.setDone(task, true, library: library)
             model.markWritten(task)
-            await model.load(store.backend, handoff: store.handoff)
+            activityRevision += 1
         }
     }
 
@@ -396,7 +397,7 @@ struct LumenTodayView: View {
         model.unstrike(task)
         guard write, let library = store.backend else { return }
         _ = try? NotebookTasks.setDone(task, false, library: library)
-        Task { await model.load(store.backend, handoff: store.handoff) }
+        activityRevision += 1
     }
 
     // MARK: Opened today

@@ -85,7 +85,7 @@ final class LumenLibraryTests: XCTestCase {
         let views: [AnyView] = [
             AnyView(LumenEntryTile(entry: notebook).frame(width: 130)),
             AnyView(LumenEntryRow(entry: notebook)),
-            AnyView(LumenRecentTile(entry: notebook)),
+            AnyView(LumenRecentTile(entry: notebook).environment(LibraryStore())),
             AnyView(LumenSectionHeading(title: Text(verbatim: "Recent"), count: 3)),
             AnyView(LumenPlaceHeading(title: Text(verbatim: "All notes"), line: Text(verbatim: "3 items"))),
             AnyView(LumenReadyCard(message: "It lives in On My iPad › Inkstead.", onHide: {}).environment(LibraryStore())),

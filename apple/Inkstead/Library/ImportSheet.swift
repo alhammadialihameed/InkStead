@@ -44,10 +44,16 @@ struct ImportSheet: View {
                     ImportReportView(summary: summary) { close() }
                 } else {
                     NavigationStack {
-                        ImportProgressView(run: run) { dismiss() }
-                            .background(colors.surfaceRaised)
-                            .importTitle(Text("Importing"))
-                            .navigationBarBackButtonHidden(true)
+                        Group {
+                            if let pdf = run.pdfRequest {
+                                PDFImportPrompt(name: pdf.name, recoverable: pdf.recoverable, choose: run.resolvePDF)
+                            } else {
+                                ImportProgressView(run: run) { dismiss() }
+                            }
+                        }
+                        .background(colors.surfaceRaised)
+                        .importTitle(Text("Importing"))
+                        .navigationBarBackButtonHidden(true)
                     }
                 }
             } else {
@@ -106,7 +112,11 @@ struct ImportSheet: View {
                 pickedMeta = Self.meta(for: urls)
             }
         }
+        .onChange(of: AppLockController.shared.allowsSensitiveUI) { if !AppLockController.shared.allowsSensitiveUI { leavePDFImport() } }
+        .onChange(of: store.encryption.isUnlocked) { leavePDFImport() }
+        .onChange(of: store.backend.map(ObjectIdentifier.init)) { leavePDFImport() }
         .onDisappear {
+            leavePDFImport()
             // A finished run is forgotten once its report closes; one still
             // running keeps going and says so in a toast.
             if let run = store.importRun, run.isFinished { store.importRun = nil }
@@ -149,6 +159,12 @@ struct ImportSheet: View {
         }
         // An error while the sheet is up shows on it, not under it.
         .storeErrorAlert(store)
+    }
+
+    private func leavePDFImport() {
+        guard let run, run.requiresForeground, !run.isFinished else { return }
+        run.leavePDFImport()
+        store.importRun = nil
     }
 
     private var currentApp: ImportApp? { path.last }
@@ -478,6 +494,15 @@ struct ImportSheet: View {
     private func pickFiles(_ choice: ImportFileChoice = .export) {
         #if DEBUG
         // Supply a local document in place of the system picker. The regular importer handles it.
+        if LumenImport.isOn, TestSwitches.has("-import.localPDF") {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Lecture.pdf")
+            do {
+                try StubPDF.blankDocument().write(to: url)
+                picked = [url]
+                pickedMeta = Self.meta(for: picked)
+            } catch { assertionFailure("Could not prepare the PDF") }
+            return
+        }
         if LumenImport.isOn, TestSwitches.has("-import.localDocument") {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("Field journal.md")
             do {
@@ -507,7 +532,7 @@ struct ImportSheet: View {
             let ids = oneNoteBooks.map(\.id).filter { chosenBooks.contains($0) }
             run.startOneNote(oneNote, notebooks: ids, store: store, onFinish: done)
         } else {
-            run.start(files ?? picked, store: store, onFinish: done)
+            run.start(files ?? picked, store: store, lumenPDF: LumenImport.isOn, onFinish: done)
         }
     }
 
@@ -822,15 +847,22 @@ private struct ImportProgressView: View {
                     .accessibilityValue(Text(verbatim: L10n.number(run.percent) + "%"))
                 shelf
                 tiles
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) {
-                        backgroundNote
-                            .frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
-                        backgroundButtons
+                if run.requiresForeground {
+                    if run.canStop {
+                        InkButton("Stop import", variant: .secondary) { run.stop() }
+                            .disabled(run.isStopping)
                     }
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                        backgroundNote
-                        backgroundButtons
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 14) {
+                            backgroundNote
+                                .frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
+                            backgroundButtons
+                        }
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                            backgroundNote
+                            backgroundButtons
+                        }
                     }
                 }
             }
@@ -968,7 +1000,9 @@ struct ImportCountTile: View {
     let value: Int
     let label: String
     var large = false
+    var history = false
 
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -985,7 +1019,7 @@ struct ImportCountTile: View {
         .padding(.horizontal, 14)
         .padding(.vertical, Tokens.Spacing.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colors.surface, in: RoundedRectangle(cornerRadius: large ? 14 : 12, style: .continuous))
+        .background(history && scheme == .light ? colors.surfaceSunken : colors.surface, in: RoundedRectangle(cornerRadius: large ? 14 : 12, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -1040,10 +1074,10 @@ struct ImportReportView: View {
                     VStack(spacing: 0) {
                         top
                         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                            let columns = typeSize.isAccessibilitySize ? 1 : 3
+                            let columns = typeSize.isAccessibilitySize ? 1 : (summary.copiedPDFPages ? min(3, summary.tiles.count) : 3)
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
                                 ForEach(summary.tiles) { tile in
-                                    ImportCountTile(value: tile.value, label: tile.label, large: true)
+                                    ImportCountTile(value: tile.value, label: tile.label, large: true, history: LumenImport.isOn)
                                 }
                             }
                             issues
@@ -1115,11 +1149,16 @@ struct ImportReportView: View {
 
     @ViewBuilder
     private var issues: some View {
-        if summary.issues.isEmpty {
+        if let notice = summary.copyNotice {
+            Label(notice, systemImage: "doc.on.doc")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        if summary.issues.isEmpty && !summary.copiedPDFPages {
             Label("Everything came over. Nothing needs a look.", systemImage: "checkmark.circle")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
-        } else {
+        } else if !summary.issues.isEmpty {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 Text(verbatim: summary.issuesTitle)
                     .font(.subheadline.weight(.semibold))

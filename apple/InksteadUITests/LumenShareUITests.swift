@@ -88,20 +88,19 @@ enum LumenShare {
         return app
     }
 
-    /// Export…: under Share on an iPad, in More on an iPhone.
+    /// Narrow editors place Export in More, including on portrait iPads.
     @MainActor
     static func openNotebookExport(_ app: XCUIApplication) {
         let share = app.buttons["editor.share"].firstMatch
-        // By the device, not by what shows first: an iPad has More too, and 3 s for its Share was too short on a busy
-        // Mac (the iPhone path ran and found no Export in More).
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            XCTAssertTrue(share.waitForExistence(timeout: 10), "no Share in the editor's bar")
+        let more = app.buttons["editor.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the editor toolbar did not appear")
+        if share.exists && share.isHittable {
             share.tap()
             let item = app.buttons["editor.share.export"].firstMatch
             XCTAssertTrue(item.waitForExistence(timeout: 5), "no Export… under Share")
             item.tap()
         } else {
-            app.buttons["editor.more"].firstMatch.tap()
+            more.tap()
             let item = app.buttons["editor.exportPDF"].firstMatch
             XCTAssertTrue(item.waitForExistence(timeout: 5), "no Export… in More")
             item.tap()
