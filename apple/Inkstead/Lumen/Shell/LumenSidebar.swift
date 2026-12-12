@@ -222,7 +222,7 @@ struct LumenSidebarRow: View {
     let title: Text
     let systemImage: String
     let identifier: String
-    private var drawing: LumenPlaceIcon?
+    private var drawing: LumenShellIcon?
     let isSelected: Bool
     var count: Int?
     let action: () -> Void
@@ -230,7 +230,7 @@ struct LumenSidebarRow: View {
     init(section: LibrarySection, isSelected: Bool, count: Int? = nil, action: @escaping () -> Void) {
         self.init(title: Text(section.title), systemImage: section.systemImage, identifier: "sidebar.\(section.rawValue)",
                   isSelected: isSelected, count: count, action: action)
-        drawing = LumenPlaceIcon(section)
+        drawing = LumenShellIcon(section)
     }
 
     /// A place that is not a library section (Knowledge under its Lumen flag).

@@ -48,7 +48,7 @@ struct LumenPhoneRootView: View {
                         Label {
                             Text(verbatim: item.title)
                         } icon: {
-                            if let icon = LumenPlaceIcon(rawValue: item.rawValue) {
+                            if let icon = LumenShellIcon(rawValue: item.rawValue) {
                                 icon.image(selected: tab == item)
                             } else {
                                 Image(systemName: item.systemImage)

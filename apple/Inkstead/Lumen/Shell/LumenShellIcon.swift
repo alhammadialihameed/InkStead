@@ -5,7 +5,7 @@ import SwiftUI
 /// The shell board uses the same 24-unit drawings in the sidebar and the tab bar.
 /// Cache both weights so switching tabs never redraws the paths.
 @MainActor
-enum LumenPlaceIcon: String, CaseIterable {
+enum LumenShellIcon: String, CaseIterable {
     case today, notes, study, tasks, voice
 
     init?(_ section: LibrarySection) {
