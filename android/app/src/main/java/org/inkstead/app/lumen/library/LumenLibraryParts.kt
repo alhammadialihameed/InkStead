@@ -70,7 +70,6 @@ import org.inkstead.app.lumen.shell.lumenLargeTitle
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.ClearRecentButton
 import org.inkstead.app.ui.ItemActions
-import org.inkstead.app.ui.ItemCoverArt
 import org.inkstead.app.ui.ItemMenu
 import org.inkstead.app.ui.SelectCheck
 import org.inkstead.app.ui.folderLabel
@@ -297,8 +296,8 @@ fun LumenItemTile(
             .testTag("item-${item.name}"),
     ) {
         Box {
-            Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).lumenCover(item, picked).inkOpenSource(item.path)) {
-                ItemCoverArt(item, locked, sampleLabel = false)
+            Box(Modifier.fillMaxWidth().aspectRatio(0.79f).lumenCover(item, picked).inkOpenSource(item.path)) {
+                LumenCoverArt(item, locked)
             }
             if (picked != null) {
                 SelectCheck(picked, Modifier.align(Alignment.TopStart).padding(Spacing.s2))
@@ -368,7 +367,7 @@ fun LumenRecentShelf(repository: org.inkstead.app.editor.InkRepository, items: L
                 ) {
                     val locked = isLockedNotebook(item)
                     Box(Modifier.fillMaxWidth().aspectRatio(0.79f).lumenCover(item, null)) {
-                        ItemCoverArt(item, locked, sampleLabel = false)
+                        LumenCoverArt(item, locked)
                         LumenBadges(item, locked, isSample(item), Modifier.align(Alignment.TopStart).padding(6.dp))
                     }
                     Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.s2))

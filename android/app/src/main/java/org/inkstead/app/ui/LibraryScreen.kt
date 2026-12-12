@@ -79,6 +79,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.lumen.library.LibraryShelves
+import org.inkstead.app.lumen.library.LumenFolderShelf
+import org.inkstead.app.lumen.library.shelfAccess
+import org.inkstead.app.lumen.library.shelves
 import org.inkstead.app.canvas.pick
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
@@ -248,25 +252,36 @@ fun LibraryScreen(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var view by remember(folder) { mutableStateOf(settings.folderView(folder)) }
-    var items by remember(folder) { mutableStateOf(repository.cachedListing(listingKey(folder, view.sort))) }
-    var failed by remember(folder) { mutableStateOf(false) }
-    var dialog by remember(repository, folder) { mutableStateOf<FolderDialog?>(null) }
+    val lumen = settings.lumen.library
+    val accessKey = if (lumen) repository.encryptionRevision else null
+    // A cached legacy listing may contain names from before a lock or library switch.
+    var items by remember(repository, repository.librarySwitches, folder, accessKey) {
+        mutableStateOf(if (lumen) null else repository.cachedListing(listingKey(folder, view.sort)))
+    }
+    var roots by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf(emptyList<LibraryItem>()) }
+    var failed by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf(false) }
+    var dialog by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf<FolderDialog?>(null) }
     // All notes: how many folders the library has, so that folders without notes don't read as an empty library.
     var allNotesFolders by remember { mutableStateOf(0) }
     // Lumen (LumenFlags library): the same listing and actions, drawn on the grouped canvas with kind chips. The large
     // title belongs to the place only with the Lumen shell, whose bar no longer carries it.
-    val lumen = settings.lumen.library
     val largeTitle = settings.lumen.shell &&
         org.inkstead.app.lumen.shell.LumenShell.ownsTitle(Place.Folder(folder)) { settings.lumen.isOn(it) }
     var kindFilter by remember(folder) { mutableStateOf<org.inkstead.app.lumen.library.LumenKind?>(null) }
 
-    LaunchedEffect(folder, view, repository.revision) {
+    LaunchedEffect(repository, repository.librarySwitches, folder, view, repository.revision, accessKey) {
         // All notes is every note from every folder (flow 1, Ali 2026-11-26); a folder is its own listing.
         suspend fun read() = repository.io {
-            if (folder.isEmpty()) {
-                AllNotes.collect(view.sort) { listFolder(it, SortOrder.Default) }
-            } else {
-                AllNotes.Listing(listFolder(folder, view.sort), 0)
+            val access = if (lumen) shelfAccess() else null
+            when {
+                folder.isEmpty() && access != null -> access.shelves(view.sort) { listFolder(it, SortOrder.Default) }
+                folder.isEmpty() -> LibraryShelves(AllNotes.collect(view.sort) { listFolder(it, SortOrder.Default) })
+                else -> {
+                    check(access?.allows(folder) != false)
+                    val children = listFolder(folder, view.sort)
+                    val visible = if (access == null) children else children.filter(access::visible)
+                    LibraryShelves(AllNotes.Listing(visible, 0))
+                }
             }
         }
         // A read can fail for a moment while the index is attached at start; only a folder
@@ -280,10 +295,11 @@ fun LibraryScreen(
         }
         result
             .onSuccess {
-                items = it.items
-                allNotesFolders = it.folders
+                items = it.listing.items
+                roots = it.roots
+                allNotesFolders = it.listing.folders
                 failed = false
-                repository.cacheListing(listingKey(folder, view.sort), it.items)
+                if (!lumen) repository.cacheListing(listingKey(folder, view.sort), it.listing.items)
             }
             .onFailure {
                 android.util.Log.w("Inkstead", "Listing '$folder' failed", it)
@@ -350,7 +366,11 @@ fun LibraryScreen(
     val importFlow = rememberImportFlow(repository, snackbar, onShowFolder = { if (it != folder) onFolder(it) }, onOpenItem = onOpen)
     val startImport = { importFlow.start(folder) }
     // Flow 1, Library A1: the Recent strip on the library's home.
-    val recent = if (folder.isEmpty()) rememberRecent(repository, RECENT_STRIP).orEmpty() else emptyList()
+    val history = if (folder.isEmpty()) rememberRecent(repository, RECENT_STRIP).orEmpty() else emptyList()
+    val recent = if (!lumen) history else remember(items, history) {
+        // Use current metadata, even if history still holds a title from before a rename or lock.
+        history.mapNotNull { old -> items?.firstOrNull { it.path == old.path } }
+    }
     val clearRecent = rememberClearRecent(repository, snackbar)
     // M8: export and import (SYN-21, SYN-22); null without the core API.
     val exchange = rememberExchange(repository)
@@ -383,7 +403,7 @@ fun LibraryScreen(
     }
     val fabNew = LocalNewAsFab.current
     // #313: Select, several items at once.
-    var selection by remember(folder) { mutableStateOf(LibrarySelection()) }
+    var selection by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf(LibrarySelection()) }
     val selecting = selection.active
     androidx.activity.compose.BackHandler(enabled = selecting) { selection = LibrarySelection() }
     val inPhoneFrame = LocalNewAsFab.current
@@ -465,6 +485,9 @@ fun LibraryScreen(
             } else {
                 null
             }
+        val folderShelf: (@Composable () -> Unit)? = if (lumen && roots.isNotEmpty() && !selecting) {
+            { LumenFolderShelf(roots, onFolder, onNew = { dialog = FolderDialog.NewFolder }) }
+        } else null
         val hasRecent = folder.isEmpty() && recent.isNotEmpty() && !selecting
         val header: @Composable () -> Unit = if (lumen) {
             {
@@ -473,7 +496,7 @@ fun LibraryScreen(
                     count = list?.size ?: 0,
                     view = view,
                     largeTitle = largeTitle,
-                    afterRecent = hasRecent,
+                    afterRecent = hasRecent || folderShelf != null,
                     kinds = kinds,
                     kind = kind,
                     onKind = { kindFilter = it },
@@ -505,13 +528,18 @@ fun LibraryScreen(
             showLibraryProgress(lumen, list, failed) -> LibraryProgress()
             list == null -> Box(Modifier.fillMaxSize())
             // Folders but no notes yet: All notes says so, the library is not new.
-            list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 && lumen -> org.inkstead.app.lumen.library.LumenEmptyBlock(
+            list.isEmpty() && folderShelf != null -> LazyColumn(
+                contentPadding = PaddingValues(horizontal = margin, vertical = Spacing.s4),
+            ) {
+                item { folderShelf() }
+                item { org.inkstead.app.lumen.library.LumenEmptyBlock(
                 title = stringResource(R.string.all_notes_empty),
                 icon = R.drawable.ic_note,
                 body = stringResource(R.string.all_notes_empty_line),
                 primary = stringResource(R.string.new_notebook) to { newNotebook() },
                 secondary = stringResource(R.string.import_action) to startImport,
-            )
+                ) }
+            }
             list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 -> EmptyState(
                 text = stringResource(R.string.all_notes_empty),
                 icon = R.drawable.ic_note,
@@ -560,7 +588,7 @@ fun LibraryScreen(
                 tertiary = stringResource(R.string.move_here) to { dialog = FolderDialog.MoveHere },
             )
             lumen && view.layout == FolderLayout.Grid -> LazyVerticalGrid(
-                columns = if (compactWidth) GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.3f) 2 else 3) else GridCells.Adaptive(minSize = 136.dp),
+                columns = if (compactWidth) GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.3f) 2 else 3) else GridCells.Adaptive(minSize = 140.dp),
                 contentPadding = PaddingValues(start = margin, top = Spacing.s2, end = margin, bottom = if (fabNew || selecting) FabClearance else Spacing.s6),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -569,6 +597,7 @@ fun LibraryScreen(
                 if (lumenTitle != null) item(key = "title", span = { GridItemSpan(maxLineSpan) }) { lumenTitle() }
                 if (topCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { topCard() }
                 if (recentStrip != null) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentStrip() }
+                if (folderShelf != null) item(key = "folders", span = { GridItemSpan(maxLineSpan) }) { folderShelf() }
                 item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { header() }
                 items(shown.orEmpty(), key = { it.path }) { item ->
                     org.inkstead.app.lumen.library.LumenItemTile(
@@ -584,6 +613,7 @@ fun LibraryScreen(
                 if (lumenTitle != null) item(key = "title") { Box(Modifier.padding(horizontal = margin)) { lumenTitle() } }
                 if (topCard != null) item(key = "readyCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { topCard() } }
                 if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(horizontal = margin)) { recentStrip() } }
+                if (folderShelf != null) item(key = "folders") { Box(Modifier.padding(horizontal = margin)) { folderShelf() } }
                 item(key = "allHeader") { Box(Modifier.padding(start = margin, end = margin, bottom = Spacing.s3)) { header() } }
                 val rows = shown.orEmpty()
                 itemsIndexed(rows, key = { _, it -> it.path }) { i, item ->
