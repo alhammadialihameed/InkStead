@@ -27,6 +27,9 @@ class LumenStudyTest {
     @Test fun emptyDaysStayEmptyAndActivityUsesFourLevels() {
         assertEquals(0, activityLevel(0, 0))
         assertEquals(listOf(0, 1, 2, 3, 4), listOf(0, 1, 5, 9, 16).map { activityLevel(it, 16) })
+        // Tablet card width fills 13 weeks without capping at the narrow phone cell size.
+        assertTrue(activityCellSide(380f, weeks = 13) > 22f)
+        assertEquals(28f, activityCellSide(600f, weeks = 13), 0.01f)
     }
 
     @Test

@@ -23,7 +23,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
 import org.inkstead.app.ai.AssistantHome
 import org.inkstead.app.ai.HomeAction
@@ -33,11 +35,11 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.isolate
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
-import org.inkstead.inkdesign.LumenGlow
 import org.inkstead.inkdesign.InkSectionHeader
 import org.inkstead.inkdesign.LumenCard
 import org.inkstead.inkdesign.LumenTones
 import org.inkstead.inkdesign.lumenCard
+import org.inkstead.inkdesign.lumenHeroLight
 
 @Composable
 internal fun AssistantDashboard(home: AssistantHome, place: Boolean = false, open: (HomeAction) -> Unit) {
@@ -77,7 +79,13 @@ internal fun AssistantDashboard(home: AssistantHome, place: Boolean = false, ope
                 }
             }
             if (privacy.isNotEmpty()) {
-                InkSectionHeader(stringResource(R.string.lumen_ai_privacy))
+                Text(
+                    stringResource(R.string.lumen_ai_privacy),
+                    style = type.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink.accent,
+                    modifier = Modifier.padding(top = 4.dp).semantics { heading() },
+                )
                 LumenCard(Modifier.fillMaxWidth()) {
                     privacy.forEachIndexed { index, action ->
                         if (index > 0) HorizontalDivider(color = ink.outline)
@@ -89,6 +97,7 @@ internal fun AssistantDashboard(home: AssistantHome, place: Boolean = false, ope
                             else stringResource(R.string.lumen_ai_requests),
                             Modifier.clickable(role = Role.Button) { open(action) }.testTag("aiHome$action"),
                             link = true,
+                            badged = true,
                         )
                     }
                 }
@@ -121,9 +130,15 @@ private fun AssistantHero(home: AssistantHome, open: (HomeAction) -> Unit) {
     val primary = if (ask) HomeAction.Ask else HomeAction.Summary
     val external = home.engines.getValue(primary).kind.isExternal
     val mixed = home.engines[HomeAction.Summary]?.kind?.isExternal?.let { it != external } == true
-    LumenGlow(false, Modifier.fillMaxWidth().testTag("aiHero")) {
-        Text(stringResource(if (mixed) R.string.lumen_ai_assistant else if (external) R.string.ai_leaves_device else R.string.lumen_ai_here),
-            color = ink.onSurfaceMuted, style = type.labelMedium)
+    Column(
+        Modifier.fillMaxWidth().lumenCard(radius = 28.dp).lumenHeroLight().padding(20.dp).testTag("aiHero"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            stringResource(if (mixed) R.string.lumen_ai_assistant else if (external) R.string.ai_leaves_device else R.string.lumen_ai_here).uppercase(),
+            color = ink.onSurfaceMuted,
+            style = type.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
+        )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(if (ask) R.string.ai_ask_notes else R.string.lumen_ai_summary_title),
                 Modifier.weight(1f, fill = false), style = type.titleLarge, color = ink.onSurface)
@@ -178,11 +193,17 @@ private fun ToolCard(action: HomeAction, place: Boolean, modifier: Modifier, ope
 }
 
 @Composable
-private fun DashboardRow(icon: Int, title: String, detail: String, modifier: Modifier, link: Boolean = false) {
+private fun DashboardRow(icon: Int, title: String, detail: String, modifier: Modifier, link: Boolean = false, badged: Boolean = false) {
     val ink = LocalInkColors.current
     Row(modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink.onSurfaceMuted)
+        if (badged) {
+            Box(Modifier.size(36.dp).background(ink.surfaceSunken, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), null, Modifier.size(20.dp), tint = ink.onSurface)
+            }
+        } else {
+            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink.onSurfaceMuted)
+        }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
