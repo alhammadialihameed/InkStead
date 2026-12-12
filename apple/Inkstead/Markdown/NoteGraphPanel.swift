@@ -11,6 +11,7 @@ struct NoteGraphPanel: View {
     var expanded = false
     let onOpen: (NoteGraphNode) -> Void
     var onExpand: (() -> Void)?
+    var focusControl: AnyView? = nil
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -68,7 +69,7 @@ struct NoteGraphPanel: View {
             }
             .padding(.horizontal, Tokens.Spacing.s1)
         }
-        .padding(Tokens.Spacing.s3)
+        .padding(.bottom, Tokens.Spacing.s3)
         .task(id: "\(path)|\(store.revision)|\(options.depth)|\(options.showMissing)|\(options.showDailyNotes)|\(options.showHandwritingPages)|\(options.showPDFsAndFiles)|\(options.tags)|\(options.folders)") {
             await load()
         }
@@ -128,7 +129,8 @@ struct NoteGraphPanel: View {
             zoom = 1
             pan = .zero
         }
-        graph = result ?? NoteGraph()
+        let loaded = result ?? NoteGraph()
+        graph = lumen ? loaded.lumenVisibleGraph : loaded
     }
 
     private func setOptions(_ change: (inout NoteGraphOptions) -> Void) {
@@ -143,6 +145,10 @@ struct NoteGraphPanel: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
             : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
         return layout {
+            if lumen, let focusControl {
+                focusControl
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            }
             HStack(spacing: Tokens.Spacing.s2) {
                 // Lumen: the segments alone, as the board; they keep "Depth" as their name.
                 if !lumen {
@@ -156,7 +162,7 @@ struct NoteGraphPanel: View {
                 .fixedSize(horizontal: lumen && !typeSize.isAccessibilitySize, vertical: false)
                 .accessibilityIdentifier("graph.depth")
             }
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            if !typeSize.isAccessibilitySize, focusControl == nil { Spacer(minLength: 0) }
             HStack(spacing: Tokens.Spacing.s2) {
                 filterMenu
                 InkIconButton(Text("Fit graph"), systemImage: "scope") {

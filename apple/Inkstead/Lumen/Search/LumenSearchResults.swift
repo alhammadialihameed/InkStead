@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-/// The results as one card of rows (search.js `pl-res`), one row per note, notebook or file: its kind, its title with
+/// The results as rows (search.js `pl-res`), one row per note, notebook or file: its kind, its title with
 /// the query's words marked, where the first hit sits, and that hit's snippet or ink; up to two more hits below it.
 /// The first six rows arrive one after another (`LumenSearchMotion`).
 struct LumenSearchResults: View {
@@ -29,8 +29,6 @@ struct LumenSearchResults: View {
                 .id(resultKey + "|" + group.id)
             }
         }
-        .padding(.vertical, Tokens.Spacing.s1)
-        .lumenCard(radius: Tokens.Radius.card, padding: 0)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("search.results")
     }
@@ -38,12 +36,8 @@ struct LumenSearchResults: View {
 
 /// The hairline between two rows, from the text's leading edge (after the kind's square) to the card's edge.
 private struct LumenSearchSeparator: View {
-    @Environment(\.inkColors) private var colors
-
     var body: some View {
-        Rectangle()
-            .fill(colors.outline)
-            .frame(height: 0.5)
+        Divider()
             .padding(.leading, LumenSearchResultRow.textInset)
             .accessibilityHidden(true)
     }
@@ -115,11 +109,7 @@ struct LumenSearchResultRow: View {
 
     /// The kind of item in its square, as the library shows it.
     private var kindIcon: some View {
-        Image(systemName: group.kind.systemImage)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(colors.accent)
-            .frame(width: Self.iconSize, height: Self.iconSize)
-            .background(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).fill(colors.tintSoft))
+        LumenSettingsTile(group.kind.systemImage, hue: group.kind == .notebook ? .orange : .cobalt)
             .padding(.top, 2)
             .accessibilityHidden(true)
     }

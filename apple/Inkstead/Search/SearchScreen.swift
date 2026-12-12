@@ -1412,7 +1412,7 @@ extension SearchScreen {
     @ViewBuilder
     private var lumenFilters: some View {
         let clear = Text(verbatim: LumenSearchStrings.tr("Clear filter"))
-        InkFilterMenuChip(Text(verbatim: libraryScope.title), value: nil, clearLabel: clear, onClear: {}) {
+        LumenSearchFilter(Text(verbatim: libraryScope.title), value: nil, clearLabel: clear, onClear: {}) {
             ForEach(SearchLibraryScope.allCases) { item in
                 InkMenuItemButton { libraryScope = item } label: {
                     Label(item.title, systemImage: libraryScope == item ? "checkmark" : "books.vertical")
@@ -1420,19 +1420,19 @@ extension SearchScreen {
             }
         }
         .accessibilityIdentifier("search.scope")
-        InkFilterMenuChip(Text(search: "Folder"), value: folderFilter.map { Text(verbatim: LibraryPath.lastComponent($0)) },
+        LumenSearchFilter(Text(search: "Folder"), value: folderFilter.map { Text(verbatim: LibraryPath.lastComponent($0)) },
                           clearLabel: clear, onClear: { folderFilter = nil }) { folderMenuItems }
             .accessibilityIdentifier("search.filter.folderMenu")
-        InkFilterMenuChip(Text(search: "Tag"), value: tagFilter.map { Text(verbatim: "#" + TagActions.clean($0)) },
+        LumenSearchFilter(Text(search: "Tag"), value: tagFilter.map { Text(verbatim: "#" + TagActions.clean($0)) },
                           clearLabel: clear, onClear: { tagFilter = nil }) { tagMenuItems }
             .accessibilityIdentifier("search.filter.tagMenu")
-        InkFilterMenuChip(Text(search: "Date"), value: dateFilter.isActive ? Text(verbatim: dateFilter.title) : nil,
+        LumenSearchFilter(Text(search: "Date"), value: dateFilter.isActive ? Text(verbatim: dateFilter.title) : nil,
                           clearLabel: clear, onClear: { dateFilter = .any }) { dateMenuItems }
             .accessibilityIdentifier("search.filter.dateMenu")
-        InkFilterMenuChip(Text(search: "Color"), value: colorFilter.map { Text(verbatim: $0.title) },
+        LumenSearchFilter(Text(search: "Color"), value: colorFilter.map { Text(verbatim: $0.title) },
                           clearLabel: clear, onClear: { colorFilter = nil }) { colorMenuItems }
             .accessibilityIdentifier("search.filter.colorMenu")
-        InkChip(Text(search: "Titles only"), isOn: $titlesOnly)
+        LumenSearchChip(title: Text(search: "Titles only"), selected: titlesOnly) { titlesOnly.toggle() }
             .accessibilityIdentifier("search.filter.titlesOnly")
     }
 }

@@ -107,6 +107,9 @@ struct LumenTaskQuickAdd: View {
         let draft = TasksModel.Draft(text, lang: KL.lang)
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             input(draft)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 56)
+                .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
             if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let date = TaskDates.due(draft.due) + (draft.time.map { " " + $0 } ?? "")
                 let reading = [LumenTasksStrings.tr("Read as"), date] + draft.tokens

@@ -17,11 +17,21 @@ enum LumenTaskList: String, CaseIterable {
 
     var symbol: String {
         switch self {
-        case .today: "calendar.circle.fill"
+        case .today: "calendar"
         case .upcoming: "calendar.badge.clock"
         case .flagged: "flag.fill"
         case .all: "checklist"
-        case .done: "checkmark.circle.fill"
+        case .done: "checkmark.circle"
+        }
+    }
+
+    var hue: LumenTileHue {
+        switch self {
+        case .today: .blue
+        case .upcoming: .yellow
+        case .flagged: .red
+        case .all: .slate
+        case .done: .gray
         }
     }
 
@@ -53,30 +63,44 @@ struct LumenTaskLists: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.inkEInk) private var eink
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     var body: some View {
         let today = DayString.today
         let views = KnowledgeSettings.shared.savedTaskViews
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                Text(k: "Tasks").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: typeSize.isAccessibilitySize ? 1 : 2)) {
+                VStack(alignment: .leading, spacing: 3) {
+                    let summary = Text(verbatim: KL.tr("\(model.openAll.count) open, from \(model.sourceCount) notes and files"))
+                        .font(.footnote.weight(.medium)).foregroundStyle(colors.onSurfaceMuted)
+                    if sizeClass == .compact { summary.textCase(.uppercase) }
+                    Text(k: "Tasks").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    if sizeClass != .compact { summary }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 10) {
                     ForEach(LumenTaskList.allCases, id: \.self) { list in
                         let count = model.tasks.filter { list.contains($0, today: today) }.count
                         InkTapArea { choose(list, nil) } label: {
                             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                                 HStack {
+                                    let plain = eink || contrast == .increased
                                     Image(systemName: list.symbol)
-                                        .foregroundStyle(list == .flagged ? colors.danger : colors.accent)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(plain ? colors.onAccent : Tokens.Ink.inkWhite)
+                                        .frame(width: 32, height: 32)
+                                        .background(plain ? colors.accent : list.hue.fill, in: Circle())
                                         .accessibilityHidden(true)
                                     Spacer(minLength: 0)
                                     Text(verbatim: L10n.number(count)).font(.title2.bold().monospacedDigit())
                                 }
-                                Text(verbatim: list.title).font(.subheadline.weight(.semibold))
+                                Text(verbatim: list.title).font(.subheadline.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(Tokens.Spacing.s3)
-                            .background(selected == list ? colors.accentContainer : colors.surfaceRaised,
-                                        in: RoundedRectangle(cornerRadius: 18))
+                            .inkSelected(selected == list, in: RoundedRectangle(cornerRadius: 18),
+                                         unselectedFill: colors.surfaceRaised, selectedFill: colors.surfaceRaised, edgeWidth: 2)
                         }
                         .accessibilityAddTraits(selected == list ? .isSelected : [])
                         .accessibilityIdentifier("tasks.list.\(list.rawValue)")
@@ -89,17 +113,21 @@ struct LumenTaskLists: View {
                     VStack(spacing: 0) {
                         ForEach(views) { view in
                             let count = model.count(TaskFilters(view: view).matches)
-                            row(view.name, icon: view.icon, count: count) { choose(.all, view) }
+                            row(view.name, icon: view.icon, hue: .teal, count: count) { choose(.all, view) }
+                                .inkSelected(model.chosenView?.id == view.id, in: RoundedRectangle(cornerRadius: 16), edgeWidth: 2)
+                                .accessibilityAddTraits(model.chosenView?.id == view.id ? .isSelected : [])
+                            if view.id != views.last?.id { Divider().padding(.leading, 54) }
                         }
                     }
-                    .lumenCard(radius: 18, padding: nil)
+                    .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
                 }
                 heading(LumenTasksStrings.tr("Task files"))
                 VStack(spacing: 0) {
-                    row(LumenTaskFile.todo.path, icon: "checklist") { open(.todo) }
-                    row(LumenTaskFile.calendar.path, icon: "calendar") { open(.calendar) }
+                    row(LumenTaskFile.todo.path, icon: "doc.text", hue: .slate) { open(.todo) }
+                    Divider().padding(.leading, 54)
+                    row(LumenTaskFile.calendar.path, icon: "calendar", hue: .orange) { open(.calendar) }
                 }
-                .lumenCard(radius: 18, padding: nil)
+                .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
             }
             .foregroundStyle(colors.onSurface)
             .padding(Tokens.Spacing.s4)
@@ -107,20 +135,21 @@ struct LumenTaskLists: View {
     }
 
     private func heading(_ title: String) -> some View {
-        Text(verbatim: title).font(.headline).padding(.top, Tokens.Spacing.s2).accessibilityAddTraits(.isHeader)
+        Text(verbatim: title).font(.footnote.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
+            .padding(.leading, 6).padding(.top, 8).accessibilityAddTraits(.isHeader)
     }
 
-    private func row(_ title: String, icon: String, count: Int? = nil, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, icon: String, hue: LumenTileHue, count: Int? = nil, action: @escaping () -> Void) -> some View {
         InkTapArea { action() } label: {
-            HStack {
-                Image(systemName: icon).foregroundStyle(colors.accent).accessibilityHidden(true)
+            HStack(spacing: 12) {
+                LumenSettingsTile(icon, hue: hue)
                 Text(verbatim: title)
                 Spacer(minLength: 0)
-                if let count { Text(verbatim: L10n.number(count)) }
-                Image(systemName: "chevron.forward").font(.footnote).accessibilityHidden(true)
+                if let count { Text(verbatim: L10n.number(count)).foregroundStyle(colors.onSurfaceMuted) }
+                Image(systemName: "chevron.forward").foregroundStyle(colors.onSurfaceMuted).font(.footnote).accessibilityHidden(true)
             }
             .padding(.horizontal, Tokens.Spacing.s3)
-            .frame(minHeight: 48)
+            .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
     }

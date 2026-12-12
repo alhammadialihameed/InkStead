@@ -57,7 +57,7 @@ struct LumenSearchPage<Filters: View>: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Namespace private var kindPill
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var sourceLine
     /// The result set that arrived last, and when: rows of a new set arrive one after another; rows scrolled to
     /// later show at once.
@@ -74,7 +74,7 @@ struct LumenSearchPage<Filters: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if regular { header.padding(.bottom, 18) }
+                if regular { header.padding(.bottom, 12) }
                 InkSearchField(
                     Text(search: "Search, also handwriting"),
                     text: $query,
@@ -87,13 +87,11 @@ struct LumenSearchPage<Filters: View>: View {
                 .autocorrectionDisabled()
                 .submitLabel(.search)
 
-                chipRow { filters() }
-                    .padding(.top, Tokens.Spacing.s3)
+                chipRow { filters() }.padding(.top, 4)
                 if state.hasActiveSearch {
-                    sourceTabs.padding(.top, 14)
+                    sourceTabs
                 }
                 chipRow { kindChips }
-                    .padding(.top, Tokens.Spacing.s2)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(Text(verbatim: LumenSearchStrings.tr("Show only")))
 
@@ -107,7 +105,7 @@ struct LumenSearchPage<Filters: View>: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.immediately)
-        .lumenCanvas(.grouped)
+        .lumenCanvas(.plain)
         .onChange(of: state.resultKey, initial: true) { _, key in arrival = (key, .now) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("search.lumen")
@@ -125,7 +123,6 @@ struct LumenSearchPage<Filters: View>: View {
     private func chipRow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Tokens.Spacing.s2) { content() }
-                .padding(.vertical, 2)
                 .padding(.horizontal, regular ? 0 : Tokens.Spacing.s4)
         }
         .padding(.horizontal, regular ? 0 : -Tokens.Spacing.s4)
@@ -133,23 +130,12 @@ struct LumenSearchPage<Filters: View>: View {
 
     // MARK: Kind chips
 
-    /// All, then the kinds the library has (notes, notebooks, files), one of them on, the pill sliding between them.
+    /// All, then the kinds the library has (notes, notebooks, files), one of them on, with a check on the current kind.
     private var kindChips: some View {
         ForEach(SearchKindFilter.lumenKinds) { item in
-            InkTapArea {
+            LumenSearchChip(title: Text(verbatim: item.summaryTitle), selected: kind == item) {
                 withAnimation(InkMotion.lumen(LumenMotion.selection)) { kind = item }
-            } label: {
-                Text(verbatim: item.summaryTitle)
-                    .font(.subheadline)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: Tokens.Size.hitTarget)
-                    .contentShape(Capsule())
-                    .lumenSelectionPill(kind == item, in: Capsule(), namespace: kindPill)
-                    .background {
-                        if kind != item { Capsule().fill(colors.surfaceRaised) }
-                    }
             }
-            .accessibilityAddTraits(kind == item ? .isSelected : [])
             .accessibilityIdentifier("search.kind.\(item.rawValue)")
         }
     }
@@ -247,7 +233,7 @@ struct LumenSearchPage<Filters: View>: View {
             // The first search is still running: nothing yet, rather than "0 results".
             EmptyView()
         } else {
-            countRow.padding(.top, Tokens.Spacing.s4).padding(.bottom, 10)
+            countRow
             LumenSearchResults(groups: groups, query: state.query, showsAllLibraries: state.scope == .allLibraries,
                                resultKey: state.resultKey, animates: animatesRows, onOpen: actions.open)
         }
@@ -256,18 +242,27 @@ struct LumenSearchPage<Filters: View>: View {
     /// "12 results in 4 items", the number rolling to the new count, and Save search.
     private var countRow: some View {
         let count = state.shownHits.count
-        return HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return layout {
             Text(verbatim: SearchL10n.format("%lld results", count) + " "
                  + SearchL10n.format("in %lld items", groups.count))
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(colors.onSurfaceMuted)
                 .inkRollingCount(count, lumen: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("search.count")
-            Spacer(minLength: Tokens.Spacing.s2)
-            InkButton(variant: .secondary, action: actions.save) {
-                Label(SearchL10n.tr("Save search"), systemImage: "folder.badge.gearshape")
+            InkTapArea(action: actions.save) {
+                Label(SearchL10n.tr("Save search"), systemImage: "folder.badge.plus")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 36)
+                    .background(colors.tintSoft, in: Capsule())
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
-            .controlSize(.small)
             .accessibilityIdentifier("search.save")
         }
         .padding(.horizontal, 2)

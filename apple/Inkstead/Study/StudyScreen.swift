@@ -382,7 +382,7 @@ struct StudyScreen: View {
                     .frame(maxWidth: .infinity)
                     .onGeometryChange(for: CGFloat.self) { min($0.size.width, 1100) - 2 * Tokens.Spacing.s6 } action: { width = $0 }
             }
-            .background(colors.surfaceSunken)
+            .background(sizeClass == .compact ? colors.surfaceGrouped : colors.surface)
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s8) {
@@ -575,15 +575,22 @@ struct StudyScreen: View {
         let top = model.overview.decks.filter { $0.depth == 0 }
         let cards = top.reduce(0) { $0 + $1.total }
         return VStack(alignment: .leading, spacing: 2) {
+            if sizeClass == .compact {
+                Text(verbatim: LumenTodayNoteHero.longDate(DayString.today))
+                    .textCase(.uppercase).font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
             Text(s: "Study")
                 .font(.largeTitle.bold())
                 .foregroundStyle(colors.onSurface)
                 .accessibilityAddTraits(.isHeader)
-            Text(verbatim: LumenStudyStrings.tr("\(top.count) decks · \(cards) cards"))
-                .font(.subheadline)
-                .foregroundStyle(colors.onSurfaceMuted)
+            if sizeClass != .compact {
+                Text(verbatim: LumenStudyStrings.tr("\(top.count) decks · \(cards) cards"))
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
         }
-        .padding(.bottom, Tokens.Spacing.s2)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func lumenHome(_ model: StudyModel) -> some View {
@@ -591,6 +598,7 @@ struct StudyScreen: View {
         let top = model.overview.decks.filter { $0.depth == 0 }
         return VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
             LumenStudyHero(
+                wide: wide, deck: top.count == 1 ? top.first?.name : nil,
                 waiting: model.overview.waiting, minutes: model.minutes,
                 new: top.reduce(0) { $0 + $1.new }, learning: top.reduce(0) { $0 + $1.learning }, due: top.reduce(0) { $0 + $1.due },
                 nextLine: model.overview.nextDueMs.map { SL.tr("The next card comes back \(SL.when(ms: $0)).") },
@@ -605,37 +613,22 @@ struct StudyScreen: View {
                 .disabled(model.overview.waiting == 0)
                 .accessibilityIdentifier("study.start")
                 if top.contains(where: { $0.total > 0 }) {
-                    InkButton(variant: .secondary) {
+                    InkTapArea {
                         session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
                     } label: {
-                        SLabel("Practice", systemImage: "arrow.clockwise")
+                        Text(s: "Practice")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(colors.onSurface)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                            .background(colors.surfaceSunken, in: Capsule())
+                            .opacity(model.canPractice ? 1 : 0.55)
                     }
                     .disabled(!model.canPractice)
                     .accessibilityIdentifier("study.practice")
                 }
             }
-            let stats = Group {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    HeatmapCard(counts: Array(model.stats.heatmap.suffix(91)), title: SL.tr("Last 3 months"), columns: 13, lumen: true)
-                    InkTapArea { withInkAnimation(Tokens.Motion.crossfade) { tab = .statistics } } label: {
-                        HStack(spacing: Tokens.Spacing.s1) {
-                            Text(s: "Statistics")
-                            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).accessibilityHidden(true)
-                        }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(colors.accent)
-                            .frame(minHeight: Tokens.Size.hitTarget)
-                    }
-                    .accessibilityIdentifier("study.statistics")
-                }
-                LumenStudyForecast(counts: model.stats.forecast)
-            }
-            if wide {
-                HStack(alignment: .top, spacing: Tokens.Spacing.s4) { stats }
-            } else {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) { stats }
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 200 : 150), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
+            let shortcuts = Group {
                 if let service = cardsService {
                     LumenStudyTool(systemImage: "sparkles", hue: .purple, title: Text(s: "Make cards from a note"),
                                    detail: Text(s: "Drafts you go through first"), id: "study.cardsFromNote") {
@@ -656,6 +649,55 @@ struct StudyScreen: View {
                                detail: Text(verbatim: LumenStudyStrings.tr("Focus, then a break")), id: "study.timer") {
                     showsTimer = true
                 }
+            }
+            let statistics =
+                InkTapArea { withInkAnimation(Tokens.Motion.crossfade) { tab = .statistics } } label: {
+                    HStack(spacing: Tokens.Spacing.s1) {
+                        Text(s: "Statistics")
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+                    }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.accent)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                }
+                .accessibilityIdentifier("study.statistics")
+            let counts = Array(model.stats.heatmap.suffix(91))
+            if wide {
+                HStack(alignment: .top, spacing: 12) { shortcuts }
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: 16) {
+                    HStack(spacing: 20) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(s: "Last 3 months").font(.headline)
+                            Text(verbatim: LumenStudyStrings.tr("\(counts.filter { $0 > 0 }.count) study days"))
+                                .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                                .accessibilityIdentifier("study.heatmap.days")
+                            statistics
+                        }
+                        Heatmap(counts: counts, rows: 7, edged: true)
+                            .frame(maxWidth: .infinity).frame(height: 126)
+                    }
+                    .lumenCard(radius: 22, padding: 16)
+                    LumenStudyForecast(counts: model.stats.forecast).frame(width: width * 0.37)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s: "Last 3 months").font(.subheadline.weight(.semibold))
+                            Text(verbatim: LumenStudyStrings.tr("\(counts.filter { $0 > 0 }.count) study days"))
+                                .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                                .accessibilityIdentifier("study.heatmap.days")
+                        }
+                        Spacer(minLength: 4)
+                        statistics
+                    }
+                    Heatmap(counts: counts, rows: 7, edged: true)
+                        .modifier(HeatmapSize(lumen: true, columns: 13))
+                }
+                .lumenCard(radius: 22, padding: 16)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) { shortcuts }
+                LumenStudyForecast(counts: model.stats.forecast)
             }
             lumenDecks(model)
         }
