@@ -179,8 +179,18 @@ struct FolderScreen: View {
 
     /// The place's name as the bar's large title: under the Lumen shell on an iPad, and with the Lumen library on an
     /// iPhone's All notes (board iphone/Library), where an inline title next to the bar's buttons was cut off ("All
-    /// notes" in Arabic). The heading over the items then only counts them.
+    /// notes" in Arabic).
     private var usesLargeTitle: Bool { lumenLargeTitle || (isLumen && sizeClass == .compact && path.isEmpty) }
+
+    private var usesOverline: Bool {
+        if #available(iOS 26, *) { return sizeClass == .compact && isLumen && path.isEmpty }
+        return false
+    }
+
+    private var totalLine: String? {
+        guard isLumen, path.isEmpty, isLoaded, loadedAccess == LumenAccess(store), loadedAccess?.locked == false else { return nil }
+        return L10n.tr("\(items.count) items")
+    }
 
     /// What the grid or list shows: everything, or with Lumen only the chosen kind (folders always).
     private func shown(_ entries: [LibraryEntry]) -> [LibraryEntry] {
@@ -218,11 +228,8 @@ struct FolderScreen: View {
                 }
             }
             .background { ExchangeHost(controller: exchange) }
-            .navigationTitle(title)
-            // All notes says its name in the heading over the items, with the count: a large title said it twice.
-            // The Lumen shell on an iPad has the board's large title (34 bold) instead, and the heading then counts.
-            // The Lumen library without the shell draws its own large heading in the content, with the bar inline.
-            .navigationBarTitleDisplayMode(usesLargeTitle ? .large : (path.isEmpty || showsPlaceHeading ? .inline : .automatic))
+            .modifier(FolderNavigationTitle(title: title, overline: usesOverline ? totalLine : nil,
+                                            large: usesLargeTitle, inline: path.isEmpty || showsPlaceHeading))
             .toolbar { toolbar }
             // DOC-16: links kept while offline are saved as notes once the library shows again (each was the
             // person's own Save).
@@ -523,6 +530,11 @@ struct FolderScreen: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
             if showsPlaceHeading {
                 LumenPlaceHeading(title: Text(verbatim: title), line: placeLine)
+            } else if !usesOverline, let totalLine {
+                Text(verbatim: totalLine)
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("library.count")
             }
             readyBanner
             aiCard
@@ -654,24 +666,8 @@ struct FolderScreen: View {
     /// text sizes); beside it the heading was squeezed into a narrow column on an iPhone.
     @ViewBuilder
     private var sectionHeading: some View {
-        if isLumen, usesLargeTitle, path.isEmpty, recents.isEmpty, rootFolders.isEmpty {
-            // Under the Lumen shell's large title (which names the place): the count, then the chips and the order.
-            // The order beside the count, the chips on a row of their own: on an iPhone the chips would run under it.
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
-                    Text(verbatim: LumenShellStrings.tr("\(items.count) notes"))
-                        .font(.subheadline)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("library.heading")
-                    Spacer(minLength: 0)
-                    sortMenu(lumen: true)
-                }
-                LumenKindChips(entries: items, kind: $kind)
-            }
-        } else if showsPlaceHeading, path.isEmpty, recents.isEmpty, rootFolders.isEmpty {
-            // The place's large heading already says "All notes" and the count (board places/library): no second
-            // heading, only the chips and the order.
+        if isLumen, path.isEmpty, recents.isEmpty, rootFolders.isEmpty {
+            // The total belongs with the title, even when the kind filter narrows the grid.
             HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
                 LumenKindChips(entries: items, kind: $kind)
                 Spacer(minLength: 0)
@@ -683,7 +679,7 @@ struct FolderScreen: View {
                 LumenSectionHeading(title: path.isEmpty && (!recents.isEmpty || !rootFolders.isEmpty)
                                         ? Text(verbatim: LumenLibraryStrings.tr("Everything else"))
                                         : (path.isEmpty && !showsPlaceHeading ? Text(verbatim: title) : Text("Items")),
-                                    count: path.isEmpty ? items.count : notes.count, identifier: "library.heading") {
+                                    count: path.isEmpty ? nil : notes.count, identifier: "library.heading") {
                     sortMenu(lumen: true)
                 }
                 LumenKindChips(entries: path.isEmpty ? items : notes, kind: $kind)
@@ -1333,5 +1329,21 @@ private struct ToolbarWordButton: View {
         .font(.subheadline.weight(.semibold))
         .padding(.horizontal, 4)
         .fixedSize()
+    }
+}
+
+private struct FolderNavigationTitle: ViewModifier {
+    let title: String
+    let overline: String?
+    let large: Bool
+    let inline: Bool
+
+    func body(content: Content) -> some View {
+        if let overline {
+            content.lumenLargeTitle(title, overline: overline)
+        } else {
+            content.navigationTitle(title)
+                .navigationBarTitleDisplayMode(large ? .large : (inline ? .inline : .automatic))
+        }
     }
 }

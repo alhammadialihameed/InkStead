@@ -30,12 +30,17 @@ final class LumenLibraryUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5), "no ready card on the library home")
         XCTAssertLessThan(card.frame.maxY, notebook.frame.minY + 1, "the card is not above the notebooks")
         XCTAssertTrue(app.buttons["library.sort"].firstMatch.exists, "no sort")
-        let heading = app.descendants(matching: .any)["library.heading"].firstMatch
-        XCTAssertTrue(heading.exists, "no heading over the items")
+        if #available(iOS 26, *), !tablet {
+            let count = app.navigationBars.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS[c] 'item'")).firstMatch
+            let overline = app.descendants(matching: .any)["lumen.overline"].firstMatch
+            XCTAssertTrue(overline.waitForExistence(timeout: 5) || count.exists, "missing total above All notes")
+        } else {
+            let count = app.staticTexts["library.count"].firstMatch
+            XCTAssertTrue(count.waitForExistence(timeout: 5))
+            XCTAssertLessThan(count.frame.maxY, card.frame.minY + 1)
+        }
         if tablet {
-            // With the Lumen shell (on with -lumen.all) the bar's large title names the place; the heading over the
-            // items only counts them, so "All notes" is not said twice.
-            XCTAssertFalse(heading.label.contains("All notes"), "All notes is said twice: \(heading.label)")
             XCTAssertFalse(app.descendants(matching: .any)["library.placeHeading"].exists, "a second large heading")
         }
 
