@@ -3,6 +3,7 @@
 package org.inkstead.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,11 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import org.inkstead.app.lumen.shell.LocalDrawerAction
+import org.inkstead.app.lumen.shell.LocalLumenShell
+import org.inkstead.inkdesign.LumenBrandTile
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Size
@@ -100,40 +106,65 @@ fun RailHeader(
                 .onFailure { android.widget.Toast.makeText(context, R.string.collab_switch_failed, android.widget.Toast.LENGTH_LONG).show() }
         }
     }
-    Column(Modifier.padding(start = Spacing.s3, end = Spacing.s3, top = Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+    val lumen = LocalLumenShell.current
+    Column(Modifier.padding(start = Spacing.s3, end = Spacing.s3, top = if (lumen) 4.dp else Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
         Box {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = Size.hitTarget)
-                .clip(RoundedCornerShape(12.dp))
-                .then(if (onOpenLibraries != null) Modifier.clickable(role = Role.Button, onClick = { switcher = true }) else Modifier)
-                .padding(horizontal = Spacing.s2, vertical = Spacing.s1)
-                .testTag("railLibrary"),
-        ) {
-            Box(Modifier.size(32.dp).background(ink.surfaceSunken, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                Icon(painterResource(if (own) R.drawable.ic_book else R.drawable.ic_share), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+        if (lumen) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).heightIn(min = Size.hitTarget).clip(RoundedCornerShape(16.dp))
+                        .then(if (onOpenLibraries != null) Modifier.clickable(role = Role.Button) { switcher = true } else Modifier)
+                        .padding(start = 12.dp, end = 4.dp).testTag("railLibrary"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    LumenBrandTile(36.dp)
+                    Text(
+                        if (own) stringResource(R.string.collab_my_library) else sharedName ?: stringResource(R.string.collab_shared_section),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                        fontWeight = FontWeight.Bold,
+                        color = ink.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                LocalDrawerAction.current?.invoke()
             }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (own) stringResource(R.string.collab_my_library) else sharedName ?: stringResource(R.string.collab_shared_section),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = ink.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    if (own) libraryPlace(repository.inCloudFolder) else stringResource(R.string.collab_shared_section),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink.onSurfaceMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (onOpenLibraries != null) {
-                Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Size.hitTarget)
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(if (onOpenLibraries != null) Modifier.clickable(role = Role.Button, onClick = { switcher = true }) else Modifier)
+                    .padding(horizontal = Spacing.s2, vertical = Spacing.s1)
+                    .testTag("railLibrary"),
+            ) {
+                Box(Modifier.size(32.dp).background(ink.surfaceSunken, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(if (own) R.drawable.ic_book else R.drawable.ic_share), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (own) stringResource(R.string.collab_my_library) else sharedName ?: stringResource(R.string.collab_shared_section),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ink.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (own) libraryPlace(repository.inCloudFolder) else stringResource(R.string.collab_shared_section),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (onOpenLibraries != null) {
+                    Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+                }
             }
         }
         InkDropdownMenu(expanded = switcher, onDismissRequest = { switcher = false }, modifier = Modifier.testTag("librarySwitcher")) {
@@ -215,7 +246,28 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean, new
                 role = androidx.compose.ui.semantics.Role.Button
                 onClick { open(); true }
             }
-        if (compact) {
+        if (LocalLumenShell.current) {
+            val eink = org.inkstead.app.design.LocalEink.current
+            val shape = RoundedCornerShape(16.dp)
+            androidx.compose.material3.FloatingActionButton(
+                onClick = open,
+                containerColor = ink.accentContainer,
+                contentColor = ink.onAccentContainer,
+                shape = shape,
+                elevation = if (eink) androidx.compose.material3.FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
+                    else androidx.compose.material3.FloatingActionButtonDefaults.elevation(),
+                modifier = semantics.then(if (eink) Modifier.border(1.5.dp, ink.onSurface, shape) else Modifier),
+            ) {
+                Row(
+                    if (compact) Modifier else Modifier.padding(start = 16.dp, end = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_pencil), contentDescription = null, modifier = Modifier.size(24.dp))
+                    if (!compact) Text(newLabel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        } else if (compact) {
             // The collapsed rail's 56 dp FAB (flow 1, Ali 2026-11-26), its menu dropping below it.
             androidx.compose.material3.FloatingActionButton(
                 onClick = open,
@@ -234,8 +286,7 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean, new
                 modifier = semantics,
             )
         }
-        // Lumen: in the drawer the menu is as wide as the drawer's rows (the drawer less the header's margins), so the
-        // count of the place under it (All notes "1") no longer shows past the menu's end edge.
+        // Keep the landscape menu wide enough for the longer translated actions.
         val lumenDrawer = !compact && org.inkstead.app.lumen.shell.LocalLumenShell.current
         val menuWidth = if (lumenDrawer) Modifier.width(org.inkstead.app.lumen.shell.LumenShellSize.drawer - Spacing.s3 * 2) else Modifier
         // The Lumen shell with the Lumen library: the library's own New menu, in the board's order. A pick goes to the

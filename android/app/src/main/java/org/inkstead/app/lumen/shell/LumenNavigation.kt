@@ -14,6 +14,15 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
@@ -46,7 +55,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -56,6 +67,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.inkstead.inkdesign.LumenBrandTile
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Motion
@@ -69,7 +82,6 @@ import org.inkstead.inkdesign.SidebarTokens
 import org.inkstead.inkdesign.TabBarTokens
 import org.inkstead.inkdesign.inMode
 import org.inkstead.inkdesign.lumenMotionMode
-import org.inkstead.inkdesign.lumenSelected
 
 /*
  * The pieces of the Lumen shell: the phone's navigation bar, the tablet's rail, a drawer row, the top app bar, the
@@ -185,30 +197,34 @@ fun LumenNavigationRail(
         header = header,
         modifier = modifier.width(LumenShellSize.rail).fillMaxHeight().testTag("rail"),
     ) {
-        tabs.forEach { tab ->
-            NavigationRailItem(
-                selected = tab == selected,
-                onClick = { onSelect(tab) },
-                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { Text(stringResource(tab.label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) },
-                colors = NavigationRailItemDefaults.colors(
-                    selectedIconColor = if (eink) ink.onAccent else TabBarTokens.selected(ink),
-                    selectedTextColor = ink.onSurface,
-                    indicatorColor = if (eink) ink.onSurface else TabBarTokens.indicator(ink),
-                    unselectedIconColor = TabBarTokens.label(ink),
-                    unselectedTextColor = TabBarTokens.label(ink),
-                ),
-                modifier = Modifier.testTag("rail-${tab.name}"),
-            )
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            tabs.forEach { tab ->
+                NavigationRailItem(
+                    selected = tab == selected,
+                    onClick = { onSelect(tab) },
+                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                    label = { Text(stringResource(tab.label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) },
+                    colors = NavigationRailItemDefaults.colors(
+                        selectedIconColor = if (eink) ink.onAccent else TabBarTokens.selected(ink),
+                        selectedTextColor = ink.onSurface,
+                        indicatorColor = if (eink) ink.onSurface else TabBarTokens.indicator(ink),
+                        unselectedIconColor = TabBarTokens.label(ink),
+                        unselectedTextColor = TabBarTokens.label(ink),
+                    ),
+                    modifier = Modifier.testTag("rail-${tab.name}"),
+                )
+            }
         }
-        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         footer()
     }
 }
 
 /**
  * A row of the Lumen drawer (kit .m-di): icon, label and a count or badge, in a pill. Selected: the selection pill's
- * fill with the accent bar at its leading edge (lumenSelected), the label bold; e-ink: black pill, white label.
+ * fill, bold label and selected semantics. E-ink uses a black pill and white label.
  */
 @Composable
 fun LumenDrawerRow(
@@ -235,11 +251,12 @@ fun LumenDrawerRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = if (eink) LumenShellSize.rowEink else LumenShellSize.row)
+            .clip(pill)
             .then(
-                if (selected && eink) {
-                    Modifier.background(ink.onSurface, pill)
-                } else {
-                    Modifier.lumenSelected(selected)
+                when {
+                    !selected -> Modifier
+                    eink -> Modifier.background(ink.onSurface)
+                    else -> Modifier.background(ink.tintSoft)
                 },
             )
             .selectable(
@@ -255,13 +272,13 @@ fun LumenDrawerRow(
             Icon(
                 painterResource(icon),
                 contentDescription = null,
-                tint = iconTint ?: if (selected) labelColor else SidebarTokens.rowIcon(ink),
+                tint = if (selected && eink) labelColor else iconTint ?: if (selected) labelColor else SidebarTokens.rowIcon(ink),
                 modifier = Modifier.size(24.dp),
             )
         }
         Text(
             label,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = labelColor,
             maxLines = lines,
@@ -269,8 +286,53 @@ fun LumenDrawerRow(
             modifier = Modifier.weight(1f),
         )
         if (badge != null) {
-            Text(badge, style = MaterialTheme.typography.labelMedium, color = if (selected) labelColor else SidebarTokens.subtitle(ink))
+            Text(
+                badge,
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) labelColor else SidebarTokens.subtitle(ink),
+            )
         }
+    }
+}
+
+/** Entry to the existing search screen, which owns text input, filters and keyboard focus. */
+@Composable
+internal fun LumenSearchEntry(
+    onSearch: () -> Unit,
+    branded: Boolean,
+    modifier: Modifier = Modifier,
+    trailing: @Composable () -> Unit = {},
+) {
+    val ink = LocalInkColors.current
+    Row(
+        modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(lerp(ink.surfaceGrouped, ink.onSurfaceMuted, if (LocalEink.current) 0.08f else 0.1f))
+            .padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.weight(1f)
+                .clickable(role = Role.Button, onClick = onSearch)
+                .heightIn(min = 56.dp)
+                .padding(start = if (branded) 12.dp else 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                .testTag("topSearch"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (branded) LumenBrandTile(30.dp)
+            else Icon(painterResource(R.drawable.ic_search), null, tint = ink.onSurfaceMuted, modifier = Modifier.size(24.dp))
+            Text(
+                stringResource(R.string.lumen_shell_search_hint),
+                style = MaterialTheme.typography.bodyLarge,
+                color = ink.onSurfaceMuted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        trailing()
     }
 }
 
@@ -285,6 +347,7 @@ fun LumenTopBar(
     title: String,
     modifier: Modifier = Modifier,
     titleShown: Boolean = true,
+    library: Boolean = false,
     onBack: (() -> Unit)? = null,
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
@@ -292,6 +355,22 @@ fun LumenTopBar(
     actions: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
+    if (library && !titleShown && onSearch != null) {
+        Row(
+            modifier.fillMaxWidth().background(ink.surfaceGrouped)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(horizontal = if (onBack == null) 28.dp else 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (onBack != null) {
+                InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, modifier = Modifier.testTag("placeBack"))
+            }
+            LumenSearchEntry(onSearch, branded = false, modifier = Modifier.weight(1f))
+            InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
+        }
+        return
+    }
     TopAppBar(
         title = {
             // Keyed by the title: another place's title is there at once, the switch of places has its own fade.

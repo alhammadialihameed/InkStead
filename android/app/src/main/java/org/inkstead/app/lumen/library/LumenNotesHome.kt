@@ -40,6 +40,10 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.SyncText
+import org.inkstead.app.lumen.shell.LocalHomeQuickOpen
+import org.inkstead.app.lumen.shell.LocalLumenShell
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.app.lumen.shell.LumenSearchEntry
 import org.inkstead.app.ui.Place
 import org.inkstead.app.ui.shownName
 import org.inkstead.app.ui.sync.syncIcon
@@ -73,54 +77,72 @@ fun LumenNotesHome(
     fab: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     val margin = LumenLibraryLook.margin()
+    val shell = LocalLumenShell.current
     LumenCanvas(Modifier.fillMaxSize().testTag("notesHome")) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = margin, end = margin, top = Spacing.s6, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s4),
-        ) {
-            LumenLargeTitle(stringResource(R.string.notes), subtitle = null)
-            SyncLine(repository, onOpenSync)
-            Group(
-                buildList {
-                    add(HomeEntry(R.drawable.ic_search, stringResource(R.string.search), null, "homeSearch") { onPlace(Place.Search) })
-                    add(HomeEntry(R.drawable.ic_recent, stringResource(R.string.recent), null, "home-recent") { onPlace(Place.Recent) })
-                    add(HomeEntry(R.drawable.ic_pin, stringResource(R.string.pinned), counts.pinned, "home-pinned") { onPlace(Place.Pinned) })
-                    add(HomeEntry(R.drawable.ic_note, stringResource(R.string.all_notes), counts.allNotes, "home-allNotes") { onPlace(Place.AllNotes) })
-                },
-            )
-            Column {
-                Text(
-                    stringResource(R.string.folders),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = LocalInkColors.current.onSurfaceMuted,
-                    modifier = Modifier.padding(start = Spacing.s4, bottom = Spacing.s2).semantics { heading() },
+        Column(Modifier.fillMaxSize()) {
+            if (shell) {
+                LumenSearchEntry(
+                    onSearch = { onPlace(Place.Search) },
+                    branded = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = margin, vertical = Spacing.s2),
+                ) {
+                    LocalHomeQuickOpen.current?.let { open ->
+                        InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), open, modifier = Modifier.testTag("quickOpen"))
+                    }
+                    if (onOpenLibraries != null) {
+                        InkIconButton(painterResource(R.drawable.ic_book), stringResource(R.string.collab_my_library), onOpenLibraries, modifier = Modifier.testTag("homeLibrarySwitcher"))
+                    }
+                }
+            }
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(bottom = if (shell) 80.dp else 0.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = margin, end = margin, top = Spacing.s6, bottom = if (shell) Spacing.s2 else 96.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+            ) {
+                LumenLargeTitle(stringResource(R.string.notes), subtitle = null)
+                SyncLine(repository, onOpenSync)
+                Group(
+                    buildList {
+                        add(HomeEntry(R.drawable.ic_search, stringResource(R.string.search), null, "homeSearch") { onPlace(Place.Search) })
+                        add(HomeEntry(R.drawable.ic_recent, stringResource(R.string.recent), null, "home-recent") { onPlace(Place.Recent) })
+                        add(HomeEntry(R.drawable.ic_pin, stringResource(R.string.pinned), counts.pinned, "home-pinned") { onPlace(Place.Pinned) })
+                        add(HomeEntry(R.drawable.ic_note, stringResource(R.string.all_notes), counts.allNotes, "home-allNotes") { onPlace(Place.AllNotes) })
+                    },
                 )
-                val folders = counts.folders
-                if (folders != null && folders.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().lumenSegment(0, 1).padding(Spacing.s4)) {
-                        Text(stringResource(R.string.no_folders), style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted)
+                Column {
+                    Text(
+                        stringResource(R.string.folders),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (shell) LocalInkColors.current.accent else LocalInkColors.current.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s4, bottom = Spacing.s2).semantics { heading() },
+                    )
+                    val folders = counts.folders
+                    if (folders != null && folders.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().lumenSegment(0, 1).padding(Spacing.s4)) {
+                            Text(stringResource(R.string.no_folders), style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted)
+                        }
+                    }
+                    folders.orEmpty().forEachIndexed { i, folder ->
+                        FolderRow(folder, i, folders.orEmpty().size) { onPlace(Place.Folder(folder.path)) }
                     }
                 }
-                folders.orEmpty().forEachIndexed { i, folder ->
-                    FolderRow(folder, i, folders.orEmpty().size) { onPlace(Place.Folder(folder.path)) }
+                if (showTags) {
+                    Group(listOf(HomeEntry(R.drawable.ic_tag, stringResource(R.string.tags), counts.tags, "home-tags") { onPlace(Place.Tags) }))
                 }
+                Group(
+                    buildList {
+                        if (onOpenLibraries != null) add(HomeEntry(R.drawable.ic_book, stringResource(R.string.collab_my_library), null, "home-libraries", onOpenLibraries))
+                        org.inkstead.app.knowledge.knowledgeEntries().forEach { e ->
+                            add(HomeEntry(e.icon, stringResource(e.title), null, "home-${e.view}") { onPlace(Place.Knowledge(e.view)) })
+                        }
+                        add(HomeEntry(R.drawable.ic_trash, stringResource(R.string.trash), counts.trash.takeIf { it > 0 }, "home-trash") { onPlace(Place.Trash) })
+                    },
+                )
             }
-            if (showTags) {
-                Group(listOf(HomeEntry(R.drawable.ic_tag, stringResource(R.string.tags), counts.tags, "home-tags") { onPlace(Place.Tags) }))
-            }
-            Group(
-                buildList {
-                    if (onOpenLibraries != null) add(HomeEntry(R.drawable.ic_book, stringResource(R.string.collab_my_library), null, "home-libraries", onOpenLibraries))
-                    org.inkstead.app.knowledge.knowledgeEntries().forEach { e ->
-                        add(HomeEntry(e.icon, stringResource(e.title), null, "home-${e.view}") { onPlace(Place.Knowledge(e.view)) })
-                    }
-                    add(HomeEntry(R.drawable.ic_trash, stringResource(R.string.trash), counts.trash.takeIf { it > 0 }, "home-trash") { onPlace(Place.Trash) })
-                },
-            )
         }
         fab()
     }
@@ -133,7 +155,14 @@ private fun Group(entries: List<HomeEntry>) {
     Column {
         entries.forEachIndexed { i, e ->
             HomeRow(i, entries.size, e.tag, e.onClick) {
-                Icon(painterResource(e.icon), contentDescription = null, tint = LocalInkColors.current.accent, modifier = Modifier.size(22.dp))
+                val ink = LocalInkColors.current
+                if (LocalLumenShell.current) {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(e.icon), contentDescription = null, tint = ink.onSurface, modifier = Modifier.size(22.dp))
+                    }
+                } else {
+                    Icon(painterResource(e.icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+                }
                 RowLabel(e.label, Modifier.weight(1f))
                 if (e.count != null) RowCount(e.count)
                 RowChevron()
@@ -183,7 +212,11 @@ private fun FolderRow(folder: LibraryItem, index: Int, count: Int, onClick: () -
     val (icon, tint) = org.inkstead.app.looks.smallIconFor(folder, R.drawable.ic_folder_filled, ink.accent)
     val dot: Color? = org.inkstead.app.looks.folderTint(folder)
     HomeRow(index, count, "homeFolder-${folder.name}", onClick) {
-        Icon(painterResource(icon), contentDescription = null, tint = dot ?: tint, modifier = Modifier.size(22.dp))
+        val shell = LocalLumenShell.current
+        Box(Modifier.size(if (shell) 40.dp else 22.dp), contentAlignment = Alignment.Center) {
+            val symbol = if (shell && icon == R.drawable.ic_folder) R.drawable.ic_folder_filled else icon
+            Icon(painterResource(symbol), contentDescription = null, tint = dot ?: tint, modifier = Modifier.size(if (shell) 24.dp else 22.dp))
+        }
         RowLabel(shownName(folder), Modifier.weight(1f))
         RowCount(folder.childCount)
         RowChevron()
@@ -196,6 +229,29 @@ private fun SyncLine(repository: InkRepository, onOpenSync: () -> Unit) {
     val ink = LocalInkColors.current
     val status = repository.syncStatus
     val upToDate = SyncText.line(status) == SyncText.Line.UpToDate
+    if (LocalLumenShell.current) {
+        Row(
+            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                .background(if (upToDate) ink.successContainer else ink.surfaceRaised)
+                .clickable(role = Role.Button, onClick = onOpenSync)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag("homeSync"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(painterResource(syncIcon(status)), null, tint = syncTint(status), modifier = Modifier.size(22.dp))
+            Text(
+                syncTitle(status),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = ink.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            RowChevron()
+        }
+        return
+    }
     HomeRow(0, 1, "homeSync", onOpenSync) {
         Box(
             Modifier.size(32.dp).clip(CircleShape).background(if (upToDate) ink.successContainer else ink.surfaceSunken),

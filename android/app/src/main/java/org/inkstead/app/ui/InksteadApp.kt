@@ -1055,7 +1055,7 @@ private fun AppFrameBody(
     }
     // Over the content of a place: the open tabs, the handoff card and an import's progress.
     val overlays: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
-        org.inkstead.app.workspace.WorkspacePill(workspace, Modifier.align(Alignment.BottomEnd).padding(InkTokens.Spacing.s4))
+        if (!lumenShell) org.inkstead.app.workspace.WorkspacePill(workspace, Modifier.align(Alignment.BottomEnd).padding(InkTokens.Spacing.s4))
         val handoff = repository.handoff
         val now = rememberNow()
         val shown = handoff != null && SyncText.showHandoff(handoff, now, handoffDismissedAt)
@@ -1155,6 +1155,7 @@ private fun AppFrameBody(
                 RailHeader(
                     repository = repository,
                     folder = currentFolder,
+                    showNew = !lumenShell,
                     onOpenLibraries = collab?.let { c -> { c.librariesOpen = true } },
                     onNew = { kind ->
                         railNew(kind)
@@ -1217,11 +1218,13 @@ private fun AppFrameBody(
                         onPlace = ::go,
                         onQuickOpen = { showSwitcher = true },
                         onOpenSettings = { showSettings = true },
-                        newButton = {
+                        openTabs = { org.inkstead.app.workspace.WorkspacePill(workspace) },
+                        onOpenSync = { syncCode = SyncPage.Main.name },
+                        newButton = { compact ->
                             RailNewButton(
                                 currentFolder,
                                 onNew = railNew,
-                                compact = true,
+                                compact = compact,
                                 newTask = if (place == Place.Tasks) ({ org.inkstead.app.tasks.TaskNewRequests.request() }) else null,
                             )
                         },

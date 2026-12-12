@@ -4,4 +4,6 @@
 <resources>
     <string name="lumen_shell_open_drawer">Open folders and more</string>
     <string name="lumen_shell_close_drawer">Close folders and more</string>
+    <string name="lumen_shell_collapse_drawer">Collapse to rail</string>
+    <string name="lumen_shell_search_hint">Search notes and handwriting</string>
 </resources>

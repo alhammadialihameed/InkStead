@@ -105,6 +105,8 @@ fun ColumnScope.Sidebar(
     val lumen = org.inkstead.app.lumen.shell.LocalLumenShell.current
     // Null while the first read runs: "No folders yet" only once the library said so (C8).
     var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
+    // Reuse the All notes walk. Unknown folders beyond its limit still offer disclosure.
+    var branches by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
     var savedSearches by remember { mutableStateOf<List<SavedSearch>>(emptyList()) }
     // Flow 1: counts beside All notes (what its grid shows) and Pinned, from reads made anyway.
@@ -113,10 +115,19 @@ fun ColumnScope.Sidebar(
     val looks = org.inkstead.app.looks.LocalLooks.current
     LaunchedEffect(repository.revision) {
         runCatching {
+            val children = mutableMapOf<String, Boolean>()
             repository.io {
-                Triple(listFolder("", SortOrder.Default), tags(), org.inkstead.app.library.AllNotes.collect(SortOrder.Default) { listFolder(it, SortOrder.Default) }.items.size)
-            }
-        }.onSuccess { (root, t, notes) ->
+                val root = listFolder("", SortOrder.Default)
+                val notes = org.inkstead.app.library.AllNotes.collect(SortOrder.Default) { path ->
+                    val entries = if (path.isEmpty()) root else listFolder(path, SortOrder.Default)
+                    if (lumen) children[path] = entries.any { it.kind == ItemKind.Folder }
+                    entries
+                }
+                Triple(root, tags(), notes.items.size)
+            } to children
+        }.onSuccess { (listing, children) ->
+            val (root, t, notes) = listing
+            branches = children
             folders = root.filter { it.kind == ItemKind.Folder }
             allCount = notes
             tags = t
@@ -132,7 +143,7 @@ fun ColumnScope.Sidebar(
         modifier = Modifier
             .weight(1f)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.s3, vertical = Spacing.s3),
+            .padding(horizontal = Spacing.s3, vertical = if (lumen) 0.dp else Spacing.s3),
     ) {
         if (lumen) {
             DrawerRow(
@@ -162,7 +173,7 @@ fun ColumnScope.Sidebar(
                 modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
             )
         } else {
-            shown.forEach { FolderNode(repository, it, depth = 0, place = place, onPlace = onPlace) }
+            shown.forEach { FolderNode(repository, it, depth = 0, place = place, onPlace = onPlace, branches = branches) }
         }
         Spacer(Modifier.size(Spacing.s2))
         if (savedSearches.isNotEmpty() && onOpenSavedSearch != null) {
@@ -181,6 +192,7 @@ fun ColumnScope.Sidebar(
 
         // Flow 1 (`f1_library`): "More" over Tags, Voice notes, Study, Tasks, Today and Trash.
         SectionHeader(stringResource(R.string.sidebar_more))
+        if (lumen && extraPlaces) ExtraPlaces(repository, place, onPlace)
         // Tags is one of the places outside the first Lumen release: under the Lumen shell it shows with the others.
         if (org.inkstead.app.lumen.shell.LumenShell.showsTags(lumen, extraPlaces)) {
             SidebarItem(SidebarDestination.Tags, place, onPlace)
@@ -188,7 +200,7 @@ fun ColumnScope.Sidebar(
         }
         // Sharing the library sits in the library menu at the top, not as a row here (Ali, 2026-11-26).
         if (onOpenLibraries != null && header == null) LibrariesBlock(repository, onOpenLibraries, onShareLibrary, libraryRow = true)
-        if (extraPlaces) ExtraPlaces(repository, place, onPlace)
+        if (!lumen && extraPlaces) ExtraPlaces(repository, place, onPlace)
         // Today is the Lumen drawer's first row.
         if (!lumen) org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
         org.inkstead.app.knowledge.knowledgeEntries().forEach { e ->
@@ -204,7 +216,8 @@ fun ColumnScope.Sidebar(
 /** Voice notes, Study, and Tasks with its saved views: with Tags, the places a Lumen build can hide (LumenArea.ExtraPlaces). */
 @Composable
 private fun ExtraPlaces(repository: InkRepository, place: Place, onPlace: (Place) -> Unit) {
-    SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
+    val lumen = org.inkstead.app.lumen.shell.LocalLumenShell.current
+    if (!lumen) SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
     SidebarItem(SidebarDestination.Study, place, onPlace)
     // Flow 9: Tasks with its open count, and the saved views under it with theirs.
     val tasksContext = androidx.compose.ui.platform.LocalContext.current
@@ -224,6 +237,7 @@ private fun ExtraPlaces(repository: InkRepository, place: Place, onPlace: (Place
         },
         badge = views.openCount?.takeIf { it > 0 }?.toString(),
     )
+    if (lumen) SidebarItem(SidebarDestination.VoiceNotes, place, onPlace)
     views.saved.forEach { v ->
         DrawerRow(
             label = v.name,
@@ -382,7 +396,9 @@ private fun FolderNode(
     depth: Int,
     place: Place,
     onPlace: (Place) -> Unit,
+    branches: Map<String, Boolean>,
 ) {
+    val lumen = org.inkstead.app.lumen.shell.LocalLumenShell.current
     val ink = LocalInkColors.current
     val current = (place as? Place.Folder)?.path
     var expanded by rememberSaveable(folder.path) {
@@ -397,12 +413,12 @@ private fun FolderNode(
         }
     }
     val selected = current == folder.path
-    val hasChildren = folder.childCount > 0
+    val hasChildren = branches[folder.path] ?: (folder.childCount > 0)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = (depth * 16).dp)
+            .padding(start = (if (lumen) depth.coerceAtMost(4) * 16 else depth * 16).dp)
             .testTag("folder-${folder.name}"),
     ) {
         if (hasChildren) {
@@ -416,15 +432,15 @@ private fun FolderNode(
                 // Closed arrows point toward the text: right in LTR, left in RTL.
                 iconModifier = Modifier.size(18.dp).rotate(if (expanded) 0f else if (rtl) 90f else -90f),
             )
-        } else {
+        } else if (!lumen) {
             Spacer(Modifier.width(32.dp))
         }
         // M9: the folder's symbol in its color.
         val (icon, tint) = org.inkstead.app.looks.smallIconFor(folder, R.drawable.ic_folder, ink.onSurface)
         DrawerRow(
             label = folder.name,
-            icon = icon,
-            iconTint = if (folder.color != null && !selected) tint else null,
+            icon = if (lumen && icon == R.drawable.ic_folder) R.drawable.ic_folder_filled else icon,
+            iconTint = if (folder.color != null && (lumen || !selected)) tint else null,
             selected = selected,
             onClick = { onPlace(Place.Folder(folder.path)) },
             modifier = Modifier.weight(1f),
@@ -432,7 +448,7 @@ private fun FolderNode(
         )
     }
     AnimatedVisibility(expanded, enter = inkRevealIn(), exit = inkRevealOut()) {
-        Column { children.forEach { FolderNode(repository, it, depth + 1, place, onPlace) } }
+        Column { children.forEach { FolderNode(repository, it, depth + 1, place, onPlace, branches) } }
     }
 }
 
@@ -470,11 +486,12 @@ private const val MAX_SIDEBAR_TAGS = 30
 
 @Composable
 private fun SectionHeader(text: String) {
+    val lumen = org.inkstead.app.lumen.shell.LocalLumenShell.current
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium,
+        style = if (lumen) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
         color = LocalInkColors.current.onSurfaceMuted,
-        modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s4, bottom = Spacing.s1),
+        modifier = Modifier.padding(start = Spacing.s4, top = if (lumen) Spacing.s3 else Spacing.s4, bottom = if (lumen) Spacing.s2 else Spacing.s1),
     )
 }
 
@@ -482,11 +499,12 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun SidebarFooter(repository: InkRepository, onOpenSettings: () -> Unit, onOpenSync: () -> Unit, onAddDevice: () -> Unit) {
     val ink = LocalInkColors.current
+    val lumen = org.inkstead.app.lumen.shell.LocalLumenShell.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = Spacing.s2, end = Spacing.s2, top = Spacing.s1, bottom = Spacing.s1),
+            .padding(horizontal = if (lumen) 16.dp else Spacing.s2, vertical = if (lumen) 12.dp else Spacing.s1),
     ) {
         SyncStatusCard(repository, onOpenSyncSettings = onOpenSync, onAddDevice = onAddDevice, modifier = Modifier.weight(1f))
         InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), onOpenSettings, modifier = Modifier.testTag("sidebarSettings"), tint = ink.onSurface)
