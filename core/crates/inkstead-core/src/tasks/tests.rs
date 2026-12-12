@@ -468,35 +468,7 @@ fn text_files_sync_between_libraries() {
     let n = a.open_note("notes.txt").unwrap();
     n.insert(n.len_utf16(), "line two\r\n").unwrap();
     n.save().unwrap();
-    let b_dir = tempfile::tempdir().unwrap();
-    let b_data = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(b_dir.path().join(".inkstead")).unwrap();
-    std::fs::copy(
-        a_dir.path().join(".inkstead/library.json"),
-        b_dir.path().join(".inkstead/library.json"),
-    )
-    .unwrap();
-    let b = Library::open_with(
-        b_dir.path(),
-        OpenOptions {
-            device_id: None,
-            app_data_dir: Some(b_data.path().to_owned()),
-            ..Default::default()
-        },
-    )
-    .unwrap();
-    let send = |from: &Library, to: &Library| {
-        let ids: Vec<String> = from.log().doc_ids().unwrap().into_iter().collect();
-        let updates: Vec<(String, Vec<u8>)> = ids
-            .iter()
-            .filter_map(|d| {
-                crate::crdt::stored_state(from.log(), d)
-                    .unwrap()
-                    .map(|s| (d.clone(), s))
-            })
-            .collect();
-        to.apply_remote_batch(&updates).unwrap();
-    };
+    let (b_dir, _b_data, b) = replica(a_dir.path());
     send(&a, &b);
     assert_eq!(
         std::fs::read_to_string(b_dir.path().join("notes.txt")).unwrap(),
@@ -2510,4 +2482,285 @@ fn unchanged_notes_are_not_read_again_on_a_cache_hit() {
             reason: UnreadReason::Unreadable
         }]
     );
+}
+
+#[test]
+fn two_thousand_task_rows() {
+    let (dir, _data, library) = lib();
+    for file in 0..400 {
+        let mut text = format!("- [ ] Parent {file}\n");
+        for child in 0..4 {
+            text.push_str(&format!(
+                "  - [ ] Child {file}-{child} #tag 📅 2030-01-01\n"
+            ));
+        }
+        std::fs::write(dir.path().join(format!("{file}.md")), text).unwrap();
+    }
+    library.reindex().unwrap();
+    for phase in ["cold", "warm"] {
+        let start = std::time::Instant::now();
+        let rows = library.tasks(&TaskFilter::default()).unwrap();
+        eprintln!("2000 rows {phase} {:?}", start.elapsed());
+        assert_eq!(rows.len(), 2000);
+    }
+}
+
+#[test]
+fn steps_preserve_task_rows_and_count_direct_children_before_filtering() {
+    let (_d, _a, lib) = lib();
+    let path = write(
+        &lib,
+        "",
+        "Plan",
+        "- [ ] Plan\n\t* [x] One\n        + [ ] Detail\n    - ordinary\n    - [ ] Two\n- [ ] Next\n",
+    );
+    let rows = lib.tasks(&TaskFilter::default()).unwrap();
+    assert_eq!(rows.len(), 4);
+    let parent = rows.iter().find(|t| t.text == "Plan").unwrap();
+    assert_eq!((parent.steps_done, parent.steps_total), (1, 2));
+    let steps = lib.task_steps(&path, &parent.id).unwrap().steps;
+    assert_eq!(steps[0].text, "One");
+    assert!(steps[0].done);
+    assert_eq!(steps[1].text, "Two");
+    assert_eq!(
+        lib.task_steps(&path, &steps[0].id).unwrap().steps[0].text,
+        "Detail"
+    );
+    let filtered = lib
+        .tasks(&TaskFilter {
+            query: "Plan".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(filtered, [parent.clone()]);
+}
+
+#[test]
+fn steps_edit_one_line_in_the_live_note_and_undo() {
+    let (_d, _a, lib) = lib();
+    let original = "- [ ] 🪴 Plan\r\n\t3) [ ]  First  📅 2030-01-01 [extra:: keep] ^a\r\n\t- ordinary\r\n- [ ] Next";
+    let path = write(&lib, "", "Plan", original);
+    let note = lib.open_note(&path).unwrap();
+    let id = &markdown_tasks(&path, original)[0].id;
+    let read = || lib.task_steps(&path, id).unwrap();
+    let edit = |action| {
+        lib.edit_task_step(&path, id, &read().revision, action)
+            .unwrap()
+    };
+    let first = read().steps.remove(0);
+    assert_eq!(first.text, "First");
+    edit(StepEdit::Rename {
+        id: first.id,
+        text: "Second".into(),
+    });
+    assert_eq!(note.text(), original.replace("First", "Second"));
+    assert!(note.undo());
+    assert_eq!(note.text(), original);
+    let child = read().steps.remove(0).id;
+    for done in [true, false] {
+        edit(StepEdit::SetDone {
+            id: child.clone(),
+            done,
+        });
+        assert_eq!(read().steps[0].id, child);
+        assert_eq!(read().steps[0].done, done);
+    }
+    assert_eq!(note.text(), original);
+    edit(StepEdit::Add {
+        text: "Last".into(),
+    });
+    assert_eq!(
+        note.text(),
+        original.replace("- [ ] Next", "\t3) [ ] Last\r\n- [ ] Next")
+    );
+    edit(StepEdit::Remove {
+        id: read().steps[1].id.clone(),
+    });
+    assert_eq!(note.text(), original);
+}
+
+#[test]
+fn steps_reject_stale_disk_and_unsaved_edits() {
+    let (dir, _a, lib) = lib();
+    let original = "- [ ] Parent\n  - [ ] Step\n";
+    let path = write(&lib, "", "Plan", original);
+    let id = &markdown_tasks(&path, original)[0].id;
+    let note = lib.open_note(&path).unwrap();
+    let snapshot = lib.task_steps(&path, id).unwrap();
+    let edit = || {
+        lib.edit_task_step(
+            &path,
+            id,
+            &snapshot.revision,
+            StepEdit::Remove {
+                id: snapshot.steps[0].id.clone(),
+            },
+        )
+    };
+    note.insert(0, "Other\n").unwrap();
+    assert!(matches!(edit(), Err(Error::InvalidArgument(_))));
+    assert!(note.undo());
+    std::fs::write(dir.path().join(&path), format!("{original}External")).unwrap();
+    assert!(matches!(edit(), Err(Error::InvalidArgument(_))));
+    assert_eq!(note.text(), original);
+    assert!(
+        std::fs::read_to_string(dir.path().join(&path))
+            .unwrap()
+            .ends_with("External")
+    );
+}
+
+#[test]
+fn steps_are_hidden_after_locking_even_with_a_cached_parent() {
+    let (_d, _a, lib) = lib();
+    let path = write(&lib, "", "Plan", "- [ ] Parent\n  - [x] Private\n");
+    let id = &lib.tasks(&TaskFilter::default()).unwrap()[0].id;
+    let snapshot = lib.task_steps(&path, id).unwrap();
+    lib.set_up_encryption("correct horse battery staple", false)
+        .unwrap();
+    let sealed = lib.encrypt_item(&path).unwrap();
+    lib.lock_encryption().unwrap();
+    assert!(lib.tasks(&TaskFilter::default()).unwrap().is_empty());
+    for name in [&path, &sealed.path] {
+        assert!(matches!(lib.task_steps(name, id), Err(Error::Locked)));
+        assert!(matches!(
+            lib.edit_task_step(
+                name,
+                id,
+                &snapshot.revision,
+                StepEdit::Add { text: "No".into() }
+            ),
+            Err(Error::Locked)
+        ));
+    }
+}
+
+#[test]
+fn steps_stay_with_the_completed_occurrence() {
+    let (_d, _a, lib) = lib();
+    let path = write(
+        &lib,
+        "",
+        "Plan",
+        "- [ ] Parent 🔁 every week 📅 2030-01-01\n  - [ ] Child\n  - [x] Done\n",
+    );
+    let id = lib
+        .tasks(&TaskFilter::default())
+        .unwrap()
+        .into_iter()
+        .find(|t| t.line == 0)
+        .unwrap()
+        .id;
+    let next = lib.set_task_done(&id, true).unwrap().unwrap();
+    assert_eq!(next.steps_total, 0);
+    let text = lib.current_text(&path).unwrap();
+    assert!(text.ends_with("\n  - [ ] Child\n  - [x] Done\n"));
+    let rows = markdown_tasks(&path, &text);
+    assert!(rows[1].done);
+    assert_eq!((rows[1].steps_done, rows[1].steps_total), (1, 2));
+}
+
+fn replica(root: &Path) -> (tempfile::TempDir, tempfile::TempDir, Library) {
+    let b_dir = tempfile::tempdir().unwrap();
+    let b_data = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(b_dir.path().join(".inkstead")).unwrap();
+    std::fs::copy(
+        root.join(".inkstead/library.json"),
+        b_dir.path().join(".inkstead/library.json"),
+    )
+    .unwrap();
+    let b = Library::open_with(
+        b_dir.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(b_data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    (b_dir, b_data, b)
+}
+
+fn send(from: &Library, to: &Library) {
+    let ids: Vec<String> = from.log().doc_ids().unwrap().into_iter().collect();
+    let updates: Vec<(String, Vec<u8>)> = ids
+        .iter()
+        .filter_map(|d| {
+            crate::crdt::stored_state(from.log(), d)
+                .unwrap()
+                .map(|s| (d.clone(), s))
+        })
+        .collect();
+    to.apply_remote_batch(&updates).unwrap();
+}
+
+#[test]
+fn steps_merge_independent_edits_on_two_devices() {
+    let (dir, _ad, a) = lib();
+    let original = "- [ ] Parent\n  - [ ] First\n  - [ ] Second";
+    let path = write(&a, "", "Plan", original);
+    let id = &markdown_tasks(&path, original)[0].id;
+    let (_bd, _data, b) = replica(dir.path());
+    send(&a, &b);
+    let left = a.task_steps(&path, id).unwrap();
+    let right = b.task_steps(&path, id).unwrap();
+    a.edit_task_step(
+        &path,
+        id,
+        &left.revision,
+        StepEdit::Rename {
+            id: left.steps[0].id.clone(),
+            text: "Changed".into(),
+        },
+    )
+    .unwrap();
+    b.edit_task_step(
+        &path,
+        id,
+        &right.revision,
+        StepEdit::SetDone {
+            id: right.steps[1].id.clone(),
+            done: true,
+        },
+    )
+    .unwrap();
+    send(&a, &b);
+    send(&b, &a);
+    for device in [&a, &b] {
+        assert_eq!(
+            device.current_text(&path).unwrap(),
+            "- [ ] Parent\n  - [ ] Changed\n  - [x] Second"
+        );
+    }
+}
+
+#[test]
+fn steps_cannot_edit_other_parents_or_insert_hidden_lines() {
+    let (_d, _a, lib) = lib();
+    let original =
+        "- [ ] Parent\n  - [ ] Same\n- [ ] Other\n  - [ ] Same\n  ```\n  - [ ] Example\n";
+    let path = write(&lib, "", "Plan", original);
+    let tasks = markdown_tasks(&path, original);
+    assert_eq!(tasks.len(), 4);
+    let id = &tasks[2].id;
+    let snapshot = lib.task_steps(&path, id).unwrap();
+    assert_eq!(snapshot.steps.len(), 1);
+    for edit in [
+        StepEdit::Remove {
+            id: tasks[1].id.clone(),
+        },
+        StepEdit::Add {
+            text: "Hidden".into(),
+        },
+        StepEdit::Rename {
+            id: tasks[3].id.clone(),
+            text: "New\n- [ ] Other".into(),
+        },
+    ] {
+        assert!(
+            lib.edit_task_step(&path, id, &snapshot.revision, edit)
+                .is_err()
+        );
+    }
+    assert_eq!(lib.current_text(&path).unwrap(), original);
 }
