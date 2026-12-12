@@ -30,6 +30,8 @@ final class BaseModel {
     static let pageSize = 200
     /// Each column's kind and values, worked out once per query.
     @ObservationIgnored private var kinds: [String: BaseColumnKind] = [:]
+    /// Whether a column is a rating (LumenRating), worked out once per query.
+    @ObservationIgnored private var ratingColumns: [String: Bool] = [:]
     @ObservationIgnored private var valueLists: [String: [String]] = [:]
 
     init(library: LibraryBackend, source: String) {
@@ -59,6 +61,7 @@ final class BaseModel {
         do {
             result = try await Task.detached { try knowledge.baseQuery(source: source, view: view, offset: 0, limit: limit) }.value
             kinds = [:]
+            ratingColumns = [:]
             valueLists = [:]
             if viewName.isEmpty || !result.views.contains(where: { $0.name == viewName }), let first = result.views.first {
                 viewName = first.name
@@ -83,6 +86,7 @@ final class BaseModel {
             return (tasks, keys)
         }.value
         kinds = [:]
+        ratingColumns = [:]
         valueLists = [:]
         tasks = read.0
         properties = read.1
@@ -112,6 +116,16 @@ final class BaseModel {
         if column == BaseColumns.tasksKey { return tasks[row.path].map(\.label) ?? "" }
         guard let index = result.columns.firstIndex(of: column), index < row.cells.count else { return "" }
         return row.cells[index]
+    }
+
+    /// The stars of a rating cell, when the column is a rating (LumenRating): nil for any other column or value.
+    func rating(_ column: String, _ value: String) -> Int? {
+        let isRating = ratingColumns[column] ?? {
+            let known = LumenRating.isRating(key: column, values: result.rows.map { cell($0, column) })
+            ratingColumns[column] = known
+            return known
+        }()
+        return isRating ? LumenRating.stars(value) : nil
     }
 
     func kind(_ column: String) -> BaseColumnKind {
@@ -438,13 +452,15 @@ struct BaseValueChip: View {
 
     var body: some View {
         let tone = tone
+        // Under LumenFlags.knowledge a status is a pill (board `kb-pill`): 28 high, semibold, fully round.
+        let pill = kind == .status && LumenKnowledge.isOn
         Text(verbatim: text)
-            .font(.footnote.weight(.medium))
+            .font(pill ? .caption.weight(.semibold) : .footnote.weight(.medium))
             .foregroundStyle(tone.text)
             .lineLimit(wrappingAtLargeSizes: 1)
-            .padding(.horizontal, 9)
-            .frame(minHeight: 24)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tone.fill))
+            .padding(.horizontal, pill ? 10 : 9)
+            .frame(minHeight: pill ? 28 : 24)
+            .background(RoundedRectangle(cornerRadius: pill ? 14 : 7, style: .continuous).fill(tone.fill))
             .overlay {
                 if tone.outlined { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(colors.outline, lineWidth: 1) }
             }
@@ -1199,7 +1215,14 @@ private struct BaseContent: View {
     @ViewBuilder
     private func tableCell(_ row: BaseRowInfo, column: String, kind: BaseColumnKind) -> some View {
         let value = model.cell(row, column)
-        let content = cellContent(row, value: value, kind: kind)
+        let content = Group {
+            // Under LumenFlags.knowledge a rating column (whole numbers 0 to 5 only) shows stars (board `kb-stars`).
+            if LumenKnowledge.isOn, let stars = model.rating(column, value) {
+                LumenRatingStars(value: stars)
+            } else {
+                cellContent(row, value: value, kind: kind)
+            }
+        }
             .frame(width: width(kind), alignment: .leading)
             .padding(.horizontal, Tokens.Spacing.s3)
             .frame(minHeight: 46)
