@@ -239,7 +239,7 @@ struct LumenTodayView: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                 : AnyLayout(HStackLayout(spacing: 4))
             metadata {
-                Text(entry.kind.title)
+                Text(entry.kind.title).fixedSize(horizontal: false, vertical: true)
                 if !typeSize.isAccessibilitySize { Text(verbatim: "·") }
                 EntryMeta(entry: entry)
             }
@@ -350,7 +350,7 @@ struct LumenTodayView: View {
     @ViewBuilder private func openDaily(_ primary: Bool) -> some View {
         if model.access == LumenAccess(store), let day = model.snapshot.daily {
             if case .available(let path, _) = day.note {
-                InkButton(LumenTodayStrings.tr("Open"), variant: .quiet) {
+                InkButton(L10n.tr("Open"), variant: .quiet) {
                     if model.access == LumenAccess(store) { store.open(path: path) }
                 }
                 .accessibilityLabel(Text(verbatim: DayWords.tr("Open daily note")))
