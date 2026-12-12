@@ -6,6 +6,7 @@ import java.io.StringWriter
 import org.inkstead.app.knowledge.BaseCsv
 import org.inkstead.app.knowledge.BaseLook
 import org.inkstead.app.knowledge.BaseRow
+import org.inkstead.app.library.DailyPreview
 import org.inkstead.app.library.TagChanges
 import org.inkstead.app.library.DatabaseList
 import org.inkstead.app.library.DatabaseSource
@@ -13,6 +14,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KnowledgeActionsTest {
+    @Test fun onlyAnUnlockedMissingDayCanBeCreated() {
+        val missing = DailyPreview(null, false, "", 2, 1, listOf("Seminar"))
+        assertTrue(missing.canCreate)
+        assertFalse(missing.copy(locked = true).canCreate)
+        assertFalse(missing.copy(path = "today.md").canCreate)
+    }
+
     @Test fun unsupportedSourcesKeepTheirFilePath() {
         assertEquals("a#b.md", DatabaseSource("a#b.md#1", emptyList()).path)
         assertEquals("a#b.base", DatabaseSource("a#b.base", emptyList()).path)

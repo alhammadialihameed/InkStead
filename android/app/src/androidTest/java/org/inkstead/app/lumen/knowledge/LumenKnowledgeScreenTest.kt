@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import org.inkstead.app.ui.Place
 import org.inkstead.app.knowledge.KnowledgePlaceContent
+import org.inkstead.app.knowledge.knowledge
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
@@ -81,6 +83,7 @@ class LumenKnowledgeScreenTest {
         for ((name, tag) in listOf("Book" to "reading", "Lecture" to "reading", "Paper" to "reading/research")) {
             places.library.openNote(places.library.createNote("", name).path).apply { setText("#$tag"); save() }
         }
+        places.knowledge.calendarAdd("calendar.txt", java.time.LocalDate.now().toString(), "09:00 Seminar")
         val settings = AppSettings.inMemory().apply {
             lumen.set(LumenArea.Knowledge, enabled)
             lumen.set(LumenArea.Extras, enabled)
@@ -210,6 +213,15 @@ class LumenKnowledgeScreenTest {
                 compose.onNodeWithTag("knowledgeMonth").assertIsDisplayed()
                 compose.onNodeWithText(localizedString(language, org.inkstead.app.R.string.kb_action_failed)).assertDoesNotExist()
                 capture("daily-", language, dark)
+                compose.onNodeWithTag("day-${java.time.LocalDate.now()}").performScrollTo().performClick()
+                compose.onNodeWithTag("dayList").performScrollToIndex(2)
+                compose.waitUntil(10_000) { compose.onAllNodesWithTag("dailyCreate").fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithTag("dailyCreate").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithTag("dayCounts").assertIsDisplayed()
+                compose.onNodeWithText("Seminar", substring = true).assertIsDisplayed()
+                capture("day-preview-", language, dark)
+                compose.onNodeWithTag("dailyCreate").performClick()
+                compose.waitUntil(10_000) { compose.onAllNodesWithTag("dailyOpen").fetchSemanticsNodes().isNotEmpty() }
             }
         }
     }

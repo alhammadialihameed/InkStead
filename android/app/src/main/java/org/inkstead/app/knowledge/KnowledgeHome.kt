@@ -94,7 +94,6 @@ internal fun KnowledgeHome(repository: InkRepository, open: (String, Int?) -> Un
             }.onFailure { failed = true }
         }
     }
-    fun day(date: LocalDate) = openItem { repository.know { dailyNote(date.toString()).path } }
     BackHandler(phone && section != null) { choice = null }
     LumenCanvas(Modifier.fillMaxSize().testTag("knowledgeHome")) {
         Column(Modifier.align(Alignment.TopCenter).widthIn(max = 1080.dp).fillMaxSize()) {
@@ -105,7 +104,7 @@ internal fun KnowledgeHome(repository: InkRepository, open: (String, Int?) -> Un
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    item { TodayCard(::day) }
+                    item { TodayCard { choice = Section.Daily } }
                     items(Section.entries.filter { it != Section.Bases }) { tab ->
                         HomeLink(tab.icon, stringResource(tab.title), "knowledge${tab.name}", Modifier.fillMaxWidth()) { choice = tab }
                     }
@@ -128,7 +127,7 @@ internal fun KnowledgeHome(repository: InkRepository, open: (String, Int?) -> Un
                 }
             }
             when (section) {
-                Section.Daily -> DailyCalendar(repository, ::day)
+                Section.Daily -> DailyCalendar(repository) { open(it, null) }
                 Section.Bases -> LazyColumn(
                     modifier = Modifier.testTag(if (bases == null) "loadingDatabases" else "databaseList"),
                     contentPadding = PaddingValues(16.dp),
@@ -138,7 +137,7 @@ internal fun KnowledgeHome(repository: InkRepository, open: (String, Int?) -> Un
                 }
                 Section.Graph, Section.Mentions -> if (path == null) {
                     KbNotice(stringResource(R.string.lk_no_notes), Modifier.padding(16.dp))
-                    TodayCard(::day)
+                    TodayCard { choice = Section.Daily }
                 } else {
                     var picking by remember(section) { mutableStateOf(false) }
                     HomeLink(R.drawable.ic_note, isolate(path), "knowledgeCentre", Modifier.fillMaxWidth().padding(horizontal = 12.dp)) { picking = !picking }
@@ -249,22 +248,27 @@ private fun TodayCard(pick: (LocalDate) -> Unit) {
 }
 
 @Composable
-private fun DailyCalendar(repository: InkRepository, pick: (LocalDate) -> Unit) {
+private fun DailyCalendar(repository: InkRepository, open: (String) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     var month by rememberSaveable { mutableStateOf(YearMonth.now()) }
-    var dates by remember(month) { mutableStateOf(emptySet<LocalDate>()) }
+    var selectedDay by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    fun select(date: LocalDate) {
+        selectedDay = date
+        month = YearMonth.from(date)
+    }
+    var dates by remember(month, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf(emptySet<LocalDate>()) }
     var failed by remember(month) { mutableStateOf(false) }
-    LaunchedEffect(month, repository.revision) {
+    LaunchedEffect(month, repository.librarySwitches, repository.encryptionRevision, repository.revision) {
         runCatching { repository.know { dailyNoteDates(month.toString()) }.map { LocalDate.parse(it.take(10)) }.toSet() }
             .onSuccess { dates = it; failed = false }.onFailure { failed = true }
     }
-    LazyColumn(Modifier.widthIn(max = 560.dp), contentPadding = PaddingValues(12.dp)) {
-        item { TodayCard(pick) }
+    LazyColumn(Modifier.widthIn(max = 560.dp).testTag("dayList"), contentPadding = PaddingValues(12.dp)) {
+        item { TodayCard(::select) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { month = month.minusMonths(1) }
+                KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { select(selectedDay.minusMonths(1)) }
                 Text(month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f), color = LocalInkColors.current.onSurface)
-                KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { month = month.plusMonths(1) }
+                KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { select(selectedDay.plusMonths(1)) }
             }
             if (failed) KbNotice(stringResource(R.string.kb_action_failed), warning = true)
             val first = WeekFields.of(locale).firstDayOfWeek
@@ -291,8 +295,10 @@ private fun DailyCalendar(repository: InkRepository, pick: (LocalDate) -> Unit) 
                                     Column(
                                         Modifier.weight(1f).heightIn(min = 48.dp)
                                             .then(if (today) Modifier.border(1.dp, ink.accent, CircleShape) else Modifier)
-                                            .clickable(role = Role.Button) { pick(date) }
-                                            .semantics { contentDescription = description },
+                                            .then(if (date == selectedDay) Modifier.background(ink.accentContainer, CircleShape) else Modifier)
+                                            .clickable(role = Role.Button) { select(date) }
+                                            .semantics { contentDescription = description; selected = date == selectedDay }
+                                            .testTag("day-$date"),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center,
                                     ) {
@@ -306,6 +312,7 @@ private fun DailyCalendar(repository: InkRepository, pick: (LocalDate) -> Unit) 
                 }
             }
         }
+        item { DayCard(repository, selectedDay, open, ::select) }
     }
 }
 

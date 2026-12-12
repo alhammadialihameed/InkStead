@@ -364,6 +364,14 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle, I
             )
         }
 
+    override fun dayPreview(date: String): org.inkstead.app.library.DailyPreview =
+        lib.dayPreview(date).let { day ->
+            org.inkstead.app.library.DailyPreview(
+                day.notePath, day.locked, day.excerpt, day.tasks.toInt(), day.events.toInt(),
+                day.agenda.map { it.title },
+            )
+        }
+
     override fun renameTag(oldTag: String, newTag: String): TagOperationReport =
         lib.renameTag(oldTag, newTag).toApp()
 

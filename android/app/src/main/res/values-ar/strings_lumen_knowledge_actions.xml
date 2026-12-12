@@ -29,4 +29,6 @@
     <string name="lk_failed">تعذّر التعديل · %1$s</string>
     <string name="lk_skipped">تم التخطي · مقفلة %1$d · غير قابلة للقراءة %2$d</string>
     <string name="lk_text">فتح كنص</string>
+    <string name="lk_day_counts">المهام %1$d · الأحداث %2$d</string>
+    <string name="lk_day_locked">الملاحظة اليومية مقفلة</string>
 </resources>

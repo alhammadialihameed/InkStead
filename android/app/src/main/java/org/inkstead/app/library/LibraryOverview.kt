@@ -20,7 +20,20 @@ data class DatabaseSource(val source: String, val views: List<String>) {
     val path get() = if (source.endsWith(".base", true)) source else source.substringBeforeLast('#')
 }
 
+data class DailyPreview(
+    val path: String?,
+    val locked: Boolean,
+    val excerpt: String,
+    val tasks: Int,
+    val events: Int,
+    val agenda: List<String>,
+) {
+    val canCreate get() = !locked && path == null
+}
+
 interface LibraryOverview {
+    fun dayPreview(date: String): org.inkstead.app.library.DailyPreview = error("Library overview unavailable")
+
     fun baseSources(): org.inkstead.app.library.DatabaseList = error("Library overview unavailable")
 
     fun removeTagEverywhere(tag: String, subtree: Boolean, preview: Boolean): org.inkstead.app.library.TagChanges = error("Library overview unavailable")

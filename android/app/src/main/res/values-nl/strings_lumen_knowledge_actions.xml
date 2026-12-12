@@ -29,4 +29,6 @@
     <string name="lk_failed">Mislukt · %1$s</string>
     <string name="lk_skipped">Overgeslagen · %1$d vergrendeld · %2$d onleesbaar</string>
     <string name="lk_text">Als tekst openen</string>
+    <string name="lk_day_counts">Taken %1$d · Afspraken %2$d</string>
+    <string name="lk_day_locked">Dagnotitie vergrendeld</string>
 </resources>
