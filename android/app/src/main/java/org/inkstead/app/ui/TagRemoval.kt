@@ -2,7 +2,6 @@
 
 package org.inkstead.app.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,88 +16,81 @@ import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.library.ItemKind
-import org.inkstead.app.library.TagCount
+import org.inkstead.app.knowledge.KbChip
+import org.inkstead.app.library.TagChanges
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 
-// itemsWithTag includes descendants, while removeTagFromNote only removes the exact tag.
-internal fun exactTagCountAvailable(tag: String, tags: List<TagCount>) =
-    tags.any { it.tag == tag } && tags.none { it.tag.startsWith("$tag/") }
-
-internal data class RemovalReport(val changed: Int, val failed: List<String>)
-
-internal suspend fun removeFromNotes(paths: List<String>, remove: suspend (String) -> Boolean): RemovalReport {
-    var changed = 0
-    val failed = mutableListOf<String>()
-    for (path in paths.distinct()) {
-        try {
-            if (remove(path)) changed++
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            failed.add(path)
-        }
-    }
-    return RemovalReport(changed, failed)
-}
-
 @Composable
 internal fun TagRemoval(repository: InkRepository, tag: String, close: () -> Unit) {
-    var paths by remember(tag) { mutableStateOf<List<String>?>(null) }
+    val library = repository.librarySwitches
+    val version = repository.revision
+    val root = repository.libraryRoot
+    val lock = repository.encryptionRevision
+    var subtree by remember(tag) { mutableStateOf(false) }
+    val includeChildren = subtree
     var running by remember { mutableStateOf(false) }
-    var report by remember { mutableStateOf<RemovalReport?>(null) }
-    var unavailable by remember { mutableStateOf(false) }
+    var report by remember { mutableStateOf<TagChanges?>(null) }
+    var failed by remember(subtree) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(tag, repository) {
-        try {
-            paths = repository.io {
-                check(exactTagCountAvailable(tag, tags()))
-                itemsWithTag(tag).filter { it.kind == ItemKind.Note }.map { it.path }.distinct()
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            unavailable = true
+    var preview by remember(subtree, repository.revision) { mutableStateOf<TagChanges?>(null) }
+    suspend fun remove(dryRun: Boolean): TagChanges? = try {
+        repository.io {
+            check(repository.librarySwitches == library && repository.libraryRoot == root && repository.encryptionRevision == lock)
+            check(dryRun || repository.revision == version)
+            removeTagEverywhere(tag, includeChildren, dryRun)
         }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        failed = true
+        null
     }
-    val targets = paths.orEmpty()
+    if (!running && report == null && !failed) {
+        LaunchedEffect(subtree, repository.revision) { preview = remove(true) }
+    }
     val result = report
-    val retry = result?.failed.orEmpty()
-    fun run(batch: List<String>) {
-        if (running) return
-        running = true
-        scope.launch {
-            try {
-                val next = removeFromNotes(batch) { path -> repository.io { removeTagFromNote(path, tag) } }
-                report = next.copy(changed = (result?.changed ?: 0) + next.changed)
-            } finally {
-                running = false
-                repository.changed()
-            }
-        }
-    }
+    val current = result ?: preview
     InkAlertDialog(
         onDismissRequest = { if (!running) close() },
         title = { Text(stringResource(R.string.lk_remove)) },
         text = {
-            Column {
+            LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                if (!running && result == null && !failed) {
+                    item { KbChip(stringResource(R.string.lk_exact), !subtree, tag = "tagScopeExact") { subtree = false } }
+                    item { KbChip(stringResource(R.string.lk_subtree), subtree, tag = "tagScopeTree") { subtree = true } }
+                }
                 when {
-                    running || (paths == null && !unavailable) -> Text(stringResource(R.string.lk_working))
-                    unavailable -> Text(stringResource(R.string.kb_action_failed))
-                    result == null -> Text(stringResource(R.string.lk_confirm, isolate("#$tag"), targets.size))
+                    failed -> item { Text(stringResource(R.string.kb_action_failed)) }
+                    running || current == null -> item { Text(stringResource(R.string.lk_working)) }
                     else -> {
-                        Text(stringResource(R.string.lk_report, result.changed, retry.size))
-                        LazyColumn(Modifier.heightIn(max = 220.dp)) { items(retry) { Text(isolate(it)) } }
+                        if (result == null) {
+                            item { Text(stringResource(R.string.lk_confirm, isolate("#$tag"), current.matched)) }
+                        } else {
+                            item { Text(stringResource(R.string.lk_report, result.changed.size, result.skipped), Modifier.testTag("tagReport")) }
+                            items(result.changed) { Text(stringResource(R.string.lk_changed, isolate(it))) }
+                        }
+                        items(current.locked) { Text(stringResource(R.string.lk_locked, isolate(it))) }
+                        items(current.failed) { Text(stringResource(R.string.lk_failed, isolate(it))) }
                     }
                 }
             }
         },
         confirmButton = {
-            if (!running && result == null && targets.isNotEmpty()) {
-                InkButton(stringResource(R.string.lk_remove), { run(targets) }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("tagRemoveConfirm"))
-            } else if (!running && retry.isNotEmpty()) {
-                InkButton(stringResource(R.string.library_retry), { run(retry) }, modifier = Modifier.testTag("tagRemoveRetry"))
+            if (!running && !failed && result == null && (preview?.matched ?: 0) > 0) {
+                InkButton(stringResource(R.string.lk_remove), {
+                    if (!running && includeChildren == subtree) {
+                        running = true
+                        scope.launch {
+                            try {
+                                report = remove(false)
+                            } finally {
+                                running = false
+                                if (repository.librarySwitches == library && repository.libraryRoot == root) repository.changed()
+                            }
+                        }
+                    }
+                }, style = InkButtonStyle.QuietDanger, modifier = Modifier.testTag("tagRemoveConfirm"))
             }
         },
         dismissButton = {

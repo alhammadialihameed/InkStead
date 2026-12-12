@@ -100,7 +100,7 @@ fun RecentScreen(
     if (items == null) return
     // Lumen (LumenFlags library): the same items on the grouped canvas.
     if (LocalAppSettings.current?.lumen?.library == true) {
-        org.inkstead.app.lumen.library.LumenRecentScreen(items, onOpen, clearRecent, onAllNotes, modifier)
+        org.inkstead.app.lumen.library.LumenRecentScreen(repository, items, onOpen, clearRecent, onAllNotes, modifier)
         return
     }
     if (items.isEmpty()) {
@@ -129,7 +129,7 @@ fun RecentScreen(
 
 @Composable
 internal fun rememberRecent(repository: InkRepository, limit: Int): List<LibraryItem>? =
-    rememberLoaded(repository, refresh = repository.recentRevision) { repository.io { recent(limit) } }
+    rememberLoaded(repository, limit, repository.librarySwitches, repository.encryptionRevision, refresh = repository.recentRevision) { repository.io { recent(limit) } }
 
 @Composable
 internal fun rememberClearRecent(repository: InkRepository, snackbar: SnackbarHostState?): () -> Unit {
@@ -244,11 +244,11 @@ fun TagsScreen(
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState? = null,
 ) {
-    val tags = rememberLoaded<TagCount>(repository) { repository.io { tags() } } ?: return
+    val tags = rememberLoaded<TagCount>(repository, repository.librarySwitches, repository.encryptionRevision) { repository.io { tags() } } ?: return
     val lumenTags = LocalAppSettings.current?.lumen?.knowledge == true || extrasOn
     val canRemove = org.inkstead.app.lumen.knowledge.knowledgeOn
-    var removing by remember(repository) { mutableStateOf<String?>(null) }
-    removing?.let { TagRemoval(repository, it) { removing = null } }
+    var removing by remember(repository, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf<String?>(null) }
+    if (canRemove) removing?.let { TagRemoval(repository, it) { removing = null } }
     if (tags.isEmpty()) {
         if (lumenTags) LumenEmptyBlock(stringResource(if (extrasOn) R.string.lumen_extras_empty_tags else R.string.tags), modifier, R.drawable.ic_tag, stringResource(R.string.tags_intro))
         else EmptyState(stringResource(R.string.empty_tags), modifier, icon = R.drawable.ic_tag)
@@ -319,7 +319,7 @@ fun TagsScreen(
                                     },
                                 ),
                             )
-                            if (canRemove && exactTagCountAvailable(t.tag, tags)) {
+                            if (canRemove) {
                                 add(InkMenuItem.Action(
                                     label = stringResource(R.string.lk_remove),
                                     icon = painterResource(R.drawable.ic_trash),
@@ -397,11 +397,11 @@ fun TagItemsScreen(
     onTagChanged: ((String) -> Unit)? = null,
     snackbar: SnackbarHostState? = null,
 ) {
-    val items = rememberLoaded(repository, tag) { repository.io { itemsWithTag(tag) } } ?: return
-    val allTags = rememberLoaded<TagCount>(repository) { repository.io { tags() } }.orEmpty()
+    val items = rememberLoaded(repository, tag, repository.librarySwitches, repository.encryptionRevision) { repository.io { itemsWithTag(tag) } } ?: return
+    val allTags = rememberLoaded<TagCount>(repository, repository.librarySwitches, repository.encryptionRevision) { repository.io { tags() } }.orEmpty()
     val canRemove = org.inkstead.app.lumen.knowledge.knowledgeOn
-    var removing by remember(repository) { mutableStateOf<String?>(null) }
-    removing?.let { TagRemoval(repository, it) { removing = null } }
+    var removing by remember(tag, repository, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf<String?>(null) }
+    if (canRemove) removing?.let { TagRemoval(repository, it) { removing = null } }
     val ink = LocalInkColors.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
@@ -459,7 +459,7 @@ fun TagItemsScreen(
                                 },
                             ),
                         )
-                        if (canRemove && exactTagCountAvailable(tag, allTags)) {
+                        if (canRemove) {
                             add(InkMenuItem.Action(
                                 label = stringResource(R.string.lk_remove),
                                 icon = painterResource(R.drawable.ic_trash),

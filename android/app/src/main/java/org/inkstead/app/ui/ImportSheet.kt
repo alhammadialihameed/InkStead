@@ -102,6 +102,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.importer.PdfImport
+import org.inkstead.app.lumen.importer.PdfPrompt
+import org.inkstead.app.lumen.importer.pdfImportMessage
 import org.inkstead.app.lumen.importer.ImportAvailability
 import org.inkstead.app.lumen.importer.ImportDestination
 import org.inkstead.app.lumen.importer.ImportService
@@ -241,7 +244,21 @@ class ImportFlow internal constructor(
     private val scope: CoroutineScope,
     internal var snackbar: SnackbarHostState,
 ) {
-    internal val history = ImportHistory(scope, { repository.library as ImportJournal }, repository::changed)
+    private var journalKey: Pair<Int, Int>? = null
+    private var journal: ImportHistory? = null
+    internal val history: ImportHistory
+        get() {
+            val key = repository.librarySwitches to repository.encryptionRevision
+            if (key == journalKey) return requireNotNull(journal)
+            val target = repository.library
+            val current = ImportHistory(scope, {
+                check(repository.library === target && key == (repository.librarySwitches to repository.encryptionRevision))
+                target as ImportJournal
+            }, repository::changed)
+            journalKey = key
+            journal = current
+            return current
+        }
     var open by mutableStateOf(false)
         private set
     var step by mutableStateOf(ImportStep.Pick)
@@ -272,25 +289,29 @@ class ImportFlow internal constructor(
 
     private var lumenRun = false
     private var selectionJob: Job? = null
-    var pdfChoice by mutableStateOf<String?>(null)
+    internal var pdfChoice by mutableStateOf<PdfPrompt?>(null)
         private set
-    private var pdfDecision: CompletableDeferred<Boolean?>? = null
+    private var pdfDecision: CompletableDeferred<PdfImport?>? = null
 
-    private suspend fun askPdf(name: String): Boolean? = withContext(Dispatchers.Main.immediate) {
+    private suspend fun askPdf(prompt: PdfPrompt): PdfImport? = withContext(Dispatchers.Main.immediate) {
         if (stopping) return@withContext null
-        val answer = CompletableDeferred<Boolean?>()
+        val answer = CompletableDeferred<PdfImport?>()
         pdfDecision = answer
-        pdfChoice = name
+        pdfChoice = prompt
         syncBanner()
-        answer.await()
+        try {
+            answer.await()
+        } finally {
+            if (pdfDecision === answer) decidePdf(null)
+        }
     }
 
-    fun decidePdf(recoverInk: Boolean?) {
+    internal fun decidePdf(choice: PdfImport?) {
         val answer = pdfDecision
         pdfChoice = null
         pdfDecision = null
         syncBanner()
-        answer?.complete(recoverInk)
+        answer?.complete(choice)
     }
 
     internal var pickDocuments: (Array<String>) -> Unit = {}
@@ -957,7 +978,10 @@ class ImportFlow internal constructor(
                 .onFailure {
                     if (it is SkippedImport) {
                         if (!stopping) skippedDuplicates += incomingName
-                    } else failed += incomingName
+                    } else {
+                        val reason = if (lumenRun && BackupFiles.isPdf(incomingName)) pdfImportMessage(it.message) else null
+                        failed += if (reason == null) incomingName else context.getString(reason, isolate(incomingName))
+                    }
                 }
             progress = ImportProgress(i + 1, uris.size)
             RunningImport.progress = progress
@@ -1207,7 +1231,7 @@ internal suspend fun importUri(
     choices: ImportChoices? = null,
     pdfExport: Boolean = false,
     officeFormat: OfficeImportFormat = OfficeImportFormat.Pdf,
-    onPdfChoice: (suspend (String) -> Boolean?)? = null,
+    onPdfChoice: (suspend (PdfPrompt) -> PdfImport?)? = null,
     onDuplicatePdf: (suspend (fileName: String, matchedByContent: Boolean) -> DuplicatePdfAction?)? = null,
 ): LibraryItem {
     val name = displayName(context, uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Imported"
@@ -1227,29 +1251,23 @@ internal suspend fun importUri(
                 return report.items.first()
             }
             if (onPdfChoice != null && BackupFiles.isPdf(safe)) {
-                val pdfOptions = requireNotNull(choices)
-                // There is no read-only ink probe. Ask the same core about the exact staged bytes,
-                // using a private scratch library with no sync or app data, never the destination.
-                val scratch = File(dir, ".probe")
-                val recoverable = if (!pdfOptions.keepInk) false else try {
-                    val probe = repository.core.openLibrary(scratch.path, null)
-                    options.importPdfExport(probe, temp.absolutePath, "", pdfOptions)
-                        .strokes > 0
-                } catch (_: Exception) {
-                    false
-                } finally {
-                    scratch.deleteRecursively()
+                val target = repository.library
+                val generation = repository.librarySwitches
+                val lock = repository.encryptionRevision
+                val prompt = PdfPrompt(safe, options.pdfHasRecoverableInk(temp.absolutePath))
+                val choice = onPdfChoice(prompt)
+                check(repository.librarySwitches == generation && repository.encryptionRevision == lock && repository.library === target)
+                val report = when (choice) {
+                    PdfImport.Read -> null // Keep the normal duplicate check below.
+                    PdfImport.Recover -> options.importPdfExport(
+                        target, temp.absolutePath, folder, requireNotNull(choices).copy(keepInk = true),
+                    )
+                    PdfImport.Notebook -> options.importPdfNotebook(target, temp.absolutePath, folder)
+                    null -> throw SkippedImport()
                 }
-                if (recoverable) {
-                    when (onPdfChoice(safe)) {
-                        true -> {
-                            val report = options.importPdfExport(repository.library, temp.absolutePath, folder, pdfOptions)
-                            onNotebook(report)
-                            return report.items.first()
-                        }
-                        false -> Unit // Follow the regular PDF duplicate check below.
-                        null -> throw SkippedImport()
-                    }
+                if (report != null) {
+                    onNotebook(report)
+                    return report.items.first()
                 }
             } else if (pdfExport && BackupFiles.isPdf(safe)) {
                 val report = options.importPdfExport(repository.library, temp.absolutePath, folder, choices!!)
@@ -1418,18 +1436,18 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
             onDecide = { choice, applyToRest -> flow.decideDuplicate(choice, applyToRest) },
         )
     }
-    flow.pdfChoice?.let { name ->
+    flow.pdfChoice?.let { prompt ->
         InkAlertDialog(
             onDismissRequest = flow::stopImport,
-            title = { Text(isolate(name)) },
-            text = { Text(stringResource(R.string.lumen_import_pdf_hint)) },
+            title = { Text(isolate(prompt.name)) },
+            text = {
+                Text(stringResource(if (prompt.recoverable) R.string.lumen_import_pdf_hint else R.string.lumen_import_pdf_loss))
+            },
             confirmButton = {
-                InkButton(stringResource(R.string.lumen_import_recover), { flow.decidePdf(true) },
-                    modifier = Modifier.testTag("importPdfRecover"))
+                PdfImportButton(prompt.primary, InkButtonStyle.Primary) { flow.decidePdf(prompt.primary) }
             },
             dismissButton = {
-                InkButton(stringResource(R.string.lumen_import_read), { flow.decidePdf(false) },
-                    style = InkButtonStyle.Secondary, modifier = Modifier.testTag("importPdfRead"))
+                PdfImportButton(prompt.secondary, InkButtonStyle.Secondary) { flow.decidePdf(prompt.secondary) }
             },
         )
     }
@@ -1448,6 +1466,16 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
             onAction = { action -> flow.decideDuplicatePdf(action) },
         )
     }
+}
+
+@Composable
+private fun PdfImportButton(choice: PdfImport, style: InkButtonStyle, onClick: () -> Unit) {
+    val label = when (choice) {
+        PdfImport.Read -> R.string.lumen_import_read
+        PdfImport.Recover -> R.string.lumen_import_recover
+        PdfImport.Notebook -> R.string.lumen_import_pdf_notebook
+    }
+    InkButton(stringResource(label), onClick, style = style, modifier = Modifier.testTag("importPdf${choice.name}"))
 }
 
 @Composable

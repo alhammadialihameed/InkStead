@@ -416,11 +416,12 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
     val locale = LocalConfiguration.current.locales[0]
     var calendar by remember { mutableStateOf(false) }
     // The day the bar shows: the open note's, or a day without a note (Ali 2026-11-26, M10: browsing makes no files).
-    var shown by remember(date) { mutableStateOf(date) }
+    val previewDays = knowledgeOn
+    var shown by remember(date, path, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf(date) }
     fun step(n: Int) {
         val target = shown.plusDays(n.toLong())
-        if (target == date) {
-            shown = date
+        if (previewDays || target == date) {
+            shown = target
             return
         }
         scope.launch {
@@ -463,7 +464,9 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
         KbIconButton(R.drawable.ic_kb_calendar, stringResource(R.string.kb_daily_calendar), tag = "dailyCalendar") { calendar = true }
         KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_day), tag = "dailyNext") { step(1) }
     }
-    if (shown != date) {
+    if (shown != date && previewDays) {
+        DayCard(repository, shown, onOpenPath)
+    } else if (shown != date) {
         // `f3_md_daily_next`: a day without a note, and the way to make it.
         val day = shown.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale))
         Column(
@@ -489,7 +492,7 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
                 Box(Modifier.widthIn(max = 360.dp)) {
                     MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = date, today = LocalDate.now(), marked = dates, onPick = { d ->
                         calendar = false
-                        scope.launch {
+                        if (previewDays) shown = d else scope.launch {
                             runCatching { repository.know { dailyNote(d.toString()) } }.onSuccess {
                                 repository.changed()
                                 onOpenPath(it.path)

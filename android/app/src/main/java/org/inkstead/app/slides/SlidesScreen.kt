@@ -661,7 +661,7 @@ private fun PresentationStage(
                                     if (penOn) laserOn = false
                                 }
                                 controls()
-                                Text(org.inkstead.app.lumen.slides.slideTime(elapsed), color = stage.onSurface)
+                                Text(org.inkstead.app.lumen.slides.slideTime(elapsed), Modifier.testTag("stageTimer"), color = stage.onSurface)
                             }
                         }
                     } else CompositionLocalProvider(LocalInkColors provides SlidesDark) {

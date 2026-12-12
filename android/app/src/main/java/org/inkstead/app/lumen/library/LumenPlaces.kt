@@ -42,7 +42,7 @@ private fun PlaceLine(text: String) {
  * end of the line. Empty, the Lumen empty block with Go to All notes.
  */
 @Composable
-fun LumenRecentScreen(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, onClear: () -> Unit, onAllNotes: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun LumenRecentScreen(repository: org.inkstead.app.editor.InkRepository, items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, onClear: () -> Unit, onAllNotes: (() -> Unit)?, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     if (items.isEmpty()) {
         LumenEmptyBlock(
@@ -63,7 +63,8 @@ fun LumenRecentScreen(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, o
         }
         itemsIndexed(items, key = { _, it -> it.path }) { i, item ->
             Box(Modifier.padding(top = if (i == 0) 0.dp else LumenLibraryLook.rowGap).lumenSegment(i, items.size)) {
-                ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true, lumen = true)
+                ItemRow(item, actions = null, onClick = { onOpen(item) }, showFolder = true, lumen = true,
+                    trailing = { ReadingProgress(repository, item) })
             }
         }
     }

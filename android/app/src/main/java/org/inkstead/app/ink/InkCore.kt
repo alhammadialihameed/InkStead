@@ -157,7 +157,7 @@ interface PendingJoin {
  * stable ids sync uses. Search, reindex and listing can take a while on a large library, so the
  * app calls them off the main thread. The sync calls never wait for the network.
  */
-interface InkLibraryHandle : LibrarySync, LibraryTransports {
+interface InkLibraryHandle : org.inkstead.app.library.LibraryOverview, LibrarySync, LibraryTransports {
     /** Handwritten notebooks, newest first. */
     fun listNotebooks(): List<NotebookInfo>
 
@@ -327,6 +327,9 @@ interface InkLibraryHandle : LibrarySync, LibraryTransports {
 }
 
 interface InkNotebookHandle {
+    fun exportWhiteboard(page: String, area: InkRect?, background: Boolean, format: String): ByteArray =
+        throw UnsupportedOperationException()
+
     val id: String
     val title: String
 

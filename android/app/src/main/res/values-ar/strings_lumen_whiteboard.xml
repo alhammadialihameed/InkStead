@@ -3,4 +3,8 @@
     <string name="lumen_board_empty">سبورة فارغة</string>
     <string name="lumen_board_hint">اكتب أو ارسم في أي مكان. ضمّ إصبعيك للتصغير وباعِد بينهما للتكبير، واسحب للتنقّل.</string>
     <string name="lumen_board_zoom">التكبير %1$s</string>
+    <string name="lumen_board_export">تصدير اللوحة</string>
+    <string name="lumen_board_all">اللوحة بأكملها</string>
+    <string name="lumen_board_view">العرض الحالي</string>
+    <string name="lumen_board_paper">تضمين لون الورق</string>
 </resources>

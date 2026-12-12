@@ -485,7 +485,7 @@ fun LibraryScreen(
         }
         val recentStrip: (@Composable () -> Unit)? = when {
             !hasRecent -> null
-            lumen -> { { org.inkstead.app.lumen.library.LumenRecentShelf(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
+            lumen -> { { org.inkstead.app.lumen.library.LumenRecentShelf(repository, recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
             else -> { { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
         }
         // Lumen: the large title is always the list's first item. Recent and the AI card load later; a title that came

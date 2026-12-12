@@ -158,3 +158,17 @@ internal fun LumenImportResult(title: String, subtitle: String, needsReview: Boo
         InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, Modifier.testTag("reportClose"))
     }
 }
+
+internal enum class PdfImport { Read, Recover, Notebook }
+
+internal data class PdfPrompt(val name: String, val recoverable: Boolean) {
+    val primary get() = if (recoverable) PdfImport.Recover else PdfImport.Read
+    val secondary get() = if (recoverable) PdfImport.Read else PdfImport.Notebook
+}
+
+// The current bindings expose both limits as InvalidArgument with a detail string.
+internal fun pdfImportMessage(detail: String?): Int? = when {
+    detail?.contains("PDF does not allow copying") == true -> R.string.lumen_import_pdf_restricted
+    detail?.contains("PDF backgrounds exceed 128 MiB") == true -> R.string.lumen_import_pdf_large
+    else -> null
+}

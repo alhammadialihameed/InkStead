@@ -14,6 +14,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImportHistoryTest {
+    @Test
+    fun pdfNotebookHasItsOwnHistoryLabel() {
+        assertEquals(R.string.ih_pdf_notebook, historySource("pdf-notebook"))
+        assertEquals(R.string.ih_notebook, historySource("notebook"))
+        assertNull(historySource("unknown"))
+    }
+
     private val first = HistoryRun("first", "folder", 123, null, "interrupted", 2, 1, 0, 3)
     private var selected = first
     private var previewCounts = UndoCounts(moved = 2, used = 1, otherDevices = true)

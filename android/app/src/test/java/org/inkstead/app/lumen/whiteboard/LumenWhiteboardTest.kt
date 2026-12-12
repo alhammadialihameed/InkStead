@@ -15,6 +15,15 @@ import org.junit.Test
 
 class LumenWhiteboardTest {
     @Test
+    fun exportKeepsNegativeViewAndFrameOriginsAndUsesNullForWholeBoard() {
+        val view = InkRect(-300f, -200f, 400f, 200f)
+        val frame = StubCanvasObjects.fromJson(frameJson(view, "One"))
+        assertEquals(listOf(null, view, frame.visualBounds), exportAreas(view, listOf(frame)))
+        assertEquals("image/png", BoardExport(view, false, true).mime)
+        assertEquals("application/pdf", BoardExport(null, true, false).mime)
+    }
+
+    @Test
     fun independentAndOffByDefault() {
         val flags = LumenFlags({ null }, { _, _ -> })
         assertFalse(flags.whiteboard)

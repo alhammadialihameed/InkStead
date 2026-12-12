@@ -70,6 +70,9 @@ object BackupFiles {
 
 /** The core's imports with the options. Calls block: never on the main thread. */
 interface ImportOptionsSupport {
+    fun pdfHasRecoverableInk(sourcePath: String): Boolean
+    fun importPdfNotebook(library: InkLibraryHandle, sourcePath: String, parent: String): NotebookImportReport
+
     fun importNotebook(library: InkLibraryHandle, sourcePath: String, parent: String, choices: ImportChoices): NotebookImportReport
 
     /** A Noteful or StarNote PDF export: its handwriting comes back as ink. */

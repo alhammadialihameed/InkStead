@@ -22,11 +22,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -123,7 +126,9 @@ internal fun PdfSidebar(
     val ink = LocalInkColors.current
     Surface(color = ink.surface, modifier = modifier.fillMaxHeight().testTag("pdfSidebar")) {
         Column {
-            UnderlineTabs(
+            if (org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true) {
+                PdfPanelTabs(tab, onTab)
+            } else UnderlineTabs(
                 tabs = PdfPanel.entries,
                 selected = tab,
                 label = { stringResource(it.label()) },
@@ -147,6 +152,35 @@ internal fun PdfSidebar(
             }
         }
     }
+}
+
+/** Give longer labels their natural width. Large text can scroll without splitting a word. */
+@Composable
+private fun PdfPanelTabs(selected: PdfPanel, onSelect: (PdfPanel) -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        for (panel in PdfPanel.entries) {
+            val active = panel == selected
+            Box(
+                Modifier.testTag("tab-$panel").sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .selectable(active, role = Role.Tab) { onSelect(panel) }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(panel.label()), Modifier.testTag("pdfLabel-$panel"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (active) ink.accent else ink.onSurfaceMuted,
+                    maxLines = 1,
+                )
+                if (active) Box(Modifier.align(Alignment.BottomCenter).size(28.dp, 3.dp).background(ink.accent, RoundedCornerShape(2.dp)))
+            }
+        }
+    }
+    HorizontalDivider(color = ink.outline)
 }
 
 /** What the page menu of the page grid does (Nav A2). */
@@ -305,19 +339,47 @@ private fun OutlineList(session: PdfSession, footer: @Composable () -> Unit = {}
     }
 }
 
+internal fun annotatedIndices(indices: List<Int>, count: Int): Set<Int> =
+    indices.filterTo(linkedSetOf()) { it in 0 until count }
+
 private enum class PageFilter { All, Annotated, Bookmarked, Chapter }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, PageAction) -> Unit, onMessage: (String) -> Unit) {
     val ink = LocalInkColors.current
-    val marked = remember(session.highlights) { session.highlights.mapNotNull { it.page }.toSet() }
-    var filter by rememberSaveable { mutableStateOf(PageFilter.All) }
+    val lumen = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true
+    var filter by rememberSaveable(session) { mutableStateOf(PageFilter.All) }
+    val annotated = lumen && filter == PageFilter.Annotated
+    var message: Int? = null
+    val marked = if (annotated) {
+        val locked = org.inkstead.app.encryption.AppLockController.of(LocalContext.current).locked
+        if (locked) return
+        // Each read owns its result state. A late callback cannot update a new filter or session.
+        val result = remember(session, session.lookRevision, session.editorState.savedVersions) {
+            mutableStateOf<Result<Set<Int>>?>(null)
+        }
+        LaunchedEffect(result) {
+            session.run(
+                { annotatedIndices(session.doc.annotatedPages(), session.pageCount) },
+                failed = { result.value = Result.failure(it) },
+                done = { result.value = Result.success(it) },
+            )
+        }
+        val loaded = result.value
+        message = when {
+            loaded == null -> R.string.library_loading
+            loaded.isFailure -> R.string.lumen_pdf_filter_error
+            loaded.getOrThrow().isEmpty() -> R.string.lumen_pdf_filter_empty
+            else -> null
+        }
+        loaded?.getOrNull()
+    } else remember(session, session.highlights) { session.highlights.mapNotNull { it.page }.toSet() }
     val chapter = session.chapterOf(session.currentPage)
-    val pages = remember(filter, marked, session.bookmarks, session.pageCount, chapter) {
+    val pages = remember(session, filter, marked, session.bookmarks, session.pageCount, chapter) {
         when (filter) {
             PageFilter.All -> (0 until session.pageCount).toList()
-            PageFilter.Annotated -> (0 until session.pageCount).filter { it in marked }
+            PageFilter.Annotated -> if (lumen) marked.orEmpty().sorted() else (0 until session.pageCount).filter { it in marked.orEmpty() }
             PageFilter.Bookmarked -> session.bookmarks.mapNotNull { it.page }.distinct().sorted()
             PageFilter.Chapter -> session.chapterPages(session.currentPage).toList()
         }
@@ -330,7 +392,7 @@ private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, P
         ) {
             Row(Modifier.clip(RoundedCornerShape(12.dp)).background(ink.surfaceSunken).padding(3.dp)) {
                 listOf(PageFilter.All to R.string.reader_filter_all, PageFilter.Annotated to R.string.reader_filter_annotated, PageFilter.Bookmarked to R.string.reader_filter_bookmarked)
-                    .forEach { (f, label) -> FilterSegment(stringResource(label), filter == f) { filter = f } }
+                    .forEach { (f, label) -> FilterSegment(stringResource(label), filter == f, f) { filter = f } }
             }
             Spacer(Modifier.weight(1f))
             if (chapter != null) {
@@ -348,6 +410,9 @@ private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, P
                         .padding(horizontal = 6.dp, vertical = 8.dp),
                 )
             }
+        }
+        message?.let {
+            Text(stringResource(it), Modifier.padding(Spacing.s3).testTag("pdf.filterMessage"), color = ink.onSurfaceMuted)
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 84.dp),
@@ -371,7 +436,8 @@ private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, P
                         item = item,
                         page = page,
                         bookmarked = session.isBookmarked(page),
-                        modifier = Modifier.combinedClickable(
+                        annotated = annotated,
+                        modifier = Modifier.testTag("pdf.grid.$page").combinedClickable(
                             onClick = { session.jumpTo(page) },
                             onLongClick = { menuFor = page },
                             onLongClickLabel = stringResource(R.string.reader_page_menu),
@@ -408,7 +474,7 @@ private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, P
 }
 
 @Composable
-private fun FilterSegment(label: String, on: Boolean, onClick: () -> Unit) {
+private fun FilterSegment(label: String, on: Boolean, filter: PageFilter, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     Text(
         label,
@@ -417,6 +483,7 @@ private fun FilterSegment(label: String, on: Boolean, onClick: () -> Unit) {
         color = if (on) ink.accent else ink.onSurface,
         maxLines = 1,
         modifier = Modifier
+            .testTag("pdf.filter.$filter")
             .clip(RoundedCornerShape(10.dp))
             .background(if (on) ink.surfaceRaised else Color.Transparent)
             .clickable(onClick = onClick)
@@ -430,10 +497,10 @@ private fun FilterSegment(label: String, on: Boolean, onClick: () -> Unit) {
  * is the page on screen, a ribbon when bookmarked, and its number under it.
  */
 @Composable
-internal fun PageTile(session: PdfSession, item: LibraryItem, page: Int, bookmarked: Boolean, modifier: Modifier = Modifier) {
+internal fun PageTile(session: PdfSession, item: LibraryItem, page: Int, bookmarked: Boolean, modifier: Modifier = Modifier, annotated: Boolean = false) {
     val ink = LocalInkColors.current
     val on = page == session.currentPage && session.insertedShown == null
-    val marked = session.highlights.any { it.page == page }
+    val marked = annotated || session.highlights.any { it.page == page }
     val name = stringResource(R.string.doc_page_heading, page + 1)
     val state = listOfNotNull(
         stringResource(R.string.bookmarked).takeIf { bookmarked },

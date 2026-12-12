@@ -3,6 +3,7 @@
 package org.inkstead.app.lumen
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.lumen.shell.LocalLumenShell
@@ -61,7 +63,7 @@ class ShellFixScreenTest {
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repo, LocalLumenShell provides true) {
                 shot.Theme {
-                    Box(Modifier.systemBarsPadding()) {
+                    Box(Modifier.fillMaxSize().background(LocalInkColors.current.surfaceGrouped).systemBarsPadding()) {
                         when (page.value) {
                             0 -> Column(Modifier.fillMaxSize()) {
                                 LibraryScreen(repo, settings, "", snackbar, {}, {}, Modifier.weight(1f))
@@ -80,6 +82,8 @@ class ShellFixScreenTest {
         }
         fun save(name: String) {
             compose.waitForIdle()
+            // Let the window compositor present the new frame before taking a device screenshot.
+            android.os.SystemClock.sleep(450)
             shot.save("shell-fixes", name)
         }
         compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("readyImport")).fetchSemanticsNodes().isNotEmpty() }

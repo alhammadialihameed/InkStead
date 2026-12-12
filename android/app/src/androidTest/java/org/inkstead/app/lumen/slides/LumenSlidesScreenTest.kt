@@ -4,6 +4,9 @@ package org.inkstead.app.lumen.slides
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -22,6 +25,7 @@ import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.waitForTag
+import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +59,11 @@ class LumenSlidesScreenTest {
             if (shot != null) {
                 android.os.SystemClock.sleep(1200)
                 shot.save("slides", "overview")
+                if (shot != ReadingShot.Dark) {
+                    val card = compose.onNodeWithTag("slideCard0").captureToImage().toPixelMap()
+                    // Sample the straight edge, away from the rounded corners and slide text.
+                    assertTrue(card[0, card.height / 2] != card[card.width / 2, card.height / 2])
+                }
             }
             compose.onNodeWithTag("slidePick0").performClick()
         }
@@ -63,6 +72,12 @@ class LumenSlidesScreenTest {
             // The slide HTML loads asynchronously after the controls appear.
             android.os.SystemClock.sleep(1200)
             shot.save("slides", "stage")
+            val end = compose.onNodeWithTag("slidesClose").assertIsDisplayed()
+            val before = end.fetchSemanticsNode().boundsInRoot
+            val tools = compose.onNodeWithTag("slideTools").fetchSemanticsNode().boundsInRoot
+            assertTrue(tools.right < before.left || before.right < tools.left)
+            compose.onNodeWithTag("stageTimer").performScrollTo().assertIsDisplayed()
+            assertTrue(end.assertIsDisplayed().fetchSemanticsNode().boundsInRoot == before)
         }
     }
 

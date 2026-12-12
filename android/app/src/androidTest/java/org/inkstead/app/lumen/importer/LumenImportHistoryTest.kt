@@ -102,6 +102,8 @@ class LumenImportHistoryTest {
         compose.waitForIdle()
         val device = if (context.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"
         val output = File(context.filesDir, "lumen-review/import-history").apply { mkdirs() }
+        // Let the window compositor present the new frame before taking a device screenshot.
+        android.os.SystemClock.sleep(450)
         val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         try {
             File(output, "$device-$variant-$screen.png").outputStream().use {
@@ -128,6 +130,47 @@ class LumenImportHistoryTest {
     @Test fun light() = importAndUndo("light")
     @Test fun dark() = importAndUndo("dark")
     @Test fun arabic() = importAndUndo("ar")
+
+    @Test fun pdfLight() = pdfAndUndo("light")
+    @Test fun pdfDark() = pdfAndUndo("dark")
+    @Test fun pdfArabic() = pdfAndUndo("ar")
+
+    private fun pdfAndUndo(variant: String) {
+        val flow = show(variant)
+        val source = File(dir, "Lecture.pdf")
+        val pdf = android.graphics.pdf.PdfDocument()
+        try {
+            val info = android.graphics.pdf.PdfDocument.PageInfo.Builder(300, 400, 1).create()
+            pdf.finishPage(pdf.startPage(info))
+            source.outputStream().use { pdf.writeTo(it) }
+        } finally {
+            pdf.close()
+        }
+        val original = source.readBytes()
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", source)
+        click("importApp-Other")
+        compose.runOnIdle { flow.onPicked(listOf(uri), tree = false) }
+        compose.waitUntil(10_000) { flow.picked != null }
+        click("importStart")
+        await("importPdfNotebook")
+        node("importPdfRead").assertIsDisplayed()
+        shot(variant, "pdf-choice")
+        node("importPdfNotebook").performClick()
+        click("reportMore")
+        assertEquals(1, repository.library.listFolder("", SortOrder.Default).size)
+        click("importHistory")
+        await("historyRun-0")
+        shot(variant, "pdf-history")
+        click("historyRun-0")
+        await("historyPreview")
+        assertEquals("pdf-notebook", (flow.history.page as HistoryPage.Report).value.run.source)
+        click("historyPreview")
+        click("historyConfirm")
+        await("historyResult")
+        assertEquals(1L, (flow.history.page as HistoryPage.Result).counts.moved)
+        assertTrue(repository.library.listFolder("", SortOrder.Default).isEmpty())
+        assertTrue(source.readBytes().contentEquals(original))
+    }
 
     private fun importAndUndo(variant: String) {
         assertTrue(CoreBridge.core.isNative)

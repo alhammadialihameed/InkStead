@@ -18,6 +18,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -29,6 +31,10 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.core.DocumentBridge
+import org.inkstead.app.ink.InkPoint
+import org.inkstead.app.ink.PenDefaults
+import org.inkstead.app.ink.PenTool
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.SurfaceTouches
@@ -115,6 +121,42 @@ class LumenPdfReaderTest {
         compose.waitForTag("inkSurface", 20_000)
         compose.waitForIdle()
     }
+
+    private fun annotatedShot(variant: String, language: String = "en", dark: Boolean = false) {
+        val doc = DocumentBridge.documents.openDocument(library.repository.library, "Waves.pdf")
+        val page = doc.openInkPage(1)
+        page.addStroke(PenDefaults.defaultStyle(PenTool.Ballpoint),
+            (0..20).map { InkPoint(50f + it * 5f, 90f, 0.5f, 1.2f, 0f, it * 8) })
+        page.save()
+        doc.save()
+        open(true, language = language, dark = dark)
+        compose.onNodeWithTag("lumen.pagePill").performClick()
+        compose.waitForTag("tab-Pages")
+        compose.onNodeWithTag("tab-Pages").performClick()
+        compose.waitForTag("pdf.filter.Annotated")
+        compose.onNodeWithTag("pdf.filter.Annotated").performClick()
+        compose.waitForTag("pdf.grid.1")
+        compose.onNodeWithTag("pdf.grid.0").assertDoesNotExist()
+        compose.onNodeWithTag("pdf.grid.2").assertDoesNotExist()
+        val label = compose.onNodeWithTag("pdfLabel-Bookmarks", useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        pdfShot("$variant-annotated")
+        val layout = layouts.single()
+        assertEquals(1, layout.lineCount)
+        assertFalse(layout.isLineEllipsized(0))
+        assertEquals(layout.layoutInput.text.length, layout.getLineEnd(0, visibleEnd = true))
+        // A scrollable row measures text with unbounded width. RTL line coordinates can
+        // be relative to that constraint, so compare the placed node with its measured width.
+        val visible = label.boundsInRoot.width
+        assertTrue("Bookmarks shows $visible of ${layout.size.width} pixels", visible + 1f >= layout.size.width)
+        compose.onNodeWithTag("pdf.filter.All").performClick()
+        compose.waitForTag("pdf.grid.0")
+    }
+
+    @Test fun annotatedLight() = annotatedShot("light-en")
+    @Test fun annotatedDark() = annotatedShot("dark-en", dark = true)
+    @Test fun annotatedArabic() = annotatedShot("light-ar", language = "ar")
 
     private fun inspectorShot(variant: String, language: String = "en", dark: Boolean = false) {
         open(true, language = language, dark = dark)

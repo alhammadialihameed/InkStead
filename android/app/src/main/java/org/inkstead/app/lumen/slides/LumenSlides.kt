@@ -26,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,6 +40,9 @@ import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.reader.BarRule
 import org.inkstead.app.reader.ReaderButton
 import org.inkstead.app.slides.PresentationSplit
+import org.inkstead.inkdesign.CardTokens
+import org.inkstead.inkdesign.LumenSurfaces
+import org.inkstead.inkdesign.lumenCard
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 
@@ -94,7 +98,8 @@ internal fun LumenSlideBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+            Modifier.weight(1f, fill = false).clipToBounds().testTag("slideTools")
+                .horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // The arrows follow the deck even when the interface reads the other way.
@@ -108,6 +113,7 @@ internal fun LumenSlideBar(
             BarRule()
             tools()
         }
+        BarRule()
         InkButton(stringResource(R.string.lumen_slides_end), onClose, Modifier.testTag("slidesClose"), style = InkButtonStyle.Danger)
     }
 }
@@ -182,7 +188,10 @@ internal fun DeckOverview(count: Int, onPick: (Int) -> Unit, preview: @Composabl
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(count) { index ->
-            Column(Modifier.clip(RoundedCornerShape(16.dp)).background(ink.surfaceRaised)) {
+            Column(
+                Modifier.lumenCard().border(1.dp, CardTokens.edge(ink), RoundedCornerShape(LumenSurfaces.cardRadius))
+                    .testTag("slideCard$index"),
+            ) {
                 Box {
                     preview(index)
                     Box(Modifier.matchParentSize().clickable(onClickLabel = stringResource(R.string.kb_slide_of, index + 1, count)) {
