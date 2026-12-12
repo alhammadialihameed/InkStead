@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_knowledge">Kennis</string>
+    <string name="lumen_graph_note">Notitie</string>
+    <string name="lumen_graph_file">Bestand</string>
+    <string name="lumen_graph_book">Notitieboek</string>
+    <string name="lumen_graph_missing">Ontbreekt</string>
+</resources>

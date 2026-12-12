@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_extras">Extra’s</string>
+    <string name="lumen_extras_empty_tags">Nog geen tags</string>
+    <string name="lumen_extras_empty_trash">Prullenbak is leeg</string>
+</resources>

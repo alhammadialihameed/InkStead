@@ -2,6 +2,9 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.inkdesign.lumenCard
+import org.inkstead.app.lumen.knowledge.knowledgeCard
+import org.inkstead.app.lumen.knowledge.knowledgeOn
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -326,7 +329,7 @@ fun BaseScreen(
     var query by remember { mutableStateOf("") }
     val file = remember(path) { repository.fileOf(path) }
     val folder = LibraryPaths.parentOf(path)
-    Box(modifier.fillMaxSize().background(ink.surface).testTag("baseScreen")) {
+    Box(modifier.fillMaxSize().background(if (knowledgeOn) ink.surfaceGrouped else ink.surface).testTag("baseScreen")) {
         Column(Modifier.fillMaxSize()) {
             KbTopBar(
                 title = LibraryPaths.fileName(path).removeSuffix(".base"),
@@ -720,20 +723,20 @@ private fun BaseToolbar(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .background(ink.surfaceSunken, RoundedCornerShape(10.dp))
+                    .background(ink.surfaceSunken, RoundedCornerShape(if (knowledgeOn) 28.dp else 10.dp))
                     .padding(3.dp)
                     .horizontalScroll(rememberScrollState())
                     .testTag("baseViews"),
             ) {
                 result.views.forEach { v ->
                     val selected = v == current
-                    val shape = RoundedCornerShape(8.dp)
+                    val shape = RoundedCornerShape(if (knowledgeOn) 24.dp else 8.dp)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
-                            .then(if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
+                            .heightIn(min = if (knowledgeOn) 48.dp else 36.dp)
+                            .then(if (selected && knowledgeOn) Modifier.background(ink.accentContainer, shape) else if (selected) Modifier.shadow(1.dp, shape).background(ink.surfaceRaised, shape) else Modifier)
                             // Phase 5 (M3 sizes, 5.5): the accent edge carries the chosen view.
                             .then(if (selected) Modifier.border(1.5.dp, org.inkstead.inkdesign.SegmentedControlTokens.pill(ink), shape) else Modifier)
                             .clip(shape)
@@ -1078,7 +1081,7 @@ private fun BaseTable(
     val visible = result.columns.indices.filter { it !in choices.hidden }
     val group = choices.group?.takeIf { it in result.columns.indices }
     val grouped = remember(rows, group, kinds) { group?.let { BaseLook.group(rows, it, kinds.getOrElse(it) { ColumnKind.Text }) } }
-    LazyColumn(modifier = Modifier.fillMaxWidth().testTag("baseTable")) {
+    LazyColumn(modifier = Modifier.fillMaxWidth().knowledgeCard().testTag("baseTable")) {
         stickyHeader {
             TableRow(horizontal, Modifier.background(ink.surface)) {
                 visible.forEach { i -> HeaderCell(result, i, kinds, choices, allRows) }
@@ -1443,10 +1446,12 @@ private fun KanbanCard(row: BaseRow, result: BaseResult, kinds: List<ColumnKind>
     Column(
         modifier
             .fillMaxWidth()
-            .shadow(1.dp, RoundedCornerShape(12.dp))
-            .background(ink.surfaceRaised, RoundedCornerShape(12.dp))
-            .border(1.dp, ink.outline, RoundedCornerShape(12.dp))
-            .clip(RoundedCornerShape(12.dp))
+            .then(if (knowledgeOn) Modifier.lumenCard() else Modifier
+                .shadow(1.dp, RoundedCornerShape(12.dp))
+                .background(ink.surfaceRaised, RoundedCornerShape(12.dp))
+                .border(1.dp, ink.outline, RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp))
+            )
             .clickable(role = Role.Button, onClick = onClick)
             .padding(Spacing.s3)
             .testTag("kanbanCard-${row.cells.firstOrNull().orEmpty()}"),
@@ -1503,9 +1508,11 @@ private fun BaseCard(row: BaseRow, result: BaseResult, modifier: Modifier = Modi
     Column(
         modifier
             .fillMaxWidth()
-            .background(ink.surfaceRaised, RoundedCornerShape(InkTokens.Radius.s))
-            .border(1.dp, ink.outline, RoundedCornerShape(InkTokens.Radius.s))
-            .clip(RoundedCornerShape(InkTokens.Radius.s))
+            .then(if (knowledgeOn) Modifier.lumenCard() else Modifier
+                .background(ink.surfaceRaised, RoundedCornerShape(InkTokens.Radius.s))
+                .border(1.dp, ink.outline, RoundedCornerShape(InkTokens.Radius.s))
+                .clip(RoundedCornerShape(InkTokens.Radius.s))
+            )
             .combinedClickable(role = Role.Button, onClick = onClick),
     ) {
         if (cover != null) {
@@ -1540,7 +1547,7 @@ private fun BaseList(result: BaseResult, rows: List<BaseRow>, onOpen: (String) -
     val list = rememberLazyListState()
     val nearEnd by remember { derivedStateOf { list.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= rows.size - 20 } == true } }
     LaunchedEffect(nearEnd) { if (nearEnd) onMore() }
-    LazyColumn(state = list, modifier = Modifier.fillMaxWidth().testTag("baseList")) {
+    LazyColumn(state = list, modifier = Modifier.fillMaxWidth().knowledgeCard().testTag("baseList")) {
         items(rows, key = { it.path }) { row ->
             Column(
                 Modifier

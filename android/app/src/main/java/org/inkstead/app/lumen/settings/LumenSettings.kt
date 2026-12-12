@@ -102,6 +102,8 @@ object LumenDeveloper {
         LumenArea.Voice -> R.string.voice_notes
         LumenArea.Whiteboard -> R.string.lumen_area_whiteboard
         LumenArea.Scan -> R.string.lumen_area_scan
+        LumenArea.Knowledge -> R.string.lumen_area_knowledge
+        LumenArea.Extras -> R.string.lumen_area_extras
         LumenArea.ExtraPlaces -> R.string.lumen_area_extra_places
     }
 }

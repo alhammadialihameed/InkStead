@@ -2,6 +2,10 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.app.design.LocalEink
+import org.inkstead.inkdesign.lumenCard
+import org.inkstead.inkdesign.LumenSurfaces
+import org.inkstead.app.lumen.extras.extrasOn
 import androidx.compose.ui.draw.alpha
 import org.inkstead.inkdesign.TemplateTileTokens
 import androidx.compose.foundation.background
@@ -139,9 +143,9 @@ internal fun NewNoteGallery(
 
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            color = ink.surfaceRaised,
+            color = if (extrasOn) ink.surfaceGrouped else ink.surfaceRaised,
             shape = RoundedCornerShape(20.dp),
-            shadowElevation = 12.dp,
+            shadowElevation = if (extrasOn) LumenSurfaces.cardShadow(ink, LocalEink.current) else 12.dp,
             modifier = Modifier
                 .padding(Spacing.s4)
                 .widthIn(max = 920.dp)
@@ -223,7 +227,7 @@ internal fun NewNoteGallery(
                                 modifier = Modifier
                                     .weight(1f)
                                     .toggleable(value = makeDefault, role = Role.Switch) { makeDefault = it }
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = if (extrasOn) 48.dp else 44.dp)
                                     .testTag("galleryDefault"),
                             ) {
                                 InkSwitch(
@@ -251,11 +255,11 @@ internal fun NewNoteGallery(
 @Composable
 private fun CategoryChip(text: String, selected: Boolean, tag: String, onClick: () -> Unit) {
     val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(if (extrasOn) 24.dp else 8.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .heightIn(min = 32.dp)
+            .heightIn(min = if (extrasOn) 48.dp else 32.dp)
             .background(if (selected) ink.accentContainer else ink.surfaceRaised, shape)
             // Phase 5 (M3 sizes, 5.5): selected keeps an edge, the accent one (the fill alone is 1.2:1).
             .border(if (selected) 1.5.dp else 1.dp, if (selected) org.inkstead.inkdesign.TagChipTokens.selectedEdge(ink) else ink.outline, shape)
@@ -272,7 +276,7 @@ private fun TemplateCard(t: GalleryTemplate, selected: Boolean, onClick: () -> U
     val ink = LocalInkColors.current
     val name = t.label()
     val line = if (t.isBlank) stringResource(R.string.f3_gallery_blank_line) else TemplateGallery.summary(t.source)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(if (extrasOn) LumenSurfaces.cardRadius else 12.dp)
     Column(
         Modifier
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
@@ -282,7 +286,8 @@ private fun TemplateCard(t: GalleryTemplate, selected: Boolean, onClick: () -> U
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1.05f)
-                .then(if (selected) Modifier.border(2.5.dp, ink.accent, shape) else Modifier.border(1.dp, ink.outline, shape))
+                .then(if (extrasOn) Modifier.lumenCard() else Modifier)
+                .then(if (selected) Modifier.border(2.5.dp, ink.accent, shape) else if (extrasOn) Modifier else Modifier.border(1.dp, ink.outline, shape))
                 .background(ink.surfaceRaised, shape)
                 .padding(12.dp),
         ) {

@@ -58,6 +58,12 @@ class AndroidLaunchExtras(unittest.TestCase):
     def test_a_test_extra_named_in_a_constant_fails(self):
         self.assertTrue(added(check.APP + "New.kt", 'const val KEY = "demo.perf"'))
 
+    def test_package_names_and_flag_keys_are_not_intent_reads(self):
+        names = 'package app.lumen.extras\nimport app.lumen.extras.Panel\nval key = "lumen.extras"\n'
+        self.assertEqual(check.source_problems({"Panel.kt": names}), [])
+        for read in ("intent.extras", '"""${intent.extras}"""', "other.extras", "intent?.extras"):
+            self.assertTrue(check.source_problems({"Panel.kt": names + "val data = " + read}))
+
     def test_comments_do_not_count(self):
         self.assertEqual(added(check.APP + "New.kt", '// intent.getStringExtra("demo.perf")\n/** intent.data */\n'), [])
 

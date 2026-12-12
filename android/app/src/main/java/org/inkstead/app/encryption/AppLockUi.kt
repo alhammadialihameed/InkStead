@@ -2,6 +2,9 @@
 
 package org.inkstead.app.encryption
 
+import org.inkstead.inkdesign.LumenCard
+import org.inkstead.app.lumen.extras.ExtrasNotice
+import org.inkstead.app.lumen.extras.extrasOn
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -334,7 +337,7 @@ private fun hideFromRecents(activity: Activity, hide: Boolean) {
  */
 @Composable
 fun AppLockScreen(onUnlock: () -> Unit, onQuickNote: (() -> Unit)? = null) {
-    if (org.inkstead.app.ui.LocalAppSettings.current?.lumen?.settings == true) {
+    if (extrasOn || org.inkstead.app.ui.LocalAppSettings.current?.lumen?.settings == true) {
         org.inkstead.app.lumen.settings.LumenLockCover(onUnlock, onQuickNote)
         return
     }
@@ -434,7 +437,7 @@ fun AppLockSettingsScreen(onBack: () -> Unit) {
                 ),
             )
         },
-        containerColor = ink.surface,
+        containerColor = if (extrasOn) ink.surfaceGrouped else ink.surface,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -445,7 +448,7 @@ fun AppLockSettingsScreen(onBack: () -> Unit) {
                     .padding(horizontal = Spacing.s4, vertical = Spacing.s4)
                     .testTag("appLockSettings"),
             ) {
-                Card {
+                LockCard {
                     SwitchRow(
                         label = stringResource(R.string.applock_toggle),
                         checked = settings.on,
@@ -463,10 +466,11 @@ fun AppLockSettingsScreen(onBack: () -> Unit) {
                         }
                     }
                 }
-                Footer(if (available) stringResource(R.string.applock_footer) else noScreenLockText())
+                if (extrasOn && !available) ExtrasNotice(noScreenLockText(), Modifier.padding(top = Spacing.s3))
+                else Footer(if (available) stringResource(R.string.applock_footer) else noScreenLockText())
                 if (settings.on) {
                     SectionTitle(stringResource(R.string.enc_lock_after))
-                    Card {
+                    LockCard {
                         AppLockSettings.AFTER_CHOICES.forEachIndexed { i, minutes ->
                             if (i > 0) HorizontalDivider(color = ink.outline)
                             ChoiceRow(
@@ -484,7 +488,7 @@ fun AppLockSettingsScreen(onBack: () -> Unit) {
                     }
                     Footer(stringResource(R.string.applock_after_footer))
                     SectionTitle("")
-                    Card {
+                    LockCard {
                         SwitchRow(
                             label = stringResource(R.string.applock_quick_capture),
                             checked = settings.quickCapture,
@@ -523,4 +527,9 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, tag: St
             enabled = enabled,
         )
     }
+}
+
+@Composable
+private fun LockCard(content: @Composable () -> Unit) {
+    if (extrasOn) LumenCard(Modifier.fillMaxWidth()) { content() } else Card(content)
 }
