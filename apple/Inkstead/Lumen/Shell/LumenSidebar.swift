@@ -26,7 +26,7 @@ struct LumenSidebar: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var showsTags = true
+    @State private var showsTags = false
     @State private var counts: [LibrarySection: Int] = [:]
     @State private var viewCounts: [String: Int] = [:]
 
@@ -90,6 +90,7 @@ struct LumenSidebar: View {
                 if LumenShellPlaces.showsTags(showsExtraPlaces: showsExtraPlaces) {
                     row(tagsGroup)
                 }
+                ForEach(LumenShellPlaces.moreGroup(showsExtraPlaces: showsExtraPlaces)) { row(placeRow($0)) }
                 // Knowledge as one place (LumenFlags.knowledge): the graph, daily notes and database views.
                 if LumenKnowledge.isOn {
                     row(LumenSidebarRow(title: Text(verbatim: LumenKnowledgeStrings.tr("Knowledge")),
@@ -99,7 +100,6 @@ struct LumenSidebar: View {
                         onSelect(.knowledge(LumenKnowledge.place))
                     })
                 }
-                ForEach(LumenShellPlaces.moreGroup(showsExtraPlaces: showsExtraPlaces)) { row(placeRow($0)) }
                 if LumenShellPlaces.showsKnowledge(showsExtraPlaces: showsExtraPlaces) {
                     row(SavedTaskViewRows(selection: selection, counts: viewCounts, onSelect: onSelect))
                     row(KnowledgeSidebarBlock(selection: selection, onSelect: onSelect))
@@ -113,7 +113,8 @@ struct LumenSidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .listSectionSpacing(8)
+        .listSectionSpacing(0)
+        .environment(\.defaultMinListHeaderHeight, 0)
         .environment(\.defaultMinListRowHeight, Tokens.Size.hitTarget)
         .environment(\.lumenSidebarRows, true)
     }
@@ -138,7 +139,7 @@ struct LumenSidebar: View {
         content
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 10))
+            .listRowInsets(EdgeInsets())
     }
 
     /// All notes always shows its count; Pinned and Tasks only when there is something.
