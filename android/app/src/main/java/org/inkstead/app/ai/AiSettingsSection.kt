@@ -78,26 +78,39 @@ fun AiSettingsSection(service: AiService?) {
     val keys = remember(context) { AiKeyStore(context) }
     val managedOff = remember(context) { AiManaged.externalDisabled(context) }
     LaunchedEffect(service, managedOff) { service.setExternalAllowed(!managedOff) }
-    var config by remember { mutableStateOf(runCatching { service.engineConfig(null) }.getOrDefault(EngineConfig())) }
-    var values by remember { mutableStateOf(runCatching { service.settings }.getOrDefault(AiValues())) }
-    var rules by remember { mutableStateOf(runCatching { service.excludeRules }.getOrDefault(ExcludeRules())) }
+    val saved = remember(service) { VerifiedSettings { service.readPrivacy() } }
+    val current = saved.value
+    if (current == null) {
+        Group(stringResource(R.string.ai_privacy)) { PrivacyRetry(saved::retry) }
+        return
+    }
+    var draft by remember(service) { mutableStateOf<EngineConfig?>(null) }
+    val config = draft ?: current.config
+    val values = current.values
+    if (saved.failed) {
+        InkAlertDialog(
+            onDismissRequest = saved::dismiss,
+            title = { Text(stringResource(R.string.privacy_failed)) },
+            confirmButton = { InkButton(stringResource(R.string.library_retry), saved::retry) },
+            dismissButton = { InkButton(stringResource(R.string.ai_cancel), saved::dismiss) },
+        )
+    }
     val adapters = remember { runCatching { service.adapters() }.getOrDefault(emptyList()) }
     var showsLog by remember { mutableStateOf(false) }
     var localStatus by remember { mutableStateOf(LocalStatus()) }
     val localAvailable = service.localAvailable || (localStatus.runtime && localStatus.chat != null)
 
     fun saveConfig(next: EngineConfig) {
-        config = next
-        runCatching { service.setEngineConfig(null, next) }
+        draft = next.takeIf { it.engine.isExternal }
+        if (draft == null) saved.write { service.setEngineConfig(null, next) }
     }
 
     fun saveValues(next: AiValues) {
-        values = next
-        runCatching { service.setSettings(next) }
+        saved.write { service.setSettings(next) }
     }
 
     // The AI features switch comes first (AUD-22; Ali 2026-11-27, S1–S6).
-    AiFeaturesGroup(service, config.engine)
+    AiFeaturesGroup(service, current.config.engine)
     Group(stringResource(R.string.ai_speech_and_ai)) {
         if (managedOff) {
             Column(Modifier.padding(Spacing.s3)) { AiBanner(BannerTone.Info, stringResource(R.string.ai_managed_off)) }
@@ -108,15 +121,10 @@ fun AiSettingsSection(service: AiService?) {
         val kinds = listOf(EngineKind.Off, EngineKind.Local, EngineKind.System, EngineKind.OwnKey, EngineKind.OwnServer)
             .filter { it != EngineKind.System || config.engine == it }
             .filter { !managedOff || !it.isExternal || config.engine == it }
+        if (draft != null) Footer(stringResource(R.string.privacy_draft))
         Choices(R.string.ai_language_model, kinds.map { it.key to engineTitle(it) }, config.engine.key) { key ->
             val kind = EngineKind.of(key)
-            saveConfig(
-                if (kind.isExternal && !config.engine.isExternal) {
-                    runCatching { service.engineConfig(null) }.getOrDefault(config).copy(engine = kind)
-                } else {
-                    config.copy(engine = kind)
-                },
-            )
+            saveConfig(current.config.copy(engine = kind))
         }
         Footer(
             stringResource(
@@ -140,6 +148,12 @@ fun AiSettingsSection(service: AiService?) {
 
     if (config.engine.isExternal) {
         ConnectionGroup(service, keys, config, adapters, ::saveConfig)
+        if (draft != null) {
+            SaveDraft({
+                draft = null
+                saved.write { service.setEngineConfig(null, config) }
+            }, { draft = null })
+        }
         Group(stringResource(R.string.ai_consent_external)) {
             Choices(
                 R.string.ai_consent_external,
@@ -184,22 +198,8 @@ fun AiSettingsSection(service: AiService?) {
         Footer(stringResource(R.string.ai_saved_chats_footer))
     }
 
-    Group(stringResource(R.string.ai_privacy)) {
-        var tags by remember { mutableStateOf(rules.tags.joinToString(", ") { "#$it" }) }
-        var folders by remember { mutableStateOf(rules.folders.joinToString(", ")) }
-        Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Text(stringResource(R.string.ai_never_send), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
-            InkTextField(tags, {
-                    tags = it
-                    rules = rules.copy(tags = AiLogic.parseTags(it))
-                    runCatching { service.setExcludeRules(rules) }
-                }, stringResource(R.string.ai_tags_hint), modifier = Modifier.fillMaxWidth().testTag("aiExcludeTags"))
-            InkTextField(folders, {
-                    folders = it
-                    rules = rules.copy(folders = AiLogic.parseFolders(it))
-                    runCatching { service.setExcludeRules(rules) }
-                }, stringResource(R.string.ai_folders), modifier = Modifier.fillMaxWidth().testTag("aiExcludeFolders"))
-        }
+    PrivacyFields(current.rules) { next -> saved.write { service.setExcludeRules(next) } }
+    Group(stringResource(R.string.ai_private_local)) {
         Toggle(R.string.ai_private_local, values.privateLocal) { saveValues(values.copy(privateLocal = it)) }
         Footer(stringResource(R.string.ai_never_send_footer))
     }
@@ -229,6 +229,74 @@ fun AiSettingsSection(service: AiService?) {
     }
 
     if (showsLog) AiLogDialog(service, onDismiss = { showsLog = false })
+}
+
+internal class VerifiedSettings<T : Any>(private val read: () -> T) {
+    var value by mutableStateOf(runCatching(read).getOrNull())
+        private set
+    private var pending by mutableStateOf<(() -> Unit)?>(null)
+    val failed get() = pending != null
+
+    fun write(save: () -> Unit) {
+        pending = null
+        if (runCatching(save).isFailure) {
+            pending = save
+            return
+        }
+        // Core normalizes exclusions and connection settings. Only show its stored values.
+        value = runCatching(read).getOrNull()
+    }
+
+    fun retry() = write(pending ?: {})
+    fun dismiss() { pending = null }
+}
+
+internal data class Privacy(val config: EngineConfig, val values: AiValues, val rules: ExcludeRules)
+
+internal fun AiService.readPrivacy(): Privacy {
+    aiState
+    return Privacy(engineConfig(null), settings, excludeRules)
+}
+
+@Composable
+internal fun PrivacyRetry(retry: () -> Unit) {
+    AiBanner(BannerTone.Danger, stringResource(R.string.privacy_unavailable))
+    InkButton(stringResource(R.string.library_retry), retry, modifier = Modifier.testTag("privacyRetry"))
+}
+
+@Composable
+private fun SaveDraft(save: () -> Unit, cancel: () -> Unit) {
+    Column(Modifier.padding(Spacing.s3)) {
+        Footer(stringResource(R.string.privacy_draft))
+        InkButton(stringResource(R.string.save), save)
+        InkButton(stringResource(R.string.ai_cancel), cancel, style = InkButtonStyle.Quiet)
+    }
+}
+
+@Composable
+internal fun PrivacyFields(rules: ExcludeRules, save: (ExcludeRules) -> Unit) {
+    val ink = LocalInkColors.current
+    Group(stringResource(R.string.ai_privacy)) {
+        val savedTags = rules.tags.joinToString(", ") { "#$it" }
+        val savedFolders = rules.folders.joinToString(", ")
+        var tags by remember(rules) { mutableStateOf(savedTags) }
+        var folders by remember(rules) { mutableStateOf(savedFolders) }
+        Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            Text(stringResource(R.string.ai_never_send), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+            InkTextField(tags, { tags = it }, stringResource(R.string.ai_tags_hint),
+                modifier = Modifier.fillMaxWidth().testTag("aiExcludeTags"))
+            InkTextField(folders, { folders = it }, stringResource(R.string.ai_folders),
+                modifier = Modifier.fillMaxWidth().testTag("aiExcludeFolders"))
+            if (tags != savedTags || folders != savedFolders) {
+                val reset = { tags = savedTags; folders = savedFolders }
+                SaveDraft({
+                    val next = ExcludeRules(AiLogic.parseTags(tags), AiLogic.parseFolders(folders))
+                    reset()
+                    save(next)
+                }, reset)
+            }
+        }
+    }
 }
 
 @Composable

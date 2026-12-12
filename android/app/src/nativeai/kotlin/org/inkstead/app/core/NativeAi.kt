@@ -97,7 +97,7 @@ object NativeAi : AiSupport {
     override fun service(library: InkLibraryHandle): AiService? {
         val lib = (library as? NativeLibrary)?.lib ?: return null
         return services.getOrPut(lib.id()) {
-            NativeAiService(lib.aiAssistant()).also { service ->
+            NativeAiService(lib.aiAssistant(), lib).also { service ->
                 // Loads the downloaded local models and brings the vectors up to date, off the
                 // main thread, once the library is on screen (#258). The memory is not known here:
                 // the models were checked on download.
@@ -299,7 +299,18 @@ private class Observer(val onTextBlock: (String) -> Unit, val onPhaseBlock: (Int
     override fun onPhase(done: UInt, total: UInt) = onPhaseBlock(done.toInt(), total.toInt())
 }
 
-private class NativeAiService(private val assistant: FfiAssistant) : AiService {
+private class NativeAiService(private val assistant: FfiAssistant, private val library: org.inkstead.core.InkLibrary) : AiService {
+    // The assistant getters default on storage errors. Use the throwing library read first.
+    private fun verifyPrivacy() {
+        check(library.setting("ai.enabled") in listOf(null, "true", "false"))
+        for (feature in AiSwitch.entries) {
+            check(library.setting("ai.feature.${feature.key}") in listOf(null, "true", "false"))
+        }
+        for (key in listOf("ai.engine", "ai.settings", "ai.exclude")) {
+            library.setting(key)?.let { org.json.JSONObject(it) }
+        }
+    }
+
     // LRN-16 cards from a note, always a draft first.
     override fun prepareCards(path: String, key: String?): AiPlan = ai { NativePlan(assistant.prepareCards(path, key)) }
 
@@ -396,6 +407,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
     // AUD-22 switches.
     override val aiState: AiState
         get() {
+            verifyPrivacy()
             val s = assistant.aiState()
             return AiState(
                 enabled = s.enabled,
@@ -564,6 +576,7 @@ private class NativeAiService(private val assistant: FfiAssistant) : AiService {
     override fun newCancel(): AiCancel = NativeCancel()
 
     override fun run(plan: AiPlan, send: Boolean, cancel: AiCancel, onText: (String) -> Unit, onPhase: (Int, Int) -> Unit): Outcome = ai {
+        if (send && !aiState.enabled) throw AiFailure(AiFailure.Kind.NotAvailable, "")
         val p = plan as? NativePlan ?: throw AiFailure(AiFailure.Kind.Other, "not a core plan")
         val c = cancel as? NativeCancel ?: throw AiFailure(AiFailure.Kind.Other, "not a core cancel")
         assistant.run(p.plan, if (send) FfiDecision.SEND else FfiDecision.CANCEL, Observer(onText, onPhase), c.token).app()

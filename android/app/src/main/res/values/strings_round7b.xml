@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="privacy_unavailable">Cannot read privacy settings.</string>
+    <string name="privacy_failed">Could not save this change.</string>
+    <string name="privacy_draft">Unsaved changes</string>
+</resources>
