@@ -60,7 +60,7 @@ struct NotesHomeView: View {
                             Spacer()
                             Image(systemName: "chevron.forward")
                                 .font(.footnote.weight(.semibold))
-                                .foregroundStyle(colors.onSurfaceMuted)
+                                .foregroundStyle(.tertiary)
                                 .accessibilityHidden(true)
                         }
                         .contentShape(Rectangle())
@@ -118,7 +118,19 @@ struct NotesHomeView: View {
             // Decision 2 (2026-11-26): Trash and My library as one small group at the end; My library is the
             // library switcher's menu (decision 10), as the iPad sidebar's top row.
             Section {
-                if flags.shell { additionalPlaces }
+                if flags.shell {
+                    InkTapArea(inList: true, action: { store.showsQuickSwitcher = true }) {
+                        Label {
+                            Text("Quick switcher")
+                        } icon: {
+                            LumenSettingsTile("rectangle.stack", hue: .slate)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("library.quickSwitcher")
+                    additionalPlaces
+                }
                 row(.trash)
                 SidebarCollabBlock()
             } header: {
@@ -141,14 +153,14 @@ struct NotesHomeView: View {
                     }
                     .accessibilityIdentifier("notes.search")
                 }
-            }
-            ToolbarItem(placement: flags.shell ? .topBarTrailing : .topBarLeading) {
-                InkBarButton {
-                    store.showsQuickSwitcher = true
-                } label: {
-                    Label("Quick switcher", systemImage: "rectangle.stack")
+                ToolbarItem(placement: .topBarLeading) {
+                    InkBarButton {
+                        store.showsQuickSwitcher = true
+                    } label: {
+                        Label("Quick switcher", systemImage: "rectangle.stack")
+                    }
+                    .accessibilityIdentifier("library.quickSwitcher")
                 }
-                .accessibilityIdentifier("library.quickSwitcher")
             }
         }
         .task(id: store.revision) {
