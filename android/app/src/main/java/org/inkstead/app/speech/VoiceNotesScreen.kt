@@ -558,6 +558,10 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
 }
 
 @Composable
+private fun voiceBodyStyle() = if (voiceEnabled()) MaterialTheme.typography.bodyLarge
+    else MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp, lineHeight = 27.sp)
+
+@Composable
 private fun DaySeparator(day: LocalDate) {
     val ink = LocalInkColors.current
     val today = LocalDate.now()
@@ -626,7 +630,7 @@ private fun MessageRow(
                                 append(message.text)
                                 withStyle(SpanStyle(color = ink.onSurfaceMuted, fontFamily = androidx.compose.ui.text.font.FontFamily.Default, fontSize = 12.sp)) { append("   $time") }
                             },
-                            style = if (lumen) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp, lineHeight = 27.sp),
+                            style = voiceBodyStyle(),
                             color = ink.onSurface,
                         )
                     }
@@ -829,7 +833,7 @@ private fun VoiceBubble(state: VoiceNotesState, message: VoiceMessage, onMore: (
                 if (t != null && t.cues.isNotEmpty()) {
                     TranscriptWords(t.cues, if (current) position else null) { ms -> file?.let { VoicePlayer.play(message.id, it.path, ms) } }
                 } else if (message.text.isNotEmpty()) {
-                    Text(message.text, style = if (lumen) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp, lineHeight = 27.sp), color = ink.onSurface)
+                    Text(message.text, style = voiceBodyStyle(), color = ink.onSurface)
                 }
             }
         }
@@ -1183,7 +1187,7 @@ private fun LiveTranscriptText(live: LiveTranscript) {
         // The last lines: older text scrolls off the top.
         Text(
             text.subSequence((text.length - LIVE_CHARS).coerceAtLeast(0), text.length),
-            style = if (lumen) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp, lineHeight = 27.sp),
+            style = voiceBodyStyle(),
             maxLines = 3,
         )
         if (live.paused) {
