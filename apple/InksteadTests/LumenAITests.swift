@@ -30,6 +30,18 @@ final class LumenAITests: XCTestCase {
         XCTAssertTrue(privacy.allows("Lab notes.ink"))
     }
 
+    func testLogHidesTheEntirePromptWhenAnySourceIsNowPrivate() {
+        let privacy = AIHomePrivacy(rules: AIExcludeRules(folders: ["Work"]), encryption: .off, tagged: [])
+        var row = AILogEntry(time: "", timeMs: 0, connection: "Test", url: "", feature: "ask",
+                             sources: ["Open.md", "Work/Hidden.md"], status: "200", content: "private passage")
+        let safe = privacy.redacting(row)
+        XCTAssertNil(safe.content)
+        XCTAssertTrue(safe.sources.isEmpty)
+        XCTAssertEqual(safe.status, row.status)
+        row.sources = ["Open.md"]
+        XCTAssertEqual(privacy.redacting(row).content, row.content)
+    }
+
     func testHomeOmitsUnavailableActions() {
         var state = AIState(enabled: true)
         func actions(notes: Bool = true, live: Bool = true, engine: Bool = true) -> [AIHomeAction] {

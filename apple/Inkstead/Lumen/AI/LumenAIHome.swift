@@ -5,6 +5,10 @@ import SwiftUI
 struct LumenAIHome<Settings: View>: View {
     let actions: [AIHomeAction]
     let engine: AIEngineConfig
+    let loading: Bool
+    let enabled: Bool
+    let needsModel: Bool
+    let configure: () -> Void
     let open: (AIHomeAction) -> Void
     @ViewBuilder let settings: () -> Settings
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -56,18 +60,25 @@ struct LumenAIHome<Settings: View>: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                 LumenAIMark()
             }
-            Text(verbatim: ask ? tr("Ask about your notes") : summary ? tr("Summarize a note") : AIL10n.tr("Language model"))
+            Text(verbatim: summary && !ask ? tr("Summarize a note") : enabled ? tr("Ask about your notes") : tr("AI in Inkstead"))
                 .font(wide ? .title2.bold() : .title3.bold()).accessibilityAddTraits(.isHeader)
-            if ask || summary {
+            if loading {
+                ProgressView()
+            } else if ask || summary {
                 AIEngineBadge(engine: nil, config: engine)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 10) { shortcuts }.fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 8) { shortcuts }
                 }
                 .padding(.top, 6)
+            } else if needsModel {
+                Text(verbatim: tr("Choose a model to ask questions or summarize notes."))
+                    .font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+                InkButton(tr("Choose a model"), action: configure)
+                    .accessibilityIdentifier("ai.home.configure")
             } else {
-                Text(verbatim: engine.engine == .off ? tr("Choose a model to ask questions or summarize notes.")
-                     : tr("No notes are available for this action."))
+                Text(verbatim: enabled ? tr("No notes are available for this action.")
+                     : tr("Ask and Summarize are off. You can change this in AI settings."))
                     .font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
             }
         }
@@ -147,10 +158,10 @@ private struct LumenAIAurora: View {
                 LinearGradient(colors: [.clear, colors.tint, colors.ai, .clear], startPoint: .leading, endPoint: .trailing)
                     .opacity(dark ? 0.24 : 0.16).blur(radius: 15)
                     .frame(width: w, height: h * 0.46).position(x: w * 0.5, y: h * 0.61)
-                Image(systemName: "sparkle").font(.body).foregroundStyle(colors.ai.opacity(0.55))
-                    .position(x: w * 0.86, y: h * 0.52)
-                Image(systemName: "sparkle").font(.caption2).foregroundStyle(colors.tint.opacity(0.45))
-                    .position(x: w * 0.73, y: h * 0.30)
+                Image(systemName: "sparkle").font(.body).foregroundStyle(colors.ai)
+                    .position(x: w * 0.93, y: h * 0.52)
+                Image(systemName: "sparkle").font(.caption2).foregroundStyle(colors.tint)
+                    .position(x: w * 0.86, y: h * 0.16)
             }
             .accessibilityHidden(true).allowsHitTesting(false)
         }

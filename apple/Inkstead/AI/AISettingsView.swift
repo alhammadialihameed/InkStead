@@ -435,13 +435,14 @@ struct AILogView: View {
 
     var body: some View {
         if let store, let service = libraryAI(store.backend), AppLockController.shared.allowsSensitiveUI {
-            AILogList(service: service).id(LumenAccess(store))
+            AILogList(service: service, library: store.backend).id(LumenAccess(store))
         }
     }
 }
 
 private struct AILogList: View {
     let service: AIService
+    let library: LibraryBackend?
     @State private var entries: [AILogEntry] = []
     @State private var confirmsClear = false
     @State private var loading = true
@@ -525,7 +526,13 @@ private struct AILogList: View {
             if clear {
                 try await AIWork.run { try service.clearLog() }
             }
-            entries = try await AIWork.run { try service.logEntries() }
+            let lumen = LumenFlags.shared.ai
+            entries = try await AIWork.run {
+                let rows = try service.logEntries()
+                guard lumen, let library else { return rows }
+                let privacy = try AIHomePrivacy.read(library, service: service)
+                return rows.map(privacy.redacting)
+            }
         } catch {
             failure = AIL10n.tr("Could not access the AI log.")
         }

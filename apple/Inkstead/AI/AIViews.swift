@@ -172,6 +172,8 @@ struct AIAnswerView: View {
                                     .padding(.horizontal, 6)
                                     .frame(minWidth: 20, minHeight: 20)
                                     .background(Capsule().fill(colors.accentContainer))
+                                    .frame(minWidth: LumenFlags.shared.ai ? 44 : nil, minHeight: LumenFlags.shared.ai ? 44 : nil)
+                                    .contentShape(Rectangle())
                             }
                             .accessibilityLabel(Text(verbatim: AIL10n.format("Source %lld", Int(n))))
                         }

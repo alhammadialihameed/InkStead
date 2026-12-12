@@ -56,7 +56,7 @@ enum AIHomeAction: String, CaseIterable, Identifiable {
 }
 
 /// The core tag lookup includes child tags. Companion Markdown files also protect their owners.
-struct AIHomePrivacy {
+struct AIHomePrivacy: Equatable {
     private let folders: [String]
     private let blocked: Set<String>
 
@@ -72,10 +72,22 @@ struct AIHomePrivacy {
         return Self(rules: rules, encryption: library.encryptionInfo(), tagged: paths)
     }
 
+    var hasProtectedSources: Bool { !blocked.isEmpty || !folders.isEmpty }
+
     func allows(_ path: String) -> Bool {
         let key = path.lowercased()
         return !key.isEmpty && !blocked.contains(key) && !blocked.contains(key + ".md")
             && !folders.contains { key == $0 || key.hasPrefix($0 + "/") }
+    }
+
+    func redacting(_ entry: AILogEntry) -> AILogEntry {
+        guard !entry.sources.isEmpty, entry.sources.allSatisfy(allows) else {
+            var protected = entry
+            protected.sources = []
+            protected.content = nil
+            return protected
+        }
+        return entry
     }
 
     func allows(_ item: LibraryEntry) -> Bool {
@@ -93,10 +105,13 @@ struct AIHome: View {
     @State private var notes: [LibraryEntry] = []
     @State private var engine = AIEngineConfig()
     @Environment(\.inkColors) private var colors
+    @State private var configuring = false
     @State private var noteAction: AIHomeAction?
     @State private var refresh = 0
     @State private var ready = Set<AIFeature>()
     @State private var hasSources = false
+    @State private var privacy: AIHomePrivacy?
+    @State private var loading = true
     @State private var asking: AISheet?
     @State private var live: AskRecordingModel?
     @State private var cards: CardsFromNoteModel?
@@ -121,10 +136,17 @@ struct AIHome: View {
 
     var body: some View {
         NavigationStack {
-            LumenAIHome(actions: actions, engine: featured, open: open) {
+            LumenAIHome(actions: actions, engine: featured, loading: loading,
+                        enabled: state.shows(.ask) || state.shows(.summaries),
+                        needsModel: (state.shows(.ask) && !ready.contains(.ask))
+                            || (state.shows(.summaries) && !ready.contains(.summarize)),
+                        configure: { configuring = true }, open: open) {
                 settings
             }
             .navigationTitle(LumenAIStrings.tr("AI"))
+            .navigationDestination(isPresented: $configuring) {
+                AIEngineView { engine = $0 }
+            }
             .navigationDestination(item: $noteAction) { action in
                 AIHomeNotes(action: action, notes: notes, service: service, library: library, close: { dismiss() })
             }
@@ -198,25 +220,29 @@ struct AIHome: View {
         .frame(minHeight: 44).contentShape(Rectangle())
     }
 
+    private struct Available {
+        var privacy: AIHomePrivacy?
+        var notes: [LibraryEntry] = []
+        var hasSources = false
+        var safePicker = false
+        var ready: Set<AIFeature> = []
+    }
+
     private func reload() async {
         let access = LumenAccess(store)
-        notes = []
-        decks = []
-        hasSources = false
-        ready = []
         guard !access.locked, service.aiState.enabled, !service.aiState.managedOff else { return }
         engine = service.engineConfig(nil)
         let backend = library, ai = service
         let limit = CardsFromNoteModel.limit
-        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], Bool, Bool, Set<AIFeature>) in
-            guard let privacy = try? AIHomePrivacy.read(backend, service: ai) else { return ([], false, false, []) }
+        let result = await Task.detached(priority: .userInitiated) { () -> Available in
+            guard let privacy = try? AIHomePrivacy.read(backend, service: ai) else { return Available() }
             let entries = AllNotes.newestFirst(backend)
             let permitted = entries.filter(privacy.allows)
             // Study owns the unfiltered card picker. Offer it only when its whole source list is safe.
-            let recent = try? backend.quickSwitch("", limit: limit)
-            let safePicker = entries.count == permitted.count && recent?.allSatisfy(privacy.allows) == true
-                && entries.count < AllNotes.entryLimit && backend.encryptionInfo().encryptedFolders.isEmpty
-            let features = AIFeature.allCases.filter { feature in
+            let safePicker = !privacy.hasProtectedSources && entries.count == permitted.count
+                && entries.count < AllNotes.entryLimit
+                && (try? backend.quickSwitch("", limit: limit).allSatisfy(privacy.allows)) == true
+            let features = [AIFeature.ask, .summarize, .quiz].filter { feature in
                 let config = ai.engineConfig(feature)
                 switch config.engine {
                 case .off: return false
@@ -227,13 +253,23 @@ struct AIHome: View {
                         && (config.engine == .ownServer || AIKeyStore.hasKey(for: ai.keyID(config)))
                 }
             }
-            return (permitted.filter { $0.kind == .note || $0.kind == .notebook }, !permitted.isEmpty, safePicker, Set(features))
+            return Available(privacy: privacy, notes: permitted.filter { $0.kind == .note || $0.kind == .notebook },
+                             hasSources: !permitted.isEmpty, safePicker: safePicker, ready: Set(features))
         }.value
         guard !Task.isCancelled, access == LumenAccess(store) else { return }
-        notes = result.0
-        hasSources = result.1
-        ready = result.3
-        guard result.2, state.shows(.generateCards), ready.contains(.quiz), library.study != nil else { return }
+        // An ordinary note save must not close the answer. A change to which sources are
+        // protected invalidates any editor sheet or card picker already presented.
+        if privacy != result.privacy, asking != nil || noteAction != nil || live != nil || cards != nil {
+            dismiss()
+            return
+        }
+        privacy = result.privacy
+        loading = false
+        notes = result.notes
+        hasSources = result.hasSources
+        ready = result.ready
+        decks = []
+        guard result.safePicker, state.shows(.generateCards), ready.contains(.quiz), library.study != nil else { return }
         let study = StudyModel(library: library)
         await study.load()
         guard !Task.isCancelled, access == LumenAccess(store), let model = study.newCardModel() else { return }
