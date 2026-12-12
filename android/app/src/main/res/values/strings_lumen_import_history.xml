@@ -56,4 +56,5 @@
     <string name="ih_texts">Text blocks: %1$d</string>
     <string name="ih_settings">Settings skipped: %1$d</string>
     <string name="ih_trash">Items skipped in the trash: %1$d</string>
+    <string name="ih_pdf_notebook">Notebook from PDF</string>
 </resources>
