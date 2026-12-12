@@ -13,12 +13,12 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.ai.*
 import org.inkstead.app.design.LocalAppLocked
+import org.inkstead.app.design.InWindowTextScale
 import org.inkstead.app.design.LocalTextScale
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.ui.*
 import org.junit.After
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -47,13 +47,15 @@ class LumenAiPlaceTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() 
         service.setFeatureSwitch(AiSwitch.Ask, true)
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Ai, true) }
         val locked = mutableStateOf(false)
-        var unavailable = false
+        val unavailable = mutableStateOf(false)
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalAppLocked provides locked.value,
                 LocalTextScale provides scale) {
                 shot.Theme {
-                    Box(Modifier.fillMaxSize().systemBarsPadding()) {
-                        LumenAiPlace(repo, onOpen = {}, onUnavailable = { unavailable = true })
+                    InWindowTextScale {
+                        Box(Modifier.fillMaxSize().systemBarsPadding()) {
+                            LumenAiPlace(repo, onOpen = {}, onUnavailable = { unavailable.value = true })
+                        }
                     }
                 }
             }
@@ -78,8 +80,7 @@ class LumenAiPlaceTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() 
         compose.onNodeWithText("Lab notes").assertDoesNotExist()
         service.setAiEnabled(false)
         compose.runOnIdle { locked.value = false; AiSwitchEvents.changed() }
-        compose.waitForIdle()
+        compose.waitUntil(10_000) { unavailable.value }
         compose.onNodeWithTag("aiDashboard").assertDoesNotExist()
-        compose.runOnIdle { assertTrue(unavailable) }
     }
 }

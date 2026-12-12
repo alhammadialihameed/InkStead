@@ -22,6 +22,7 @@ import org.inkstead.app.audio.*
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
+import org.inkstead.app.design.InWindowTextScale
 import org.inkstead.app.design.LocalTextScale
 import org.inkstead.app.speech.*
 import org.inkstead.app.ui.AppSettings
@@ -67,7 +68,7 @@ class LumenVoiceScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 InksteadTheme(darkTheme = shot == ReadingShot.Dark) {
-                    LumenCanvas(Modifier.fillMaxSize().systemBarsPadding()) { content() }
+                    InWindowTextScale { LumenCanvas(Modifier.fillMaxSize().systemBarsPadding()) { content() } }
                 }
             }
         }
@@ -99,12 +100,24 @@ class LumenVoiceScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         if (enabled) {
             compose.waitForTag("voiceBrowser")
             compose.waitForTag("voiceConversation")
-            compose.onNodeWithTag("voiceBrowser").performScrollToNode(hasTestTag("voiceRecording"))
+            // The recording overview loads separately from the conversation list.
+            // A large font can put the first recording outside the composed viewport.
+            compose.waitUntil(15_000) {
+                try {
+                    compose.onNodeWithTag("voiceBrowser").performScrollToNode(hasTestTag("voiceRecording"))
+                    true
+                } catch (_: AssertionError) {
+                    false
+                }
+            }
+            compose.onNodeWithTag("voiceRecording").assertIsDisplayed()
             compose.onNodeWithTag("voiceBrowser").performScrollToIndex(0)
             compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
             capture("browser")
             if (compose.onAllNodesWithTag("voiceThread").fetchSemanticsNodes().isEmpty()) {
-                compose.onNode(hasTestTag("voiceConversation") and hasText(if (arabic) "الوارد" else "Inbox")).performClick()
+                val inboxRow = hasTestTag("voiceConversation") and hasText(if (arabic) "الوارد" else "Inbox")
+                compose.onNodeWithTag("voiceBrowser").performScrollToNode(inboxRow)
+                compose.onNode(inboxRow).performClick()
             }
         }
         compose.waitForTag("voicePlay")

@@ -29,6 +29,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -176,7 +179,9 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("databaseList").fetchSemanticsNodes().isNotEmpty() }
         val text = "databaseText-Waves.md#1"
         compose.onNodeWithTag("databaseList").performScrollToNode(hasTestTag(text))
-        compose.onNodeWithText("Waves", substring = true).assertIsDisplayed()
+        compose.onNode(
+            hasText("Waves", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        ).assertIsDisplayed()
         compose.onNodeWithText("Waves.md#", substring = true).assertDoesNotExist()
         compose.onNodeWithTag(text).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("views: [").fetchSemanticsNodes().isNotEmpty() }

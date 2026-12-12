@@ -36,8 +36,14 @@ internal const val LUMEN_AI_ROUTE = "lumen/ai"
 @Composable
 internal fun showAssistantPlace(repository: InkRepository): Boolean {
     if (!lumenAiOn() || LocalAppLocked.current) return false
-    val sheets = rememberAiSheets(repository.library)
-    return remember(sheets, AiSwitchEvents.version, repository.revision) { sheets.available }
+    val context = LocalContext.current
+    // Checking availability reads the library's privacy settings. Keep the route hidden
+    // until the current library and feature switches have been checked.
+    return key(repository.library, AiSwitchEvents.version, repository.encryptionRevision) {
+        produceState(false, repository.revision) {
+            value = repository.io { createAiSheets(context, this).available }
+        }.value
+    }
 }
 
 @Composable
@@ -54,26 +60,31 @@ internal fun LumenAiPlace(repository: InkRepository, onOpen: (Passage) -> Unit, 
 
 @Composable
 private fun AssistantContent(repository: InkRepository, onOpen: (Passage) -> Unit, onUnavailable: () -> Unit) {
-    val sheets = rememberAiSheets(repository.library)
+    val context = LocalContext.current
+    val sheets = produceState<AiSheets?>(null, repository.library) {
+        value = repository.io { createAiSheets(context, this) }
+    }.value ?: return
     val service = sheets.service
     val sessions = remember { AudioRecorder.live.distinctUntilChangedBy { it?.id } }
-    val recording = sessions.collectAsState(initial = AudioRecorder.live.value).value
+    val recording = sessions.collectAsState(initial = null).value
     var owner by remember(recording?.id) { mutableStateOf<LibraryItem?>(null) }
     LaunchedEffect(recording?.id) {
-        if (recording != null && sheets.available) {
+        if (recording != null && service != null) {
             owner = runCatching { repository.io { notebookItem(recording.notebookId) } }
                 .getOrNull()?.takeUnless { it.encrypted || it.titleHidden }
         }
     }
     val book = owner?.let { if (org.inkstead.app.ui.isLockedNotebook(it)) null else it }
-    val home = remember(service, book, AiSwitchEvents.version, repository.revision) {
-        service?.dashboard(place = true, recording = book != null)
-    }
-    if (service == null || home == null || home.actions.isEmpty()) {
+    val home = key(service, AiSwitchEvents.version) {
+        produceState<AssistantHome?>(null, book, repository.revision) {
+            value = repository.io { service?.dashboard(place = true, recording = book != null) }
+                ?: AssistantHome(emptyList(), emptyMap(), 0)
+        }.value
+    } ?: return
+    if (service == null || home.actions.isEmpty()) {
         LaunchedEffect(Unit) { onUnavailable() }
         return
     }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var review by remember { mutableStateOf<StudySessionRequest?>(null) }
     var action by remember { mutableStateOf<HomeAction?>(null) }
@@ -161,7 +172,16 @@ private fun AssistantNotePicker(repository: InkRepository, title: Int, close: ()
     LaunchedEffect(query, repository.revision) {
         runCatching {
             repository.io {
-                quickSwitch(query.trim(), 60).filter { it.kind == ItemKind.Note && !it.encrypted && !it.titleHidden }
+                val recent = quickSwitch(query.trim(), 60)
+                // An untouched library has no recent items. Offer its visible root notes too.
+                val candidates = if (query.isBlank()) {
+                    recent + listFolder("", org.inkstead.app.library.SortOrder.Default)
+                } else recent
+                candidates.asSequence()
+                    .filter { it.kind == ItemKind.Note && !it.encrypted && !it.titleHidden }
+                    .distinctBy { it.path }
+                    .take(60)
+                    .toList()
             }
         }.onSuccess { notes = it }.onFailure { failed = true }
     }

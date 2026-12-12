@@ -154,11 +154,13 @@ class AiSheets(val service: AiService?, private val keys: AiKeyStore, internal v
 @Composable
 fun rememberAiSheets(library: InkLibraryHandle?): AiSheets {
     val context = LocalContext.current
-    return remember(library) {
-        val service = library?.let { lib -> runCatching { AiBridge.support?.service(lib) }.getOrNull() }
-        service?.setExternalAllowed(!AiManaged.externalDisabled(context))
-        AiSheets(service, AiKeyStore(context), library)
-    }
+    return remember(library) { createAiSheets(context, library) }
+}
+
+internal fun createAiSheets(context: Context, library: InkLibraryHandle?): AiSheets {
+    val service = library?.let { lib -> runCatching { AiBridge.support?.service(lib) }.getOrNull() }
+    service?.setExternalAllowed(!AiManaged.externalDisabled(context))
+    return AiSheets(service, AiKeyStore(context), library)
 }
 
 /** "Summarize" and "Ask" for an editor's More menu. */

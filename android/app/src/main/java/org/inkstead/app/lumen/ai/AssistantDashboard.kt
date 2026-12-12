@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +36,7 @@ import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.LumenGlow
 import org.inkstead.inkdesign.InkSectionHeader
 import org.inkstead.inkdesign.LumenCard
+import org.inkstead.inkdesign.LumenTones
 import org.inkstead.inkdesign.lumenCard
 
 @Composable
@@ -52,7 +54,7 @@ internal fun AssistantDashboard(home: AssistantHome, place: Boolean = false, ope
         ) {
             if (place) {
                 Text(stringResource(R.string.lumen_area_ai), Modifier.semantics { heading() },
-                    style = type.headlineMedium, color = ink.onSurface)
+                    style = type.headlineLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = ink.onSurface)
                 if (HomeAction.Ask in tools || HomeAction.Summary in tools) {
                     AssistantHero(home, open)
                 }
@@ -132,9 +134,20 @@ private fun AssistantHero(home: AssistantHome, open: (HomeAction) -> Unit) {
         FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (ask) InkButton(stringResource(R.string.ai_ask), { open(HomeAction.Ask) },
                 Modifier.testTag("aiHeroAsk"), icon = painterResource(R.drawable.ic_ai))
-            if (HomeAction.Summary in home.engines) InkButton(stringResource(R.string.lumen_ai_summary_title),
-                { open(HomeAction.Summary) }, Modifier.testTag("aiHeroSummary"),
-                if (ask) InkButtonStyle.Secondary else InkButtonStyle.Primary)
+            if (HomeAction.Summary in home.engines) {
+                val summary = Modifier.testTag("aiHeroSummary")
+                InkButton(
+                    onClick = { open(HomeAction.Summary) },
+                    modifier = if (ask) summary.background(LumenTones.secondary(ink), CircleShape) else summary,
+                    style = if (ask) InkButtonStyle.Quiet else InkButtonStyle.Primary,
+                ) {
+                    Text(
+                        stringResource(R.string.lumen_ai_summary_title),
+                        color = if (ask) LumenTones.onSecondary(ink) else ink.onAccentFill,
+                        style = type.labelLarge,
+                    )
+                }
+            }
         }
     }
 }
@@ -143,11 +156,11 @@ private fun AssistantHero(home: AssistantHome, open: (HomeAction) -> Unit) {
 private fun ToolCard(action: HomeAction, place: Boolean, modifier: Modifier, open: () -> Unit) {
     val ink = LocalInkColors.current
     val (icon, description) = when (action) {
-        HomeAction.Ask -> R.drawable.ic_ai to R.string.lumen_ai_ask
-        HomeAction.Summary -> R.drawable.ic_text to R.string.lumen_ai_summary
-        HomeAction.Views -> R.drawable.ic_grid to (if (place) R.string.lumen_ai_place_views else R.string.lumen_ai_views)
-        HomeAction.Cards -> R.drawable.ic_kb_cards to R.string.ai_feature_cards_hint
-        HomeAction.Listen -> R.drawable.ic_waveform to R.string.ai_feature_listen_hint
+        HomeAction.Ask -> R.drawable.ic_lumen_question_answer to R.string.lumen_ai_ask
+        HomeAction.Summary -> R.drawable.ic_lumen_summarize to R.string.lumen_ai_summary
+        HomeAction.Views -> R.drawable.ic_lumen_view_agenda to (if (place) R.string.lumen_ai_place_views else R.string.lumen_ai_views)
+        HomeAction.Cards -> R.drawable.ic_lumen_style to R.string.ai_feature_cards_hint
+        HomeAction.Listen -> R.drawable.ic_lumen_headphones to R.string.ai_feature_listen_hint
         HomeAction.Recording -> R.drawable.ic_mic to R.string.ai_feature_ask_recording_hint
         else -> error("Expected an assistant tool")
     }
@@ -156,8 +169,8 @@ private fun ToolCard(action: HomeAction, place: Boolean, modifier: Modifier, ope
             .testTag("aiHome$action").padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.size(40.dp).background(ink.aiContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink.ai)
+        Box(Modifier.size(40.dp).background(LumenTones.tertiary(ink), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = LumenTones.onTertiary(ink))
         }
         Text(stringResource(if (place && action == HomeAction.Ask) R.string.ai_ask_notes else action.label), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
         Text(stringResource(description), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)

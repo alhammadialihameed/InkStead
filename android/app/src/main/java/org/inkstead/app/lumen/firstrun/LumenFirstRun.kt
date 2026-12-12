@@ -95,6 +95,7 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.languageLabel
 import org.inkstead.app.ui.sync.ChooseSyncStep
 import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.LumenTones
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenGlowLight
@@ -285,10 +286,10 @@ private fun Welcome(tablet: Boolean, onStart: () -> Unit, onPair: () -> Unit) {
         InkButton(
             onClick = onPair,
             modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().heightIn(min = 56.dp)
-                .background(ink.surfaceSunken, CircleShape).testTag("welcomePair"),
+                .background(LumenTones.secondary(ink), CircleShape).testTag("welcomePair"),
             style = InkButtonStyle.Quiet,
         ) {
-            Text(stringResource(R.string.lumen_fr_returning), color = ink.onSurface,
+            Text(stringResource(R.string.lumen_fr_returning), color = LumenTones.onSecondary(ink),
                 style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
         Text(
@@ -359,17 +360,17 @@ private fun WelcomeLanguage(settings: AppSettings) {
             choices.forEach { choice ->
                 val selected = choice == current
                 Box(
-                    Modifier.heightIn(min = 48.dp).clip(CircleShape)
+                    Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clip(CircleShape)
                         .selectable(selected, role = Role.RadioButton) { settings.updateLanguage(choice) }
                         .testTag("onboarding-language-${choice.name}"),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         languageLabel(choice),
-                        Modifier.background(if (selected) ink.accentFill else ink.surfaceSunken, CircleShape)
+                        Modifier.background(if (selected) ink.accentFill else LumenTones.secondary(ink), CircleShape)
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 20.sp),
-                        color = if (selected) ink.onAccentFill else ink.onSurface,
+                        color = if (selected) ink.onAccentFill else LumenTones.onSecondary(ink),
                     )
                 }
             }

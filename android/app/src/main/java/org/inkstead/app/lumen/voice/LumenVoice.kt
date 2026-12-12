@@ -116,7 +116,7 @@ internal fun LumenVoice(
                     item {
                         LumenLargeTitle(stringResource(R.string.voice_notes), subtitle = null)
                         InkSearchField(filter, { filter = it }, stringResource(R.string.voice_search_placeholder),
-                            stringResource(R.string.clear_search), fieldModifier = Modifier.testTag("voiceSearchField"))
+                            stringResource(R.string.clear_search), lumen = true, fieldModifier = Modifier.testTag("voiceSearchField"))
                         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.lumen_voice_conversations), Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
@@ -157,7 +157,7 @@ internal fun LumenVoice(
                     if (find || query.isNotEmpty()) {
                         InkSearchField(query, onQuery, stringResource(R.string.voice_search_placeholder),
                             stringResource(R.string.clear_search), modifier = Modifier.padding(horizontal = 16.dp),
-                            fieldModifier = Modifier.testTag("voiceThreadSearch"))
+                            lumen = true, fieldModifier = Modifier.testTag("voiceThreadSearch"))
                     }
                     conversation()
                 }
