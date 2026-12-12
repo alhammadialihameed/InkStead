@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -36,6 +37,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.conflate
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
@@ -79,8 +86,14 @@ fun ScanHost(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     // The scan lives as long as the app: turning the tablet or a font change keeps its pages.
-    var flow by ActiveScan.flow
-    var form by ActiveScan.form
+    val smartScan = org.inkstead.app.lumen.scan.lumenScan()
+    val library = repository.libraryRoot
+    val root = remember(smartScan, library) {
+        if (smartScan) ScanDraft.root(context.noBackupFilesDir, library) else File(context.cacheDir, "scan")
+    }
+    val session = remember(root) { ActiveScan.forRoot(root) }
+    var flow by session.flow
+    var form by session.form
     var toast by remember { mutableStateOf<String?>(null) }
     // The toast's Undo (flow 10): it stays longer while it has one.
     var toastAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
@@ -101,8 +114,9 @@ fun ScanHost(
     }
 
     fun end() {
-        flow?.clear()
+        val completed = flow
         flow = null
+        if (completed != null) PendingPhotos.cameraIo.execute { completed.clear() }
     }
 
     /** The scan was saved, or the person discarded it: the camera shots its pages came from go too. */
@@ -116,17 +130,20 @@ fun ScanHost(
     val defaultName = stringResource(R.string.scan_default_name, DateFormat.getDateInstance(DateFormat.LONG).format(Date()))
 
     fun openCamera(f: ScanFlow, askPermission: () -> Unit) {
+        f.unavailable = false
         when {
             !hasCamera(context) -> f.screen = ScanScreen.Denied
             context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED -> f.screen = ScanScreen.Camera
             // C2 (Ali 2026-11-27): say what the camera is for once, before the system asks.
-            !ScanStart.shown(context) -> f.screen = ScanScreen.Start
+            f.smartScan && ScanStart.refused(context) -> f.screen = ScanScreen.Denied
+            f.smartScan || !ScanStart.shown(context) -> f.screen = ScanScreen.Start
             else -> askPermission()
         }
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val f = flow ?: return@rememberLauncherForActivityResult
+        if (f.smartScan) ScanStart.markRefused(context, !granted)
         f.screen = if (granted) ScanScreen.Camera else ScanScreen.Denied
     }
 
@@ -136,11 +153,13 @@ fun ScanHost(
     }
 
     // "Import a photo or PDF instead": pictures become pages of the scan; a PDF goes into the library.
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        val f = flow ?: return@rememberLauncherForActivityResult
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+    fun importFiles(uris: List<android.net.Uri>) {
+        val f = flow ?: return
+        if (uris.isEmpty()) return
         scope.launch {
-            val (pdfs, pictures) = uris.partition { context.contentResolver.getType(it) == "application/pdf" }
+            val (pdfs, pictures) = withContext(Dispatchers.IO) {
+                uris.partition { runCatching { context.contentResolver.getType(it) }.getOrNull() == "application/pdf" }
+            }
             val pages = withContext(Dispatchers.IO) { f.importPhotos(context, pictures) }
             val folder = folderOf(f.origin)
             val imported = withContext(Dispatchers.IO) {
@@ -153,21 +172,41 @@ fun ScanHost(
                 }
             }
             if (imported.isNotEmpty()) repository.changed()
+            if (flow !== f) return@launch
             if (pages.isNotEmpty()) {
                 f.add(pages)
                 f.screen = ScanScreen.Review
+            } else if (imported.isNotEmpty() && f.smartScan && f.pages.isNotEmpty()) {
+                f.retake = -1
+                f.screen = ScanScreen.Review
+                show(uiResources.getString(R.string.scan_saved_in, isolate(folderLabel(context, folder))))
             } else if (imported.isNotEmpty()) {
                 end()
                 openItem(imported.first())
+            } else if (f.smartScan) {
+                show(uiResources.getString(R.string.scan_capture_failed))
             }
         }
     }
 
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), ::importFiles)
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(), ::importFiles)
+
     val docSettings = org.inkstead.app.ui.LocalAppSettings.current?.documents
-    val smartScan = org.inkstead.app.lumen.scan.lumenScan()
-    val launcher = remember(docSettings, smartScan) {
+    // Queue metadata, shot associations and final removal on the same executor. Once the last
+    // page is discarded, a delayed write must never recreate its directory.
+    LaunchedEffect(flow) {
+        val active = flow ?: return@LaunchedEffect
+        if (!active.smartScan || active.dir.parentFile != root) return@LaunchedEffect
+        snapshotFlow { ScanDraft(active.pages, active.selected) }.conflate().collect { draft ->
+            val saved = withContext(ActiveScan.disk) { runCatching { draft.write(active.dir) }.isSuccess }
+            if (!saved && flow === active) show(failedText)
+        }
+    }
+
+    val launcher = remember(docSettings, smartScan, root) {
         ScanLauncher { origin, notebook ->
-            val dir = File(context.cacheDir, "scan/${System.currentTimeMillis()}")
+            val dir = File(root, if (smartScan) java.util.UUID.randomUUID().toString() else System.currentTimeMillis().toString())
             val f = ScanFlow(origin, dir, notebook, smartScan)
             form = SaveForm(
                 destination = if (origin is ScanOrigin.Notebook) ScanDestination.NotebookPages else ScanDestination.Pdf,
@@ -191,8 +230,24 @@ fun ScanHost(
     }
 
     // Debug builds and UI tests: start in Review with sample pictures.
-    LaunchedEffect(Unit) {
-        val samples = ScanSamples.take() ?: return@LaunchedEffect
+    LaunchedEffect(root) {
+        val samples = ScanSamples.take()
+        if (samples == null) {
+            if (smartScan && flow == null) {
+                val restored = withContext(ActiveScan.disk) {
+                    root.listFiles().orEmpty().filter { it.isDirectory }
+                        .sortedByDescending { it.lastModified() }.firstNotNullOfOrNull { ScanDraft.restore(it) }
+                }
+                if (flow == null && restored != null) {
+                    // A notebook editor may no longer be open. Review first and let the user
+                    // choose where to save rather than silently writing to another notebook.
+                    form = SaveForm(ScanDestination.Pdf, defaultName, "", recognize = OcrBridge.available,
+                        languages = docSettings?.recognitionLanguages.orEmpty())
+                    flow = restored
+                }
+            }
+            return@LaunchedEffect
+        }
         val f = ScanFlow(ScanOrigin.Library(folderNow()), File(context.cacheDir, "scan/samples-${System.currentTimeMillis()}"), null, smartScan)
         form = SaveForm(ScanDestination.Pdf, defaultName, folderNow(), recognize = OcrBridge.available)
         val pages = withContext(Dispatchers.IO) { f.importPhotos(context, samples.map { Uri.fromFile(it) }) }
@@ -253,12 +308,17 @@ fun ScanHost(
         Box(if (flow != null) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalScan provides launcher) { content() }
         }
-        val f = flow
+        // An app lock must release the sensor even if the activity remains resumed underneath it.
+        val locked = org.inkstead.app.design.LocalAppLocked.current
+        val f = flow?.takeUnless { locked && it.smartScan }
         if (f != null) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } })
             val count = f.pages.size
             fun close() {
-                if (f.pages.isEmpty()) end() else f.discardOpen = true
+                if (f.pages.isEmpty()) {
+                    if (f.smartScan) forgetShots(f)
+                    end()
+                } else f.discardOpen = true
             }
             BackHandler {
                 when {
@@ -301,21 +361,38 @@ fun ScanHost(
                         f.screen = ScanScreen.Review
                     },
                     onDenied = { f.screen = ScanScreen.Denied },
+                    onUnavailable = {
+                        f.unavailable = true
+                        f.screen = ScanScreen.Denied
+                    },
                     onToast = ::show,
                 )
                 ScanScreen.Start -> ScanStartScreen(
                     onContinue = {
-                        ScanStart.markShown(context)
+                        if (!f.smartScan) ScanStart.markShown(context)
                         permission.launch(Manifest.permission.CAMERA)
                     },
                     onImport = { picker.launch(arrayOf("image/*", "application/pdf")) },
-                    onClose = { if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review },
+                    onClose = {
+                        f.retake = -1
+                        if (f.pages.isEmpty()) close() else f.screen = ScanScreen.Review
+                    },
                 )
                 ScanScreen.Denied -> ScanDeniedScreen(
                     noCamera = !hasCamera(context),
-                    onGranted = { f.screen = ScanScreen.Camera },
+                    unavailable = f.unavailable,
+                    onPhotos = {
+                        photos.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    onGranted = {
+                        if (f.smartScan) ScanStart.markRefused(context, false)
+                        f.screen = ScanScreen.Camera
+                    },
                     onImport = { picker.launch(arrayOf("image/*", "application/pdf")) },
-                    onClose = { if (f.pages.isEmpty()) end() else f.screen = ScanScreen.Review },
+                    onClose = {
+                        f.retake = -1
+                        if (f.pages.isEmpty()) close() else f.screen = ScanScreen.Review
+                    },
                 )
                 ScanScreen.Review -> {
                     // C8 (Ali 2026-11-27): "4 pages" only; where it goes is Save's to say, so the line never goes stale.
@@ -340,23 +417,39 @@ fun ScanHost(
                     )
                 }
             }
-            if (f.screen == ScanScreen.Camera && toast != null) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { ScanToast(toast.orEmpty()) }
+            if ((f.screen == ScanScreen.Camera || (f.smartScan && f.screen == ScanScreen.Denied)) && toast != null) {
+                Box(Modifier.fillMaxSize().padding(bottom = if (f.smartScan && f.screen == ScanScreen.Camera) 200.dp else 0.dp), contentAlignment = Alignment.BottomCenter) {
+                    ScanToast(toast.orEmpty())
+                }
             }
             if (f.saveOpen) {
+                fun finishSave(result: Result<ScanSaved>) {
+                    f.saving = false
+                    f.saveWork = null
+                    result.onSuccess {
+                        f.saveError = null
+                        f.saveOpen = false
+                        saved(f, it)
+                    }.onFailure { f.saveError = failedText }
+                }
+                // A rotation may cancel this composition while the core is writing. The new
+                // activity observes the same job and never submits the document a second time.
+                LaunchedEffect(f.saveWork) {
+                    val work = f.saveWork ?: return@LaunchedEffect
+                    val result = work.await()
+                    if (flow === f && f.saveWork === work) finishSave(result)
+                }
                 fun performSave(chosen: SaveForm) {
+                    if (f.saving) return
                     f.saveError = null
                     f.saving = true
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { ScanSaver.save(context, repository.library, f, chosen) } }
-                        f.saving = false
-                        result.onSuccess {
-                            f.saveError = null
-                            f.saveOpen = false
-                            saved(f, it)
-                        }.onFailure {
-                            f.saveError = failedText
+                    val app = context.applicationContext
+                    if (f.smartScan) {
+                        f.saveWork = ActiveScan.saves.async {
+                            runCatching { ScanSaver.save(app, repository.library, f, chosen) }
                         }
+                    } else scope.launch {
+                        finishSave(withContext(Dispatchers.IO) { runCatching { ScanSaver.save(app, repository.library, f, chosen) } })
                     }
                 }
                 ScanSaveSheet(
@@ -441,7 +534,18 @@ fun ScanHost(
 private const val EDITOR_NOTICE_WAIT_MS = 3_000L
 
 /** The scan under way and its save form, kept across activity restarts in the same process. */
-private object ActiveScan {
+private class ActiveScan {
+    companion object {
+        val disk = PendingPhotos.cameraIo.asCoroutineDispatcher()
+        val saves = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private var current: Pair<File, ActiveScan>? = null
+
+        fun forRoot(root: File): ActiveScan {
+            current?.takeIf { it.first == root }?.let { return it.second }
+            return ActiveScan().also { current = root to it }
+        }
+    }
+
     val flow = mutableStateOf<ScanFlow?>(null)
     val form = mutableStateOf(SaveForm(ScanDestination.Pdf, "", "", recognize = false))
 }
