@@ -890,7 +890,7 @@ private fun TasksHead(
         }
     }
     if (lumen) {
-        LumenTasksHead(subtitle, actions)
+        LumenTasksHead(if (failed || reading) subtitle else null, actions)
     } else {
         Row(
             verticalAlignment = Alignment.CenterVertically,

@@ -82,11 +82,13 @@ import org.inkstead.inkdesign.lumen.tasks.TaskAddButton
 import org.inkstead.inkdesign.lumen.tasks.TaskColors
 
 @Composable
-internal fun LumenTasksHead(subtitle: String, actions: @Composable () -> Unit) {
+internal fun LumenTasksHead(subtitle: String?, actions: @Composable () -> Unit) {
     val ink = LocalInkColors.current
     val heading: @Composable () -> Unit = {
-        Text(subtitle, Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted,
-            style = MaterialTheme.typography.labelMedium)
+        if (subtitle != null) {
+            Text(subtitle, Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted,
+                style = MaterialTheme.typography.labelMedium)
+        }
         LumenLargeTitle(stringResource(R.string.tasks), null)
     }
     val buttons: @Composable () -> Unit = {

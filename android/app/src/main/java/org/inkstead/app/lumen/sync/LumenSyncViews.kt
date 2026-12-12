@@ -31,11 +31,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.lumen.shell.lumenOverline
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -91,8 +93,8 @@ fun LumenSyncStatusCard(
     } else syncDetail(status, now)
     val words: @Composable ColumnScope.() -> Unit = {
         Text(
-            if (synced) stringResource(R.string.privacy_leaves_sync_title) else syncTitle(status),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            (if (synced) stringResource(R.string.privacy_leaves_sync_title) else syncTitle(status)).uppercase(LocalConfiguration.current.locales[0]),
+            style = lumenOverline(),
             color = when (line) {
                 SyncText.Line.Offline, SyncText.Line.OfflineWaiting -> ink.warning
                 SyncText.Line.Attention -> ink.danger
