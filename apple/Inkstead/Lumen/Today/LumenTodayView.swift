@@ -48,6 +48,9 @@ struct LumenTodayView: View {
                     overlineText
                 }
                 hero
+                    .background(alignment: .topLeading) {
+                        if sizeClass != .regular { spokenOverline }
+                    }
                 if sizeClass == .regular {
                     HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
                         VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
@@ -101,6 +104,18 @@ struct LumenTodayView: View {
             .textCase(.uppercase)
             .foregroundStyle(colors.onSurfaceMuted)
             .accessibilityIdentifier("lumen.overline")
+    }
+
+    /// The date for VoiceOver on iPhone: the bar draws the over-line in its large-title area but hands only the title
+    /// to VoiceOver, so the date is read here, before the hero card, as a heading. Nothing is drawn.
+    private var spokenOverline: some View {
+        Color.clear
+            .frame(width: 1, height: 1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: Self.overline()))
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("lumen.overline")
+            .accessibilitySortPriority(1)
     }
 
     /// The page's own title on iPad: over-line, then "Today" in the large title size.
