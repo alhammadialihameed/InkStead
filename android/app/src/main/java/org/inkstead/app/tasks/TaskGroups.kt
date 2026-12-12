@@ -16,9 +16,11 @@ object TaskGroups {
     fun dateOf(task: TaskItem): LocalDate? =
         (task.due ?: task.scheduled ?: task.start)?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }
 
-    fun groupOf(task: TaskItem, today: LocalDate): TaskGroup {
-        if (task.done) return TaskGroup.Done
-        val date = dateOf(task) ?: return TaskGroup.NoDate
+    fun groupOf(task: TaskItem, today: LocalDate): TaskGroup = groupOf(task.done, dateOf(task), today)
+
+    private fun groupOf(done: Boolean, date: LocalDate?, today: LocalDate): TaskGroup {
+        if (done) return TaskGroup.Done
+        if (date == null) return TaskGroup.NoDate
         return when {
             date.isBefore(today) -> TaskGroup.Overdue
             date == today -> TaskGroup.Today
@@ -29,11 +31,18 @@ object TaskGroups {
 
     /** Tasks by group, each group sorted by date, then priority (1 first, none last), then text. */
     fun group(tasks: List<TaskItem>, today: LocalDate, byPriority: Boolean = false): List<Pair<TaskGroup, List<TaskItem>>> {
-        val byGroup = tasks.groupBy { groupOf(it, today) }
-        val byDate = compareBy<TaskItem>({ dateOf(it) ?: LocalDate.MAX }, { if (it.priority == 0) 9 else it.priority }, { it.text.lowercase() })
-        // Flow 9: "Sorted by priority" puts the priority before the date inside a group.
-        val order = if (byPriority) compareBy<TaskItem> { if (it.priority == 0) 9 else it.priority }.then(byDate) else byDate
-        return TaskGroup.entries.mapNotNull { g -> byGroup[g]?.sortedWith(order)?.let { g to it } }
+        // A sort compares each row many times. Parse the date and fold the title once per row.
+        class Row(val item: TaskItem) {
+            val date = dateOf(item)
+            val priority = if (item.priority == 0) 9 else item.priority
+            val title = item.text.lowercase()
+        }
+        val byGroup = tasks.asSequence().map(::Row).groupBy { groupOf(it.item.done, it.date, today) }
+        val byDate = compareBy<Row>({ it.date ?: LocalDate.MAX }, { it.priority }, { it.title })
+        val order = if (byPriority) compareBy<Row> { it.priority }.then(byDate) else byDate
+        return TaskGroup.entries.mapNotNull { group ->
+            byGroup[group]?.sortedWith(order)?.let { rows -> group to rows.map { it.item } }
+        }
     }
 
     /** Where a task comes from, for the source filter: "markdown", "todotxt" or "notebook". */
@@ -49,7 +58,13 @@ object TaskGroups {
      * A saved view (flow 9): its name, filter, the sources it shows (all when empty) and the
      * icon beside it under Tasks in the sidebar; as JSON for the local settings.
      */
-    data class SavedView(val name: String, val filter: TaskFilter, val sources: List<String> = emptyList(), val icon: String = ICONS[0])
+    data class SavedView(
+        val name: String,
+        val filter: TaskFilter,
+        val sources: List<String> = emptyList(),
+        val icon: String = ICONS[0],
+        val scope: String? = null,
+    )
 
     /** The icons a saved view can have, as Main's Save view offers them. */
     val ICONS = listOf("bookmark", "flag", "pen", "home", "book")
@@ -67,7 +82,8 @@ object TaskGroups {
                     .put("includeDone", v.filter.includeDone)
                     .put("query", v.filter.query)
                     .put("sources", JSONArray(v.sources))
-                    .put("icon", v.icon),
+                    .put("icon", v.icon)
+                    .put("scope", v.scope),
             )
         }
     }.toString()
@@ -90,6 +106,7 @@ object TaskGroups {
                 ),
                 // Views saved before flow 9b kept one source.
                 sources = strings("sources").ifEmpty { listOfNotNull(o.optString("source").ifEmpty { null }) },
+                scope = o.optString("scope").ifBlank { null },
                 icon = o.optString("icon").takeIf { it in ICONS } ?: ICONS[0],
             )
         }
