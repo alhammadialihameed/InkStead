@@ -2532,7 +2532,7 @@ fn steps_preserve_task_rows_and_count_direct_children_before_filtering() {
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(filtered, [parent.clone()]);
+    assert_eq!(filtered.as_slice(), std::slice::from_ref(parent));
 }
 
 #[test]
