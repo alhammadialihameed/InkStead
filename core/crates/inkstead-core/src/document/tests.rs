@@ -1678,3 +1678,42 @@ fn an_older_note_never_replaces_a_newer_one() {
             .is_err()
     );
 }
+
+#[test]
+fn annotated_pages_ignore_empty_companions() {
+    if !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    let doc = lib.open_document("text.pdf").unwrap();
+    assert!(doc.annotated_pages().unwrap().is_empty());
+    assert!(!dir.path().join("text.pdf.ink").exists());
+    doc.ink_page(1).unwrap();
+    let (book, id) = doc.ink_page(2).unwrap();
+    let editor = lock(&book).open_editor(&id).unwrap();
+    lock(&editor)
+        .add_stroke(
+            pen(),
+            vec![InkPoint::new(1., 1., 0), InkPoint::new(11., 5., 9)],
+        )
+        .unwrap();
+    assert_eq!(doc.annotated_pages().unwrap(), [2]);
+    lock(&editor).save().unwrap();
+    drop(editor);
+    doc.add_highlight(
+        AnnKind::Highlight,
+        Some(0),
+        &[DocRect {
+            x: 1.,
+            y: 1.,
+            width: 50.,
+            height: 12.,
+        }],
+        None,
+        "Test".into(),
+        "yellow",
+        String::new(),
+    )
+    .unwrap();
+    assert_eq!(doc.annotated_pages().unwrap(), [0, 2]);
+}
