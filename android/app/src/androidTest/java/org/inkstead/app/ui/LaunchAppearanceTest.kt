@@ -9,6 +9,7 @@ import android.os.Bundle
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performImeAction
 import androidx.test.core.app.ActivityScenario
@@ -34,6 +35,10 @@ class LaunchAppearanceTest {
         val areas = LumenFlags.onForThisRun
         val cold = args.getString("coldLaunch")
         try {
+            args.getString("documentShot")?.let {
+                capturePhoneTabs(it)
+                return
+            }
             val modes = if (cold == null) listOf(false, true) else listOf(cold == "lumen")
             for (enabled in modes) {
                 LumenFlags.allForThisRun = false
@@ -65,13 +70,14 @@ class LaunchAppearanceTest {
     }
 
     /** Only requested on a clean emulator install. Keep review data out of the default library. */
-    private fun capturePhoneTabs() {
+    private fun capturePhoneTabs(document: String? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val settings = AppSettings.forApp(context)
         check(!settings.onboardingCompleted && TestWindow.compact)
         val repo = InkRepository.shared(context)
         val original = repo.libraryRoot
         val tab = settings.phoneTab
+        val theme = settings.theme
         val fixture = FlowLibrary("review-tabs")
         try {
             fixture.populateShelf()
@@ -88,6 +94,27 @@ class LaunchAppearanceTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("lumen.all", true)
                 .putExtra("lumen.on", "extraPlaces")
+            if (document != null) {
+                val dark = document.endsWith("-dark")
+                val pdf = document.startsWith("pdf-")
+                val item = repo.library.listFolder("Physics 201", org.inkstead.app.library.SortOrder.Default)
+                    .single { if (pdf) it.path.endsWith(".pdf") else it.notebookId != null }
+                val runner = InstrumentationRegistry.getInstrumentation()
+                runner.runOnMainSync { settings.updateTheme(if (dark) ThemeChoice.Dark else ThemeChoice.Light) }
+                ActivityScenario.launch<MainActivity>(intent).use {
+                    compose.waitForTag("home-allNotes", 20_000)
+                    compose.onNodeWithTag("home-allNotes").performScrollTo().performClick()
+                    compose.waitForTag("recent-${item.name}", 20_000)
+                    compose.onNodeWithTag("recent-${item.name}").performScrollTo().performClick()
+                    if (pdf) compose.waitForTag("pdfReader", 20_000)
+                    compose.waitForTag("inkSurface", 20_000)
+                    compose.waitForIdle()
+                    SystemClock.sleep(1200)
+                    val shot = if (dark) ReadingShot.Dark else ReadingShot.Light
+                    shot.save("main-documents", if (pdf) "PDF" else "Notebook")
+                }
+                return
+            }
             ActivityScenario.launch<MainActivity>(intent).use {
                 compose.waitForTag("topSearch", 20_000)
                 compose.onNodeWithTag("topSearch").performClick()
@@ -117,6 +144,7 @@ class LaunchAppearanceTest {
         } finally {
             settings.updateOnboardingCompleted(false)
             settings.phoneTab = tab
+            if (document != null) InstrumentationRegistry.getInstrumentation().runOnMainSync { settings.updateTheme(theme) }
             runBlocking { repo.openExisting(original) }
             fixture.delete()
         }

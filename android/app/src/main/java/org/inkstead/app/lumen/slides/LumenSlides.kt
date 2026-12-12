@@ -88,7 +88,10 @@ internal fun LumenSplitSheet(
     onClose: () -> Unit,
 ) {
     val ink = LocalInkColors.current
-    InkBottomSheet(onClose, Modifier.testTag("lumen.slideSplit"), rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    InkBottomSheet(
+        onClose, Modifier.testTag("lumen.slideSplit"), rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = ink.surfaceGrouped,
+    ) {
         Column(Modifier.fillMaxWidth().background(ink.surfaceGrouped).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.lumen_slides_split), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)

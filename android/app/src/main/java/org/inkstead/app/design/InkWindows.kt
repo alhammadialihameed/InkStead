@@ -170,6 +170,7 @@ fun InkBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
+    containerColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalAppLocked.current) return
@@ -178,7 +179,7 @@ fun InkBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier.comfortTint(),
         sheetState = sheetState,
-        containerColor = colors.container,
+        containerColor = containerColor ?: colors.container,
         contentColor = colors.content,
         tonalElevation = 0.dp,
         scrimColor = colors.scrim,

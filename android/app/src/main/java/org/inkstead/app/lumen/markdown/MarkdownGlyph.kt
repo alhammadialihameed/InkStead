@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.LocalInkColors
 
 /** The board's 24-unit symbols. Drawing B and I keeps their shape independent of the note font. */
@@ -28,10 +30,12 @@ internal enum class MarkdownGlyph(val outline: String) {
 @Composable
 internal fun MarkdownGlyph.painter(): Painter {
     val tint = LocalInkColors.current.onSurface
-    return remember(this, tint) {
+    // Painter reports pixels. The board and toolbar specify the icon in dp.
+    val side = with(LocalDensity.current) { 24.dp.toPx() }
+    return remember(this, tint, side) {
         val path = PathParser().parsePathString(outline).toPath().apply { fillType = PathFillType.EvenOdd }
         object : Painter() {
-            override val intrinsicSize = Size(24f, 24f)
+            override val intrinsicSize = Size(side, side)
             override fun DrawScope.onDraw() {
                 scale(size.width / 24f, size.height / 24f, pivot = Offset.Zero) { drawPath(path, tint) }
             }
