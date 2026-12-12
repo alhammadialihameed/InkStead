@@ -68,6 +68,9 @@ final class LumenSearchUITests: XCTestCase {
         XCTAssertTrue(app.buttons["search.result"].firstMatch.waitForExistence(timeout: 20))
         hideKeyboard(app)
         capture("\(name)-results")
+        for kind in ["pdf", "recording"] {
+            XCTAssertTrue(app.descendants(matching: .any)["search.kind.\(kind)"].firstMatch.exists)
+        }
         search(app, "zqxjv")
         XCTAssertTrue(app.descendants(matching: .any)["search.empty"].firstMatch.waitForExistence(timeout: 15))
         hideKeyboard(app)

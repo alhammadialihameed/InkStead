@@ -116,6 +116,29 @@
         }
       }
     },
+    "Nested tags like #physics/thermo count toward #physics. Search finds them with tag:physics." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحتسب الوسوم المتداخلة مثل ⁦#physics/thermo⁩ ضمن ⁦#physics⁩. ابحث عنها باستخدام ⁦tag:physics⁩."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nested tags like #physics/thermo count toward #physics. Search finds them with tag:physics."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geneste tags zoals #physics/thermo tellen mee voor #physics. Je vindt ze met tag:physics."
+          }
+        }
+      }
+    },
     "Note" : {
       "extractionState" : "manual",
       "localizations" : {

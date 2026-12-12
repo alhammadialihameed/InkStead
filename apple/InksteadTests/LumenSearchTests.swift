@@ -34,7 +34,7 @@ final class LumenSearchTests: XCTestCase {
     func testTheClassicPlaceIsUnchanged() throws {
         // The classic place's choices, as before the Lumen place.
         XCTAssertEqual(SearchSourceTab.allCases, [.all, .handwriting, .audio, .pdf, .typed, .scans])
-        XCTAssertEqual(SearchKindFilter.allCases, [.all, .note, .notebook, .file])
+        XCTAssertEqual(SearchKindFilter.classicKinds, [.all, .note, .notebook, .file])
         XCTAssertEqual(SearchKindFilter.notebook.apply(to: "carnot"), "carnot kind:notebook")
         let store = LibraryStore()
         let window = try host(NavigationStack { SearchScreen(lumenOverride: false) }.environment(store))
@@ -43,6 +43,22 @@ final class LumenSearchTests: XCTestCase {
 
     // MARK: Flag on: the Lumen place
 
+    func testFileKindsMatchTitlesScansAndEmbeddedAudioWithoutChangingSource() {
+        func hit(_ path: String, _ source: InkHitSource) -> InkSourceHit {
+            InkSourceHit(path: path, title: path, kind: path.hasSuffix(".ink") ? .notebook : .file,
+                         source: source, snippet: "", line: 0, boxes: [], likely: false)
+        }
+        let hits = [hit("A.PDF", .title), hit("B.pdf", .scan), hit("C.ink", .transcript),
+                    hit("D.m4a", .title), hit("E.epub", .title), hit("C.ink", .handwriting)]
+        for (kind, expected) in [(SearchKindFilter.pdf, ["A.PDF", "B.pdf"]), (.recording, ["C.ink", "D.m4a"])] {
+            let filters = SearchFilterSet(kind: kind)
+            XCTAssertEqual(filters.filterHits(hits, query: "", entriesByPath: [:], folderColors: [:]).map(\.path), expected)
+            XCTAssertEqual(SavedSearchQuery.coreQuery(query: "light", kind: kind, folder: nil, tag: nil), "light")
+            XCTAssertEqual(SavedSearchQuery.kindFilter(for: SavedSearchQuery.kindValue(for: kind)), kind)
+        }
+    }
+
+    @MainActor
     func testTheLumenPlaceBuildsOnBothWidths() throws {
         let store = LibraryStore()
         for sizeClass in [UserInterfaceSizeClass.regular, .compact] {
