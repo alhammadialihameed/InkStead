@@ -175,3 +175,113 @@ struct LumenEmptyBoard: View {
             .accessibilityIdentifier("whiteboard.empty")
     }
 }
+
+struct BoardExportOptions: Equatable, Sendable {
+    enum Format: String, Sendable { case png, pdf }
+    var format = Format.png
+    var visibleOnly = false
+    var paper = true
+
+    func area(in viewport: CGRect) throws -> CGRect? {
+        guard visibleOnly else { return nil }
+        guard !viewport.isEmpty, !viewport.isInfinite else { throw CocoaError(.fileWriteUnknown) }
+        return viewport
+    }
+}
+
+struct LumenBoardExport: View {
+    let model: NotebookEditorModel
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+    @Environment(\.dismiss) private var dismiss
+    @State private var options = BoardExportOptions()
+    @State private var making = false
+    @State private var file: URL?
+    @State private var failure: String?
+
+    private var available: Bool {
+        AppLockController.shared.allowsSensitiveUI && !model.currentPageLocked &&
+            (store == nil || store?.backend === model.library)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    InkSegmentedControl(Text(canvas: "Format"), selection: $options.format, segments: [
+                        InkSegment(BoardExportOptions.Format.png, Text(verbatim: "PNG")),
+                        InkSegment(BoardExportOptions.Format.pdf, Text(verbatim: "PDF"))
+                    ])
+                    InkToggle(isOn: $options.paper) { Text(verbatim: LumenNotebookStrings.tr("Paper colour")) }
+                        .accessibilityIdentifier("board.export.paper")
+                }
+                Section {
+                    InkSegmentedControl(Text(verbatim: LumenNotebookStrings.tr("Area")), selection: $options.visibleOnly, segments: [
+                        InkSegment(false, Text(verbatim: LumenNotebookStrings.tr("Whole board"))),
+                        InkSegment(true, Text(verbatim: LumenNotebookStrings.tr("Visible area")))
+                    ])
+                    .accessibilityIdentifier("board.export.area")
+                } footer: {
+                    Text(verbatim: LumenNotebookStrings.tr("Pan and zoom before exporting to choose the visible area."))
+                }
+                if let failure { Text(verbatim: failure) }
+            }
+            .disabled(making)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                LumenExportBar {
+                    if making {
+                        ProgressView().accessibilityLabel(Text(canvas: "Export"))
+                            .task { await export() }
+                    } else if let file, available {
+                        LumenExportResult(urls: [file]) {
+                            ShareLink(item: file) { LumenShareButtonLabel() }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("export.share")
+                        }
+                    } else {
+                        InkButton(variant: .primary, action: { failure = nil; making = true }) {
+                            Text(canvas: "Export").frame(maxWidth: .infinity)
+                        }
+                        .disabled(!available || (options.visibleOnly && model.viewport.isEmpty))
+                        .accessibilityIdentifier("export.action")
+                    }
+                }
+            }
+            .lumenSolidHeader(true)
+            .navigationTitle(LumenNotebookStrings.tr("Export board"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton { dismiss() } } }
+        }
+        .lumenExportPresentation(true)
+        .onChange(of: options) { file = nil; failure = nil }
+        .onChange(of: available) { if !available { dismiss() } }
+        .onChange(of: model.currentPage?.id) { dismiss() }
+    }
+
+    private func export() async {
+        defer { making = false }
+        guard available, let page = model.currentPage?.id else { return }
+        let book = UncheckedSendable(model.notebook)
+        let viewport = model.viewport
+        let name = model.title.replacingOccurrences(of: "/", with: "-")
+        do {
+            let url: URL = try await Task.detached(priority: .userInitiated) { [options] in
+                #if canImport(InksteadCore)
+                guard let backend = book.value as? CoreNotebookBackend else { throw CocoaError(.featureUnsupported) }
+                let data = try backend.boardData(page: page, area: options.area(in: viewport), options: options)
+                let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                let url = directory.appendingPathComponent(name + "." + options.format.rawValue)
+                try data.write(to: url, options: [.atomic, .completeFileProtection])
+                return url
+                #else
+                throw CocoaError(.featureUnsupported)
+                #endif
+            }.value
+            guard !Task.isCancelled, available, model.currentPage?.id == page else { return }
+            file = url
+        } catch {
+            guard !Task.isCancelled, available, model.currentPage?.id == page else { return }
+            failure = error.userMessage
+        }
+    }
+}

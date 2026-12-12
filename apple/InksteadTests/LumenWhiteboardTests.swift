@@ -5,6 +5,17 @@ import XCTest
 
 /// The whiteboard's Lumen chrome (A16): its flag, off by default and its own, and the zoom the pill shows.
 final class LumenWhiteboardTests: XCTestCase {
+    func testBoardExportKeepsNegativeCoordinatesAndNeverWidensAnEmptySelection() throws {
+        var options = BoardExportOptions()
+        XCTAssertNil(try options.area(in: .zero))
+        XCTAssertEqual(options.format, .png)
+        XCTAssertTrue(options.paper)
+        options.visibleOnly = true
+        let view = CGRect(x: -120, y: -320, width: 400, height: 900)
+        XCTAssertEqual(try options.area(in: view), view)
+        XCTAssertThrowsError(try options.area(in: .zero))
+    }
+
     func testTheWhiteboardHasItsOwnFlagOffByDefault() {
         XCTAssertEqual(LumenArea.whiteboard.key, "lumen.whiteboard")
         let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenWhiteboardTests")!, savedValues: [:], allOn: false, launched: [])
