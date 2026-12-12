@@ -82,7 +82,7 @@ internal fun LumenVoice(
                         Heading(stringResource(R.string.voice_notes), onNew)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             conversations.forEach { c ->
-                                Conversation(c, current, onPick, Modifier.clip(CircleShape).background(ink.surfaceRaised))
+                                Conversation(c, current, onPick, Modifier.widthIn(max = 280.dp).clip(CircleShape).background(ink.surfaceRaised))
                             }
                         }
                     }

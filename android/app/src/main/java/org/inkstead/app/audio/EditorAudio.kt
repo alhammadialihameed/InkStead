@@ -293,12 +293,14 @@ fun BoxScope.AudioOverlays(
     }
 
     // The recording on a phone (R1): a bar above the pens while this notebook records.
+    val rtlClock = org.inkstead.app.lumen.voice.voiceEnabled() && androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    fun clock(ms: Long) = org.inkstead.app.lumen.voice.isolateTime(audio.time(ms), rtlClock)
     val here = live?.takeIf { it.notebookId == audio.controller.notebookId }
     if (compact && here != null) {
         PhoneRecordingBar(
             live = here,
             time = audio::time,
-            onMark = { AudioRecorder.mark()?.let { at -> audio.show(uiResources.getString(R.string.audio_marked, audio.time(at))) } },
+            onMark = { AudioRecorder.mark()?.let { at -> audio.show(uiResources.getString(R.string.audio_marked, clock(at))) } },
             onNameMark = {
                 val at = AudioRecorder.mark()
                 if (at != null) dialog = AudioDialog.NameMark(at)
@@ -416,7 +418,7 @@ fun BoxScope.AudioOverlays(
                 route = AudioRecorder.route,
                 time = audio::time,
                 onMark = {
-                    AudioRecorder.mark()?.let { at -> audio.show(uiResources.getString(R.string.audio_marked, audio.time(at))) }
+                    AudioRecorder.mark()?.let { at -> audio.show(uiResources.getString(R.string.audio_marked, clock(at))) }
                 },
                 onNameMark = {
                     val at = AudioRecorder.mark()
@@ -467,9 +469,9 @@ fun BoxScope.AudioOverlays(
                 }
                 SelectionAudioBar(
                     label = if (said.isEmpty()) {
-                        stringResource(R.string.audio_written_chip, audio.time(moment.atMs))
+                        stringResource(R.string.audio_written_chip, clock(moment.atMs))
                     } else {
-                        stringResource(R.string.audio_said_at_chip, said.joinToString(", ") { audio.time(it) })
+                        stringResource(R.string.audio_said_at_chip, said.joinToString(", ") { clock(it) })
                     },
                     onPlay = {
                         audio.panelOpen = true
@@ -579,7 +581,7 @@ fun BoxScope.AudioOverlays(
                 dialog = null
             },
             title = { Text(stringResource(R.string.audio_long_recording_title)) },
-            text = { Text(stringResource(R.string.audio_long_recording_text, audio.time(d.elapsedMs))) },
+            text = { Text(stringResource(R.string.audio_long_recording_text, clock(d.elapsedMs))) },
             confirmButton = {
                 InkButton(
                     stringResource(R.string.audio_keep_going),
@@ -606,7 +608,7 @@ fun BoxScope.AudioOverlays(
         // `f5_rec_name_mark`: "Marked at 12:48", a Name field, Rename (off while empty).
         is AudioDialog.NameMark -> TextDialog(
             title = stringResource(R.string.audio_name_mark),
-            body = stringResource(R.string.audio_marked_at, audio.time(d.atMs)),
+            body = stringResource(R.string.audio_marked_at, clock(d.atMs)),
             label = stringResource(R.string.audio_field_name),
             placeholder = stringResource(R.string.audio_moment_name),
             initial = "",

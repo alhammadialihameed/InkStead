@@ -87,6 +87,8 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.audio.AudioPlayer
 import org.inkstead.app.audio.AudioTime
+import org.inkstead.app.lumen.voice.voiceEnabled
+import org.inkstead.app.lumen.voice.voiceTime
 import org.inkstead.app.audio.AudioTimeline
 import org.inkstead.app.audio.Recording
 import org.inkstead.app.design.InkAlertDialog
@@ -496,7 +498,7 @@ private fun ColumnScope.TranscriptBody(
                     range = r,
                     speaker = first.speakerName,
                     speakerColor = first.speaker?.let { speakerIndex[it] }?.let { speakerColor(it) } ?: ink.accent,
-                    time = AudioTime.format(first.startMs),
+                    time = voiceTime(AudioTime.format(first.startMs)),
                     otherLang = first.lang?.takeIf { it != t.lang },
                     current = p == nowPara,
                     future = nowPara != null && p > nowPara,
@@ -629,7 +631,8 @@ private fun Paragraph(
 ) {
     val ink = LocalInkColors.current
     val rtlUi = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val shape = RoundedCornerShape(12.dp)
+    val lumen = voiceEnabled()
+    val shape = RoundedCornerShape(if (lumen) 16.dp else 12.dp)
     val accent = ink.accent
     Column(
         Modifier
@@ -640,11 +643,11 @@ private fun Paragraph(
                 when {
                     inSelection -> ink.accentContainer
                     hit -> ink.warningContainer
-                    current -> TranscriptTokens.current(ink)
+                    current -> if (lumen) ink.accentContainer else TranscriptTokens.current(ink)
                     else -> Color.Transparent
                 },
             )
-            .then(if (current && !inSelection) Modifier.border(1.dp, ink.accentContainer, shape) else Modifier)
+            .then(if (!lumen && current && !inSelection) Modifier.border(1.dp, ink.accentContainer, shape) else Modifier)
             .then(
                 if (inSelection) {
                     Modifier.drawBehind {
@@ -666,7 +669,7 @@ private fun Paragraph(
             }
             if (otherLang != null) Text(languageName(otherLang), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             for ((n, at) in marks) {
-                val spoken = stringResource(R.string.audio_mark_at, n, AudioTime.format(at))
+                val spoken = stringResource(R.string.audio_mark_at, n, voiceTime(AudioTime.format(at)))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -683,7 +686,7 @@ private fun Paragraph(
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text(time, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            Text(time, style = MaterialTheme.typography.labelMedium, fontWeight = if (lumen && current) FontWeight.Bold else null, color = ink.onSurfaceMuted)
         }
         if (editingCue != null) {
             var text by remember(editingCue.index) { mutableStateOf(editingCue.text) }

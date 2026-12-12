@@ -74,6 +74,9 @@ import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.lumen.voice.*
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import java.text.DateFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -106,7 +109,7 @@ fun MicButton(recordingHere: Boolean, onClick: () -> Unit) {
 fun RecordingCapsule(live: LiveRecording, level: Float, time: (Long) -> String, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val elapsed = rememberElapsed(live)
-    val label = stringResource(R.string.audio_capsule_label)
+    val label = if (voiceEnabled() && live.paused) stringResource(R.string.audio_paused) else stringResource(R.string.audio_capsule_label)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
@@ -122,9 +125,11 @@ fun RecordingCapsule(live: LiveRecording, level: Float, time: (Long) -> String, 
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(start = 10.dp, end = 12.dp),
         ) {
-            PulseDot(color = ink.onDanger, pulse = !live.paused, size = 8.dp)
-            Text(time(elapsed), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            LevelBars(level = if (live.paused) 0f else level, color = ink.onDanger)
+            if (voiceEnabled()) {
+                Icon(painterResource(if (live.paused) R.drawable.ic_pause else R.drawable.ic_mic), null, Modifier.size(16.dp))
+            } else PulseDot(color = ink.onDanger, pulse = !live.paused, size = 8.dp)
+            Text(voiceTime(time(elapsed)), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (!voiceEnabled()) LevelBars(level = if (live.paused) 0f else level, color = ink.onDanger)
         }
     }
 }
@@ -151,7 +156,7 @@ fun rememberElapsed(live: LiveRecording): Long {
 @Composable
 private fun PulseDot(color: Color, pulse: Boolean, size: androidx.compose.ui.unit.Dp) {
     @Suppress("NAME_SHADOWING")
-    val pulse = pulse && org.inkstead.app.display.EinkMotion.scaleFactor > 0f
+    val pulse = pulse && !voiceStill() && org.inkstead.app.display.EinkMotion.scaleFactor > 0f
     var step by remember { mutableStateOf(0) }
     LaunchedEffect(pulse) {
         step = 0
@@ -222,7 +227,7 @@ fun RecordingCard(
         shape = popoverShape,
         color = ink.surfaceRaised,
         border = popoverBorder(),
-        shadowElevation = 12.dp,
+        shadowElevation = if (voiceEnabled()) voiceShadow() else 12.dp,
         modifier = modifier.width(380.dp).testTag("recordingCard"),
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -247,8 +252,8 @@ fun RecordingCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.surface).padding(12.dp),
             ) {
-                Text(time(elapsed), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = ink.onSurface, modifier = Modifier.widthIn(min = 76.dp))
-                val bar = if (live.paused) ink.dangerContainer else ink.danger
+                Text(voiceTime(time(elapsed)), fontSize = if (voiceEnabled()) 34.sp else 26.sp, fontWeight = if (voiceEnabled()) FontWeight.Light else FontWeight.SemiBold, color = ink.onSurface, modifier = Modifier.widthIn(min = 76.dp))
+                val bar = if (voiceEnabled()) ink.accent else if (live.paused) ink.dangerContainer else ink.danger
                 Canvas(Modifier.weight(1f).height(34.dp)) {
                     val w = 3.dp.toPx()
                     val step = w + 2.dp.toPx()
@@ -306,7 +311,7 @@ fun RecordingCard(
                     content = ink.onDanger,
                     onClick = onStop,
                     enabled = !stopping,
-                    tag = "recStop",
+                    tag = "recStop", paused = live.paused,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -318,11 +323,11 @@ fun RecordingCard(
                 modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
             )
             Column(Modifier.heightIn(max = 180.dp).padding(horizontal = 4.dp)) {
-                TimelineRow(time(0), stringResource(R.string.audio_started), ink.onSurface, bold = false)
+                TimelineRow(voiceTime(time(0)), stringResource(R.string.audio_started), ink.onSurface, bold = false)
                 live.marks.forEachIndexed { i, m ->
-                    TimelineRow(time(m.atMs), m.label.ifEmpty { stringResource(R.string.audio_mark_default, i + 1) }, ink.danger, bold = true)
+                    TimelineRow(voiceTime(time(m.atMs)), m.label.ifEmpty { stringResource(R.string.audio_mark_default, i + 1) }, ink.danger, bold = true)
                 }
-                TimelineRow(time(elapsed), stringResource(if (live.paused) R.string.audio_paused else R.string.audio_now), ink.danger, bold = true)
+                TimelineRow(voiceTime(time(elapsed)), stringResource(if (live.paused) R.string.audio_paused else R.string.audio_now), ink.danger, bold = true)
             }
         }
     }
@@ -366,7 +371,7 @@ fun PhoneRecordingBar(
         shape = RoundedCornerShape(28.dp),
         color = ink.surfaceRaised,
         border = popoverBorder(),
-        shadowElevation = 8.dp,
+        shadowElevation = if (voiceEnabled()) voiceShadow() else 8.dp,
         modifier = modifier.testTag("recordingBar"),
     ) {
         Row(
@@ -379,15 +384,22 @@ fun PhoneRecordingBar(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "$state, ${time(elapsed)}" },
             ) {
-                PulseDot(if (live.paused) ink.warning else ink.danger, pulse = !live.paused, size = 10.dp)
-                Text(
-                    time(elapsed),
-                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
-                    color = ink.onSurface,
-                    maxLines = 1,
-                )
-                if (live.paused || live.interrupted) {
-                    Text(state, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (voiceEnabled()) {
+                    Column {
+                        Text(state, style = MaterialTheme.typography.labelMedium, color = ink.onSurface)
+                        Text(voiceTime(time(elapsed)), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+                    }
+                } else {
+                    PulseDot(if (live.paused) ink.warning else ink.danger, pulse = !live.paused, size = 10.dp)
+                    Text(
+                        time(elapsed),
+                        style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+                        color = ink.onSurface,
+                        maxLines = 1,
+                    )
+                    if (live.paused || live.interrupted) {
+                        Text(state, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             onAsk?.let { ask -> BarButton(R.drawable.ic_ai, stringResource(R.string.askrec_ask), ink.onSurface, ask, enabled = !stopping, tag = "recAsk") }
@@ -400,7 +412,7 @@ fun PhoneRecordingBar(
                 enabled = !stopping,
                 tag = "recPause",
             )
-            BarButton(R.drawable.ic_stop, stringResource(R.string.audio_stop), ink.onDanger, onStop, enabled = !stopping, tag = "recStop", container = ink.danger)
+            BarButton(R.drawable.ic_stop, stringResource(R.string.audio_stop), ink.onDanger, onStop, enabled = !stopping, tag = "recStop", container = ink.danger, paused = live.paused)
         }
     }
 }
@@ -418,12 +430,14 @@ private fun BarButton(
     container: Color? = null,
     onLongClick: (() -> Unit)? = null,
     longLabel: String? = null,
+    paused: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(48.dp)
+            .recordingLight(voiceEnabled() && tag == "recStop", paused)
             .clip(CircleShape)
             .then(if (container != null) Modifier.background(if (enabled) container else ink.surfaceSunken) else Modifier)
             .combinedClickable(enabled = enabled, role = Role.Button, onClickLabel = null, onLongClickLabel = longLabel, onClick = onClick, onLongClick = onLongClick)
@@ -445,14 +459,16 @@ private fun CardButton(
     tag: String,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    paused: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
-            .height(44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .then(if (voiceEnabled()) Modifier.heightIn(min = 48.dp) else Modifier.height(44.dp))
+            .recordingLight(voiceEnabled() && tag == "recStop", paused)
+            .clip(RoundedCornerShape(if (voiceEnabled()) 24.dp else 12.dp))
             .background(if (enabled) container else ink.surfaceSunken)
             .combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onLongClick = onLongClick)
             .testTag(tag),
@@ -515,11 +531,21 @@ fun PlayerCapsule(
     val playing = state?.playing == true
     val duration = state?.durationMs?.takeIf { it > 0 } ?: rec.durationMs
     val position = state?.positionMs ?: 0
+    if (voiceEnabled()) {
+        LumenPlayer(
+            rec.title, time(position), time(duration), PlaybackSpeeds.label(speed), playing,
+            optionsOpen, transcriptOpen, onTitle, onPlayPause, onSpeed, onOptions, onHide,
+            if (compact) onTranscript else null, modifier,
+            skip = { back -> SkipButton(back, skipS, if (back) onBack else onForward) },
+            timeline = { track -> Timeline(rec, position, duration, rtl, onSeek, track, time, hits) },
+        )
+        return
+    }
     Surface(
         shape = RoundedCornerShape(if (compact) 22.dp else 26.dp),
         color = ink.surfaceRaised,
         border = popoverBorder(),
-        shadowElevation = 8.dp,
+        shadowElevation = if (voiceEnabled()) voiceShadow() else 8.dp,
         modifier = modifier.widthIn(max = 680.dp).fillMaxWidth().then(if (compact) Modifier else Modifier.heightIn(min = 52.dp)).testTag("audioPlayer"),
     ) {
       // On a phone the timeline gets its own row under the buttons; there is no room beside them.
@@ -602,18 +628,25 @@ private fun Timeline(
 ) {
     val ink = LocalInkColors.current
     val markers = remember(rec, durationMs) { AudioTimeline.markers(rec, durationMs) }
-    val bars = remember(rec.id) { waveform(rec.id.hashCode(), 48) }
+    val lumen = voiceEnabled()
+    val bars = if (lumen) emptyList() else remember(rec.id) { waveform(rec.id.hashCode(), 48) }
     val numbers = androidx.compose.ui.text.rememberTextMeasurer()
     val numberStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = ink.danger)
     // The marks are read out after "Position": "Marked moment 1 at 0:34".
-    val marksSpoken = markers.filter { it.event.isMark }.map { stringResource(R.string.audio_mark_at, it.number, time(it.event.atMs)) }
+    val marksSpoken = markers.filter { it.event.isMark }.map { stringResource(R.string.audio_mark_at, it.number, voiceTime(time(it.event.atMs))) }
     val label = (listOf(stringResource(R.string.audio_position)) + marksSpoken).joinToString(". ")
     val played = AudioTimeline.fraction(positionMs, durationMs)
     fun frac(x: Float, w: Int) = (x / w.coerceAtLeast(1)).coerceIn(0f, 1f).let { if (rtl) 1f - it else it }
     Canvas(
         modifier
-            .height(36.dp)
-            .semantics { contentDescription = label }
+            .height(if (lumen) 48.dp else 36.dp)
+            .semantics {
+                contentDescription = label
+                if (lumen) {
+                    progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(played, 0f..1f)
+                    setProgress { onSeek(it.coerceIn(0f, 1f)); true }
+                }
+            }
             .testTag("timeline")
             .pointerInput(rtl) { detectTapGestures { onSeek(frac(it.x, size.width)) } }
             .pointerInput(rtl) { detectHorizontalDragGestures { change, _ -> onSeek(frac(change.position.x, size.width)) } },
@@ -624,6 +657,7 @@ private fun Timeline(
         val gap = 2.dp.toPx()
         val w = ((size.width - gap * (bars.size - 1)) / bars.size).coerceAtLeast(1f)
         val muted = AudioPlayerTokens.wave(ink)
+        if (lumen) voiceTrack(played, muted, ink.accent)
         bars.forEachIndexed { i, b ->
             val f = (i + 0.5f) / bars.size
             val h = (maxH * b).coerceAtLeast(3.dp.toPx())
@@ -680,12 +714,13 @@ fun SaidStrip(rec: Recording, hits: List<Long>, time: (Long) -> String, onPlay: 
     val ink = LocalInkColors.current
     // Phase 5 (Ali 2026-11-27): media timelines run left to right in every language, as time does on players.
     val rtl = false
-    val bars = remember(rec.id) { waveform(rec.id.hashCode(), 48) }
+    val lumen = voiceEnabled()
+    val bars = if (lumen) emptyList() else remember(rec.id) { waveform(rec.id.hashCode(), 48) }
     Surface(
         shape = RoundedCornerShape(26.dp),
         color = ink.surfaceRaised,
         border = popoverBorder(),
-        shadowElevation = 8.dp,
+        shadowElevation = if (voiceEnabled()) voiceShadow() else 8.dp,
         modifier = modifier.widthIn(max = 680.dp).fillMaxWidth().heightIn(min = 52.dp).testTag("saidStrip"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
@@ -704,6 +739,7 @@ fun SaidStrip(rec: Recording, hits: List<Long>, time: (Long) -> String, onPlay: 
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).height(40.dp)) {
                 val w = maxWidth
                 Canvas(Modifier.matchParentSize()) {
+                    if (lumen) voiceTrack(0f, AudioPlayerTokens.wave(ink), ink.accent)
                     val gap = 2.dp.toPx()
                     val bw = ((size.width - gap * (bars.size - 1)) / bars.size).coerceAtLeast(1f)
                     val maxH = 20.dp.toPx()
@@ -717,7 +753,7 @@ fun SaidStrip(rec: Recording, hits: List<Long>, time: (Long) -> String, onPlay: 
                 for (h in hits) {
                     val f = AudioTimeline.fraction(h, rec.durationMs)
                     val x = w * (if (rtl) 1f - f else f) - 12.dp
-                    val label = stringResource(R.string.find_play_match, time(h))
+                    val label = stringResource(R.string.find_play_match, voiceTime(time(h)))
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -744,7 +780,7 @@ fun SaidStrip(rec: Recording, hits: List<Long>, time: (Long) -> String, onPlay: 
 fun PlaybackCapsule(rec: Recording, state: AudioPlayer.State?, time: (Long) -> String, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val duration = state?.durationMs?.takeIf { it > 0 } ?: rec.durationMs
-    val shown = "${time(state?.positionMs ?: 0)} / ${time(duration)}"
+    val shown = voiceTime("${time(state?.positionMs ?: 0)} / ${time(duration)}")
     val label = stringResource(R.string.audio_show_player) + ", " + rec.title + ", " + shown
     Surface(
         onClick = onClick,
@@ -778,7 +814,7 @@ fun MiniPlayerPill(rec: Recording, state: AudioPlayer.State?, time: (Long) -> St
         shape = RoundedCornerShape(18.dp),
         color = ink.surfaceRaised,
         border = popoverBorder(),
-        shadowElevation = 6.dp,
+        shadowElevation = if (voiceEnabled()) voiceShadow() else 6.dp,
         modifier = Modifier.height(36.dp).testTag("showPlayer"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = 6.dp, end = 14.dp)) {
@@ -786,7 +822,7 @@ fun MiniPlayerPill(rec: Recording, state: AudioPlayer.State?, time: (Long) -> St
                 Icon(painterResource(if (state?.playing == true) R.drawable.ic_pause else R.drawable.ic_play), contentDescription = null, tint = ink.accent, modifier = Modifier.size(14.dp))
             }
             Text(
-                "${rec.title} · ${time(state?.positionMs ?: 0)} / ${time(duration)}",
+                "${rec.title} · ${voiceTime("${time(state?.positionMs ?: 0)} / ${time(duration)}")}",
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = ink.onSurface,
                 maxLines = 1,
@@ -815,7 +851,7 @@ fun LibraryMiniPlayer(modifier: Modifier = Modifier) {
         shape = RoundedCornerShape(16.dp),
         color = ink.surfaceRaised,
         border = popoverBorder(),
-        shadowElevation = 6.dp,
+        shadowElevation = if (voiceEnabled()) voiceShadow() else 6.dp,
         modifier = modifier.testTag("libraryMiniPlayer"),
     ) {
         Row(
@@ -833,7 +869,7 @@ fun LibraryMiniPlayer(modifier: Modifier = Modifier) {
             ) {
                 Text(s.recording.title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${s.notebookTitle} · ${AudioTime.format(s.positionMs, arabic)} / ${AudioTime.format(duration, arabic)}",
+                    "${s.notebookTitle} · ${voiceTime("${AudioTime.format(s.positionMs, arabic)} / ${AudioTime.format(duration, arabic)}")}",
                     style = MaterialTheme.typography.bodySmall,
                     color = ink.onSurfaceMuted,
                     maxLines = 1,
@@ -867,7 +903,7 @@ fun PlaybackOptions(
     onSkipSilence: ((Boolean) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
-    Surface(shape = popoverShape, color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = 12.dp, modifier = modifier.width(360.dp).testTag("playbackOptionsPanel")) {
+    Surface(shape = popoverShape, color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = if (voiceEnabled()) voiceShadow() else 12.dp, modifier = modifier.width(360.dp).testTag("playbackOptionsPanel")) {
         Column(Modifier.padding(16.dp)) {
             Text(stringResource(R.string.audio_show_ink), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.onSurfaceMuted, modifier = Modifier.padding(bottom = 8.dp))
             Segmented(
@@ -971,7 +1007,7 @@ fun RecordingsPanel(
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
-    Surface(shape = popoverShape, color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = 12.dp, modifier = modifier.width(340.dp).testTag("recordingsPanel")) {
+    Surface(shape = popoverShape, color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = if (voiceEnabled()) voiceShadow() else 12.dp, modifier = modifier.width(340.dp).testTag("recordingsPanel")) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 18.dp, end = 10.dp, top = 6.dp, bottom = 6.dp)) {
                 Column(Modifier.weight(1f)) {
@@ -1027,14 +1063,14 @@ private fun RecordingRow(
         onClick = onPick,
         shape = RoundedCornerShape(12.dp),
         color = if (selected) ink.surfaceRaised else Color.Transparent,
-        shadowElevation = if (selected) 2.dp else 0.dp,
+        shadowElevation = if (selected && voiceEnabled()) voiceShadow() else if (selected) 2.dp else 0.dp,
         // Phase 5 (M3 sizes, 5.6): the chosen recording has the list's accent edge (raised on raised is 1.0:1).
         border = if (selected) androidx.compose.foundation.BorderStroke(1.5.dp, org.inkstead.inkdesign.ListRowTokens.selectedEdge(ink)) else null,
         modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp).testTag("recording-${rec.id}"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp)) {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(if (selected) ink.accentContainer else ink.surfaceSunken), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_waveform), contentDescription = null, tint = if (selected) ink.accent else ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+                Icon(painterResource(if (voiceEnabled()) R.drawable.ic_mic else R.drawable.ic_waveform), contentDescription = null, tint = if (selected) ink.accent else ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -1047,7 +1083,7 @@ private fun RecordingRow(
                 val first = if (rec.isImported) stringResource(R.string.audio_imported_label) else startedLabel(rec.started)
                 val size = bytes?.takeIf { it > 0 }?.let { " · " + android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, it) }.orEmpty()
                 Text(
-                    "$first · ${time(rec.durationMs)}$size" + if (writingAlong) " · " + stringResource(R.string.audio_writing_along) else "",
+                    "$first · ${voiceTime(time(rec.durationMs))}$size" + if (writingAlong) " · " + stringResource(R.string.audio_writing_along) else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (writingAlong) ink.accent else ink.onSurfaceMuted,
                     maxLines = 1,
@@ -1112,17 +1148,17 @@ fun StrokeMenuCard(
     onMakeCard: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
-    Surface(shape = RoundedCornerShape(16.dp), color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = 12.dp, modifier = modifier.width(280.dp).testTag("strokeMenu")) {
+    Surface(shape = RoundedCornerShape(16.dp), color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = if (voiceEnabled()) voiceShadow() else 12.dp, modifier = modifier.width(280.dp).testTag("strokeMenu")) {
         Column(Modifier.padding(6.dp)) {
             Text(
-                stringResource(R.string.audio_written_at, time(menu.hit.atMs), recTitle),
+                stringResource(R.string.audio_written_at, voiceTime(time(menu.hit.atMs)), recTitle),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = ink.onSurfaceMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
             )
-            MenuRow(R.drawable.ic_play, stringResource(R.string.audio_play_from_here), time(menu.hit.playFromMs), onPlay, "menuPlay")
+            MenuRow(R.drawable.ic_play, stringResource(R.string.audio_play_from_here), voiceTime(time(menu.hit.playFromMs)), onPlay, "menuPlay")
             // `f5_stroke_menu`: Play from here, Show in transcript, Copy time link, Select strokes, Make flashcard.
             onShowTranscript?.let { MenuRow(R.drawable.ic_transcript, stringResource(R.string.audio_show_in_transcript), null, it, "menuTranscript") }
             MenuRow(R.drawable.ic_link, stringResource(R.string.audio_copy_time_link), null, onCopyLink, "menuLink")
@@ -1164,7 +1200,7 @@ fun SelectionAudioBar(
     onMakeCard: (() -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
-    Surface(shape = RoundedCornerShape(14.dp), color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = 10.dp, modifier = Modifier.testTag("selectionAudio")) {
+    Surface(shape = RoundedCornerShape(14.dp), color = ink.surfaceRaised, border = popoverBorder(), shadowElevation = if (voiceEnabled()) voiceShadow() else 10.dp, modifier = Modifier.testTag("selectionAudio")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(5.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
