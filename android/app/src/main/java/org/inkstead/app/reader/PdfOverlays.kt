@@ -359,7 +359,7 @@ private fun SelectionMenu(
     }
 }
 
-/** An action in a reader menu bar: the icon over its name, 64 wide. */
+/** An action in a reader menu bar: the icon over its name, at least 56 wide so six fit beside each other on a phone. */
 @Composable
 internal fun MenuAction(icon: Int, label: Int, tag: String, onClick: () -> Unit) {
     val ink = LocalInkColors.current
@@ -367,7 +367,7 @@ internal fun MenuAction(icon: Int, label: Int, tag: String, onClick: () -> Unit)
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier
-            .widthIn(min = 64.dp)
+            .widthIn(min = 56.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) { role = Role.Button }

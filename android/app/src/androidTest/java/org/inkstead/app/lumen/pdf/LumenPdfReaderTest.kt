@@ -178,14 +178,27 @@ class LumenPdfReaderTest {
         compose.waitForTag("pdfSidebar")
     }
 
-    @Test
-    fun everyActionOfTheSelectionMenuFitsWithLargeText() {
-        open(lumen = true, textScale = 1.5f)
+    private fun selectAWord() {
         val touches = SurfaceTouches(compose)
         touches.press(touches.at(0.5f, 0.3f), 900)
         compose.waitForTag("selectionMenu")
         compose.waitForIdle()
-        val least = 63 * compose.density.density
+    }
+
+    @Test
+    fun theSelectionMenuIsOneRowOnAnOrdinaryPhone() {
+        val screen = compose.activity.resources.configuration
+        assumeTrue("needs 400 dp and English at the normal size", screen.screenWidthDp >= 400 && screen.fontScale == 1f && screen.locales[0].language == "en")
+        open(lumen = true)
+        selectAWord()
+        assertEquals(bounds("selCopy").top, bounds("selMore").top, 1f)
+    }
+
+    @Test
+    fun everyActionOfTheSelectionMenuFitsWithLargeText() {
+        open(lumen = true, textScale = 1.5f)
+        selectAWord()
+        val least = 55 * compose.density.density
         for (tag in listOf("selCopy", "selNote", "clipToNote", "selFlashcard", "selMore")) {
             // The bounds are what shows: a squeezed button or one past the edge is narrower.
             assertTrue("$tag is cut off: ${bounds(tag)}", bounds(tag).width >= least)
