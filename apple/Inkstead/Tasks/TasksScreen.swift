@@ -16,6 +16,8 @@ final class TasksModel {
     let library: LibraryBackend
     var filters = TaskFilters()
     var includeDone = false
+    var list: LumenTaskList?
+    var chosenView: SavedTaskView?
     /// Flow 9: the rows of a group by date (the default) or by priority first.
     var byPriority = false
     private(set) var tasks: [TaskEntry] = []
@@ -33,13 +35,18 @@ final class TasksModel {
         guard let knowledge = library.knowledge else { return }
         isLoading = true
         var query = TaskQuery()
-        query.includeDone = includeDone
+        query.includeDone = list != nil || includeDone
         let found = await Task.detached { try? knowledge.tasks(query) }.value
         tasks = found ?? []
         isLoading = false
     }
 
-    var visible: [TaskEntry] { tasks.filter(filters.matches) }
+    var visible: [TaskEntry] {
+        let today = DayString.today
+        return tasks.filter { task in
+            filters.matches(task) && (list?.contains(task, today: today, includeDone: includeDone) ?? true)
+        }
+    }
 
     /// Every open task, unfiltered: the counts of the menus and the sidebar.
     var openAll: [TaskEntry] { tasks.filter { !$0.done } }
@@ -183,19 +190,91 @@ final class TasksModel {
         setFields(task, fields)
     }
 
+    struct Draft {
+        let title: String
+        let due: String
+        let time: String?
+        let repeatRule: String?
+        let tokens: [String]
+
+        @MainActor init(_ text: String, lang: String, now: Date = .now) {
+            let input = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let match = KnowledgeCore.parseNaturalDate(input, lang: lang, nowMs: now.epochMs)
+            due = match?.date ?? DayString.today
+            time = match?.time
+            let repeatChoice = TaskRepeat(rule: match?.recurrence)
+            repeatRule = repeatChoice == .custom ? nil : repeatChoice.rule(for: .todotxt)
+            tokens = KnowledgeCore.todoSpans(input, today: DayString.today).compactMap { span in
+                guard ["project", "context", "tag"].contains(span.kind),
+                      let range = Range(span.range, in: input) else { return nil }
+                return String(input[range])
+            }
+            guard let match, repeatChoice != .custom, let range = Range(match.range, in: input) else {
+                title = input
+                return
+            }
+            let phrase = String(input[range])
+            let middle = Self.interveningText(phrase, match: match, lang: lang, now: now)
+            let parts = [String(input[..<range.lowerBound]), middle, String(input[range.upperBound...])]
+            let result = parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+            title = tokens.allSatisfy { result.contains($0) } ? result : input
+        }
+
+        // Core returns a single enclosing UTF-16 range, even for "tomorrow call Sam at 5pm".
+        // Ask it for the two spans separately before removing anything between them.
+        @MainActor private static func interveningText(_ phrase: String, match: NaturalDateMatch, lang: String, now: Date) -> String {
+            guard match.time != nil else { return "" }
+            for split in phrase.indices.lazy.filter({ phrase[$0].isWhitespace }).prefix(8) {
+                let left = String(phrase[..<split])
+                guard let first = KnowledgeCore.parseNaturalDate(left, lang: lang, nowMs: now.epochMs),
+                      first.start == 0, first.end == left.utf16.count else { continue }
+                let right = String(phrase[split...])
+                guard let second = KnowledgeCore.parseNaturalDate(right, lang: lang, nowMs: now.epochMs),
+                      second.end == right.utf16.count, let span = Range(second.range, in: right) else { continue }
+                let date = first.time == nil ? first : second
+                let time = first.time == nil ? second : first
+                guard date.time == nil, date.date == match.date, time.time == match.time else { continue }
+                return String(right[..<span.lowerBound])
+            }
+            return ""
+        }
+
+        var line: String {
+            var result = title
+            if let time { result += " rem:" + due + "T" + time }
+            if let repeatRule { result += " rec:" + repeatRule }
+            return result
+        }
+    }
+
+    func quickAdd(_ draft: Draft) -> Bool {
+        guard addTask(draft.line, due: draft.due) else { return false }
+        if draft.time != nil {
+            Task {
+                _ = await ReminderScheduler.shared.requestPermission()
+                await ReminderScheduler.shared.refreshPermission()
+                await ReminderScheduler.shared.reschedule(library: library)
+            }
+        }
+        return true
+    }
+
     /// A new task goes into todo.txt, with its due date (LRN-13).
-    func addTask(_ text: String, due: String?) {
-        guard let knowledge = library.knowledge else { return }
+    @discardableResult
+    func addTask(_ text: String, due: String?) -> Bool {
+        guard let knowledge = library.knowledge else { return false }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return false }
         var line = trimmed
         if KnowledgeSettings.shared.todoCreationDate { line = DayString.today + " " + line }
         if let due { line += " due:" + due }
         do {
             try knowledge.todoAdd(KnowledgeSettings.shared.todoPath, text: line)
             Task { await load() }
+            return true
         } catch {
             errorMessage = error.userMessage
+            return false
         }
     }
 
@@ -215,11 +294,14 @@ struct TasksScreen: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var screenTypeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(LibraryStore.self) private var store
     @State private var model: TasksModel?
     @State private var selected: TaskEntry?
     @State private var dating: TaskEntry?
+    @State private var showingList = false
+    @State private var taskFile: LumenTaskFile?
     @State private var adding = false
     @State private var saving = false
     /// Flow 9: Later and No date start folded.
@@ -234,7 +316,46 @@ struct TasksScreen: View {
     var body: some View {
         Group {
             if let model {
-                content(model)
+                if lumen, savedView == nil {
+                    GeometryReader { proxy in
+                        let beside = sizeClass != .compact && proxy.size.width >= 760
+                        HStack(spacing: 0) {
+                            if beside || !showingList {
+                                LumenTaskLists(model: model, selected: beside && model.chosenView == nil ? model.list : nil) { list, view in
+                                    model.list = list
+                                    model.chosenView = view
+                                    model.filters = view.map(TaskFilters.init(view:)) ?? TaskFilters()
+                                    model.includeDone = false
+                                    selected = nil
+                                    folded = list == .all ? [.later, .noDate] : []
+                                    showingList = true
+                                } open: { taskFile = $0 }
+                                .frame(width: beside ? 264 : nil)
+                            }
+                            if beside || showingList {
+                                content(model, back: !beside)
+                            }
+                        }
+                    }
+                    .sheet(item: $taskFile, onDismiss: { Task { await model.load() } }) { file in
+                        NavigationStack {
+                            Group {
+                                switch file {
+                                case .todo: TodoTxtScreen(library: library, path: file.path)
+                                case .calendar: CalendarTxtScreen(library: library, path: file.path)
+                                }
+                            }
+                            .toolbar {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    InkBarButton { taskFile = nil } label: { Text(k: "Done") }
+                                }
+                            }
+                        }
+                        .inkThemed()
+                    }
+                } else {
+                    content(model)
+                }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -242,7 +363,9 @@ struct TasksScreen: View {
         .background(lumen ? colors.surfaceGrouped : colors.surface)
         .task {
             if model == nil {
-                model = TasksModel(library: library, filters: savedView.map(TaskFilters.init(view:)) ?? TaskFilters())
+                let initial = TasksModel(library: library, filters: savedView.map(TaskFilters.init(view:)) ?? TaskFilters())
+                if lumen, savedView == nil { initial.list = .all }
+                model = initial
             }
             await model?.load()
             await reminders.refreshPermission()
@@ -254,8 +377,15 @@ struct TasksScreen: View {
     }
 
     @ViewBuilder
-    private func content(_ model: TasksModel) -> some View {
+    private func content(_ model: TasksModel, back: Bool = false) -> some View {
         VStack(spacing: 0) {
+            if back {
+                InkTapArea { showingList = false } label: {
+                    Label { Text(verbatim: LumenTasksStrings.tr("Lists")) } icon: { Image(systemName: "chevron.backward") }
+                        .foregroundStyle(colors.accent).frame(minHeight: Tokens.Size.hitTarget)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Tokens.Spacing.s4)
+            }
             header(model)
             if reminders.notificationsDenied, !permissionBannerClosed {
                 NotificationsOffBanner { permissionBannerClosed = true }
@@ -263,7 +393,7 @@ struct TasksScreen: View {
                     .padding(.top, Tokens.Spacing.s3)
             }
             if lumen {
-                LumenTaskQuickAdd { text in model.addTask(text, due: DayString.today) }
+                LumenTaskQuickAdd(onAdd: model.quickAdd)
                     .padding(.horizontal, sizeClass == .compact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                     .padding(.top, Tokens.Spacing.s3)
             }
@@ -306,7 +436,7 @@ struct TasksScreen: View {
             .inkThemed()
         }
         .sheet(isPresented: $saving) {
-            SaveTaskViewSheet(filters: model.filters, existing: savedView,
+            SaveTaskViewSheet(filters: model.filters, existing: savedView ?? model.chosenView,
                               count: { filters in model.count(filters.matches) })
                 .inkThemed()
         }
@@ -407,7 +537,7 @@ struct TasksScreen: View {
     private func header(_ model: TasksModel) -> some View {
         HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: savedView?.name ?? KL.tr("Tasks"))
+                Text(verbatim: savedView?.name ?? model.chosenView?.name ?? model.list?.title ?? KL.tr("Tasks"))
                     .font(lumen ? .largeTitle.bold() : .title.bold())
                     .foregroundStyle(colors.onSurface)
                     .accessibilityAddTraits(.isHeader)
@@ -418,7 +548,7 @@ struct TasksScreen: View {
             Spacer()
             // Flow 9: Save view while a filter is on; a saved view keeps a
             // way to rename or delete it.
-            if savedView != nil {
+            if savedView != nil || model.chosenView != nil {
                 InkButton(variant: .secondary) { saving = true } label: { KLabel("Edit view", systemImage: "bookmark") }
                     .accessibilityIdentifier("tasks.editView")
             } else if model.isFiltered {
@@ -431,7 +561,12 @@ struct TasksScreen: View {
             }
             .accessibilityLabel(Text(k: "Search"))
             .accessibilityIdentifier("tasks.search")
-            InkButton(variant: .primary) { adding = true } label: { KLabel("New task", systemImage: "plus") }
+            InkButton(variant: .primary) { adding = true } label: {
+                // Lumen: "New task" on one line; the title and its count wrap beside it instead (review 3: the Arabic
+                // button broke over two lines on an iPhone). At the accessibility sizes it may wrap as before.
+                KLabel("New task", systemImage: "plus")
+                    .fixedSize(horizontal: lumen && !screenTypeSize.isAccessibilitySize, vertical: false)
+            }
                 .accessibilityIdentifier("tasks.new")
                 .popover(isPresented: $adding, arrowEdge: .top) {
                     NewTaskPopover { text, due in
@@ -452,8 +587,13 @@ struct TasksScreen: View {
 
     /// "11 open, from 6 notes and files", "4 open, filtered" or "Saved view · 3 open".
     private func subtitle(_ model: TasksModel) -> String {
-        if savedView != nil { return KL.tr("Saved view · \(model.openCount) open") }
+        if model.list == .done { return L10n.number(model.visible.count) }
+        if savedView != nil || model.chosenView != nil { return KL.tr("Saved view · \(model.openCount) open") }
         if model.isFiltered { return KL.tr("\(model.openCount) of \(model.openAll.count) open, filtered") }
+        if model.list != nil {
+            let open = model.visible.filter { !$0.done }
+            return KL.tr("\(open.count) open, from \(Set(open.map(\.path)).count) notes and files")
+        }
         return KL.tr("\(model.openAll.count) open, from \(model.sourceCount) notes and files")
     }
 }
@@ -673,7 +813,12 @@ private struct FilterBar: View {
                         }
                     })
                 }
-                InkChip(Text(k: "Show done"), isOn: Binding(get: { model.includeDone }, set: { model.includeDone = $0; Task { await model.load() } }))
+                if model.list != .done {
+                    InkChip(Text(k: "Show done"), isOn: Binding(get: { model.includeDone }, set: {
+                        model.includeDone = $0
+                        if model.list == nil { Task { await model.load() } }
+                    }))
+                }
                 if model.isFiltered {
                     // The 44 pt height inside the tap area, so the button itself is that tall (r20b: 18 pt).
                     InkTapArea { model.filters = TaskFilters() } label: {

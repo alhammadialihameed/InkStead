@@ -87,25 +87,29 @@ struct PenBoxView: View {
     }
 
     private var header: some View {
-        HStack(spacing: Tokens.Spacing.s3) {
-            // One pen box for every pen; the highlighter gets its own heading in it (Ali, 26 Nov).
-            Group {
-                if pen == .highlighter { Text(canvas: "Highlighter") } else { Text("Pen box") }
-            }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onSurface)
-            // f12_fill: the highlighter says what it does.
-            Group {
-                if pen == .highlighter {
-                    Text(canvas: "Paints under the ink")
-                } else {
-                    Text("Tap to switch, hold to reorder")
+        HStack(alignment: .top, spacing: Tokens.Spacing.s3) {
+            // The title, and its hint on a line of its own under it, so neither is cut in a narrow inspector
+            // ("Tap to switch, hold to reo…", review 2, notebook must-fix 5).
+            VStack(alignment: .leading, spacing: 2) {
+                // One pen box for every pen; the highlighter gets its own heading in it (Ali, 26 Nov).
+                Group {
+                    if pen == .highlighter { Text(canvas: "Highlighter") } else { Text("Pen box") }
                 }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                // f12_fill: the highlighter says what it does.
+                Group {
+                    if pen == .highlighter {
+                        Text(canvas: "Paints under the ink")
+                    } else {
+                        Text("Tap to switch, hold to reorder")
+                    }
+                }
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .lineLimit(1)
-            Spacer()
+            Spacer(minLength: 0)
             // Deletes the chosen saved pen (flow 2, Pen settings A4).
             if model.activePreset != nil {
                 InkTapArea {
@@ -189,6 +193,7 @@ struct PenBoxView: View {
                 .accessibilityIdentifier("penBox.save")
             }
         }
+        .modifier(PenBoxRowEdges(leading: true))
     }
 
     private func move(_ preset: InkPreset, by step: Int) {
@@ -200,16 +205,18 @@ struct PenBoxView: View {
     /// pen, the kind's name.
     @ViewBuilder private var nameField: some View {
         if let preset = model.activePreset {
-            InkTextField(Text("Pen name"), text: $name, prompt: Text(verbatim: preset.name), focus: $nameFocused, labelHidden: true)
+            InkTextField(Text("Pen name"), text: $name, prompt: Text(verbatim: preset.shownName), focus: $nameFocused, labelHidden: true)
                 .font(.subheadline.weight(.semibold))
                 .submitLabel(.done)
                 // Room for a default name ("Black ballpoint") beside the clear button's hit area.
                 .frame(width: 196)
-            .onSubmit { model.renamePreset(preset.id, to: name) }
+            // A built-in pen shows its name in the app's language; only a name the person changed is saved, so an
+            // untouched one stays the core's and follows the language.
+            .onSubmit { if name != preset.shownName { model.renamePreset(preset.id, to: name) } }
             .onChange(of: nameFocused) { _, focused in
-                if !focused { model.renamePreset(preset.id, to: name) }
+                if !focused, name != preset.shownName { model.renamePreset(preset.id, to: name) }
             }
-            .onChange(of: preset.id, initial: true) { _, _ in name = preset.name }
+            .onChange(of: preset.id, initial: true) { _, _ in name = preset.shownName }
             // On the field's group, so the clear button inside doesn't carry the same identifier.
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("penBox.name")
@@ -247,6 +254,7 @@ struct PenBoxView: View {
                     }
                 }
             }
+            .modifier(PenBoxRowEdges(leading: false))
         }
     }
 
@@ -460,14 +468,15 @@ private struct PresetButton: View {
                     .stroke(swatch.opacity(preset.style.tool == .highlighter ? 0.6 : 1),
                             style: StrokeStyle(lineWidth: max(1.2, min(CGFloat(preset.style.width), 9)), lineCap: .round))
                     .frame(width: 44, height: 20)
-                Text(preset.name)
+                Text(verbatim: preset.shownName)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(width: 68)
+            // Two lines of a built-in name ("Black / fountain pen") without "…" (review 2, notebook must-fix 5).
+            .frame(width: 84)
             .padding(.vertical, 6)
             .background(
                 RoundedRectangle(cornerRadius: Tokens.Radius.m + 2, style: .continuous)
@@ -478,7 +487,7 @@ private struct PresetButton: View {
                     .strokeBorder(isSelected ? colors.accent : Color.clear, lineWidth: 2)
             )
         }
-        .accessibilityLabel("\(preset.name), \(preset.style.tool.name)")
+        .accessibilityLabel("\(preset.shownName), \(preset.style.tool.name)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -508,5 +517,19 @@ struct PenWave: Shape {
             path.addCurve(to: p(35, 12), control1: p(31, 8), control2: p(33, 8))
         }
         return path
+    }
+}
+
+
+/// A row of the pen box that scrolls sideways reaches the box's own edge (the 18 pt padding is its content margin),
+/// so the last item is cut by the box's edge, not in the middle of a word at the padding (review 2, notebook must-fix 5).
+private struct PenBoxRowEdges: ViewModifier {
+    /// Whether the row starts at the box's leading edge too (a row on its own); after the name field it doesn't.
+    let leading: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .contentMargins(leading ? .horizontal : .trailing, 18, for: .scrollContent)
+            .padding(leading ? .horizontal : .trailing, -18)
     }
 }

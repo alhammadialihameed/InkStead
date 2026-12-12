@@ -51,9 +51,41 @@ final class LumenPDFTests: XCTestCase {
         let ids = PDFInfoSheet(model: model).rows.map(\.id)
         XCTAssertEqual(Array(ids.prefix(2)), ["title", "file"])
         XCTAssertTrue(ids.contains("pages"))
-        let page = LumenPDFPageTab(model: model, isSheet: false, isWriting: false, onWrite: {})
+        let page = LumenPDFPageTab(model: model, paper: .constant(ReaderPages.paper), isSheet: false, isWriting: false, onWrite: {})
         XCTAssertTrue(page.boundLabel.contains(model.pageLabel(model.currentPage)), page.boundLabel)
         XCTAssertFalse(page.boundLabel.contains("%@"), page.boundLabel)
+    }
+
+    func testInsertedPagesKeepTheirOwnPaperAndOrder() throws {
+        let model = try stubReader()
+        var inserted: [String] = []
+        for name in PaperTemplate.fallbackNames {
+            model.insertPage(after: 0, paper: name)
+            let id = try XCTUnwrap(model.insertedPageShown)
+            inserted.append(id)
+            XCTAssertEqual(model.insertedAfterPage(id), 0)
+        }
+        XCTAssertEqual(inserted.map { model.insertedPaper($0).paper }, PaperTemplate.fallbackNames)
+        XCTAssertEqual(model.readingOrder.compactMap(\.inkPage), inserted)
+    }
+
+    func testPageFiltersKeepTheReadingOrder() throws {
+        let model = try stubReader()
+        model.insertPage(after: 0, paper: "grid")
+        XCTAssertEqual(LumenPageFilter.all.entries(in: model), model.pageEntries)
+        XCTAssertTrue(LumenPageFilter.annotated.entries(in: model).isEmpty)
+        model.toggleBookmark(page: 0)
+        XCTAssertEqual(LumenPageFilter.bookmarked.entries(in: model), [.pdf(0)])
+        model.toggleBookmark(page: 0)
+        XCTAssertTrue(LumenPageFilter.bookmarked.entries(in: model).isEmpty)
+        let id = try XCTUnwrap(model.insertedPageShown)
+        let key = model.inkKey(inserted: id)
+        let style = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 2)
+        XCTAssertNotNil(model.commitStroke(page: key, style: style, points: [
+            InkSample(x: 2, y: 3, pressure: 0.5, altitude: 1, azimuth: 0, tMs: 0),
+            InkSample(x: 12, y: 13, pressure: 0.5, altitude: 1, azimuth: 0, tMs: 10)
+        ]))
+        XCTAssertEqual(LumenPageFilter.annotated.entries(in: model), [.inserted(id: id, after: 0, number: 1)])
     }
 
     private func stubReader() throws -> PDFReaderModel {
@@ -83,9 +115,15 @@ final class LumenPDFTests: XCTestCase {
         notebook.place(.left)
         let pdf = LumenTrayState(store: LumenTrayStores.store(for: library), deviceClass: .tablet, classic: .floating)
         XCTAssertEqual(pdf.dock, .left)
-        pdf.place(.floating(x: 0.3, y: 0.7))
+        // Floating in the bottom zone: kept and shared as it is.
+        pdf.place(.floating(x: 0.3, y: 0.9))
         XCTAssertEqual(LumenTrayState(store: LumenTrayStores.store(for: library), deviceClass: .tablet, classic: .top).dock,
-                       .floating(x: 0.3, y: 0.7))
+                       .floating(x: 0.3, y: 0.9))
+        // Floating over the text: shared too, but the next editor starts with it at the bottom dock (review 2, PDF
+        // must-fix 4) until it is moved again.
+        pdf.place(.floating(x: 0.3, y: 0.5))
+        XCTAssertEqual(LumenTrayState(store: LumenTrayStores.store(for: library), deviceClass: .tablet, classic: .top).dock,
+                       .bottom)
     }
     #endif
 }

@@ -162,7 +162,13 @@ final class LumenNotebookTests: XCTestCase {
 
     func testTheInspectorHasPenPageAndInfo() {
         XCTAssertEqual(LumenInspectorTab.allCases, [.pen, .page, .info])
-        XCTAssertEqual(LumenInspectorTab.pen.title, "Pen")
+        let expected: [String]
+        switch AppSettings.shared.languageCode {
+        case "ar": expected = ["القلم", "الصفحة", "المعلومات"]
+        case "nl": expected = ["Pen", "Pagina", "Info"]
+        default: expected = ["Pen", "Page", "Info"]
+        }
+        XCTAssertEqual(LumenInspectorTab.allCases.map(\.title), expected)
         XCTAssertEqual(LumenNotebookInspector.width, 340)
     }
 }

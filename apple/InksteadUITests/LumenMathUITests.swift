@@ -110,9 +110,10 @@ enum LumenMath {
     @MainActor
     static func replace(_ field: XCUIElement, with text: String) {
         field.tap()
-        let old = field.value as? String ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 2))
+        // Tapping a centred formula can put the caret before the first digit.
+        field.typeKey("a", modifierFlags: .command)
         field.typeText(text)
+        XCTAssertEqual(field.value as? String, text)
     }
 }
 
@@ -136,6 +137,38 @@ final class LumenMathShotsUITests: XCTestCase {
     }
 
     @MainActor
+    func testCaptureLiveAnswerAndCard() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-lumen.math", "-lumen.notebook", "-demo.liveMath", "-ui.theme", theme]
+        app.launchArguments += UITestLaunch.fresh(language: language)
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        if !PhoneLibrary.usesTabletShell(app) {
+            PhoneTabs.tab(app, "Notes").tap()
+            let all = app.buttons["notes.allNotes"].firstMatch
+            XCTAssertTrue(all.waitForExistence(timeout: 5))
+            all.tap()
+        }
+        let notebook = app.buttons.matching(identifier: "library.notebook")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Live math")).firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 20))
+        notebook.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["editor.mathMode"].firstMatch.waitForExistence(timeout: 20))
+        // Arabic formatting isolates the inserted number with FSI and PDI.
+        let numbers = ["11", "١١"]
+        let suffixes = numbers.flatMap { [" " + $0, "\u{2068}" + $0 + "\u{2069}"] }
+        let answer = app.descendants(matching: .any).matching(identifier: "livemath.answer")
+            .matching(NSCompoundPredicate(orPredicateWithSubpredicates: suffixes.map {
+                NSPredicate(format: "label ENDSWITH %@", $0)
+            })).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 60), "Handwriting recognition did not solve the demo line")
+        try capture("live", app)
+        answer.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["livemath.card"].firstMatch.waitForExistence(timeout: 5))
+        try capture("live-card", app)
+    }
+
+    @MainActor
     func testCaptureMath() throws {
         let app = try LumenMath.openFormula(language: language, extra: ["-ui.theme", theme])
         let field = LumenMath.field(app)
@@ -149,6 +182,9 @@ final class LumenMathShotsUITests: XCTestCase {
         LumenMath.replace(field, with: "2x+1=5")
         app.buttons["math.solve"].firstMatch.tap()
         XCTAssertTrue(app.buttons["math.insertResult"].firstMatch.waitForExistence(timeout: 5))
+        let solution = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@", "math.answer", "x = 2")).firstMatch
+        XCTAssertTrue(solution.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         try capture("solve", app)
     }

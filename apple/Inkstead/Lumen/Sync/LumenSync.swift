@@ -64,6 +64,16 @@ struct LumenSyncStatusCard: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var wide: Bool { sizeClass == .regular }
+    static func overline(deviceCount: Int) -> String {
+        let others = max(0, deviceCount - 1)
+        let count = L10n.number(others)
+        switch AppSettings.shared.languageCode {
+        case "nl": return "Synchronisatie · " + count + (others == 1 ? " ander apparaat" : " andere apparaten")
+        case "ar": return "المزامنة · أجهزة أخرى: " + count
+        default: return "Sync · " + count + (others == 1 ? " other device" : " other devices")
+        }
+    }
+
     private var isHero: Bool { info.health == .upToDate }
 
     var body: some View {
@@ -78,7 +88,7 @@ struct LumenSyncStatusCard: View {
             }
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                 Label {
-                    Text(verbatim: info.health.title)
+                    Text(verbatim: isHero ? Self.overline(deviceCount: info.deviceCount) : info.health.title)
                 } icon: {
                     Image(systemName: info.health.systemImage(transports: info.transports))
                 }
@@ -86,8 +96,8 @@ struct LumenSyncStatusCard: View {
                 .textCase(.uppercase)
                 .foregroundStyle(isHero ? colors.onSurfaceMuted : info.health.tint(colors))
                 .accessibilityIdentifier("sync.status.badge")
-                Text(verbatim: SyncFacts.headline(info))
-                    .font(.system(size: wide ? 23 : 20, weight: .bold))
+                Text(verbatim: isHero ? info.health.title : SyncFacts.headline(info))
+                    .font(wide ? .title2.bold() : .title3.bold())
                     .tracking(-0.5)
                     .foregroundStyle(colors.onSurface)
                     .fixedSize(horizontal: false, vertical: true)
@@ -113,6 +123,8 @@ struct LumenSyncStatusCard: View {
                     .frame(width: 64, height: 64)
                     .background(Circle().fill(colors.success))
                     .background(Circle().fill(colors.successContainer).padding(-8))
+                    .background(Circle().stroke(colors.successContainer, lineWidth: 1).padding(-15))
+                    .accessibilityIdentifier("sync.status.check")
                     .padding(.trailing, Tokens.Spacing.s4)
                     .accessibilityHidden(true)
             }
@@ -255,11 +267,17 @@ struct LumenSyncCanvas: ViewModifier {
 
 /// A row of a Lumen sync list: the raised surface, as a card on the grouped canvas.
 struct LumenSyncRow: ViewModifier {
+    var healthy = false
     @Environment(\.inkColors) private var colors
 
     func body(content: Content) -> some View {
         if LumenSync.isOn {
-            content.listRowBackground(colors.surfaceRaised)
+            content.listRowBackground(colors.surfaceRaised.overlay {
+                if healthy {
+                    RadialGradient(colors: [colors.tintSoft, colors.surfaceRaised],
+                                   center: .topTrailing, startRadius: 0, endRadius: 300)
+                }
+            })
         } else {
             content
         }

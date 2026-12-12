@@ -26,6 +26,11 @@ enum LumenEpub {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    // Readium stores a multiplier. Show its equivalent on the default 16 px reading scale.
+    static func textSize(_ scale: Double) -> String {
+        L10n.number(Int((16 * EpubTextSize.clamped(scale)).rounded()))
+    }
+
     /// The width of the progress bar (board `epbar`): 520 on an iPad, 330 on an iPhone, never wider than there is.
     static func progressWidth(isNarrow: Bool) -> CGFloat { isNarrow ? 330 : 520 }
 
@@ -216,5 +221,26 @@ struct LumenEpubCover: View {
         }
         .environment(\.layoutDirection, .leftToRight)
         .accessibilityHidden(true)
+    }
+}
+
+struct LumenEpubFontChoice: View {
+    let title: Text
+    let selected: Bool
+    let choose: () -> Void
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        InkTapArea(action: choose) {
+            title.font(.subheadline.weight(.semibold))
+                .foregroundStyle(selected ? colors.surfaceRaised : colors.onSurface)
+                .padding(.horizontal, Tokens.Spacing.s3)
+                .padding(.vertical, Tokens.Spacing.s2)
+                .background(Capsule().fill(selected ? colors.onSurface : colors.surfaceRaised))
+                .overlay(Capsule().strokeBorder(selected ? colors.onSurface : colors.outlineStrong, lineWidth: 1))
+                .frame(minHeight: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -56,6 +56,12 @@ final class LumenEpubTests: XCTestCase {
         XCTAssertTrue(text.hasPrefix("PK"), "not a zip")
     }
 
+    func testReadingSizeUsesTheClampedReaderScale() {
+        XCTAssertEqual(LumenEpub.textSize(1), L10n.number(16))
+        XCTAssertEqual(LumenEpub.textSize(1.2), L10n.number(19))
+        XCTAssertEqual(LumenEpub.textSize(5), L10n.number(48))
+    }
+
     func testTheLumenPiecesBuild() {
         let colors = Tokens.Theme.current(.light).colors
         let views: [AnyView] = [
@@ -83,7 +89,7 @@ final class LumenEpubTests: XCTestCase {
             .appendingPathComponent("Inkstead/Lumen/Epub/LumenEpub.xcstrings")
         let catalog = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let strings = try XCTUnwrap(catalog["strings"] as? [String: [String: Any]])
-        for key in ["Books", "Text size %@", "Tight", "Normal", "Loose", "Narrow", "Medium", "Wide"] {
+        for key in ["Books", "Theme", "Text size %@", "Tight", "Normal", "Loose", "Narrow", "Medium", "Wide"] {
             let entry = try XCTUnwrap(strings[key], key)
             let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any], key)
             XCTAssertEqual(Set(localizations.keys), ["en", "nl", "ar"], key)

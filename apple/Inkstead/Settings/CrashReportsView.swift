@@ -15,40 +15,17 @@ struct CrashPromptView: View {
     @State private var always = false
     @State private var viewing: String?
     @State private var reports: [CrashSummary] = []
+    @Environment(\.inkColors) private var colors
 
     private var center: CrashCenter { CrashCenter.shared }
 
     var body: some View {
         NavigationStack {
-            List {
-                if center.safeModeShown && !preview {
-                    Section {
-                        Label(CL.tr("Inkstead crashed twice right after starting, so it opened in safe mode: tabs aren't restored, AI isn't loaded and sync is paused until the next start."), systemImage: "lifepreserver")
-                            .accessibilityIdentifier("crash.safeMode")
-                    }
-                }
-                if !reports.isEmpty || preview {
-                    Section {
-                        Text(verbatim: CL.tr("Inkstead quit unexpectedly last time. Send a report to help?"))
-                        InkToggle(CL.tr("Always send from now on"), isOn: $always)
-                            .accessibilityIdentifier("crash.always")
-                    } footer: {
-                        Text(verbatim: DeviceName.isPad
-                            ? CL.tr("The report has no note content, no file names and nothing that identifies you or this iPad.")
-                            : CL.tr("The report has no note content, no file names and nothing that identifies you or this iPhone."))
-                    }
-                    Section {
-                        if !reports.isEmpty {
-                            InkButton(CL.tr("View"), variant: .quiet) {
-                                viewing = reports.compactMap { try? center.backend?.view($0.id) }.joined(separator: "\n\n")
-                            }
-                            .accessibilityIdentifier("crash.view")
-                        }
-                        InkButton(CL.tr("Send")) { if preview { dismiss() } else { send() } }
-                            .accessibilityIdentifier("crash.send")
-                        InkButton(CL.tr("Not now"), variant: .quiet, role: .cancel) { if preview { dismiss() } else { center.closePrompt() } }
-                            .accessibilityIdentifier("crash.notNow")
-                    }
+            Group {
+                if LumenExtras.isOn {
+                    lumenBody
+                } else {
+                    classicList
                 }
             }
             .navigationTitle(CL.tr("Inkstead quit unexpectedly"))
@@ -66,6 +43,115 @@ struct CrashPromptView: View {
         }
         .onAppear { reports = center.backend?.reports() ?? [] }
         .interactiveDismissDisabled(!preview)
+    }
+
+    private var privacyLine: String {
+        DeviceName.isPad
+            ? CL.tr("The report has no note content, no file names and nothing that identifies you or this iPad.")
+            : CL.tr("The report has no note content, no file names and nothing that identifies you or this iPhone.")
+    }
+
+    private func viewReports() {
+        viewing = reports.compactMap { try? center.backend?.view($0.id) }.joined(separator: "\n\n")
+    }
+
+    /// Lumen (LumenFlags.extras, board `crash`): the warning tile and the question at the top, safe mode as its own
+    /// line, the switch on a card with what a report holds under it, then Send, View and Not now as full-width
+    /// buttons. The same texts, switch and actions as the classic list; only the layout changes.
+    private var lumenBody: some View {
+        ScrollView {
+            VStack(spacing: Tokens.Spacing.s4) {
+                VStack(spacing: Tokens.Spacing.s2) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(colors.danger)
+                        .frame(width: 56, height: 56)
+                        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(colors.dangerContainer))
+                        .accessibilityHidden(true)
+                    if !reports.isEmpty || preview {
+                        Text(verbatim: CL.tr("Inkstead quit unexpectedly last time. Send a report to help?"))
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(colors.onSurface)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, Tokens.Spacing.s2)
+                if center.safeModeShown && !preview {
+                    Label(CL.tr("Inkstead crashed twice right after starting, so it opened in safe mode: tabs aren't restored, AI isn't loaded and sync is paused until the next start."), systemImage: "lifepreserver")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurface)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .lumenCard(radius: Tokens.Radius.m, padding: Tokens.Spacing.s3)
+                        .accessibilityIdentifier("crash.safeMode")
+                }
+                if !reports.isEmpty || preview {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                        InkToggle(CL.tr("Always send from now on"), isOn: $always)
+                            .padding(.horizontal, Tokens.Spacing.s4)
+                            .frame(minHeight: 52)
+                            .lumenCard(radius: Tokens.Radius.m, padding: nil)
+                            .accessibilityIdentifier("crash.always")
+                        Text(verbatim: privacyLine)
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .padding(.horizontal, Tokens.Spacing.s4)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    VStack(spacing: Tokens.Spacing.s2) {
+                        InkButton(variant: .primary) { if preview { dismiss() } else { send() } } label: {
+                            Text(verbatim: CL.tr("Send")).frame(maxWidth: .infinity)
+                        }
+                        .accessibilityIdentifier("crash.send")
+                        if !reports.isEmpty {
+                            InkButton(variant: .secondary, action: viewReports) {
+                                Text(verbatim: CL.tr("View")).frame(maxWidth: .infinity)
+                            }
+                            .accessibilityIdentifier("crash.view")
+                        }
+                        InkButton(variant: .quiet, role: .cancel) { if preview { dismiss() } else { center.closePrompt() } } label: {
+                            Text(verbatim: CL.tr("Not now")).frame(maxWidth: .infinity)
+                        }
+                        .accessibilityIdentifier("crash.notNow")
+                    }
+                }
+            }
+            .padding(Tokens.Spacing.s4)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+        }
+        .lumenCanvas(.grouped)
+    }
+
+    private var classicList: some View {
+            List {
+
+                if center.safeModeShown && !preview {
+                    Section {
+                        Label(CL.tr("Inkstead crashed twice right after starting, so it opened in safe mode: tabs aren't restored, AI isn't loaded and sync is paused until the next start."), systemImage: "lifepreserver")
+                            .accessibilityIdentifier("crash.safeMode")
+                    }
+                }
+                if !reports.isEmpty || preview {
+                    Section {
+                        Text(verbatim: CL.tr("Inkstead quit unexpectedly last time. Send a report to help?"))
+                        InkToggle(CL.tr("Always send from now on"), isOn: $always)
+                            .accessibilityIdentifier("crash.always")
+                    } footer: {
+                        Text(verbatim: privacyLine)
+                    }
+                    Section {
+                        if !reports.isEmpty {
+                            InkButton(CL.tr("View"), variant: .quiet, action: viewReports)
+                            .accessibilityIdentifier("crash.view")
+                        }
+                        InkButton(CL.tr("Send")) { if preview { dismiss() } else { send() } }
+                            .accessibilityIdentifier("crash.send")
+                        InkButton(CL.tr("Not now"), variant: .quiet, role: .cancel) { if preview { dismiss() } else { center.closePrompt() } }
+                            .accessibilityIdentifier("crash.notNow")
+                    }
+                }
+            }
     }
 
     private func send() {

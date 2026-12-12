@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import PDFKit
+import PencilKit
 import SwiftUI
 import XCTest
 @testable import Inkstead
@@ -77,6 +79,81 @@ final class LumenSlidesTests: XCTestCase {
         XCTAssertEqual(SlideSplitMode.choices, [.heading1, .heading2, .singleScrolling], "the classic choices, unchanged")
     }
 
+    func testOverviewPrefersExplicitBreaksThenHeadings() {
+        XCTAssertEqual(SlideSplitter.previewMode(in: "# One\n---\n# Two"), .dividers)
+        XCTAssertEqual(SlideSplitter.previewMode(in: "# A\n## B\n# C"), .heading1)
+        XCTAssertEqual(SlideSplitter.previewMode(in: "# A\n## B"), .heading2)
+        XCTAssertEqual(SlideSplitter.previewMode(in: "A paragraph"), .singleScrolling)
+        XCTAssertNil(SlideSplitter.previewMode(in: "---\ntheme: dark\n---\n"))
+    }
+
+    func testCaptureOverridesEveryViewChoice() {
+        for connected in [true, false] {
+            for choice in [SlideViewChoice.automatic, .presenter, .slide] {
+                XCTAssertFalse(choice.showsNotes(connected: connected, captured: true))
+            }
+            XCTAssertEqual(SlideViewChoice.automatic.showsNotes(connected: connected, captured: false), connected)
+            XCTAssertTrue(SlideViewChoice.presenter.showsNotes(connected: connected, captured: false))
+            XCTAssertFalse(SlideViewChoice.slide.showsNotes(connected: connected, captured: false))
+        }
+    }
+
+    func testScrollingUsesOnlyCoreAudienceHTML() {
+        let slides = [SlideEntry(start: 0, end: 9, html: "Start", notes: "Private"),
+                      SlideEntry(start: 14, end: 30, html: "End", notes: "Secret")]
+        let deck = SlideDeckInfo(aspect: "16:9", theme: "default", rtl: false, slides: slides)
+        let result = SlideSplitter.scrolling(deck)
+        XCTAssertEqual(result.slides.count, 1)
+        XCTAssertEqual(result.slides.first?.html, "Start<hr>End")
+        XCTAssertEqual(result.slides.first?.notes, "Private\n\nSecret")
+    }
+
+    func testPauseResetAndResume() {
+        let start = Date()
+        var timer = SlideTimer(now: start)
+        timer.toggle(at: start + 5)
+        XCTAssertEqual(timer.elapsed(at: start + 20), 5)
+        timer.toggle(at: start + 20)
+        XCTAssertEqual(timer.elapsed(at: start + 22), 7)
+        timer.reset(at: start + 22)
+        XCTAssertEqual(timer.elapsed(at: start + 24), 2)
+        timer.toggle(at: start + 24)
+        timer.reset(at: start + 25)
+        XCTAssertTrue(timer.paused)
+        XCTAssertEqual(timer.elapsed(at: start + 30), 0)
+    }
+
+    func testMarksFollowTheSlideAndEndWithTheShow() {
+        let host = PresentationHost()
+        let slide = SlideEntry(start: 0, end: 1, html: "One", notes: "")
+        host.deck = SlideDeckInfo(aspect: "16:9", theme: "default", rtl: false, slides: [slide, slide])
+        let points = [10, 30].map { x in
+            PKStrokePoint(location: CGPoint(x: x, y: 10), timeOffset: Double(x) / 100,
+                          size: CGSize(width: 3, height: 3), opacity: 1, force: 1, azimuth: 0, altitude: 1)
+        }
+        let stroke = PKStroke(ink: PKInk(.pen, color: .red), path: PKStrokePath(controlPoints: points, creationDate: .now))
+        host.setMark(PKDrawing(strokes: [stroke]), size: CGSize(width: 160, height: 90))
+        host.go(1)
+        XCTAssertTrue(host.ink.strokes.isEmpty)
+        host.go(-1)
+        XCTAssertEqual(host.ink.strokes.count, 1)
+        host.end()
+        XCTAssertTrue(host.marks.isEmpty)
+    }
+
+    func testPDFLayoutsKeepNotesPrivateUnlessChosen() async throws {
+        let slides = (1...4).map { SlideEntry(start: 0, end: 1, html: "<h1>Title \($0)</h1>", notes: "Private") }
+        let deck = SlideDeckInfo(aspect: "16:9", theme: "default", rtl: false, slides: slides)
+        for layout in SlidePDFOptions.Layout.allCases {
+            let result = await SlideExport.pdf(deck, colors: Tokens.light, name: "Layout", options: SlidePDFOptions(layout: layout))
+            let url = try XCTUnwrap(result)
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            let pdf = try XCTUnwrap(PDFDocument(url: url))
+            XCTAssertEqual(pdf.pageCount, layout == .handout ? 2 : 4)
+            XCTAssertEqual(pdf.string?.contains("Private"), layout == .notes)
+        }
+    }
+
     func testTheCounterCountsFromOne() {
         XCTAssertEqual(LumenSlides.counter(index: 0, count: 14).filter(\.isNumber).count, 3)
         XCTAssertTrue(LumenSlides.counter(index: 2, count: 14).contains("/"))
@@ -115,7 +192,7 @@ final class LumenSlidesTests: XCTestCase {
             AppSettings.shared.setLanguage(code)
             let empty = ZStack {
                 Color.black.ignoresSafeArea() // ink-content: the slide show's black stage
-                LumenSlidesEmptyState(message: KL.tr("There are no slides in this note."), onEditNote: {})
+                LumenSlidesEmptyState(message: KL.tr("There are no slides in this note."), onEditNote: {}, onSplit: {})
             }
             let presenter = ZStack {
                 Color.black.ignoresSafeArea() // ink-content: the slide show's black stage

@@ -353,6 +353,10 @@ struct PhoneToolBar: View {
         // Narrow phones (the iPhone SE, the folded Duo): the width goes first, then the two colors
         // not in use, so the bar never runs off the screen (flow2.js, e2-phone-write at 400 and 380 pt).
         ViewThatFits(in: .horizontal) {
+            if lumen {
+                bar(width: false, allColors: false, tips: 2)
+                bar(width: false, allColors: false, tips: 1)
+            }
             bar(width: true, allColors: true)
             bar(width: false, allColors: true)
             bar(width: false, allColors: false)
@@ -382,12 +386,27 @@ struct PhoneToolBar: View {
         }
     }
 
-    private func bar(width: Bool, allColors: Bool) -> some View {
+    private func bar(width: Bool, allColors: Bool, tips: Int = 0) -> some View {
         let current = InkColor.opaque(model.styles[model.lastPen]?.color ?? "")
         let quick = Array(InkPalette.quickColors(for: model.lastPen).prefix(3))
         let shown = allColors ? quick : quick.filter { model.tool.pen != nil && $0.hex == current }
         return HStack(spacing: 0) {
             penButton
+            ForEach(model.toolbarTools.filter { $0.editorTool?.pen != nil && $0.editorTool != model.tool }.prefix(tips)) { item in
+                InkTapArea { model.pickToolbarTool(item) } label: {
+                    if !DisplaySettings.shared.eink, let glyph = TrayGlyph(item.icon) {
+                        PhoneToolDrawing(glyph: glyph, ink: inkColor(item.editorTool?.pen))
+                    } else {
+                        InkIconView(icon: item.icon, size: 22)
+                            .foregroundStyle(colors.onSurface)
+                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    }
+                }
+                .accessibilityLabel(item.title)
+                .accessibilityValue(Text(verbatim: model.toolValue(item) ?? ""))
+                .largeToolbarLabel(item.title)
+                .accessibilityIdentifier(item.accessibilityID)
+            }
             separator
             ForEach(shown) { entry in
                 ColorSwatch(entry: entry, isSelected: model.tool.pen != nil && current == entry.hex) {

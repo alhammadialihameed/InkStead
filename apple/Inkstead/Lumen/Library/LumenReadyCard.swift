@@ -3,13 +3,14 @@
 import SwiftUI
 
 /// "Your library is ready." in the Lumen design (board places/library, flow 11): a card from the soft tint into the
-/// card surface, the same words and Got it as `LibraryReadyBanner`. It rises in once (`standard`, a fade with Reduce
+/// card surface, shortcuts to the library, import and sync. It rises in once (`standard`, a fade with Reduce
 /// Motion, at once in e-ink mode).
 struct LumenReadyCard: View {
     let message: LocalizedStringResource
     let onHide: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @Environment(LibraryStore.self) private var store
     @State private var shown = false
 
     var body: some View {
@@ -29,9 +30,11 @@ struct LumenReadyCard: View {
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .fixedSize(horizontal: false, vertical: true)
-                InkButton(variant: .secondary, action: onHide) { Text("Got it") }
-                    .padding(.top, Tokens.Spacing.s2)
-                    .accessibilityIdentifier("library.ready.gotIt")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Tokens.Spacing.s2) { shortcuts }
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s1) { shortcuts }
+                }
+                .padding(.top, Tokens.Spacing.s2)
             }
             Spacer(minLength: 0)
         }
@@ -44,5 +47,15 @@ struct LumenReadyCard: View {
         .lumenStagger(0, shown: shown)
         .onAppear { shown = true }
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder private var shortcuts: some View {
+        // Already on the library home. Keep the dismissal identifier for existing users and tests.
+        InkButton("Library", variant: .secondary, action: onHide)
+            .accessibilityIdentifier("library.ready.gotIt")
+        InkButton("Import", variant: .quiet) { store.openImport(into: "") }
+            .accessibilityIdentifier("library.ready.import")
+        InkButton("Sync", variant: .quiet) { FirstRun.shared.requestedPage = .sync }
+            .accessibilityIdentifier("library.ready.sync")
     }
 }

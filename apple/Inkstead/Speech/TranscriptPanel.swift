@@ -653,9 +653,11 @@ struct TranscriptPanel: View {
             },
             speakers: [], filtered: 0
         )
+        // Lumen: the passage that plays on tint-soft (board `cue.on`).
         let background: Color = selected ? TranscriptTokens.current(colors)
             : hit ? TranscriptTokens.match(colors)
-            : isCurrent ? TranscriptTokens.card(colors) : .clear
+            : isCurrent ? (LumenVoice.isOn ? colors.tintSoft : TranscriptTokens.card(colors)) : .clear
+        let radius: CGFloat = LumenVoice.isOn ? 14 : 12
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: Tokens.Spacing.s2) {
                 if let name = passage.speakerName {
@@ -668,10 +670,11 @@ struct TranscriptPanel: View {
                 }
                 Spacer(minLength: 0)
                 ForEach(marks, id: \.self) { markChip($0) }
+                // Lumen: the time in the accent, the way into the audio (board `cue .tm`).
                 Text(verbatim: AudioTime.clock(passage.startMs))
-                    .font(.caption.weight(.medium))
+                    .font(LumenVoice.isOn ? .caption.weight(.semibold) : .caption.weight(.medium))
                     .monospacedDigit()
-                    .foregroundStyle(colors.onSurfaceMuted)
+                    .foregroundStyle(LumenVoice.isOn ? colors.accent : colors.onSurfaceMuted)
             }
             if let cue = editingCue, transcript.cues[passage.cues].contains(where: { $0.index == cue.index }) {
                 cueEditor(cue)
@@ -689,10 +692,10 @@ struct TranscriptPanel: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(background))
+        .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(background))
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(isCurrent && !selected ? colors.accentContainer : .clear, lineWidth: 1)
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(isCurrent && !selected && !LumenVoice.isOn ? colors.accentContainer : .clear, lineWidth: 1)
         )
         .overlay(alignment: .leading) {
             if selected {

@@ -61,6 +61,14 @@ final class LumenSearchUITests: XCTestCase {
     @MainActor
     private func shots(name: String, _ arguments: [String], language: String = "en") throws {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
+        // The default handler follows the privacy link and leaves the search field unfocused.
+        addUIInterruptionMonitor(withDescription: "Decline the keyboard's dictation prompt") { alert in
+            guard alert.label == "Enable Dictation?" else { return false }
+            let cancel = alert.buttons.matching(NSPredicate(format: "label IN %@", ["Not Now", "Cancel", "Don't Enable", "Don’t Enable"])).firstMatch
+            guard cancel.exists else { return false }
+            cancel.tap()
+            return true
+        }
         let app = launch(["-lumen.shell", "-lumen.search"] + arguments, language: language)
         openSearch(app, lumenShell: true)
         XCTAssertTrue(app.descendants(matching: .any)["search.lumen"].firstMatch.waitForExistence(timeout: 10))
@@ -68,6 +76,9 @@ final class LumenSearchUITests: XCTestCase {
         XCTAssertTrue(app.buttons["search.result"].firstMatch.waitForExistence(timeout: 20))
         hideKeyboard(app)
         capture("\(name)-results")
+        for kind in ["pdf", "recording"] {
+            XCTAssertTrue(app.descendants(matching: .any)["search.kind.\(kind)"].firstMatch.exists)
+        }
         search(app, "zqxjv")
         XCTAssertTrue(app.descendants(matching: .any)["search.empty"].firstMatch.waitForExistence(timeout: 15))
         hideKeyboard(app)

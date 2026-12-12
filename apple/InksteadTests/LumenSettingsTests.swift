@@ -10,6 +10,15 @@ import XCTest
 final class LumenSettingsTests: XCTestCase {
     private var suites: [String] = []
 
+    // The test host can retain the language used for the last review screenshot.
+    private func expected(_ english: String, nl: String, ar: String) -> String {
+        switch AppSettings.shared.languageCode {
+        case "nl": nl
+        case "ar": ar
+        default: english
+        }
+    }
+
     override func tearDown() {
         for name in suites { UserDefaults.standard.removePersistentDomain(forName: name) }
         suites = []
@@ -42,8 +51,8 @@ final class LumenSettingsTests: XCTestCase {
         XCTAssertTrue(LumenFlags(defaults: suite, allOn: false, launched: []).settings)
         // The Developer section's switch for the places outside the first release is there too, as Extra places.
         XCTAssertTrue(LumenArea.allCases.contains(.extraPlaces))
-        XCTAssertEqual(LumenArea.extraPlaces.title, "Extra places")
-        XCTAssertEqual(LumenSettingsStrings.tr("App lock"), "App lock")
+        XCTAssertEqual(LumenArea.extraPlaces.title, expected("Extra places", nl: "Extra plekken", ar: "أماكن إضافية"))
+        XCTAssertEqual(LumenSettingsStrings.tr("App lock"), expected("App lock", nl: "App-vergrendeling", ar: "قفل التطبيق"))
     }
 
     // MARK: The list
@@ -71,6 +80,12 @@ final class LumenSettingsTests: XCTestCase {
     #endif
 
     // MARK: Theme: the same key and values as the classic theme cards
+
+    func testOnlyAudioGetsADifferentGroupName() {
+        for group in SettingsGroup.allCases {
+            XCTAssertEqual(group.title != group.lumenTitle, group == .audio)
+        }
+    }
 
     func testThemeSegmentsShowEveryTheme() {
         XCTAssertEqual(LumenThemeSegment(.light), .light)
@@ -118,9 +133,9 @@ final class LumenSettingsTests: XCTestCase {
 
     func testLockAfterSegmentsAreTheFourTimesWithTheClassicSpokenNames() {
         XCTAssertEqual(AppLockAfter.allCases.map(\.rawValue), [0, 1, 5, 15])
-        XCTAssertEqual(LumenLockAfterText.short(.immediately), "Right away")
-        XCTAssertEqual(LumenLockAfterText.short(.fiveMinutes), "5 min")
-        XCTAssertEqual(LumenLockAfterText.short(.fifteenMinutes), "15 min")
+        XCTAssertEqual(LumenLockAfterText.short(.immediately), expected("Right away", nl: "Meteen", ar: "فورًا"))
+        XCTAssertEqual(LumenLockAfterText.short(.fiveMinutes), expected("5 min", nl: "5 min", ar: "5 د"))
+        XCTAssertEqual(LumenLockAfterText.short(.fifteenMinutes), expected("15 min", nl: "15 min", ar: "15 د"))
     }
 
     /// The Lumen Lock after row calls `setAfter` on the controller as the classic picker does: the same protected key,

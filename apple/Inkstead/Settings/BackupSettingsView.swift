@@ -41,6 +41,7 @@ struct BackupSettingsView: View {
 
     var body: some View {
         List {
+            Group {
             if config.isSetUp {
                 serverSection
                 scheduleSection
@@ -64,7 +65,11 @@ struct BackupSettingsView: View {
                 storageSection
                 exportSection
             }
+            }
+            // Lumen (LumenFlags.extras, board `backup`): every row on the raised surface over the grouped canvas.
+            .lumenExtrasRows()
         }
+        .lumenExtrasList()
         .background { ExchangeHost(controller: exchange) }
         .fileImporter(isPresented: $picksFolder, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { choosePicked(url) }
@@ -437,6 +442,7 @@ struct BackupRestoreView: View {
 
     var body: some View {
         List {
+            Group {
             if let items {
                 if items.isEmpty {
                     (config.isFolder ? Text("No backups in this folder yet.") : Text("No backups on this server yet."))
@@ -463,7 +469,10 @@ struct BackupRestoreView: View {
                     .foregroundStyle(colors.danger)
                     .accessibilityIdentifier("backup.restoreError")
             }
+            }
+            .lumenExtrasRows()
         }
+        .lumenExtrasList()
         .navigationTitle(Text("Restore"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
@@ -495,9 +504,15 @@ struct BackupRestoreView: View {
 
     private func row(_ item: BackupItem) -> some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            Image(systemName: item.encrypted ? "lock.doc" : "doc.zipper")
-                .foregroundStyle(colors.accent)
-                .accessibilityLabel(item.encrypted ? Text("Encrypted") : Text(verbatim: ""))
+            if LumenExtras.isOn {
+                // The board's backup tile; whether it is encrypted is still said, as before.
+                LumenSettingsTile(item.encrypted ? "lock.doc" : "archivebox", hue: .brown)
+                    .accessibilityLabel(item.encrypted ? Text("Encrypted") : Text(verbatim: ""))
+            } else {
+                Image(systemName: item.encrypted ? "lock.doc" : "doc.zipper")
+                    .foregroundStyle(colors.accent)
+                    .accessibilityLabel(item.encrypted ? Text("Encrypted") : Text(verbatim: ""))
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.created.formatted(.dateTime.day().month(.wide).year().hour().minute().locale(AppSettings.shared.locale)))
                     .foregroundStyle(colors.onSurface)
@@ -603,11 +618,19 @@ struct BackupPasswordView: View {
             Form {
                 Section {
                     VStack(spacing: Tokens.Spacing.s3) {
-                        Image(systemName: "lock.fill")
-                            .font(.title2)
-                            .foregroundStyle(colors.accent)
-                            .frame(width: badge, height: badge)
-                            .background(Circle().fill(colors.accentContainer))
+                        if LumenExtras.isOn {
+                            // Lumen (board `bpw`): the backup's tile instead of the lock in a circle.
+                            LumenSettingsTile("archivebox", hue: .brown)
+                                .scaleEffect(badge / 30)
+                                .frame(width: badge, height: badge)
+                                .accessibilityHidden(true)
+                        } else {
+                            Image(systemName: "lock.fill")
+                                .font(.title2)
+                                .foregroundStyle(colors.accent)
+                                .frame(width: badge, height: badge)
+                                .background(Circle().fill(colors.accentContainer))
+                        }
                         Text("This backup is encrypted")
                             .font(.headline)
                         Text("Enter the password for encrypted notes of the library it came from, or its recovery code.")
@@ -633,6 +656,7 @@ struct BackupPasswordView: View {
                     }
                 }
             }
+            .lumenExtrasList()
             .navigationTitle(Text("Encrypted backup"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

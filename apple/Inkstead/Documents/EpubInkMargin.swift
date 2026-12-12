@@ -209,10 +209,10 @@ struct EpubInkMarginPanel: View {
             } else {
                 EpubInkCanvasView(controller: controller)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("epub.inkMargin.canvas")
             }
         }
         .background(colors.surface)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("epub.inkMargin.panel")
     }
 
@@ -301,6 +301,9 @@ private final class EpubInkDrawingUIView: UIView {
         super.init(frame: frame)
         backgroundColor = .clear // ink-content: transparent drawing surface over margin panel
         isMultipleTouchEnabled = false
+        isAccessibilityElement = true
+        accessibilityIdentifier = "epub.inkMargin.canvas"
+        accessibilityLabel = String(localized: "Ink notes")
     }
 
     @available(*, unavailable)

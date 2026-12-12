@@ -203,14 +203,12 @@ struct LumenTagRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: line.depth == 0 ? "number" : "arrow.turn.down.right")
-                // The arrow points into the name: mirrored right to left.
-                .flipsForRightToLeftLayoutDirection(true)
+            Image(systemName: "number")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(colors.accent)
+                .foregroundStyle(line.depth == 0 ? colors.accent : colors.onSurfaceMuted)
                 .frame(width: 18)
                 .accessibilityHidden(true)
-            Text(verbatim: line.depth == 0 ? "#" + line.node.name : line.node.name)
+            Text(verbatim: line.node.name)
                 .font(.body.weight(line.depth == 0 ? .semibold : .medium))
                 .foregroundStyle(colors.onSurface)
                 .lineLimit(wrappingAtLargeSizes: 1)
@@ -240,5 +238,45 @@ struct LumenCardShadowIf<S: InsettableShape>: ViewModifier {
 
     func body(content: Content) -> some View {
         if on { content.lumenCardShadow(in: shape) } else { content }
+    }
+}
+
+// MARK: - Rating
+
+/// Which table columns read as a rating under the Lumen look: one named "rating" whose filled values are all whole
+/// numbers from 0 to 5. Anything else stays the number it is.
+enum LumenRating {
+    static func isRating(key: String, values: [String]) -> Bool {
+        guard BaseColumns.plainKey(key).lowercased() == "rating" else { return false }
+        let filled = values.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return !filled.isEmpty && filled.allSatisfy { stars($0) != nil }
+    }
+
+    /// The stars of a value ("4" is 4); nil when it is not a whole number from 0 to 5.
+    static func stars(_ value: String) -> Int? {
+        let trimmed = value.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { return 0 }
+        guard let number = Int(trimmed), (0...5).contains(number) else { return nil }
+        return number
+    }
+}
+
+/// Five stars, the rated ones filled (board `kb-stars`), read as "4 of 5 stars".
+struct LumenRatingStars: View {
+    let value: Int
+
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        HStack(spacing: 1) {
+            ForEach(0..<5, id: \.self) { index in
+                Image(systemName: index < value ? "star.fill" : "star")
+                    .font(.caption2)
+                    .foregroundStyle(index < value ? Tokens.Ink.inkOrange : colors.outlineStrong)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: LumenKnowledgeStrings.tr("\(L10n.number(value)) of 5 stars")))
+        .accessibilityIdentifier("base.rating")
     }
 }
