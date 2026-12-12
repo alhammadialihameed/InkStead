@@ -9,4 +9,12 @@
     <string name="lumen_tasks_upcoming">Gepland</string>
     <string name="lumen_tasks_flagged">Gemarkeerd</string>
     <string name="lumen_tasks_all">Alle</string>
+    <string name="task_steps">Stappen</string>
+    <string name="task_steps_count">Stappen: %1$d van %2$d</string>
+    <string name="step_add">Stap toevoegen</string>
+    <string name="step_label">Stap</string>
+    <string name="step_remove">Stap verwijderen</string>
+    <string name="step_keep_nested">‘%1$s’ verwijderen? Onderliggende regels blijven in de notitie staan.</string>
+    <string name="task_steps_changed">De notitie is gewijzigd. De stappen worden opnieuw geladen. Je wijziging is niet toegepast.</string>
+    <string name="step_invalid">Vul een stap in op één regel.</string>
 </resources>

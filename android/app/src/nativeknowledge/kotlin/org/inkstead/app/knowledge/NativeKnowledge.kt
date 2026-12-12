@@ -18,6 +18,7 @@ import org.inkstead.core.Reminder as FfiReminder
 import org.inkstead.core.SlideDeck as FfiSlideDeck
 import org.inkstead.core.TaskFields as FfiTaskFields
 import org.inkstead.core.TaskFilter as FfiTaskFilter
+import org.inkstead.core.StepEdit as FfiStepEdit
 import org.inkstead.core.TaskItem as FfiTaskItem
 import org.inkstead.core.TemplateContext as FfiTemplateContext
 import org.inkstead.core.TemplateResult as FfiTemplateResult
@@ -109,6 +110,19 @@ private class NativeKnowledgeLibrary(private val lib: InkLibrary) : KnowledgeLib
     override fun newBase(parent: String, name: String, scope: String): LibraryItem = lib.newBase(parent, name, scope).toApp()
 
     override fun tasks(filter: TaskFilter): List<TaskItem> = lib.tasks(filter.toFfi()).map { it.toApp() }
+
+    override fun taskSteps(path: String, taskId: String): TaskSteps = lib.taskSteps(path, taskId).let { snapshot ->
+        TaskSteps(snapshot.revision, snapshot.steps.map { TaskStep(it.id, it.text, it.done) })
+    }
+
+    override fun editTaskStep(path: String, taskId: String, revision: String, edit: StepEdit) {
+        lib.editTaskStep(path, taskId, revision, when (edit) {
+            is StepEdit.Add -> FfiStepEdit.Add(edit.text)
+            is StepEdit.Rename -> FfiStepEdit.Rename(edit.id, edit.text)
+            is StepEdit.SetDone -> FfiStepEdit.SetDone(edit.id, edit.done)
+            is StepEdit.Remove -> FfiStepEdit.Remove(edit.id)
+        })
+    }
 
     override fun setTaskDone(id: String, done: Boolean): TaskItem? = lib.setTaskDone(id, done)?.toApp()
 
@@ -265,6 +279,8 @@ private fun FfiTaskItem.toApp() = TaskItem(
     line = line.toInt(),
     pageId = pageId,
     text = text,
+    stepsDone = stepsDone.toInt(),
+    stepsTotal = stepsTotal.toInt(),
     done = done,
     due = due,
     scheduled = scheduled,

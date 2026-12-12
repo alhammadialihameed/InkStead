@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -36,6 +37,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
@@ -148,6 +150,45 @@ class LumenTasksTest {
         assertTrue(tiles[0].x > tiles[1].x && tiles[0].y == tiles[1].y)
         assertTrue(tiles[2].x == tiles[0].x && tiles[3].x == tiles[1].x && tiles[2].y == tiles[3].y)
         assertTrue(tiles[4].x == tiles[0].x && tiles[4].y > tiles[2].y && tiles[2].y > tiles[0].y)
+    }
+
+    @Test fun markdownStepsFollowRenamesAndKeepNestedLines() {
+        val repo = library.repository
+        val note = repo.library.createNote("", "Lab")
+        repo.library.openNote(note.path).apply {
+            setText("- [ ] Spectrum [due:: ${LocalDate.now()}]\n  - [ ] Plot\n    Keep this line\n")
+            save()
+        }
+        show(true, "en")
+        compose.waitForTag("taskTileToday")
+        compose.onNodeWithTag("taskList").performScrollToNode(hasText("Spectrum", substring = true))
+        compose.onNodeWithText("Spectrum", substring = true).performClick()
+        compose.waitForTag("stepToggle")
+        compose.onNodeWithTag("stepToggle").performScrollTo().assertIsOff()
+        org.inkstead.app.lumen.ReadingShot.Light.save("tasks", "markdown-steps")
+        compose.onNodeWithTag("stepRename").performScrollTo().performClick()
+        compose.onNodeWithTag("promptField").performTextReplacement("Draw")
+        compose.onNodeWithTag("promptConfirm").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("stepToggle").fetchSemanticsNodes().any {
+                it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { text -> text.text == "Draw" }
+            }
+        }
+        compose.onNodeWithTag("stepToggle").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("stepToggle").fetchSemanticsNodes().singleOrNull()?.config
+                ?.getOrNull(SemanticsProperties.ToggleableState) == androidx.compose.ui.state.ToggleableState.On
+        }
+        compose.onNodeWithTag("stepRemove").performScrollTo().performClick()
+        compose.onNodeWithTag("confirm").performClick()
+        compose.waitForNoTag("stepToggle")
+        compose.waitForTag("stepAdd")
+        compose.onNodeWithTag("stepAdd").performScrollTo().performClick()
+        compose.onNodeWithTag("promptField").performTextInput("Publish")
+        compose.onNodeWithTag("promptConfirm").performClick()
+        compose.waitForTag("stepToggle")
+        compose.onNodeWithTag("stepToggle").assertTextContains("Publish")
+        assertTrue(repo.library.openNote(note.path).text().contains("Keep this line"))
     }
 
     @Test fun lightEnglish() = review("en", false)

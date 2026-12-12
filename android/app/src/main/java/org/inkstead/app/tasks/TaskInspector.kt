@@ -74,6 +74,7 @@ internal fun TaskInspector(
     onCorrect: () -> Unit,
     onOpenPath: (String, Int?) -> Unit,
     modifier: Modifier = Modifier,
+    steps: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     if (wide) {
@@ -93,7 +94,7 @@ internal fun TaskInspector(
                     InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("taskInspectorClose"), tint = ink.onSurface)
                 }
                 HorizontalDivider(color = ink.outline)
-                InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath)
+                InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath, steps)
             }
         }
     } else {
@@ -104,7 +105,7 @@ internal fun TaskInspector(
                 color = ink.onSurface,
                 modifier = Modifier.padding(horizontal = Spacing.s4).semantics { heading() },
             )
-            InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath)
+            InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath, steps)
         }
     }
 }
@@ -119,6 +120,7 @@ private fun ColumnScope.InspectorBody(
     onDate: () -> Unit,
     onCorrect: () -> Unit,
     onOpenPath: (String, Int?) -> Unit,
+    steps: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -174,6 +176,7 @@ private fun ColumnScope.InspectorBody(
             onDate,
         )
         InkSettingsValueRow(stringResource(R.string.kb_priority), priorityName(task.priority) ?: none, onDate)
+        steps()
         val tags = task.tags.map { "#$it" } + TaskDisplay.extras(task)
         if (tags.isNotEmpty()) {
             Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2)) {

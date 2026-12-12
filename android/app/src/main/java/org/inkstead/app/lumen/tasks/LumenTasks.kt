@@ -268,6 +268,10 @@ private fun TaskChips(task: TaskItem, today: LocalDate, notificationsOn: Boolean
             },
             onDate, Modifier.testTag("editTask"),
         )
+        if (task.source == "markdown" && task.stepsTotal > 0) {
+            Chip(R.drawable.ic_kb_checklist, stringResource(R.string.task_steps_count, task.stepsDone, task.stepsTotal),
+                ink.surfaceSunken, ink.onSurface, null, Modifier.testTag("taskStepCount"))
+        }
         task.reminder?.let { reminder ->
             val time = reminderText(TaskDates.reminderLabel(reminder, date, TaskDisplay::weekday) ?: reminder)
             val spoken = stringResource(if (notificationsOn) R.string.lumen_tasks_reminder else R.string.lumen_tasks_muted, time)
