@@ -278,7 +278,7 @@ private fun ExploreRow(icon: Int, title: Int, tag: String, hue: LumenTileHue, de
         .clickable(role = Role.Button, onClick = action).testTag(tag).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).background(if (plain) ink.accentContainer else hue.fill, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, tint = if (plain) ink.onAccentContainer else Color.White)
+            Icon(painterResource(icon), null, tint = if (plain) ink.onAccentContainer else org.inkstead.app.design.InkTokens.light.onAccent)
         }
         Column(Modifier.weight(1f)) {
             Text(stringResource(title), color = ink.onSurface, style = MaterialTheme.typography.bodyLarge)

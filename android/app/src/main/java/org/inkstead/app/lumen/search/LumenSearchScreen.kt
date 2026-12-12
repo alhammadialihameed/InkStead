@@ -117,7 +117,14 @@ import org.inkstead.app.ui.sourceLabel
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkFilterChip
-import org.inkstead.inkdesign.InkSearchField
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.LumenSettingsTile
+import org.inkstead.inkdesign.LumenTileHue
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.border
 import org.inkstead.inkdesign.LumenCanvas
 import org.inkstead.inkdesign.LumenSelectionPillRow
 import org.inkstead.inkdesign.lumenCard
@@ -205,17 +212,37 @@ fun LumenSearchScreen(
         BoxWithConstraints(Modifier.fillMaxSize().testTag("lumenSearch")) {
             val side = if (maxWidth >= 600.dp) 28.dp else Spacing.s4
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    InkSearchField(
-                        field,
-                        {
-                            field = it
-                            query = it.text
+                val shape = RoundedCornerShape(28.dp)
+                val edge = if (LocalEink.current || !org.inkstead.inkdesign.LumenGlowLight.shows(ink)) {
+                    Modifier.border(1.dp, ink.outlineStrong, shape)
+                } else Modifier
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = side, vertical = Spacing.s2)
+                        .background(ink.surfaceSunken, shape).then(edge).heightIn(min = 56.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_search), null, Modifier.padding(12.dp), tint = ink.onSurfaceMuted)
+                    BasicTextField(
+                        value = field,
+                        onValueChange = { field = it; query = it.text },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        cursorBrush = SolidColor(ink.accent),
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink.onSurface),
+                        modifier = Modifier.weight(1f).focusRequester(focus).testTag("searchField"),
+                        decorationBox = { input ->
+                            Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
+                                if (field.text.isEmpty()) Text(
+                                    stringResource(if (everywhere) R.string.search_placeholder_everywhere else R.string.search_placeholder),
+                                    style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted,
+                                )
+                                input()
+                            }
                         },
-                        stringResource(if (everywhere) R.string.search_placeholder_everywhere else R.string.search_placeholder),
-                        stringResource(R.string.clear_search),
-                        modifier = Modifier.weight(1f).padding(start = side, end = side, top = Spacing.s3, bottom = Spacing.s2),
-                        fieldModifier = Modifier.focusRequester(focus).testTag("searchField"),
+                    )
+                    if (field.text.isNotEmpty()) InkIconButton(
+                        painterResource(R.drawable.ic_close), stringResource(R.string.clear_search),
+                        { field = TextFieldValue(""); query = "" }, Modifier.testTag("searchClear"),
                     )
                     if (!appLocked) VoiceSearch(repository, onLeave = { spoken = null }) { words ->
                         spoken = SearchState(listOf(query.trim(), words).filter { it.isNotBlank() }.joinToString(" ")).also {
@@ -461,16 +488,14 @@ private fun Results(
     val tab = LumenSearchModel.tabInUse(state.tab, all)
     val shown = LumenSearchModel.shown(all, kindShown, tab)
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = side)
-            .testTag("lumenSearchChips"),
+    SourceTabs(
+        tabs = sources.filter { it == SearchTab.All || it == tab || LumenSearchModel.tabCount(all, kindShown, it) > 0 },
+        selected = tab,
+        count = { LumenSearchModel.tabCount(all, kindShown, it) },
+        onSelect = { state.tab = it },
+        side = side,
     ) {
-        if (kinds.isNotEmpty()) {
+        if (LumenSearchModel.needsKindChips(kinds, kindShown)) {
             val options = listOf<ItemKind?>(null) + kinds
             LumenSelectionPillRow(
                 options = options.map { stringResource(kindLabel(it)) },
@@ -497,16 +522,6 @@ private fun Results(
             selected = state.libraryScope == SearchLibraryScope.AllLibraries,
             onSelectedChange = { on -> state.libraryScope = if (on) SearchLibraryScope.AllLibraries else SearchLibraryScope.ThisLibrary },
             modifier = Modifier.testTag("searchScopeAllLibraries"),
-        )
-    }
-    if (sources.isNotEmpty()) {
-        SourceTabs(
-            // With a kind chosen, a source without hits of that kind has no tab (the chosen tab stays).
-            tabs = sources.filter { it == SearchTab.All || it == tab || LumenSearchModel.tabCount(all, kindShown, it) > 0 },
-            selected = tab,
-            count = { LumenSearchModel.tabCount(all, kindShown, it) },
-            onSelect = { state.tab = it },
-            side = side,
         )
     }
     val badge = state.libraryScope == SearchLibraryScope.AllLibraries
@@ -609,48 +624,51 @@ private fun SourceTabs(
     count: (SearchTab) -> Int,
     onSelect: (SearchTab) -> Unit,
     side: androidx.compose.ui.unit.Dp,
+    filters: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
-    Column(Modifier.fillMaxWidth().padding(top = Spacing.s1)) {
+    Column(Modifier.fillMaxWidth()) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = side)
-                .selectableGroup()
                 .testTag("lumenSearchTabs"),
         ) {
-            for (tab in tabs) {
-                val on = tab == selected
-                val bar = ink.accent
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .selectable(selected = on, role = Role.Tab, onClick = { onSelect(tab) })
-                        .drawBehind {
-                            if (!on) return@drawBehind
-                            val inset = 10.dp.toPx()
-                            val h = 3.dp.toPx()
-                            drawRoundRect(bar, Offset(inset, size.height - h), Size(size.width - inset * 2, h), CornerRadius(h, h))
-                        }
-                        .padding(horizontal = 14.dp)
-                        .testTag("lumenSearchTab-${tab.name}"),
-                ) {
-                    val label = stringResource(if (tab == SearchTab.All) R.string.search_tab_all else sourceLabel(tab))
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(label) }
-                            append(" ")
-                            append(count(tab).toString())
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (on) ink.accent else ink.onSurfaceMuted,
-                        maxLines = 1,
-                    )
+            Row(Modifier.selectableGroup()) {
+                for (tab in tabs) {
+                    val on = tab == selected
+                    val bar = ink.accent
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = on, role = Role.Tab, onClick = { onSelect(tab) })
+                            .drawBehind {
+                                if (!on) return@drawBehind
+                                val inset = 10.dp.toPx()
+                                val h = 3.dp.toPx()
+                                drawRoundRect(bar, Offset(inset, size.height - h), Size(size.width - inset * 2, h), CornerRadius(h, h))
+                            }
+                            .padding(horizontal = 14.dp)
+                            .testTag("lumenSearchTab-${tab.name}"),
+                    ) {
+                        val label = stringResource(if (tab == SearchTab.All) R.string.search_tab_all else sourceLabel(tab))
+                        Text(
+                            buildAnnotatedString {
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(label) }
+                                append(" ")
+                                append(count(tab).toString())
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (on) ink.accent else ink.onSurfaceMuted,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
+            Row(Modifier.testTag("lumenSearchChips"), horizontalArrangement = Arrangement.spacedBy(8.dp)) { filters() }
         }
         HorizontalDivider(color = ink.outline, modifier = Modifier.padding(horizontal = side))
     }
@@ -675,19 +693,6 @@ private fun Notice(icon: Int, text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** The colour of a hit's kind icon: the warm notebook orange, the accent for notes, red for what was said. */
-@Composable
-private fun kindTint(hit: SourceHit): Color {
-    val ink = LocalInkColors.current
-    if (LocalEink.current) return ink.onSurface
-    return when {
-        hit.source == HitSource.Transcript -> ink.danger
-        hit.kind == ItemKind.Note -> ink.accent
-        hit.kind == ItemKind.Folder -> ink.onSurfaceMuted
-        else -> InkTokens.Ink.inkOrange
-    }
-}
-
 /**
  * One hit as a card (board `se-res`): the item's icon, name and where the hit is, the source in small capitals, then
  * the line with the match on the highlighter's yellow, or the handwriting itself when its words have a place.
@@ -707,22 +712,26 @@ private fun ResultCard(scoped: ScopedSearchHit, libraryBadge: String?, onClick: 
             .testTag("hit-${hit.title}"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(
+            LumenSettingsTile(
                 painterResource(if (hit.source == HitSource.Transcript) sourceIcon(hit) else iconFor(hit.kind, hit.path)),
-                contentDescription = null,
-                tint = kindTint(hit),
-                modifier = Modifier.size(20.dp),
+                when {
+                    hit.source == HitSource.Transcript -> LumenTileHue.Red
+                    hit.kind == ItemKind.Note -> LumenTileHue.Cobalt
+                    hit.kind == ItemKind.Folder -> LumenTileHue.Slate
+                    else -> LumenTileHue.Orange
+                },
             )
             Text(
                 hit.title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, textDirection = TextDirection.Content),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, textDirection = TextDirection.Content),
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
             )
             Text(
                 if (LumenSearchModel.nameOnly(scoped)) folderLabel(context, LibraryPaths.parentOf(hit.path)) else placeLabel(hit),
+                modifier = Modifier.widthIn(max = 128.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = ink.onSurfaceMuted,
                 maxLines = 1,
@@ -754,7 +763,7 @@ private fun ResultCard(scoped: ScopedSearchHit, libraryBadge: String?, onClick: 
             hit.snippet.isNotBlank() -> Text(
                 snippetText(hit.snippet),
                 // A Latin line in an Arabic app (and the other way round) reads in its own direction.
-                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content, lineHeight = 21.sp),
                 color = ink.onSurface,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
