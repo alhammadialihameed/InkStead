@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -28,6 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import org.inkstead.app.knowledge.SlideDeck
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -180,32 +186,92 @@ internal fun LumenPresenter(
     }
 }
 
+private val heading = Regex("""<h([1-6])\b[^>]*>(.*?)</h\1>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+private val paragraph = Regex("""<p\b[^>]*>(.*?)</p>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
+// Only the audience HTML is a source for captions. Notes may be private.
+internal fun slideCaptionHtml(html: String): String? =
+    (heading.find(html)?.groupValues?.get(2) ?: paragraph.find(html)?.groupValues?.get(1))?.trim()?.takeIf { it.isNotBlank() }
+
 @Composable
-internal fun DeckOverview(count: Int, onPick: (Int) -> Unit, preview: @Composable (Int) -> Unit) {
+internal fun DeckOverview(
+    deck: SlideDeck,
+    title: String,
+    split: PresentationSplit,
+    current: Int,
+    onBack: () -> Unit,
+    onSplit: () -> Unit,
+    onPresent: (Int) -> Unit,
+    preview: @Composable (Int) -> Unit,
+) {
     val ink = LocalInkColors.current
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(156.dp),
-        modifier = Modifier.fillMaxSize().background(ink.surface).safeDrawingPadding().testTag("slidesOverview"),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        items(count) { index ->
-            Column(
-                Modifier.lumenCard().border(1.dp, CardTokens.edge(ink), RoundedCornerShape(LumenSurfaces.cardRadius))
-                    .testTag("slideCard$index"),
-            ) {
-                Box {
-                    preview(index)
-                    val label = stringResource(R.string.kb_slide_of, index + 1, count)
-                    Box(
-                        Modifier.matchParentSize().clickable(role = Role.Button) { onPick(index) }
-                            .semantics { contentDescription = label }.testTag("slidePick$index"),
-                    )
+    val count = deck.slides.size
+    var picked by remember(deck, current) { mutableIntStateOf(current) }
+    val guidance = when (split) {
+        PresentationSplit.Manual -> R.string.lumen_slides_manual
+        PresentationSplit.H1 -> R.string.md_present_h1
+        PresentationSplit.H2 -> R.string.md_present_h2
+        PresentationSplit.Scrolling -> R.string.md_present_scrolling
+    }
+    Column(Modifier.fillMaxSize().background(ink.surface).safeDrawingPadding().testTag("slidesOverview"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge, color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.lumen_area_slides) + " · $count", color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)
+            }
+            InkButton(stringResource(R.string.lumen_slides_back), onBack, Modifier.testTag("slidesSource"), style = InkButtonStyle.Quiet)
+        }
+        LazyVerticalGrid(
+            modifier = Modifier.weight(1f).widthIn(max = 1120.dp),
+            columns = GridCells.Adaptive(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 172.dp else 208.dp),
+            state = rememberLazyGridState(initialFirstVisibleItemIndex = if (current == 0) 0 else current + 1),
+            contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Box(contentAlignment = Alignment.Center) {
+                    Column(
+                        Modifier.widthIn(max = 760.dp).fillMaxWidth().background(ink.accentContainer, RoundedCornerShape(20.dp))
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(stringResource(R.string.lumen_slides_source_tip), color = ink.onAccentContainer, style = MaterialTheme.typography.bodyMedium)
+                        InkButton(stringResource(guidance), onSplit, Modifier.testTag("slidesChangeSplit"), style = InkButtonStyle.Quiet)
+                    }
                 }
-                InkButton(stringResource(R.string.kb_slide_of, index + 1, count), { onPick(index) },
-                    Modifier.fillMaxWidth(), style = InkButtonStyle.Quiet)
+            }
+            items(count) { index ->
+                val active = picked == index
+                val caption = remember(deck, index) {
+                    slideCaptionHtml(deck.slides[index].html)?.let {
+                        android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_COMPACT).toString().trim()
+                    }.orEmpty()
+                }
+                val shape = RoundedCornerShape(14.dp)
+                val label = stringResource(R.string.kb_slide_of, index + 1, count)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        Modifier.fillMaxWidth().clip(shape).border(if (active) 3.dp else 1.dp, if (active) ink.accent else CardTokens.edge(ink), shape)
+                            .testTag("slideCard$index"),
+                    ) {
+                        preview(index)
+                        Box(
+                            Modifier.matchParentSize().clickable(role = Role.Button) { picked = index }
+                                .semantics { contentDescription = "$label $caption"; selected = active }.testTag("slidePick$index"),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text((index + 1).toString(), color = if (active) ink.accent else ink.onSurfaceMuted, style = MaterialTheme.typography.labelLarge)
+                        Text(caption, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
         }
+
+        InkButton(
+            stringResource(R.string.kb_present), { onPresent(picked) },
+            Modifier.align(Alignment.End).padding(16.dp).testTag("slidesPresent"),
+            icon = painterResource(R.drawable.ic_kb_present),
+        )
     }
 }

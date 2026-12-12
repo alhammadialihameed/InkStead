@@ -16,4 +16,5 @@
         <item>يساوي تقريبًا</item>
         <item>أصغر من أو يساوي</item>
     </string-array>
+    <string name="lumen_math_ink">خط يدك</string>
 </resources>

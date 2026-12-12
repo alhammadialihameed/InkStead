@@ -11,6 +11,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LumenSlidesTest {
+    @Test fun captionsPreferHeadingsAndDoNotInventTitlesForImages() {
+        assertEquals("Heat <em>flow</em>", slideCaptionHtml("<p>Intro</p><h2 id='heat'>Heat <em>flow</em></h2>"))
+        assertEquals("First", slideCaptionHtml("<p>First</p><p>Second</p>"))
+        assertEquals(null, slideCaptionHtml("<img src='plot.png'>"))
+    }
+
     @Test
     fun onlyItsOwnSwitchEnablesTheArea() {
         val flags = LumenFlags({ null }, { _, _ -> }, debugBuild = false)

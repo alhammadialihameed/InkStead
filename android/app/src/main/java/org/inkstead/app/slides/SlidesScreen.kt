@@ -277,7 +277,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
             confirmButton = { InkButton(stringResource(R.string.cancel), onClose, style = InkButtonStyle.Quiet) },
         )
     } else {
-        PresentationStage(repository, path, selected, onClose, modifier)
+        PresentationStage(repository, path, selected, onClose, modifier, onSplit = { split = null })
     }
 }
 
@@ -288,6 +288,7 @@ private fun PresentationStage(
     split: PresentationSplit,
     onClose: () -> Unit,
     modifier: Modifier,
+    onSplit: () -> Unit,
 ) {
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
@@ -510,7 +511,7 @@ private fun PresentationStage(
                 KbChip(stringResource(R.string.close), selected = true, onClick = onClose)
             }
             d == null -> Unit
-            overview -> DeckOverview(count, { at ->
+            overview -> DeckOverview(d, path.substringAfterLast('/').substringBeforeLast('.'), split, index, onClose, onSplit, { at ->
                 index = at
                 if (!startedTalk) clock = TalkClock(SystemClock.elapsedRealtime())
                 startedTalk = true

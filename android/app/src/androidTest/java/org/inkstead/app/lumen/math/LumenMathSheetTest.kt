@@ -24,6 +24,14 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.CanvasScreenState
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
+import org.inkstead.app.ink.CanvasSelection
+import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.InkPoint
+import org.inkstead.app.editor.NotebookEditorScreen
+import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.lumen.ReadingShot
+import org.inkstead.app.ui.FlowLibrary
+import org.inkstead.app.ui.waitForTag
 import org.inkstead.app.ink.StubCanvas
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.lumen.LumenArea
@@ -38,15 +46,22 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LumenMathSheetTest {
+    companion object {
+        @org.junit.BeforeClass @JvmStatic fun rotate() = org.inkstead.app.lumen.notebook.LumenNotebookTrayTest.rotateTablet()
+        @org.junit.AfterClass @JvmStatic fun restore() = org.inkstead.app.lumen.notebook.LumenNotebookTrayTest.restoreTablet()
+    }
+
     @get:Rule val compose = createComposeRule()
 
     private val review = InstrumentationRegistry.getArguments().getString("mathReview")
 
+    private var notes: FlowLibrary? = null
     private var editor: EditorController? = null
 
     @After
     fun closeEditor() {
         compose.runOnIdle { editor?.close() }
+        notes?.delete()
     }
 
     private fun show(enabled: Boolean) {
@@ -100,4 +115,62 @@ class LumenMathSheetTest {
         compose.onNodeWithTag("mathEvaluate").performScrollTo().performClick()
         compose.onNodeWithText("\u2066= 11\u2069").assertExists()
     }
+
+    private fun selectedInk(shot: ReadingShot) {
+        val library = FlowLibrary("math-ink").also { notes = it }
+        val repo = library.repository
+        val id = repo.createNotebook("Quadratic equations").id
+        val settings = AppSettings.inMemory().apply {
+            lumen.set(LumenArea.Math, true)
+            lumen.set(LumenArea.Notebook, true)
+            tips.turnOff()
+        }
+        val controller = compose.runOnIdle {
+            val c = repo.openEditor(id)
+            editor = c
+            c.selectTool(EditorTool.Fountain)
+            fun line(vararg xy: Int) {
+                c.commitStroke(xy.toList().chunked(2).mapIndexed { i, p ->
+                    InkPoint(p[0].toFloat(), p[1].toFloat(), .58f, 1.2f, 0f, i * 8)
+                })
+            }
+            // x² − 5x + 6 = 0
+            line(60, 110, 67, 117, 78, 136)
+            line(80, 110, 69, 122, 57, 136)
+            line(81, 99, 86, 95, 92, 96, 93, 101, 82, 111, 95, 110)
+            line(108, 121, 127, 120)
+            line(161, 103, 144, 104, 141, 118, 150, 114, 157, 117, 159, 126, 154, 134, 145, 136, 139, 131)
+            line(171, 112, 180, 122, 188, 136)
+            line(190, 111, 180, 123, 169, 136)
+            line(204, 121, 226, 120)
+            line(216, 109, 214, 133)
+            line(259, 103, 250, 105, 242, 117, 241, 130, 248, 136, 257, 133, 260, 124, 255, 118, 248, 118, 242, 124)
+            line(276, 116, 299, 115)
+            line(276, 126, 299, 125)
+            line(327, 103, 319, 107, 315, 120, 316, 132, 324, 136, 332, 130, 336, 116, 334, 106, 327, 103)
+            c.selectTool(EditorTool.Lasso)
+            check(c.select(CanvasSelection(c.scene.strokes().map { it.id }, emptyList())))
+            c
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repo) {
+                shot.Theme { NotebookEditorScreen(controller, onBack = {}) }
+            }
+        }
+        compose.waitForTag("selectionMath")
+        compose.onNodeWithTag("selectionMath").performScrollTo().performClick()
+        compose.waitForTag("mathHandwriting")
+        compose.onNodeWithTag("mathFormula").performTextReplacement("x^2-5x+6=0")
+        compose.onNodeWithTag("mathSolve").performScrollTo().performClick()
+        compose.onNodeWithTag("lumenMathResult").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("mathHandwriting").assertIsDisplayed()
+        compose.waitForIdle()
+        SystemClock.sleep(650)
+        shot.save("math", "ink")
+        compose.onNodeWithTag("mathSheet.close").performClick()
+    }
+
+    @Test fun selectedLight() = selectedInk(ReadingShot.Light)
+    @Test fun selectedDark() = selectedInk(ReadingShot.Dark)
+    @Test fun selectedArabic() = selectedInk(ReadingShot.Arabic)
 }

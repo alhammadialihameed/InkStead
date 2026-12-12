@@ -4,4 +4,6 @@
     <string name="lumen_slides_end">Stoppen</string>
     <string name="lumen_slides_split">Dia’s splitsen op</string>
     <string name="lumen_slides_back">Terug naar notitie</string>
+    <string name="lumen_slides_manual">Scheid dia’s met ---</string>
+    <string name="lumen_slides_source_tip">Bewerk de notitie om de dia’s te wijzigen. Kies hieronder hoe je de notitie splitst.</string>
 </resources>

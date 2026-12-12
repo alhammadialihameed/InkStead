@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -77,6 +78,10 @@ internal val penCardColors = listOf(
 )
 private val palette = listOf(penCardColors[0], penCardColors[7], penCardColors[3], penCardColors[5])
 
+// The grip also folds the tray. Reserve the wheel and hand before offering duplicate shortcuts.
+internal fun compactShortcuts(width: Float, tools: Int, hand: Boolean): Int =
+    ((width / 48).toInt() - tools - 2 - (if (hand) 1 else 0)).coerceIn(0, 3)
+
 @Composable
 internal fun LumenToolTray(
     tray: LumenTrayState,
@@ -106,13 +111,13 @@ internal fun LumenToolTray(
             Spacer(Modifier.size(if (vertical) 28.dp else 1.dp, if (vertical) 1.dp else 28.dp).background(if (eink) ink.onSurface else color))
         }
     }
-    val contents: @Composable () -> Unit = {
+    val contents: @Composable (Int) -> Unit = { shortcuts ->
         trayTools(tools, state.tool).forEach { tool ->
             val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
             ToolSlot(tool, color, !excerptSelected && state.tool == tool, dock, compact, if (tool == EditorTool.Eraser) eraser else null) { onTool(tool) }
         }
         if (onExcerpt != null) ToolSlot(EditorTool.Highlighter, ink.accent, excerptSelected, dock, compact, excerpt = true, onClick = onExcerpt)
-        separator()
+        if (!compact || vertical) separator()
         val pen = state.lastPen
         val current = state.styles.getValue(pen).color
         val colors = when (pen) {
@@ -120,12 +125,12 @@ internal fun LumenToolTray(
             PenTool.Tape -> PenDefaults.tapePalette
             else -> palette
         }
-        val quick = colors.take(if (compact) 2 else 4)
+        val quick = colors.take(if (compact) (shortcuts - 1).coerceAtLeast(0) else 4)
         quick.forEach { color ->
             Swatch(color, !excerptSelected && state.tool.pen != null && current.equals(color, true)) { onColor(color) }
         }
         Swatch(null, quick.none { it.equals(current, true) } && state.tool.pen != null && !excerptSelected, "openPenBox", onOpenPenBox)
-        separator()
+        if (!compact || vertical) separator()
         fingerDrawing?.let { (on, toggle) ->
             BarButton(R.drawable.ic_lumen_touch, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
         }
@@ -153,16 +158,19 @@ internal fun LumenToolTray(
         if (vertical) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 grip()
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { contents() }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { contents(3) }
                 moreTools?.invoke()
                 fold()
             }
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                grip()
-                Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { contents() }
-                moreTools?.invoke()
-                fold()
+            BoxWithConstraints {
+                val slots = if (compact) compactShortcuts(maxWidth.value, tools.size + (if (onExcerpt == null) 0 else 1), fingerDrawing != null) else 3
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    grip()
+                    Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { contents(slots) }
+                    moreTools?.invoke()
+                    if (slots > 0) fold()
+                }
             }
         }
     }

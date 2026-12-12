@@ -4,6 +4,7 @@ package org.inkstead.app.lumen.slides
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
@@ -33,13 +34,18 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LumenSlidesScreenTest {
+    companion object {
+        @org.junit.BeforeClass @JvmStatic fun rotate() = org.inkstead.app.lumen.notebook.LumenNotebookTrayTest.rotateTablet()
+        @org.junit.AfterClass @JvmStatic fun restore() = org.inkstead.app.lumen.notebook.LumenNotebookTrayTest.restoreTablet()
+    }
+
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val library = FlowLibrary("slides")
 
     @After fun cleanUp() = library.delete()
 
     private fun open(enabled: Boolean, shot: ReadingShot? = null) {
-        library.root.resolve("Waves.md").writeText("# Waves\n\nEnergy in motion\n\n%%Private cue%%\n\n---\n\n# Frequency")
+        library.root.resolve("Waves.md").writeText("# Waves\n\nEnergy in motion\n\n%%Private cue%%\n\n---\n\n# Frequency\n\nCycles per second\n\n---\n\n# Wavelength\n\nDistance between crests\n\n---\n\n# Amplitude\n\nHeight above equilibrium\n\n---\n\n# Interference\n\nAdding two waves\n\n---\n\n# Standing waves\n\nNodes and antinodes")
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Slides, enabled) }
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
@@ -68,7 +74,11 @@ class LumenSlidesScreenTest {
             val control = compose.onNodeWithTag("slidePick0").fetchSemanticsNode().config
             org.junit.Assert.assertEquals(androidx.compose.ui.semantics.Role.Button, control[androidx.compose.ui.semantics.SemanticsProperties.Role])
             org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
+            compose.onNodeWithTag("slidePick0").assertIsSelected()
+            compose.onNodeWithTag("slidesSource").assertIsDisplayed()
+            compose.onNodeWithTag("slidePick1").performClick().assertIsSelected()
             compose.onNodeWithTag("slidePick0").performClick()
+            compose.onNodeWithTag("slidesPresent").performClick()
         }
         compose.waitForTag("slideCounter")
         if (shot != null) {

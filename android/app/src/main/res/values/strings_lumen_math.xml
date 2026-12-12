@@ -16,4 +16,5 @@
         <item>Approximately equal</item>
         <item>Less than or equal</item>
     </string-array>
+    <string name="lumen_math_ink">Your handwriting</string>
 </resources>

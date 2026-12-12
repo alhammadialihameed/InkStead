@@ -21,9 +21,11 @@ import java.util.Locale
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.ink.EditorController
-import org.inkstead.app.ink.ExecutorSaveScheduler
-import org.inkstead.app.ink.StubCanvas
-import org.inkstead.app.ink.StubCore
+import org.inkstead.app.canvas.CanvasBridge
+import org.inkstead.app.ui.FlowLibrary
+import org.inkstead.app.ink.StickyNote
+import org.inkstead.app.ink.InkRect
+import org.inkstead.app.canvas.CanvasController
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
@@ -31,19 +33,42 @@ import org.junit.Rule
 import org.junit.Test
 
 class LumenWhiteboardScreenTest {
+    companion object {
+        @org.junit.BeforeClass @JvmStatic fun rotate() = org.inkstead.app.lumen.notebook.LumenNotebookTrayTest.rotateTablet()
+        @org.junit.AfterClass @JvmStatic fun restore() = org.inkstead.app.lumen.notebook.LumenNotebookTrayTest.restoreTablet()
+    }
+
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val notes = FlowLibrary("whiteboard")
+    private var editor: EditorController? = null
+
+    @org.junit.After fun close() {
+        compose.runOnIdle { editor?.close() }
+        notes.delete()
+    }
+
     private fun open(enabled: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false) {
-        val core = StubCore()
-        val library = core.openLibrary("test", null)
-        val id = if (board) requireNotNull(StubCanvas.library(library)!!.createWhiteboard("", "Design").notebookId)
-        else library.createNotebook("Paper").id
-        val notebook = library.openNotebook(id)
-        val controller = compose.runOnIdle {
-            EditorController(core, library, notebook, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
+        val repo = notes.repository
+        val id = if (board) {
+            val library = requireNotNull(CanvasBridge.support.library(repo.library))
+            requireNotNull(library.createWhiteboard("", if (language == "ar") "خطة البحث" else "Thesis plan").notebookId)
+        } else repo.createNotebook("Paper").id
+        val controller = compose.runOnIdle { repo.openEditor(id).also { editor = it } }
+        if (board) compose.runOnIdle {
+            val canvas = CanvasController(controller)
+            val ar = language == "ar"
+            canvas.addObjectJson(frameJson(InkRect(-60f, -70f, 600f, 420f), if (ar) "البحث" else "Research"))
+            canvas.addObjectJson(frameJson(InkRect(490f, -70f, 600f, 420f), if (ar) "التجربة" else "Experiment"))
+            listOf("Measure heat", "Plot pressure", "Test the cycle", "Compare results").forEachIndexed { index, text ->
+                val translated = listOf("قياس الحرارة", "رسم الضغط", "اختبار الدورة", "مقارنة النتائج")
+                val x = listOf(30f, 270f, 580f, 820f)[index]
+                canvas.addObjectJson(StickyNote.newJson(x, 36f, StickyNote.COLORS[index], false, if (ar) translated[index] else text))
+                if (index > 0) canvas.connect(null, "auto", x - (if (index == 2) 140f else 70f), 120f, null, "auto", x, 120f)
+            }
         }
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Whiteboard, enabled) }
+        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Whiteboard, enabled); tips.turnOff() }
         val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val resources = compose.activity.createConfigurationContext(config).resources
         compose.setContent {
@@ -65,7 +90,9 @@ class LumenWhiteboardScreenTest {
         compose.onNodeWithTag("whiteboard.zoom").assertIsDisplayed()
         compose.onNodeWithTag("fitContent").assertDoesNotExist()
         compose.onNodeWithTag("whiteboard.fit").performClick()
-        compose.onNodeWithTag("minimap").assertIsDisplayed()
+        if (compose.activity.resources.configuration.screenWidthDp >= 600) compose.onNodeWithTag("minimap").assertIsDisplayed()
+        else compose.onNodeWithTag("minimap").assertDoesNotExist()
+        compose.onNodeWithTag("whiteboard.actions").assertIsDisplayed()
         compose.onNodeWithTag("whiteboard.empty").assertDoesNotExist()
     }
 
@@ -85,9 +112,13 @@ class LumenWhiteboardScreenTest {
     private fun shot(variant: String, language: String = "en", dark: Boolean = false) {
         open(true, language = language, dark = dark)
         compose.onNodeWithTag("whiteboard.fit").performClick()
-        compose.onNodeWithTag("minimap").assertIsDisplayed()
+        if (compose.activity.resources.configuration.screenWidthDp >= 600) compose.onNodeWithTag("minimap").assertIsDisplayed()
+        else compose.onNodeWithTag("minimap").assertDoesNotExist()
+        compose.onNodeWithTag("whiteboard.actions").assertIsDisplayed()
         compose.waitForIdle()
         boardShot(variant)
+        compose.onNodeWithTag("whiteboard.connector").performClick()
+        compose.onNodeWithTag("whiteboard.pen").performClick()
         compose.onNodeWithTag("whiteboard.zoomIn").performClick()
         compose.onNodeWithTag("whiteboard.zoomOut").performClick()
         compose.onNodeWithTag("whiteboard.frames").performClick()

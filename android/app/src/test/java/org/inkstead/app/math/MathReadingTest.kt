@@ -49,6 +49,8 @@ class MathReadingTest {
         assertFalse(MathActions.offersMath(reads, emptyList()))
         // No recognizer and no math model: the action is hidden instead of a sheet that can't read.
         assertFalse(MathActions.offersMath(cannot, listOf("s-1")))
+        assertTrue(MathActions.offersMath(cannot, listOf("s-1"), allowTranscription = true))
+        assertFalse(MathActions.offersMath(cannot, emptyList(), allowTranscription = true))
         // Bindings without the M5 math.
         assertFalse(MathActions.offersMath(null, listOf("s-1")))
     }

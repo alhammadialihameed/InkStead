@@ -4,4 +4,6 @@
     <string name="lumen_slides_end">End</string>
     <string name="lumen_slides_split">Split slides by</string>
     <string name="lumen_slides_back">Back to note</string>
+    <string name="lumen_slides_manual">Separate slides with ---</string>
+    <string name="lumen_slides_source_tip">Edit the note to change the slides. Choose how to split it below.</string>
 </resources>

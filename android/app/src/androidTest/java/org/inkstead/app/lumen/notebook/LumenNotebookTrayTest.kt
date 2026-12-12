@@ -193,8 +193,8 @@ class LumenNotebookTrayTest {
         compose.onNodeWithTag("tool-Fountain").performClick()
         compose.onNodeWithTag("lumen.penCard").assertIsDisplayed()
         checkState("card")
-        compose.onNodeWithTag("tool-Fountain").performClick()
-        compose.onNodeWithTag("lumen.tray.fold").performClick()
+        compose.onNodeWithTag("lumen.penCard.close").performClick()
+        compose.onNodeWithTag("lumen.tray.grip").performClick()
         compose.onNodeWithTag("lumen.tray.mini").assertIsDisplayed()
         checkState("folded")
         compose.onNodeWithTag("lumen.tray.mini").performClick()
@@ -356,7 +356,7 @@ class LumenNotebookTrayTest {
             val slot = bounds("tool-Highlighter")
             assertEquals("barrel reaches the $name edge", depth, if (vertical) slot.width else slot.height, 1f)
             assertTrue("48 dp target at $name: $slot", minOf(slot.width, slot.height) >= 48 * density - 1)
-            compose.onNodeWithTag("lumen.tray.fold").performClick()
+            compose.onNodeWithTag("lumen.tray.grip").performClick()
             compose.onNodeWithTag("lumen.tray.mini").performClick()
         }
     }
@@ -438,7 +438,7 @@ class LumenNotebookTrayTest {
     }
 
     @Test
-    fun thePenCardGrowsOutOfTheTray() {
+    fun thePenSheetKeepsSavedPensReachable() {
         open(lumen = true, at = LumenTrayDock.Bottom)
         // The stub's saved pens have short names; give them the core's, the ones that did not fit.
         compose.runOnUiThread {
@@ -451,15 +451,12 @@ class LumenNotebookTrayTest {
                 "pen-highlighter-yellow" to "Yellow highlighter",
             ).forEach { (id, name) -> controller.renamePreset(id, name) }
         }
-        // The color wheel at the tray's end opens the pen box: the card beside the tray, a phone's too.
-        compose.onNodeWithTag("openPenBox").performScrollTo().performClick()
+        compose.onNodeWithTag("editor.fingerDrawing").assertIsDisplayed()
+        compose.onNodeWithTag("openPenBox").assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("lumen.penCard").fetchSemanticsNodes().isNotEmpty() }
-        val card = bounds("lumen.penCard")
-        val tray = bounds("lumen.tray")
-        val surface = bounds("inkSurface")
-        assertFalse("the card $card covers the tray $tray", card.overlaps(tray))
-        assertTrue("the card above the tray", card.bottom <= tray.top)
-        assertTrue("the card $card on the page area $surface", card.left >= 0f && card.right <= compose.activity.window.decorView.width)
+        compose.onNodeWithTag("widthPicker").assertIsDisplayed()
+        compose.onNodeWithTag("watercolorWetness").assertDoesNotExist()
+        compose.onNodeWithTag("penTypes").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("penBox").assertIsDisplayed()
         // The saved pens' names read whole, in the card's width.
         var names = 0

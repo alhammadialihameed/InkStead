@@ -3,6 +3,12 @@
 package org.inkstead.app.lumen.whiteboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.style.TextOverflow
+import org.inkstead.app.ink.CanvasObject
+import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.Json
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.semantics
@@ -73,15 +79,13 @@ internal fun BoardControls(
     val ink = LocalInkColors.current
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         if (!compact) minimap()
-        Surface(shape = RoundedCornerShape(50), color = ink.surfaceRaised) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { frames() }
-        }
         Surface(
             shape = RoundedCornerShape(50),
             color = ink.surfaceRaised,
             shadowElevation = LumenSurfaces.cardShadow(ink, LocalEink.current),
         ) {
             Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                frames()
                 val out = stringResource(R.string.canvas_zoom_out)
                 InkButton("−", { onZoom(false) }, style = InkButtonStyle.Quiet,
                     modifier = Modifier.testTag("whiteboard.zoomOut").semantics { contentDescription = out })
@@ -104,6 +108,78 @@ internal fun BoardControls(
                 )
             }
         }
-        if (compact) minimap()
+
+    }
+}
+
+@Composable
+internal fun BoardContext(scale: Float) {
+    val percent = boardZoom(scale, LocalDensity.current.density) ?: return
+    val value = NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).format(percent / 100.0)
+    Text(
+        stringResource(R.string.lumen_area_whiteboard) + " · \u2066$value\u2069",
+        style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted,
+        modifier = Modifier.testTag("pageContext"),
+    )
+}
+
+internal fun frameName(frame: CanvasObject): String? =
+    runCatching { Json.obj(frame.json)["title"] as? String }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+
+@Composable
+internal fun BoardLabels(frames: List<CanvasObject>, transform: ViewTransform) {
+    val ink = LocalInkColors.current
+    Box(Modifier.fillMaxSize()) {
+        frames.forEach { frame ->
+            val title = androidx.compose.runtime.remember(frame.json) { frameName(frame) } ?: return@forEach
+            val width = with(LocalDensity.current) { (frame.w * transform.scale).toDp() }
+            if (width >= 60.dp) Text(
+                title,
+                Modifier.absoluteOffset {
+                    IntOffset(transform.toScreenX(frame.x).roundToInt(), transform.toScreenY(frame.y).roundToInt() - 24.dp.roundToPx())
+                }.widthIn(max = width).background(ink.onSurface, RoundedCornerShape(50))
+                    .padding(horizontal = 16.dp, vertical = 7.dp).testTag("whiteboard.frameLabel"),
+                color = ink.surface, style = MaterialTheme.typography.labelLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun BoardActions(
+    tool: EditorTool,
+    connector: Boolean,
+    onSelect: () -> Unit,
+    onPen: () -> Unit,
+    onNote: () -> Unit,
+    onShape: () -> Unit,
+    onConnector: () -> Unit,
+    onAdd: () -> Unit,
+    modifier: Modifier,
+    menu: @Composable () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    Surface(modifier.testTag("whiteboard.actions"), shape = RoundedCornerShape(32.dp), color = ink.accentContainer,
+        shadowElevation = LumenSurfaces.cardShadow(ink, LocalEink.current)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            @Composable fun action(icon: Int, label: Int, tag: String, on: Boolean, click: () -> Unit) {
+                InkIconButton(
+                    painterResource(icon), stringResource(label), click,
+                    modifier = Modifier.background(if (on) ink.accent else ink.accentContainer, RoundedCornerShape(16.dp))
+                        .testTag("whiteboard.$tag"),
+                    tint = if (on) ink.onAccent else ink.onAccentContainer,
+                )
+            }
+            action(R.drawable.ic_lasso, R.string.tool_lasso, "select", tool == EditorTool.Lasso, onSelect)
+            action(R.drawable.ic_pen, R.string.pen_box, "pen", tool.pen != null, onPen)
+            action(R.drawable.ic_note, R.string.m12_insert_sticky, "note", false, onNote)
+            action(R.drawable.ic_shapes, R.string.cv_tool_shapes, "shape", tool == EditorTool.Shapes && !connector, onShape)
+            action(R.drawable.ic_lumen_connector, R.string.cv_shape_connector, "connector", tool == EditorTool.Shapes && connector, onConnector)
+            Box {
+                action(R.drawable.ic_plus, R.string.cv_insert, "insert", true, onAdd)
+                menu()
+            }
+        }
     }
 }

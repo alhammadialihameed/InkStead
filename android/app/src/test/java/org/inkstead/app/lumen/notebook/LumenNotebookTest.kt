@@ -25,6 +25,12 @@ import org.junit.Test
  * layout of each dock, the place kept per device class, the landing spring's start and the Settings choices.
  */
 class LumenNotebookTest {
+    @Test fun phoneReservesSevenFullTargetsBeforeShortcuts() {
+        assertEquals(0, compactShortcuts(360f - 24, 4, true))
+        assertEquals(1, compactShortcuts(408f - 24, 4, true))
+        assertEquals(3, compactShortcuts(504f - 24, 4, true))
+    }
+
     @Test
     fun defaultToolsFollowTheWindowAndAvailableCanvas() {
         val phone = listOf(EditorTool.Fountain, EditorTool.Highlighter, EditorTool.Eraser, EditorTool.Lasso)

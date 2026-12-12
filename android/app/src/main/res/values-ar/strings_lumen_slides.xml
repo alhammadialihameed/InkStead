@@ -4,4 +4,6 @@
     <string name="lumen_slides_end">إنهاء</string>
     <string name="lumen_slides_split">تقسيم الشرائح حسب</string>
     <string name="lumen_slides_back">العودة إلى الملاحظة</string>
+    <string name="lumen_slides_manual">افصل الشرائح باستخدام ---</string>
+    <string name="lumen_slides_source_tip">عدّل الملاحظة لتغيير الشرائح. اختر طريقة تقسيمها أدناه.</string>
 </resources>
