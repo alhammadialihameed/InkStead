@@ -93,9 +93,11 @@ enum LumenWhiteboard {
 
     @MainActor
     static func exportSheet(_ app: XCUIApplication) {
-        let pad = UIDevice.current.userInterfaceIdiom == .pad
-        app.buttons[pad ? "editor.share" : "editor.more"].firstMatch.tap()
-        let item = app.buttons[pad ? "editor.share.exportPage" : "editor.exportThisPage"].firstMatch
+        // A portrait iPad can put Export in More just like a phone.
+        let share = app.buttons["editor.share"].firstMatch
+        let direct = share.exists && share.isHittable
+        (direct ? share : app.buttons["editor.more"].firstMatch).tap()
+        let item = app.buttons[direct ? "editor.share.exportPage" : "editor.exportThisPage"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         item.tap()
         XCTAssertTrue(app.buttons["export.action"].firstMatch.waitForExistence(timeout: 5))

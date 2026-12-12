@@ -124,10 +124,6 @@ final class LumenPDFUITests: XCTestCase {
         if !phone {
             XCTAssertTrue(tray.wait(for: \.frame, toEqual: docked, timeout: 5), "the tray is not back at the right")
         }
-        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
-            let file = URL(fileURLWithPath: dir).appendingPathComponent("ipad-\(theme)-\(language)-pdf-portrait-tray.png")
-            try app.screenshot().pngRepresentation.write(to: file)
-        }
     }
 
     @MainActor
@@ -150,6 +146,10 @@ final class LumenPDFUITests: XCTestCase {
             tray.frame.width > tray.frame.height && !tray.frame.intersects(panel.frame)
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [clear], timeout: 5), .completed)
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("ipad-\(theme)-\(language)-pdf-portrait-tray.png")
+            try app.screenshot().pngRepresentation.write(to: file)
+        }
     }
 
     @MainActor
