@@ -18,6 +18,8 @@ enum EditorBodies {
         case editor
         /// `EditorPageHooks`: what follows the open page; runs on every page change.
         case pageHooks
+        /// Fixed notebook controls and the core outline used by the pen preview.
+        case toolRow, penCard, penPreview, penPanel
     }
 
     #if DEBUG

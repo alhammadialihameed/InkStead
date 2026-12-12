@@ -60,6 +60,66 @@ final class EditorPageChangeTests: XCTestCase {
         return counts().merging(before) { after, before in after - before }
     }
 
+    /// Host the same canvas, tray and inspector as the editor. Count the fixed
+    /// controls separately from the page, whose wet stroke must keep updating.
+    func testOpenPenControlsStayIdleDuringInkZoomAndScroll() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = try CoreBridge.openLibrary(path: folder.path(percentEncoded: false))
+        let notebook = try library.createNotebook(title: "Pen controls")
+        let model = try NotebookEditorModel(library: library, notebookID: notebook.id)
+        let tray = LumenTrayState(store: LumenMemoryTrayStore(), classic: .floating)
+        model.selectTool(.pen(.fountain))
+        model.showsPenBox = true
+        let parts: [EditorBodies.Part] = [.toolRow, .penCard, .penPreview, .penPanel]
+        let initial = counts()
+        try show(
+            ZStack {
+                InkCanvas(model: model, inspectorInset: .zero, fillsPaperWidth: true)
+                LumenTrayLayer(model: model, tray: tray, isCompact: false)
+                LumenNotebookInspector(model: model, isSheet: false, onClose: {}, onChangePaper: {},
+                                       onAddPage: {}, onOverview: {})
+                    .frame(width: LumenNotebookInspector.width)
+            }
+            .inkThemed()
+            .environment(LibraryStore(backend: library))
+        )
+        settle()
+        let canvas = try XCTUnwrap(model.canvas)
+        let ready = counts()
+        for part in parts {
+            XCTAssertGreaterThan(ready[part] ?? 0, initial[part] ?? 0, "Not displayed: \(part)")
+        }
+        let samples = WetInkTests.handwriting(256)
+        let strokes = model.strokeCount
+        canvas.pageView.externalBegin(samples[0], pencil: true)
+        for start in stride(from: 1, to: samples.count, by: 16) {
+            canvas.pageView.externalMove(Array(samples[start..<min(start + 16, samples.count)]))
+            settle(0.01)
+        }
+        for part in parts {
+            XCTAssertEqual(EditorBodies.count(part), ready[part], "Pen movement rebuilt \(part)")
+        }
+        canvas.pageView.externalEnd()
+        settle()
+        XCTAssertGreaterThan(model.strokeCount, strokes)
+        let beforeScroll = counts()
+        let scroll = canvas.scrollView
+        let zoom = scroll.zoomScale
+        scroll.setZoomScale(zoom * 1.4, animated: false)
+        XCTAssertGreaterThan(scroll.zoomScale, zoom)
+        scroll.contentOffset.y += 50
+        settle()
+        for part in parts {
+            XCTAssertEqual(EditorBodies.count(part), beforeScroll[part], "Zoom or scroll rebuilt \(part)")
+        }
+        // A setting change must still invalidate the preview.
+        model.setWidth(Double(model.activeStyleValue.width) + 0.5)
+        settle()
+        XCTAssertGreaterThan(EditorBodies.count(.penPreview), beforeScroll[.penPreview] ?? 0)
+        model.flushSavesForClosing()
+    }
+
     func testAPageChangeDoesNotRunTheEditorsBodyAgain() throws {
         let (library, notebook) = try library()
         let model = try NotebookEditorModel(library: library, notebookID: notebook.id)

@@ -216,8 +216,8 @@ struct PDFPenTray: View {
     var lumen = false
     /// Lumen, docked on a side: a rail, the pens lying with their tips toward the page.
     var vertical = false
-    /// On a side rail: the page is to the right (docked on the left).
-    var tipsRight = true
+    var dock: LumenTrayDock = .bottom
+    var compact = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
@@ -238,96 +238,38 @@ struct PDFPenTray: View {
     // MARK: Lumen
 
     @ViewBuilder private var lumenBody: some View {
-        if vertical {
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: Tokens.Spacing.s1) {
-                    railTools
-                    Rectangle().fill(colors.outline).frame(width: 44, height: 1).accessibilityHidden(true)
-                    railSwatches
-                }
-                .padding(.vertical, Tokens.Spacing.s2)
-            }
-            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-            .fixedSize(horizontal: true, vertical: false)
-            .frame(maxHeight: 640)
-        } else {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .bottom, spacing: Tokens.Spacing.s3) {
-                    tools(spacing: Tokens.Spacing.s3)
-                    divider
-                    swatches
-                }
-                .padding(.horizontal, Tokens.Spacing.s2)
-                .fixedSize()
-                VStack(spacing: 0) {
-                    HStack(alignment: .bottom, spacing: Tokens.Spacing.s1) { tools(spacing: Tokens.Spacing.s1) }
-                    Rectangle().fill(colors.outline).frame(height: 1).accessibilityHidden(true)
-                    swatches
-                }
-                .fixedSize()
-                // In portrait the space beside the inspector can be narrower than even the pen row.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .bottom, spacing: Tokens.Spacing.s2) {
-                        tools(spacing: Tokens.Spacing.s1)
-                        divider
-                        swatches
-                    }
-                    .fixedSize()
-                    .padding(.horizontal, Tokens.Spacing.s2)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.bottom, Tokens.Spacing.s2)
-        }
-    }
-
-    /// The pens and tools of a side rail, lying down with their tips toward the page.
-    @ViewBuilder private var railTools: some View {
-        ForEach(InkTool.allCases) { tool in
-            railButton(glyph: glyph(for: tool), label: Text(tool.name), id: "pdf.tool.\(tool.rawValue)",
-                       color: inkColor(model.style(for: tool).color), isOn: model.tool == .pen(tool)) {
-                model.tool = model.tool == .pen(tool) ? .select : .pen(tool)
+        let thickness: CGFloat = compact ? 62 : 68
+        ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
+            let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
+                tools(spacing: 0)
+                Rectangle().fill(colors.outlineStrong)
+                    .frame(width: vertical ? 26 : 1, height: vertical ? 1 : 26)
+                    .padding(vertical ? .vertical : .horizontal, 6)
+                    .accessibilityHidden(true)
+                railSwatches
             }
         }
-        railButton(glyph: .excerpt, label: Text("Excerpt pen"), id: "pdf.tool.excerpt", color: colors.accent, isOn: model.tool == .excerpt) {
-            model.tool = model.tool == .excerpt ? .select : .excerpt
-        }
-        railButton(glyph: .eraser, label: Text("Eraser"), id: "pdf.tool.eraser", color: colors.accent, isOn: model.tool == .eraser) {
-            model.tool = model.tool == .eraser ? .select : .eraser
-        }
-        railButton(glyph: .lasso, label: Text("Lasso"), id: "pdf.tool.lasso", color: colors.accent, isOn: model.tool == .lasso) {
-            model.tool = model.tool == .lasso ? .select : .lasso
-        }
+        .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
+        .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
+        .frame(maxWidth: vertical ? nil : (compact ? 324 : 585), maxHeight: vertical ? (compact ? 324 : 497) : nil)
     }
 
     @ViewBuilder private var railSwatches: some View {
         let style = model.style(for: pen)
-        ForEach(InkPalette.quickColors(for: pen)) { entry in
-            ColorSwatch(entry: entry, isSelected: InkColor.normalized(style.color) == entry.hex) {
-                model.setColor(entry.hex, for: pen)
+        let current = InkColor.opaque(style.color)
+        colorWheel(style: style, current: true)
+        let swatches = LumenToolRow.swatches(current: current, recent: [], highlighter: pen == .highlighter)
+        ForEach(swatches.prefix(compact || vertical ? 2 : 4), id: \.self) { hex in
+            InkTapArea {
+                model.setColor(hex, for: pen)
                 if model.tool.penTool == nil { model.tool = .pen(pen) }
+            } label: {
+                LumenInkDot(ink: inkColor(hex))
             }
+            .accessibilityLabel(InkPalette.title(for: hex))
         }
-        colorWheel(style: style)
-    }
-
-    /// A pen lying in a side rail, its tip toward the page; the chosen one comes out of the edge.
-    private func railButton(glyph: TrayGlyph, label: Text, id: String, color: Color, isOn: Bool, action: @escaping () -> Void) -> some View {
-        InkTapArea(action: action) {
-            TrayObject(glyph: glyph, color: color)
-                .frame(width: 34, height: 100)
-                .rotationEffect(.degrees(tipsRight ? 90 : -90))
-                .frame(width: 100, height: 34)
-                .offset(x: isOn ? 0 : (tipsRight ? -14 : 14))
-                .frame(width: 84, height: 34, alignment: tipsRight ? .trailing : .leading)
-                .clipped()
-                .inkAnimation(Tokens.Motion.select, value: isOn)
-                .frame(minHeight: Tokens.Size.hitTarget)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(id)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        if !vertical && !compact { colorWheel(style: style) }
     }
 
     // MARK: Classic
@@ -422,23 +364,27 @@ struct PDFPenTray: View {
     /// A pen standing in the tray; the chosen one is lifted out.
     private func trayButton(glyph: TrayGlyph, label: Text, id: String, color: Color, isOn: Bool, action: @escaping () -> Void) -> some View {
         InkTapArea(action: action) {
-            TrayObject(glyph: glyph, color: color)
-                .frame(width: 34, height: 100)
-                .offset(y: isOn ? 0 : 14)
-                .frame(width: 34, height: 84, alignment: .top)
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
-                .inkAnimation(Tokens.Motion.select, value: isOn)
-                .frame(minWidth: Tokens.Size.hitTarget)
-                .contentShape(Rectangle())
+            if lumen {
+                LumenDockTool(glyph: glyph, ink: color, dock: dock, compact: compact, selected: isOn)
+            } else {
+                TrayObject(glyph: glyph, color: color)
+                    .frame(width: 34, height: 100)
+                    .offset(y: isOn ? 0 : 14)
+                    .frame(width: 34, height: 84, alignment: .top)
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
+                    .inkAnimation(Tokens.Motion.select, value: isOn)
+                    .frame(minWidth: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
         }
-        .padding(.bottom, -Tokens.Spacing.s2)
+        .padding(.bottom, lumen ? 0 : -Tokens.Spacing.s2)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     /// All colors of the pen and its widths.
-    private func colorWheel(style: InkStyle) -> some View {
+    private func colorWheel(style: InkStyle, current: Bool = false) -> some View {
         InkMenuButton {
             Section {
                 ForEach(pen == .highlighter ? InkPalette.highlighters : InkPalette.pens) { entry in
@@ -470,19 +416,23 @@ struct PDFPenTray: View {
                 }
             }
         } label: {
-            Circle()
-                .fill(AngularGradient(
-                    colors: [Tokens.Ink.inkRed, Tokens.Ink.inkOrange, Tokens.Ink.hlYellow, Tokens.Ink.inkGreen,
-                             Tokens.Ink.inkLightBlue, Tokens.Ink.inkPurple, Tokens.Ink.inkRed],
-                    center: .center
-                ))
-                .overlay(Circle().fill(colors.surfaceRaised).padding(9))
-                .frame(width: 30, height: 30)
-                .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
-                .contentShape(Circle())
+            if current {
+                LumenInkDot(ink: inkColor(InkColor.opaque(style.color)), current: true)
+            } else {
+                Circle()
+                    .fill(AngularGradient(
+                        colors: [Tokens.Ink.inkRed, Tokens.Ink.inkOrange, Tokens.Ink.hlYellow, Tokens.Ink.inkGreen,
+                                 Tokens.Ink.inkLightBlue, Tokens.Ink.inkPurple, Tokens.Ink.inkRed],
+                        center: .center
+                    ))
+                    .overlay(Circle().fill(colors.surfaceRaised).padding(9))
+                    .frame(width: lumen ? 21 : 30, height: lumen ? 21 : 30)
+                    .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Circle())
+            }
         }
         .accessibilityLabel(Text("More colors"))
-        .accessibilityIdentifier("pdf.tool.colors")
+        .accessibilityIdentifier(current ? "pdf.tool.current" : "pdf.tool.colors")
     }
 }
 

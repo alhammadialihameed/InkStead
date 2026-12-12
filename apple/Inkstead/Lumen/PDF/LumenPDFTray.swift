@@ -22,7 +22,6 @@ struct LumenPDFTrayLayer: View {
     }
 
     @Environment(\.layoutDirection) private var appDirection
-    @Environment(\.inkColors) private var colors
 
     private var margin: CGFloat { LumenTrayLayout.margin(compact: isCompact) }
 
@@ -33,14 +32,14 @@ struct LumenPDFTrayLayer: View {
             let shift = clearing(desk, area: area)
             let limit = LumenTrayLayout.rowLimit(desk: desk, inspector: inspector, margin: margin)
             ZStack(alignment: .topLeading) {
-                if tray.isDragging { dropZones(area) }
+                if tray.isDragging { LumenTrayTargets(area: area, compact: isCompact, hotDock: tray.hotDock) }
                 Group {
                     if tray.folded {
-                        LumenPDFTrayMini {
+                        LumenPDFTrayMini(model: model, dock: visibleDock, compact: isCompact) {
                             withAnimation(InkMotion.lumen(Tokens.Motion.quick)) { tray.folded = false }
                         }
                     } else {
-                        LumenPDFTray(model: model, tray: tray, isCompact: isCompact, area: area, margin: margin)
+                        LumenPDFTray(model: model, tray: tray, dock: visibleDock, isCompact: isCompact, area: area, margin: margin)
                             .frame(maxWidth: tray.dock.isVertical ? nil : limit)
                     }
                 }
@@ -73,42 +72,17 @@ struct LumenPDFTrayLayer: View {
         return LumenTrayLayout.clearing(covered, centre: docked, tray: tray.traySize, area: area, margin: margin)
     }
 
-    /// The four edges a dragged tray can dock to; the one it would land in now in the tint.
-    private func dropZones(_ area: CGSize) -> some View {
-        let thick: CGFloat = 6
-        let along = 0.4
-        return ZStack(alignment: .topLeading) {
-            zone(.top, CGRect(x: area.width * (1 - along) / 2, y: margin / 2, width: area.width * along, height: thick))
-            zone(.bottom, CGRect(x: area.width * (1 - along) / 2, y: area.height - margin / 2 - thick, width: area.width * along, height: thick))
-            zone(.left, CGRect(x: margin / 2, y: area.height * (1 - along) / 2, width: thick, height: area.height * along))
-            zone(.right, CGRect(x: area.width - margin / 2 - thick, y: area.height * (1 - along) / 2, width: thick, height: area.height * along))
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .inkAnimation(Tokens.Motion.quick.named, value: tray.hotDock)
-        .transition(.inkFade)
-    }
-
-    private func zone(_ dock: LumenTrayDock, _ rect: CGRect) -> some View {
-        let hot = tray.hotDock == dock
-        return Capsule()
-            .fill(hot ? TrayDockTokens.target(colors) : colors.tintSoft)
-            .frame(width: rect.width, height: rect.height)
-            .scaleEffect(hot ? 1.0 : 0.9)
-            .position(x: rect.midX, y: rect.midY)
-    }
 }
 
-/// The PDF's tray on glass with the grip, as the notebook's (LumenPenTray): a row at the top, the bottom or
+/// The PDF's tray with the grip, as the notebook's (LumenPenTray): a row at the top, the bottom or
 /// floating, a rail on a side.
 struct LumenPDFTray: View {
     @Bindable var model: PDFReaderModel
     let tray: LumenTrayState
+    let dock: LumenTrayDock
     let isCompact: Bool
     let area: CGSize
     let margin: CGFloat
-
-    @Environment(\.inkEInk) private var eink
 
     private var vertical: Bool { tray.dock.isVertical }
 
@@ -117,13 +91,11 @@ struct LumenPDFTray: View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         layout {
             LumenTrayGrip(tray: tray, vertical: vertical, isCompact: isCompact, area: area, margin: margin)
-            PDFPenTray(model: model, lumen: true, vertical: vertical, tipsRight: tray.dock != .right)
+            PDFPenTray(model: model, lumen: true, vertical: vertical, dock: dock, compact: isCompact)
         }
         .padding(vertical ? .vertical : .horizontal, isCompact ? 4 : 8)
         .clipShape(shape)
-        .lumenGlass(in: shape, interactive: false)
-        .shadow(color: .black.opacity(eink ? 0 : (tray.isDragging ? 0.28 : 0.12)), radius: tray.isDragging ? 30 : 18,
-                y: tray.isDragging ? 16 : 10)
+        .modifier(LumenWritingSurface(shape: shape))
         .scaleEffect(tray.isDragging ? 1.03 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Pen tray")))
@@ -132,21 +104,35 @@ struct LumenPDFTray: View {
     }
 }
 
-/// The folded PDF tray: the pen on glass at the same dock; a tap brings the tray back.
+/// The folded PDF tray: the pen at the same dock; a tap brings the tray back.
 struct LumenPDFTrayMini: View {
+    let model: PDFReaderModel
+    let dock: LumenTrayDock
+    let compact: Bool
+
+    private var glyph: TrayGlyph {
+        switch model.tool {
+        case .lasso: .lasso
+        case .eraser: .eraser
+        case .excerpt: .excerpt
+        default: TrayGlyph(InkIcon.forTool(model.tool.penTool ?? model.lastPen)) ?? .ballpoint
+        }
+    }
+
     let action: () -> Void
 
-    @Environment(\.inkEInk) private var eink
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 56
-
     var body: some View {
+        let length: CGFloat = compact ? 58 : 64
+        let shape = RoundedRectangle(cornerRadius: compact ? 28 : 30)
+        let style = model.style(for: model.tool.penTool ?? model.lastPen)
         InkTapArea(action: action) {
-            InkIconView(icon: .pen, size: 26)
-                .frame(width: side, height: side)
-                .contentShape(Circle())
+            LumenDockTool(glyph: glyph, ink: InkColor(hex: InkColor.opaque(style.color))?.color ?? .black,
+                          dock: dock, compact: compact, selected: true)
+                .frame(width: dock.isVertical ? nil : length, height: dock.isVertical ? length : nil)
+                .contentShape(shape)
         }
-        .lumenGlass(in: Circle())
-        .shadow(color: .black.opacity(eink ? 0 : 0.12), radius: 14, y: 8)
+        .clipShape(shape)
+        .modifier(LumenWritingSurface(shape: shape))
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Show the pen tray")))
         .accessibilityIdentifier("lumen.tray.mini")
     }

@@ -355,6 +355,14 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// changes (rotation, split view).
     private var lastFit: CGFloat = 0
     private var lastViewportSize: CGSize = .zero
+    var fillsPaperWidth = false {
+        didSet { if oldValue != fillsPaperWidth { setNeedsLayout() } }
+    }
+
+    static func paperMargin(width: CGFloat, fullWidth: Bool) -> CGFloat {
+        fullWidth ? 0 : (width > 700 ? Tokens.Spacing.s8 : Tokens.Spacing.s3)
+    }
+
     var inspectorInset: UIEdgeInsets = .zero {
         didSet {
             if inspectorInset != oldValue { setNeedsLayout() }
@@ -608,7 +616,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     /// Page width: the widest page fills the view's width.
     private var fitWidthScale: CGFloat {
-        let margin = bounds.width > 700 ? Tokens.Spacing.s8 : Tokens.Spacing.s3
+        let margin = Self.paperMargin(width: bounds.width, fullWidth: fillsPaperWidth && !isHorizontalFlow)
         return max(0.1, (bounds.width - 2 * margin) / largestPage.width)
     }
 
@@ -721,7 +729,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         }
         let content = CGSize(width: contentSize.width * scrollView.zoomScale, height: contentSize.height * scrollView.zoomScale)
         let horizontal = max(0, (scrollView.bounds.width - content.width) / 2)
-        let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
+        let vertical = max(fillsPaperWidth ? 0 : Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
         let bottom = vertical + bottomClearance + keyboardOverlap
         scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal + inspectorInset.left,

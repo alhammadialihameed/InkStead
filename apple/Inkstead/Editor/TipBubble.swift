@@ -19,9 +19,9 @@ extension View {
 
     /// The tips layer of the editor (flow 11, Tips A1): the bubble above the
     /// tool it is about, or above the tools when that tool isn't on screen.
-    func editorTips() -> some View {
+    func editorTips(lumen: NotebookEditorModel? = nil) -> some View {
         overlayPreferenceValue(TipAnchorKey.self) { anchors in
-            TipLayer(anchors: anchors)
+            TipLayer(anchors: anchors, lumen: lumen)
         }
     }
 }
@@ -29,13 +29,22 @@ extension View {
 private struct TipLayer: View {
     let anchors: [String: Anchor<CGRect>]
 
+    let lumen: NotebookEditorModel?
     @State private var tips = Tips.shared
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
             let width = min(360, size.width - 32)
-            if let tip = tips.current, tip.isStatusLine {
+            if let lumen, tips.current == .penSettings {
+                if let anchor = anchors[InkTip.penSettings.anchorID], !lumen.showsMoreTools, !lumen.showsPenBox {
+                    let top = proxy[anchor].minY
+                    LumenWritingHint(model: lumen)
+                        .padding(.horizontal, 16)
+                        .frame(width: size.width, height: max(0, top - 48), alignment: .bottom)
+                        .transition(.inkFade)
+                }
+            } else if let tip = tips.current, tip.isStatusLine {
                 // The prototype's dark status line, centered above the tray.
                 let tray = anchors[tip.anchorID].map { proxy[$0] }
                 TipStatusLine(tip: tip)

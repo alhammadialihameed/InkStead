@@ -153,11 +153,32 @@ final class LumenNotebookUITests: XCTestCase {
         XCTAssertEqual(canvas.frame, page)
     }
 
+    @MainActor
+    func testActivePenOpensQuickSettingsAndPaperFillsTheWindow() {
+        let (app, canvas) = LumenNotebook.open()
+        let pen = app.buttons["tool.fountain"].firstMatch
+        XCTAssertTrue(pen.waitForExistence(timeout: 5))
+        XCTAssertEqual(canvas.frame.width, app.windows.firstMatch.frame.width, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(pen.frame.width, 44)
+        if app.windows.firstMatch.frame.width >= 820 {
+            let fold = app.buttons["lumen.tray.fold"].firstMatch
+            XCTAssertTrue(fold.isHittable)
+            XCTAssertLessThanOrEqual(fold.frame.maxX, app.otherElements["lumen.tray"].firstMatch.frame.maxX + 1)
+        }
+        if !pen.isSelected { pen.tap() }
+        pen.tap()
+        let width = app.descendants(matching: .any)["penBox.width"].firstMatch
+        XCTAssertTrue(width.waitForExistence(timeout: 5))
+        app.buttons["penBox.presets"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["penBox.opacity"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     /// The pen card grows out of the tray, and the inspector shows Pen, Page and Info.
     @MainActor
     func testPenCardAndInspectorOpen() {
         let (app, _) = LumenNotebook.open()
-        if UIDevice.current.userInterfaceIdiom != .pad { app.buttons["tool.fan"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["tool.fountain"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons["tool.lasso"].firstMatch.isHittable)
         app.buttons["tool.penBox"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["penBox"].firstMatch.waitForExistence(timeout: 5), "no pen card")
         // Close it, then open the inspector.
@@ -291,22 +312,42 @@ final class LumenNotebookShotsUITests: XCTestCase {
     func testCaptureLumenNotebook() throws {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         let (app, canvas) = LumenNotebook.open(language: language, extra: ["-ui.theme", theme])
-        // Portrait: a landscape iPad's screenshot comes out turned and cut (ScreenshotUITests).
-        XCUIDevice.shared.orientation = .portrait
-        Thread.sleep(forTimeInterval: 1.5)
-        // A few lines on the page, so the pictures show ink.
+        let pen = app.buttons["tool.fountain"].firstMatch
+        XCTAssertTrue(pen.waitForExistence(timeout: 5))
+        if !pen.isSelected { pen.tap() }
+        let writingArea = LumenNotebook.area(app, canvas)
+        let before = LumenNotebook.strokes(canvas)
+        LumenNotebook.at(app, writingArea, 0.15, 0.25).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, writingArea, 0.6, 0.27))
+        LumenNotebook.at(app, writingArea, 0.15, 0.32).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, writingArea, 0.45, 0.33))
+        XCTAssertTrue(LumenNotebook.wait(canvas, strokes: before + 2))
+        if pad {
+            // The application crop can be portrait even in landscape. Capture the full display.
+            let file = outputDir.appendingPathComponent("ipad-\(theme)-\(language)-landscape.png")
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: file)
+            XCUIDevice.shared.orientation = .portrait
+            Thread.sleep(forTimeInterval: 1.5)
+        }
         let area = LumenNotebook.area(app, canvas)
-        LumenNotebook.at(app, area, 0.15, 0.25).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, area, 0.6, 0.27))
-        LumenNotebook.at(app, area, 0.15, 0.32).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, area, 0.45, 0.33))
         try capture("bottom", app)
-
-        if !pad { app.buttons["tool.fan"].firstMatch.tap() }
-        app.buttons["tool.penBox"].firstMatch.tap()
-        _ = app.descendants(matching: .any)["penBox"].firstMatch.waitForExistence(timeout: 5)
+        let grip = app.descendants(matching: .any)["lumen.tray.grip"].firstMatch
+        grip.tap()
+        let mini = app.buttons["lumen.tray.mini"].firstMatch
+        XCTAssertTrue(mini.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.5)
+        try capture("folded", app)
+        mini.tap()
+        XCTAssertTrue(pen.waitForExistence(timeout: 5))
+        pen.tap()
+        let card = app.descendants(matching: .any)["penBox.width"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 0.8)
         try capture("pencard", app)
-        if pad { app.buttons["tool.penBox"].firstMatch.tap() } else { app.swipeDown(velocity: .fast) }
-        Thread.sleep(forTimeInterval: 0.8)
+        if pad { pen.tap() } else { app.buttons["penBox.done"].firstMatch.tap() }
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
+        app.buttons["tool.highlighter"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        try capture("highlighter", app)
+        pen.tap()
 
         for (name, edge) in [("top", CGVector(dx: 0.5, dy: 0)), ("left", CGVector(dx: 0, dy: 0.5)), ("right", CGVector(dx: 1, dy: 0.5))] {
             LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, edge))
@@ -314,7 +355,7 @@ final class LumenNotebookShotsUITests: XCTestCase {
         }
         if pad {
             let tray = app.otherElements["lumen.tray"].firstMatch
-            let counter = app.descendants(matching: .any)["editor.pagePill"].firstMatch
+            let counter = app.descendants(matching: .any)["editor.pageNumber"].firstMatch
             XCTAssertTrue(counter.waitForExistence(timeout: 5))
             let page = counter.label
             for (name, edge) in [("left", CGVector(dx: 0, dy: 0.5)), ("right", CGVector(dx: 1, dy: 0.5)),

@@ -73,7 +73,7 @@ struct WorkspaceScreen: View {
     var body: some View {
         let _ = EditorBodies.ran(.workspace)
         VStack(spacing: 0) {
-            if Self.showsTabStrip(lumen: LumenFlags.shared.shell, count: workspace.tabs.count) {
+            if Self.showsTabStrip(lumen: LumenFlags.shared.shell || lumenNotebook, count: workspace.tabs.count) {
                 WorkspaceTabStrip(
                     workspace: workspace, allowsSplit: allowsSplit,
                     onLibrary: onLibrary,
@@ -111,6 +111,11 @@ struct WorkspaceScreen: View {
                 .environment(store)
                 .inkThemed()
         }
+    }
+
+    private var lumenNotebook: Bool {
+        guard case .notebook? = workspace.active?.item else { return false }
+        return LumenFlags.shared.notebook
     }
 
     static func showsTabStrip(lumen: Bool, count: Int) -> Bool {
