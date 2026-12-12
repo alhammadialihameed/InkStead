@@ -93,6 +93,9 @@ struct ImportSheet: View {
                                 .modifier(LumenImportHeader())
                         }
                 }
+                // A pushed compact destination otherwise stays above the columns
+                // when the sidebar closes. Selection and draft live outside the stack.
+                .id(wide)
                 .onChange(of: path) { old, new in
                     // Back: the export picked for that app is forgotten.
                     if new.count < old.count {

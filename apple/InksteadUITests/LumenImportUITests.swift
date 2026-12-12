@@ -16,10 +16,22 @@ final class LumenImportUITests: XCTestCase {
         let env = ProcessInfo.processInfo.environment
         let theme = env["SCREENSHOT_THEME"] ?? "light"
         let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
-        let app = LumenExtras.launch(language: language, theme: theme, extra: ["-lumen.importer"])
         XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh(language: language) + ["-lumen.importer", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
         if !app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10) {
             LibraryTestSteps.showSidebar(app)
+        }
+        // A windowed iPad can stay in portrait after a device turn. Make room
+        // for the two import columns if the library sidebar still takes a third.
+        let settings = app.buttons["settings.open"].firstMatch
+        XCTAssertTrue(settings.isHittable)
+        let narrow = app.windows.firstMatch.frame.width < 960
+        if narrow {
+            app.buttons["Hide Sidebar"].firstMatch.tap()
+            XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
         }
         LibraryTestSteps.openImport(app)
         let source = app.buttons["import.app.onenote"].firstMatch
@@ -30,7 +42,7 @@ final class LumenImportUITests: XCTestCase {
         XCTAssertTrue(signIn.waitForExistence(timeout: 5))
         XCTAssertTrue(source.isSelected)
         XCTAssertFalse(app.sheets.firstMatch.exists)
-        XCTAssertTrue(app.buttons["settings.open"].firstMatch.isHittable)
+        if !narrow { XCTAssertTrue(settings.isHittable) }
         XCTAssertTrue(source.frame.maxX <= signIn.frame.minX || signIn.frame.maxX <= source.frame.minX)
         if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
             let file = URL(fileURLWithPath: dir).appendingPathComponent("ipad-\(theme)-\(language)-import-columns.png")
@@ -39,6 +51,16 @@ final class LumenImportUITests: XCTestCase {
         app.buttons["import.app.appleNotes"].firstMatch.tap()
         XCTAssertTrue(app.buttons["import.choose"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(signIn.exists)
+        if narrow {
+            LibraryTestSteps.showSidebar(app)
+            XCTAssertTrue(settings.isHittable)
+            // The compact detail keeps Apple Notes on top of its source list.
+            XCTAssertTrue(app.buttons["import.choose"].firstMatch.isHittable)
+            XCTAssertFalse(signIn.exists)
+            app.buttons["Hide Sidebar"].firstMatch.tap()
+            XCTAssertTrue(source.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["import.app.appleNotes"].firstMatch.isSelected)
+        }
     }
 
     @MainActor
