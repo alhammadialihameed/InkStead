@@ -17,6 +17,7 @@ struct ImportSheet: View {
     /// system's Back and the swipe from the edge go back.
     @State private var path: [ImportApp] = []
     @State private var query = ""
+    @State private var showSearch = false
     @State private var appleNotes = false
     @State private var pastReport: ImportHistory.Report?
     @State private var gridWidth: CGFloat = 0
@@ -55,7 +56,19 @@ struct ImportSheet: View {
                     pickStep
                         .background(colors.surfaceRaised)
                         .importTitle(Text("Import notes"))
-                        .toolbar { closeItem }
+                        .toolbar {
+                            closeItem
+                            if LumenImport.isOn {
+                                ToolbarItem(placement: .primaryAction) {
+                                    InkBarButton {
+                                        showSearch.toggle()
+                                        if !showSearch { query = "" }
+                                    } label: { Image(systemName: "magnifyingglass") }
+                                    .accessibilityLabel(Text("Search apps and file types"))
+                                    .accessibilityIdentifier("import.toggleSearch")
+                                }
+                            }
+                        }
                         // Lumen: a solid header, so the scrolled cards never show through the title.
                         .modifier(LumenImportHeader())
                         .navigationDestination(for: ImportApp.self) { app in
@@ -177,10 +190,9 @@ struct ImportSheet: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                 if LumenImport.isOn {
-                    bannerText
+                    if showSearch { searchField } else { bannerText }
                     lumenSources
                     earlierImports
-                    searchField
                 } else {
                     banner
                     searchField
@@ -268,7 +280,10 @@ struct ImportSheet: View {
                     InkTapArea { pastReport = report } label: {
                         VStack(alignment: .leading) {
                             Text(verbatim: report.title).font(.body.weight(.medium))
-                            Text(report.date, style: .date).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                            Text(verbatim: report.date.formatted(.dateTime.day().month().year().hour().minute()
+                                .locale(AppSettings.shared.locale)))
+                                .font(.footnote)
+                                .foregroundStyle(colors.onSurfaceMuted)
                         }
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                     }

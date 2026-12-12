@@ -65,11 +65,12 @@ struct LumenSyncStatusCard: View {
 
     private var wide: Bool { sizeClass == .regular }
     static func overline(deviceCount: Int) -> String {
-        let count = L10n.number(max(0, deviceCount - 1))
+        let others = max(0, deviceCount - 1)
+        let count = L10n.number(others)
         switch AppSettings.shared.languageCode {
-        case "nl": return "Synchronisatie · Andere apparaten: " + count
+        case "nl": return "Synchronisatie · " + count + (others == 1 ? " ander apparaat" : " andere apparaten")
         case "ar": return "المزامنة · أجهزة أخرى: " + count
-        default: return "Sync · Other devices: " + count
+        default: return "Sync · " + count + (others == 1 ? " other device" : " other devices")
         }
     }
 

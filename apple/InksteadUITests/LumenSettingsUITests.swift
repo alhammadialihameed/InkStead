@@ -185,7 +185,7 @@ final class LumenSettingsShotsUITests: XCTestCase {
         try capture("audio", app)
         back(app, pad: pad)
         open(app, "settings.group.ai")
-        XCTAssertTrue(app.descendants(matching: .any)["ai.settings.engine"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["ai.settings.enabled"].firstMatch.waitForExistence(timeout: 5))
         try capture("ai", app)
         back(app, pad: pad)
 

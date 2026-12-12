@@ -134,6 +134,10 @@ struct SettingsView: View {
             measured = true
             guard narrow != compact else { return }
             compact = narrow
+            if lumen, path.first == .page(.ai) {
+                group = .audio
+                return
+            }
             if narrow {
                 // The list starts the stack; a group opens on top of it. On
                 // opening, only a page asked for opens its group.

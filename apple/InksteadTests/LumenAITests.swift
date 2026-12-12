@@ -72,7 +72,11 @@ final class LumenAskSheetShotsTests: XCTestCase {
         try service.setEngineConfig(.ask, AIEngineConfig(engine: .local, name: "On-device model"))
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        defer { window.isHidden = true }
+        let previous = scene.windows.first(where: \.isKeyWindow)
+        defer {
+            window.isHidden = true
+            previous?.makeKey()
+        }
         for populated in [false, true] {
             let entry = AIAskModel.Entry(question: "What is due on Friday?", streamed: "The lab report.", running: true)
             let model = AIAskModel(service: service, notePath: "Lab.md", folderPath: "", scope: .note,
@@ -81,13 +85,31 @@ final class LumenAskSheetShotsTests: XCTestCase {
             window.rootViewController = host
             window.makeKeyAndVisible()
             try await Task.sleep(for: .milliseconds(500))
-            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            }
-            let shot = XCTAttachment(image: image)
-            shot.name = populated ? "ask-populated" : "ask-empty"
-            shot.lifetime = .keepAlways
-            add(shot)
+            let name = populated ? "ask-populated" : "ask-empty"
+            capture(window, name: name)
+            let field = try XCTUnwrap(input(in: host.view))
+            XCTAssertTrue(field.becomeFirstResponder())
+            try await Task.sleep(for: .milliseconds(500))
+            capture(window, name: name + "-editing")
+            window.endEditing(true)
         }
+    }
+
+    private func input(in view: UIView) -> UIView? {
+        if view is UITextField || view is UITextView { return view }
+        for child in view.subviews {
+            if let field = input(in: child) { return field }
+        }
+        return nil
+    }
+
+    private func capture(_ window: UIWindow, name: String) {
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let shot = XCTAttachment(image: image)
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 }

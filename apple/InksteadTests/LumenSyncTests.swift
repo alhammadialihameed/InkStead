@@ -61,7 +61,7 @@ final class LumenSyncTests: XCTestCase {
     }
 
     func testOverlineExcludesThisDevice() {
-        XCTAssertTrue(LumenSyncStatusCard.overline(deviceCount: 4).hasSuffix(L10n.number(3)))
+        XCTAssertTrue(LumenSyncStatusCard.overline(deviceCount: 4).contains(L10n.number(3)))
         XCTAssertEqual(LumenSyncStatusCard.overline(deviceCount: 0), LumenSyncStatusCard.overline(deviceCount: 1))
     }
 

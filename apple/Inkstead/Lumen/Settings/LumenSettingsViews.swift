@@ -27,15 +27,7 @@ struct LumenSettingsSidebar: View {
                         ForEach(groups) { group in
                             row(group).listRowBackground(colors.surfaceRaised)
                             if group == .audio {
-                                InkTapArea(inList: true) {
-                                    open(SettingsEntry(title: AIL10n.tr("AI"), group: .audio, synonyms: "", target: .page(.ai)))
-                                } label: {
-                                    LumenSettingsRowLabel(title: Text(ai: "AI"), symbol: "sparkles", hue: .purple,
-                                                          isSelected: aiSelected, inset: selection != nil)
-                                }
-                                .accessibilityAddTraits(aiSelected ? .isSelected : [])
-                                .accessibilityIdentifier("settings.group.ai")
-                                .listRowBackground(colors.surfaceRaised)
+                                aiRow.listRowBackground(colors.surfaceRaised)
                             }
                         }
                     }
@@ -50,6 +42,22 @@ struct LumenSettingsSidebar: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(Tokens.Spacing.s3)
         .accessibilityIdentifier("lumen.settings.list")
+    }
+
+    @ViewBuilder private var aiRow: some View {
+        let label = LumenSettingsRowLabel(title: Text(ai: "AI"), symbol: "sparkles", hue: .purple,
+                                          isSelected: aiSelected, inset: selection != nil)
+        if selection == nil {
+            NavigationLink(value: SettingsRoute.page(.ai)) { label }
+                .accessibilityIdentifier("settings.group.ai")
+        } else {
+            InkTapArea(inList: true) {
+                open(SettingsEntry(title: AIL10n.tr("AI"), group: .audio, synonyms: "", target: .page(.ai)))
+            } label: { label }
+            .listRowInsets(EdgeInsets(top: 2, leading: Tokens.Spacing.s1, bottom: 2, trailing: Tokens.Spacing.s1))
+            .accessibilityAddTraits(aiSelected ? .isSelected : [])
+            .accessibilityIdentifier("settings.group.ai")
+        }
     }
 
     @ViewBuilder private func row(_ group: SettingsGroup) -> some View {

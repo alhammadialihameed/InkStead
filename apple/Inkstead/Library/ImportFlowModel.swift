@@ -509,7 +509,8 @@ final class ImportHistory {
     }
 
     func record(_ summary: ImportSummary) {
-        reports.insert(Report(title: summary.appName ?? summary.folderName, text: summary.reportText), at: 0)
+        let title = [summary.appName ?? summary.folderName, summary.headline].joined(separator: " · ")
+        reports.insert(Report(title: title, text: summary.reportText), at: 0)
         reports = Array(reports.prefix(20))
     }
 }
