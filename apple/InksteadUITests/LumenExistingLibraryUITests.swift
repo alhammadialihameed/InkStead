@@ -95,27 +95,27 @@ final class LumenExistingLibraryUITests: XCTestCase {
         classic()
         resume()
         _ = element("notes.allNotes")
-        // With the system More tab the selected button may expose only its
-        // title. Scope the lookup to the tab bar, away from the Notes heading.
-        let notes = app.tabBars.buttons["Notes"].firstMatch
+        let bar = app.tabBars.firstMatch
+        let notes = bar.buttons["Notes"].firstMatch
         XCTAssertTrue(notes.waitForExistence(timeout: 5))
         XCTAssertTrue(notes.isSelected)
-        let more = app.tabBars.buttons["More"].firstMatch
-        if more.exists {
-            more.tap()
-            element("Voice").tap()
-        } else {
-            element("lumen.tab.voice").tap()
-        }
+        XCTAssertEqual(bar.buttons.allElementsBoundByIndex.map(\.label), ["Today", "Notes", "Study", "Tasks", "Voice"])
+        element("lumen.notes.search").tap()
+        _ = element("search.field")
+        XCTAssertTrue(notes.isSelected)
+        PhoneLibrary.back(app)
+        _ = element("notes.allNotes")
+        let voice = bar.buttons["Voice"].firstMatch
+        voice.tap()
         _ = element("voice.mic")
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
         resume()
         _ = element("voice.mic")
-        XCTAssertTrue(more.exists ? more.isSelected : element("lumen.tab.voice").isSelected)
+        XCTAssertTrue(voice.isSelected)
         app.open(try XCTUnwrap(URL(string: "inkstead://tasks")))
         _ = element("tasks.list.all")
-        XCTAssertTrue(more.exists ? more.isSelected : element("lumen.tab.tasks").isSelected)
+        XCTAssertTrue(bar.buttons["Tasks"].firstMatch.isSelected)
         element("settings.open").tap()
         element("settings.done").tap()
         _ = element("tasks.list.all")

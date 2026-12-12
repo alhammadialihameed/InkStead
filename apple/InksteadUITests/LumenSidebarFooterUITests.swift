@@ -10,6 +10,29 @@ final class LumenSidebarFooterUITests: XCTestCase {
     }
 
     @MainActor
+    func testExtraPlacesKeepTaskFilesInTasksAndTodayInTheFirstGroup() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The sidebar belongs to the tablet shell")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh() + ["-lumen.all", "-lumen.extraPlaces", "-demo.seed"]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        LibraryTestSteps.showSidebar(app)
+        XCTAssertTrue(SidebarList.row(app, "sidebar.today").isHittable)
+        XCTAssertTrue(SidebarList.row(app, "sidebar.knowledge.hub").isHittable)
+        let any = app.descendants(matching: .any)
+        for id in ["sidebar.knowledge.today", "sidebar.knowledge.todo", "sidebar.knowledge.calendar"] {
+            XCTAssertFalse(any[id].firstMatch.exists, id)
+        }
+        SidebarList.row(app, "sidebar.tasks").tap()
+        XCTAssertTrue(any["tasks.list.all"].firstMatch.waitForExistence(timeout: 10))
+        for file in ["todo.txt", "calendar.txt"] {
+            XCTAssertTrue(app.buttons[file].firstMatch.waitForExistence(timeout: 5), file)
+        }
+    }
+
+    @MainActor
     func testTheSidebarListEndsAboveTheFooter() throws {
         // The sidebar can stay collapsed across launches, even in landscape.
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }

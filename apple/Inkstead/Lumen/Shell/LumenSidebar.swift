@@ -109,9 +109,11 @@ struct LumenSidebar: View {
                     row(LumenSidebarRow(title: Text(verbatim: LumenAIStrings.tr("AI")), systemImage: "sparkles",
                                         identifier: "sidebar.ai", isSelected: false) { store.showsAIHome = true })
                 }
-                if LumenShellPlaces.showsKnowledge(showsExtraPlaces: showsExtraPlaces) {
+                if LumenShellPlaces.showsSavedViews(showsExtraPlaces: showsExtraPlaces) {
                     row(SavedTaskViewRows(selection: selection, counts: viewCounts, onSelect: onSelect))
-                    row(KnowledgeSidebarBlock(selection: selection, onSelect: onSelect))
+                    if !LumenFlags.shared.tasks {
+                        row(KnowledgeSidebarBlock(selection: selection, onSelect: onSelect, showsToday: false))
+                    }
                 }
             } header: {
                 header(Text("More"))
@@ -220,6 +222,7 @@ struct LumenSidebarRow: View {
     let title: Text
     let systemImage: String
     let identifier: String
+    private var drawing: LumenPlaceIcon?
     let isSelected: Bool
     var count: Int?
     let action: () -> Void
@@ -227,6 +230,7 @@ struct LumenSidebarRow: View {
     init(section: LibrarySection, isSelected: Bool, count: Int? = nil, action: @escaping () -> Void) {
         self.init(title: Text(section.title), systemImage: section.systemImage, identifier: "sidebar.\(section.rawValue)",
                   isSelected: isSelected, count: count, action: action)
+        drawing = LumenPlaceIcon(section)
     }
 
     /// A place that is not a library section (Knowledge under its Lumen flag).
@@ -250,10 +254,15 @@ struct LumenSidebarRow: View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
         InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: systemImage)
-                    .font(.system(size: iconSize))
-                    .foregroundStyle(isSelected ? colors.accent : SidebarTokens.rowIcon(colors))
-                    .frame(width: iconWidth)
+                Group {
+                    if let drawing {
+                        drawing.sidebarImage.resizable().scaledToFit().frame(width: iconWidth, height: iconWidth)
+                    } else {
+                        Image(systemName: systemImage).font(.system(size: iconSize))
+                    }
+                }
+                .foregroundStyle(isSelected ? colors.accent : SidebarTokens.rowIcon(colors))
+                .frame(width: iconWidth)
                 title
                     .font(.system(size: textSize, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? colors.accent : SidebarTokens.row(colors))

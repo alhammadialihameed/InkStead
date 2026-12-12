@@ -61,16 +61,16 @@ final class LumenShellTests: XCTestCase {
         XCTAssertEqual(LumenShellPlaces.topGroup, [.search, .today, .recent, .pinned, .allNotes])
         XCTAssertEqual(LumenShellPlaces.moreGroup(showsExtraPlaces: false), [.trash], "Trash stays: deleting stays undoable")
         XCTAssertFalse(LumenShellPlaces.showsTags(showsExtraPlaces: false))
-        XCTAssertFalse(LumenShellPlaces.showsKnowledge(showsExtraPlaces: false))
+        XCTAssertFalse(LumenShellPlaces.showsSavedViews(showsExtraPlaces: false))
         XCTAssertEqual(LumenShellPlaces.moreGroup(showsExtraPlaces: true), [.voiceNotes, .study, .tasks, .trash])
         XCTAssertTrue(LumenShellPlaces.showsTags(showsExtraPlaces: true))
-        XCTAssertTrue(LumenShellPlaces.showsKnowledge(showsExtraPlaces: true))
+        XCTAssertTrue(LumenShellPlaces.showsSavedViews(showsExtraPlaces: true))
     }
 
     func testTheTabsAreTodayNotesSearch() {
         XCTAssertEqual(LumenShellPlaces.phoneTabs(showsExtraPlaces: false), [.today, .notes, .search])
         XCTAssertEqual(LumenShellPlaces.phoneTabs(showsExtraPlaces: true),
-                       [.today, .notes, .search, .study, .tasks, .voice])
+                       [.today, .notes, .study, .tasks, .voice])
         for tab in LumenPhoneTab.allCases {
             XCTAssertFalse(tab.title.isEmpty, tab.rawValue)
             XCTAssertNotNil(UIImage(systemName: tab.systemImage), tab.systemImage)
@@ -94,6 +94,8 @@ final class LumenShellTests: XCTestCase {
         }
         XCTAssertEqual(dest(.today, false).0, .today)
         XCTAssertEqual(dest(.search, false).0, .search)
+        XCTAssertEqual(dest(.search, true).0, .notes)
+        XCTAssertEqual(dest(.search, true).1, [.section(.search)])
         XCTAssertEqual(dest(.allNotes, false).0, .notes)
         XCTAssertEqual(dest(.allNotes, false).1, [.folder("")])
         XCTAssertEqual(dest(.trash, false).1, [.section(.trash)])

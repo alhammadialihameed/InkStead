@@ -22,10 +22,15 @@ enum PhoneTabs {
         let bar = app.tabBars.firstMatch
         // Scrolled down, the bar folds to the current tab alone (iOS 26, value "Collapsed"; M12e: All notes scrolled
         // after Back, no Study tab): its one button unfolds it.
+        let place = "lumen.tab." + names[index].lowercased()
+        let lumen = bar.buttons[place].firstMatch
+        if lumen.exists { return lumen }
+        if bar.buttons[names[index]].firstMatch.exists { return bar.buttons[names[index]].firstMatch }
         let shown = bar.exists ? bar.buttons.count : 0
-        if shown > 0, shown < symbols.count {
+        if shown == 1 {
             bar.buttons.firstMatch.tap()
-            _ = bar.buttons.element(boundBy: symbols.count - 1).waitForExistence(timeout: 2)
+            _ = bar.buttons.element(boundBy: 1).waitForExistence(timeout: 2)
+            if lumen.exists { return lumen }
         }
         let scope = bar.exists ? bar.buttons : app.buttons
         let symbol = symbols[index]
