@@ -124,6 +124,7 @@ import org.inkstead.app.lumen.tasks.LumenTaskSort
 import org.inkstead.app.lumen.tasks.LumenTasksEmpty
 import org.inkstead.app.lumen.tasks.LumenTasksHead
 import org.inkstead.app.lumen.tasks.TaskPreview
+import org.inkstead.app.lumen.tasks.TaskShortcuts
 import org.inkstead.app.lumen.tasks.TaskSummary
 import org.inkstead.app.lumen.tasks.TaskTiles
 import org.inkstead.app.lumen.tasks.rememberTask
@@ -360,6 +361,16 @@ private fun TasksContent(
                 // Jump past the full header even when large text makes it taller than the window.
                 if (phone) listState.requestScrollToItem(1)
             }
+        }
+        if (phone && candidates != null && !loadFailed && view == null && !filtered && summary == null) {
+            val todo = settings[KnowledgeSettings.TODO_PATH]
+            val calendar = settings[KnowledgeSettings.CALENDAR_PATH]
+            TaskShortcuts(
+                TaskViews.saved, TaskViews.counts, todo, calendar,
+                onView = { TaskViews.current = it },
+                onTodo = { KnowledgeNav.openDoc(org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.TODO, todo)) },
+                onCalendar = { KnowledgeNav.openDoc(org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.CALENDAR, calendar)) },
+            )
         }
         if (lumen) LumenQuickAdd { task, done -> addTask(task.line, task.reminder != null, done) }
         if (!notificationsOn && !bannerClosed && settings.bool(KnowledgeSettings.REMIND_HERE) && open.any { it.reminder != null }) {

@@ -48,6 +48,9 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.knowledge.know
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.tasks.TasksScreen
+import org.inkstead.app.tasks.TaskViews
+import org.inkstead.app.tasks.TaskGroups
+import org.inkstead.app.knowledge.TaskFilter
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -221,6 +224,23 @@ class LumenTasksTest {
         }
         compose.onNodeWithTag("taskTileAll").assertTextContains("2")
         capture("summary")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        if (compose.onAllNodesWithTag("taskShortcutTodo").fetchSemanticsNodes().isNotEmpty()) {
+            val before = TaskViews.saved
+            try {
+                compose.runOnIdle { TaskViews.store(context, listOf(TaskGroups.SavedView("Reading", TaskFilter(query = "Read")))) }
+                compose.onNodeWithTag("taskShortcutCalendar").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithTag("taskShortcutView").assertIsDisplayed()
+                capture("shortcuts")
+                compose.onNodeWithTag("taskShortcutView").performClick()
+                compose.waitUntil(5_000) { TaskViews.current == "Reading" }
+            } finally {
+                compose.runOnIdle {
+                    TaskViews.current = null
+                    TaskViews.store(context, before)
+                }
+            }
+        }
         compose.onNodeWithTag("taskTileUpcoming").assertTextContains("1").performScrollTo().performClick()
         compose.onNodeWithTag("taskList").performScrollToIndex(0)
         compose.onNodeWithTag("taskTileUpcoming").assertIsSelected()

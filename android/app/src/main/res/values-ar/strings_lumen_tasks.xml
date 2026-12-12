@@ -17,4 +17,5 @@
     <string name="step_keep_nested">هل تريد إزالة «%1$s»؟ ستبقى أي أسطر متداخلة تحت هذه الخطوة في الملاحظة.</string>
     <string name="task_steps_changed">تغيّرت الملاحظة. جارٍ إعادة تحميل الخطوات. لم يُطبّق تعديلك.</string>
     <string name="step_invalid">أدخل خطوة في سطر واحد.</string>
+    <string name="lumen_task_files">ملفات نصية</string>
 </resources>
