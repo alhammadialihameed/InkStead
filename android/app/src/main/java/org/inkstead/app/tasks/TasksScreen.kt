@@ -124,6 +124,7 @@ import org.inkstead.app.lumen.tasks.LumenTaskSort
 import org.inkstead.app.lumen.tasks.LumenTasksEmpty
 import org.inkstead.app.lumen.tasks.LumenTasksHead
 import org.inkstead.app.lumen.tasks.TaskPreview
+import org.inkstead.app.lumen.tasks.TaskShortcut
 import org.inkstead.app.lumen.tasks.TaskShortcuts
 import org.inkstead.app.lumen.tasks.TaskSummary
 import org.inkstead.app.lumen.tasks.TaskTiles
@@ -184,6 +185,8 @@ private fun TasksContent(
     var filter by remember { mutableStateOf(view?.filter ?: TaskFilter()) }
     var sources by remember { mutableStateOf(view?.sources ?: emptyList()) }
     var summary by rememberSaveable(lumen, TaskViews.current, TaskViews.resets) { mutableStateOf<TaskSummary?>(null) }
+    val phone = lumen && org.inkstead.app.ui.currentWidthClass().isCompact
+    var shortcut by rememberSaveable(phone, TaskViews.current, TaskViews.resets) { mutableStateOf<TaskShortcut?>(null) }
     val version = if (lumen) repository.revision else 0
     var everything by remember(version) { mutableStateOf<List<TaskItem>?>(null) }
     var loadFailed by remember(version) { mutableStateOf(false) }
@@ -227,7 +230,14 @@ private fun TasksContent(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            loadFailed = lumen
+            if (lumen) {
+                if (version == repository.revision) {
+                    loadFailed = true
+                    everything = null
+                    TaskViews.update(null)
+                }
+                return@LaunchedEffect
+            }
             emptyList()
         }
         if (lumen && version != repository.revision) return@LaunchedEffect
@@ -239,16 +249,21 @@ private fun TasksContent(
         val both = filter.copy(includeDone = true)
         all?.filter { TaskFilters.matches(it, both, sources) }
     } else null
-    val shown = if (lumen) candidates?.filter { summary?.includes(it, today) ?: (filter.includeDone || !it.done) }
+    val filtered = TaskFilters.active(filter, sources)
+    val shortcutsVisible = phone && view == null && !filtered && summary == null
+    val activeShortcut = shortcut.takeIf { shortcutsVisible }
+    val shown = if (lumen) candidates?.filter {
+        activeShortcut?.includes(it) ?: summary?.includes(it, today) ?: (filter.includeDone || !it.done)
+    }
         else all?.filter { TaskFilters.matches(it, filter, sources) }
     val open = all.orEmpty().filter { !it.done }
-    val filtered = TaskFilters.active(filter, sources)
     val checkedOff = stringResource(R.string.kb_checked_off)
     val undo = stringResource(R.string.undo)
     val failed = stringResource(R.string.kb_action_failed)
 
     // Any change by hand leaves the saved view.
     fun change(f: TaskFilter = filter, s: List<String> = sources) {
+        shortcut = null
         if (f.includeDone != filter.includeDone) summary = null
         includeCompleted = f.includeDone
         filter = f
@@ -330,7 +345,6 @@ private fun TasksContent(
     }
 
     val listState = rememberLazyListState()
-    val phone = lumen && org.inkstead.app.ui.currentWidthClass().isCompact
 
     @Composable
     fun Header() {
@@ -355,29 +369,35 @@ private fun TasksContent(
             onAdd = { adding = true },
         )
         if (candidates != null) {
-            TaskTiles(candidates, today, summary ?: TaskSummary.All.takeUnless { filter.includeDone }, phone) {
+            TaskTiles(candidates, today, summary ?: TaskSummary.All.takeUnless { filter.includeDone || activeShortcut != null }, phone) {
+                shortcut = null
                 summary = it
                 folded = emptySet()
                 // Jump past the full header even when large text makes it taller than the window.
                 if (phone) listState.requestScrollToItem(1)
             }
         }
-        if (phone && candidates != null && !loadFailed && view == null && !filtered && summary == null) {
+        if (shortcutsVisible && candidates != null) {
             val todo = settings[KnowledgeSettings.TODO_PATH]
             val calendar = settings[KnowledgeSettings.CALENDAR_PATH]
             TaskShortcuts(
                 TaskViews.saved, TaskViews.counts, todo, calendar,
+                tasks = candidates, today = today, active = activeShortcut,
+                onSelect = { next ->
+                    shortcut = next.takeUnless { it == activeShortcut }
+                    folded = emptySet()
+                },
                 viewIcon = TaskViews::iconRes,
                 onView = { TaskViews.current = it },
                 onTodo = { KnowledgeNav.openDoc(org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.TODO, todo)) },
                 onCalendar = { KnowledgeNav.openDoc(org.inkstead.app.ui.OpenDoc.Knowledge(org.inkstead.app.knowledge.KnowledgeRoutes.CALENDAR, calendar)) },
             )
         }
-        if (lumen) LumenQuickAdd { task, done -> addTask(task.line, task.reminder != null, done) }
         if (!notificationsOn && !bannerClosed && settings.bool(KnowledgeSettings.REMIND_HERE) && open.any { it.reminder != null }) {
             NotificationsOffBanner(lumen, onClose = { bannerClosed = true })
         }
-        FilterRow(
+        if (lumen) LumenQuickAdd { task, done -> addTask(task.line, task.reminder != null, done) }
+        if (!lumen || candidates != null) FilterRow(
             lumen = lumen,
             tasks = open,
             filter = filter,
@@ -397,7 +417,9 @@ private fun TasksContent(
     BoxWithConstraints(modifier.fillMaxSize().background(if (lumen) ink.surfaceGrouped else ink.surface).testTag("tasksScreen")) {
         val split = lumen && WidthClass.of(maxWidth).hasSidePanels
         val inset = if (split && inspected != null) minOf(360.dp, maxWidth * 0.45f) else 0.dp
-        Column(Modifier.fillMaxSize().padding(end = inset)) {
+        // Keep the entire quick-add row reachable at every scroll position and text scale.
+        val reserveFab = lumen && LocalNewAsFab.current
+        Column(Modifier.fillMaxSize().padding(end = inset, bottom = if (reserveFab) FabClearance else 0.dp)) {
             if (!lumen) Header()
             if (!lumen && list.isNullOrEmpty()) {
                 if (list != null) {
@@ -413,14 +435,17 @@ private fun TasksContent(
                 LazyColumn(
                     Modifier.fillMaxSize().testTag("taskList"),
                     state = listState,
-                    contentPadding = PaddingValues(start = margin, end = margin, bottom = if (LocalNewAsFab.current) FabClearance else Spacing.s8),
+                    contentPadding = PaddingValues(start = margin, end = margin, bottom = if (!lumen && LocalNewAsFab.current) FabClearance else Spacing.s8),
                 ) {
                     if (lumen) item(key = "tasksHead") { Header() }
                     if (loadFailed) {
-                        item { org.inkstead.app.knowledge.KbNotice(failed, warning = true) }
+                        item {
+                            InkButton(stringResource(R.string.kb_try_again), { revision++ },
+                                modifier = Modifier.testTag("retryTasks"))
+                        }
                     } else if (list != null && list.isEmpty()) {
                         item {
-                            LumenTasksEmpty(filtered || summary != null) {
+                            LumenTasksEmpty(filtered || summary != null || activeShortcut != null) {
                                 summary = null
                                 change(TaskFilter(), emptyList())
                             }
@@ -630,7 +655,9 @@ private fun TasksHead(
             var menu by remember { mutableStateOf(false) }
             val kbSettings = remember { org.inkstead.app.knowledge.KnowledgeSettings.forApp(context) }
             Box {
-                BarButton(view?.name ?: stringResource(R.string.kb_views), R.drawable.ic_bookmark, prominent = false, tag = "savedViews") { menu = true }
+                if (lumen && view == null) {
+                    KbIconButton(R.drawable.ic_bookmark, stringResource(R.string.kb_views), tag = "savedViews") { menu = true }
+                } else BarButton(view?.name ?: stringResource(R.string.kb_views), R.drawable.ic_bookmark, prominent = false, tag = "savedViews") { menu = true }
                 InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.kb_all_tasks)) }, onClick = {
                         menu = false
@@ -692,7 +719,9 @@ private fun TasksHead(
                 }
             }
         }
-        Box(
+        if (lumen) {
+            KbIconButton(R.drawable.ic_search, stringResource(R.string.search), tag = "tasksSearch") { KnowledgeNav.go(Place.Search) }
+        } else Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(InkTokens.Size.hitTarget)
@@ -705,7 +734,8 @@ private fun TasksHead(
         }
         // #312: on the phone New task is the FAB (P3 A); on a tablet the rail's FAB (T5).
         if (!LocalNewAsFab.current && !org.inkstead.app.ui.LocalNewInRail.current) {
-            BarButton(stringResource(R.string.kb_new_task), R.drawable.ic_plus, prominent = true, tag = "newTask", onClick = onAdd)
+            if (lumen) KbIconButton(R.drawable.ic_plus, stringResource(R.string.kb_new_task), tag = "newTask", onClick = onAdd)
+            else BarButton(stringResource(R.string.kb_new_task), R.drawable.ic_plus, prominent = true, tag = "newTask", onClick = onAdd)
         }
     }
     if (lumen) {
@@ -793,6 +823,7 @@ private fun FilterRow(
     val ink = LocalInkColors.current
     val res = LocalContext.current.resources
     val filtered = TaskFilters.active(filter, sources)
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val chips: @Composable () -> Unit = {
         val sourceNames = mapOf("notebook" to stringResource(R.string.kb_source_notebooks), "markdown" to stringResource(R.string.kb_source_markdown), "todotxt" to stringResource(R.string.kb_source_todo))
         InkFilterMenuChip(
@@ -804,44 +835,50 @@ private fun FilterRow(
             shown = TaskFilters.chipLabel(sources.map { sourceNames.getValue(it) }, stringResource(R.string.kb_all_sources), { res.getString(R.string.kb_from_source, it) }, { res.getQuantityString(R.plurals.kb_n_sources, it, it) }).takeIf { sources.isNotEmpty() },
             modifier = Modifier.testTag("filterSource"),
         )
-        val folders = TaskFilters.folders(tasks)
-        InkFilterMenuChip(
-            name = stringResource(R.string.kb_folder),
-            values = (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
-            onToggle = { i -> val f = folders[i]; onChange(filter.copy(folders = if (f in filter.folders) filter.folders - f else filter.folders + f), sources) },
-            onClear = { onChange(filter.copy(folders = emptyList()), sources) },
-            clearLabel = stringResource(R.string.kb_remove_filter),
-            shown = TaskFilters.shown(stringResource(R.string.kb_folder), (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
-            modifier = Modifier.testTag("filterFolder"),
-        )
-        val tags = TaskFilters.tagKeys(tasks)
-        val picked = TaskFilters.pickedTags(filter)
-        InkFilterMenuChip(
-            name = stringResource(R.string.kb_tags_and_projects),
-            values = (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
-            onToggle = { i -> onChange(TaskFilters.toggleTag(filter, tags[i]), sources) },
-            onClear = { onChange(filter.copy(tags = emptyList(), projects = emptyList(), contexts = emptyList()), sources) },
-            clearLabel = stringResource(R.string.kb_remove_filter),
-            shown = TaskFilters.shown(stringResource(R.string.kb_tags_and_projects), (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
-            modifier = Modifier.testTag("filterTag"),
-        )
-        val bandNames = mapOf(
-            TaskFilters.Band.High to stringResource(R.string.kb_priority_a),
-            TaskFilters.Band.Medium to stringResource(R.string.kb_priority_b),
-            TaskFilters.Band.Low to stringResource(R.string.kb_priority_c),
-            TaskFilters.Band.None to stringResource(R.string.kb_none),
-        )
-        val bands = TaskFilters.bands(filter)
-        val flags = mapOf(TaskFilters.Band.High to 2, TaskFilters.Band.Medium to 3, TaskFilters.Band.Low to 4).mapValues { priorityColorOf(it.value) }
-        InkFilterMenuChip(
-            name = stringResource(R.string.kb_priority),
-            values = (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
-            onToggle = { i -> onChange(TaskFilters.toggle(filter, TaskFilters.Band.entries[i]), sources) },
-            onClear = { onChange(filter.copy(priorities = emptyList()), sources) },
-            clearLabel = stringResource(R.string.kb_remove_filter),
-            shown = TaskFilters.shown(stringResource(R.string.kb_priority), (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
-            modifier = Modifier.testTag("filterPriority"),
-        )
+        if (lumen && !filtered) {
+            InkFilterChip(stringResource(R.string.search_filters), expanded, { expanded = it },
+                modifier = Modifier.testTag("taskFilters"))
+        }
+        if (!lumen || expanded || filtered) {
+            val folders = TaskFilters.folders(tasks)
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_folder),
+                values = (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> val f = folders[i]; onChange(filter.copy(folders = if (f in filter.folders) filter.folders - f else filter.folders + f), sources) },
+                onClear = { onChange(filter.copy(folders = emptyList()), sources) },
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.shown(stringResource(R.string.kb_folder), (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+                modifier = Modifier.testTag("filterFolder"),
+            )
+            val tags = TaskFilters.tagKeys(tasks)
+            val picked = TaskFilters.pickedTags(filter)
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_tags_and_projects),
+                values = (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> onChange(TaskFilters.toggleTag(filter, tags[i]), sources) },
+                onClear = { onChange(filter.copy(tags = emptyList(), projects = emptyList(), contexts = emptyList()), sources) },
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.shown(stringResource(R.string.kb_tags_and_projects), (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+                modifier = Modifier.testTag("filterTag"),
+            )
+            val bandNames = mapOf(
+                TaskFilters.Band.High to stringResource(R.string.kb_priority_a),
+                TaskFilters.Band.Medium to stringResource(R.string.kb_priority_b),
+                TaskFilters.Band.Low to stringResource(R.string.kb_priority_c),
+                TaskFilters.Band.None to stringResource(R.string.kb_none),
+            )
+            val bands = TaskFilters.bands(filter)
+            val flags = mapOf(TaskFilters.Band.High to 2, TaskFilters.Band.Medium to 3, TaskFilters.Band.Low to 4).mapValues { priorityColorOf(it.value) }
+            InkFilterMenuChip(
+                name = stringResource(R.string.kb_priority),
+                values = (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+                onToggle = { i -> onChange(TaskFilters.toggle(filter, TaskFilters.Band.entries[i]), sources) },
+                onClear = { onChange(filter.copy(priorities = emptyList()), sources) },
+                clearLabel = stringResource(R.string.kb_remove_filter),
+                shown = TaskFilters.shown(stringResource(R.string.kb_priority), (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+                modifier = Modifier.testTag("filterPriority"),
+            )
+        }
         if (lumen) {
             InkFilterChip(
                 stringResource(R.string.kb_show_done), filter.includeDone,
@@ -1203,7 +1240,7 @@ internal fun repeatLabel(source: String, rule: String): String {
  * "School · Physics lab, p. 48".
  */
 @Composable
-private fun whereLabel(task: TaskItem, crop: TaskInk.Crop?, lumen: Boolean): String {
+internal fun whereLabel(task: TaskItem, crop: TaskInk.Crop?, lumen: Boolean): String {
     val folder = TaskDisplay.folderName(task.path)
     val name = TaskDisplay.fileName(task.path)
     val place = when {

@@ -3,4 +3,16 @@
 <resources>
     <string name="lumen_area_ai">الذكاء الاصطناعي</string>
     <string name="lumen_ai_made">تم إنشاؤه بالذكاء الاصطناعي</string>
+    <string name="lumen_ai_assistant">المساعد</string>
+    <string name="lumen_ai_privacy">الخصوصية</string>
+    <string name="lumen_ai_exclusions">الوسوم والمجلدات المستبعدة: %1$d</string>
+    <string name="lumen_ai_requests">مراجعة الطلبات السابقة</string>
+    <string name="lumen_ai_engine">المحرّك</string>
+    <string name="lumen_ai_here">على هذا الجهاز</string>
+    <string name="lumen_ai_ask">إجابات من ملاحظاتك مع المصادر</string>
+    <string name="lumen_ai_summary">عرض أهم نقاط هذه الملاحظة</string>
+    <string name="lumen_ai_views">استعرض هذه الملاحظة بصيغ أخرى</string>
+    <string name="lumen_ai_summary_title">لخّص ملاحظة</string>
+    <string name="lumen_ai_intro">تأتي الإجابات من ملاحظاتك مع المصادر. كل شيء يعمل من دون الذكاء الاصطناعي.</string>
+    <string name="lumen_ai_place_views">استكشف ملاحظة بصيغ أخرى</string>
 </resources>

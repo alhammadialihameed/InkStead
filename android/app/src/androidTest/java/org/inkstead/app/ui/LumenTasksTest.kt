@@ -11,6 +11,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
+import org.inkstead.app.lumen.ReadingShot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.LayoutDirection
@@ -100,6 +104,7 @@ class LumenTasksTest {
         show(true)
         compose.waitForTag("taskTileToday")
         val pane = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("taskFilters").performScrollTo().performClick()
         for (tag in listOf("filterSource", "filterFolder", "filterTag", "filterPriority", "showDone", "taskSort")) {
             val chip = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
             val left = chip.positionInRoot.x
@@ -111,7 +116,10 @@ class LumenTasksTest {
     fun quickAddAndCompletionUseTheSameLibrary() {
         show(true)
         compose.waitForTag("taskTileToday")
-        compose.onNodeWithTag("quickTaskAdd").assertIsNotEnabled()
+        compose.onNodeWithTag("quickTaskAdd").performScrollTo().assertIsNotEnabled()
+        val add = compose.onNodeWithTag("quickTaskAdd").fetchSemanticsNode().boundsInRoot
+        val new = compose.onNodeWithTag("newButton").fetchSemanticsNode().boundsInRoot
+        assertTrue(add.bottom <= new.top)
         val title = "Collect lab notes"
         compose.onNodeWithTag("quickTaskText").performScrollTo().performTextInput(title)
         compose.onNodeWithTag("quickTaskText").performImeAction()
@@ -196,6 +204,91 @@ class LumenTasksTest {
         assertTrue(repo.library.openNote(note.path).text().contains("Keep this line"))
     }
 
+    @Test fun failedReadDoesNotPublishZeroCounts() {
+        // The native task reader rejects a non-native library handle.
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val repo = org.inkstead.app.editor.InkRepository(org.inkstead.app.ink.StubCore(),
+            library.root.path, null, { null }, { handler.post(it) })
+        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Tasks, true) }
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings) {
+                InksteadTheme { TasksScreen(repo, { _, _ -> }, Modifier.systemBarsPadding()) }
+            }
+        }
+        compose.waitForText(text(R.string.kb_action_failed))
+        compose.onNodeWithTag("tasksSubtitle").assertTextContains(text(R.string.kb_action_failed))
+        compose.onNodeWithTag("retryTasks").assertIsDisplayed()
+        compose.onNodeWithTag("taskTileAll").assertDoesNotExist()
+        compose.onNodeWithTag("taskShortcutReminders").assertDoesNotExist()
+        compose.onNodeWithTag("taskWeek").assertDoesNotExist()
+        compose.onNodeWithTag("lumenTasksEmpty").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(TaskViews.openCount == null && TaskViews.counts.isEmpty()) }
+        if (InstrumentationRegistry.getArguments().getString("lumenShots") == "true") {
+            compose.onRoot().captureToImage()
+            ReadingShot.Light.save("round-8", "tasks-failed")
+        }
+    }
+
+    @Test fun weekLight() = week(ReadingShot.Light)
+    @Test fun weekDark() = week(ReadingShot.Dark)
+    @Test fun weekArabic() = week(ReadingShot.Arabic)
+    @Test fun weekLargeText() = week(ReadingShot.Light, 2f)
+
+    private fun week(shot: ReadingShot, scale: Float = 1f) {
+        val today = LocalDate.now()
+        runBlocking {
+            library.repository.know {
+                todoAdd("todo.txt", "Review notes due:$today")
+                todoAdd("todo.txt", "Read chapter due:${today.plusDays(1)} rem:${today.plusDays(1)}T09:00")
+            }
+        }
+        show(true, if (shot == ReadingShot.Arabic) "ar" else "en", shot == ReadingShot.Dark, scale)
+        compose.waitForTag("taskTileToday")
+        fun capture(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("lumenShots") != "true") return
+            compose.onRoot().captureToImage()
+            shot.save("round-8", if (scale == 2f) "$name-200" else name)
+        }
+        val list = compose.onNodeWithTag("taskList")
+        if (compose.onAllNodesWithTag("taskTileGrid").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("taskWeek").assertDoesNotExist()
+            compose.onNodeWithTag("taskShortcutReminders").assertDoesNotExist()
+            capture("tasks")
+            return
+        }
+        capture("tasks-summary")
+        compose.onNodeWithTag("quickTaskAdd").performScrollTo()
+        val add = compose.onNodeWithTag("quickTaskAdd").fetchSemanticsNode().boundsInRoot
+        val new = compose.onNodeWithTag("newButton").fetchSemanticsNode().boundsInRoot
+        assertTrue(add.bottom <= new.top)
+        capture("tasks-quick-add")
+        val day = compose.onNodeWithTag("taskDay$today")
+        // Scroll one control past the week so the floating Add button cannot intercept a day.
+        fun revealWeek() {
+            compose.onNodeWithTag("quickTaskText").performScrollTo()
+            day.performScrollTo().assertIsDisplayed()
+        }
+        revealWeek()
+        day.assertIsNotSelected()
+        capture("tasks")
+        day.performClick().assertIsSelected()
+        capture("tasks-day")
+        list.performScrollToNode(hasText("Review notes", substring = true))
+        compose.onNodeWithText("Read chapter", substring = true).assertDoesNotExist()
+        list.performScrollToIndex(0)
+        revealWeek()
+        day.performClick().assertIsNotSelected()
+        list.performScrollToNode(hasText("Read chapter", substring = true))
+        list.performScrollToIndex(0)
+        val reminders = compose.onNodeWithTag("taskShortcutReminders")
+        revealWeek()
+        reminders.performScrollTo().performClick().assertIsSelected()
+        day.assertIsNotSelected()
+        capture("tasks-reminders")
+        list.performScrollToNode(hasText("Read chapter", substring = true))
+        compose.onNodeWithText("Review notes", substring = true).assertDoesNotExist()
+    }
+
     @Test fun lightEnglish() = review("en", false)
     @Test fun darkEnglish() = review("en", true)
     @Test fun lightArabic() = review("ar", false)
@@ -253,6 +346,7 @@ class LumenTasksTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.waitForTag("taskInspectorText")
         compose.onNodeWithTag("taskInspectorText").assertTextContains("Read chapter", substring = true)
+        compose.onNodeWithTag("taskInspectorSource").assertExists()
         compose.onNodeWithTag("taskInspectorDone").assertIsDisplayed()
         if (language == "ar") {
             compose.onNodeWithTag("taskInspectorDate").assertTextContains("غدًا", substring = true)

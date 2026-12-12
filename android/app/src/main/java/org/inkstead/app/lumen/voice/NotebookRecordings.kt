@@ -3,6 +3,10 @@
 package org.inkstead.app.lumen.voice
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
@@ -34,20 +38,17 @@ import org.inkstead.inkdesign.InkButton
 
 internal val LocalOpenRecording = compositionLocalOf<((TimeLink) -> Unit)?> { null }
 
-internal fun LazyListScope.recordingSection(list: RecordingList, more: () -> Unit, open: (RecordingSummary) -> Unit) {
+internal fun LazyListScope.recordingSection(list: RecordingList, more: () -> Unit, open: (RecordingSummary) -> Unit, enabled: Boolean = true) {
     item {
         Column(Modifier.padding(vertical = 12.dp)) {
             Text(stringResource(R.string.info_recordings), style = MaterialTheme.typography.titleMedium, color = LocalInkColors.current.onSurface)
-            if (list.locked > 0 || list.unreadable > 0) {
-                Text(stringResource(R.string.recording_skips, list.locked, list.unreadable), color = LocalInkColors.current.onSurfaceMuted)
-            }
             if (!list.loading && !list.failed && list.total == 0L) {
                 Text(stringResource(R.string.recording_empty), color = LocalInkColors.current.onSurfaceMuted)
             }
         }
     }
     itemsIndexed(list.rows) { i, row ->
-        RecordingRow(row, list.jobs[row.path], open, Modifier.fillMaxWidth().lumenSegment(i, list.rows.size))
+        RecordingRow(row, list.jobs[row.path], open, enabled, Modifier.fillMaxWidth().lumenSegment(i, list.rows.size))
     }
     item {
         when {
@@ -59,7 +60,7 @@ internal fun LazyListScope.recordingSection(list: RecordingList, more: () -> Uni
 }
 
 @Composable
-private fun RecordingRow(row: RecordingSummary, job: SpeechJobState?, onOpen: (RecordingSummary) -> Unit, modifier: Modifier) {
+private fun RecordingRow(row: RecordingSummary, job: SpeechJobState?, onOpen: (RecordingSummary) -> Unit, enabled: Boolean, modifier: Modifier) {
     val ink = LocalInkColors.current
     val time = voiceTime(AudioTime.format(row.durationMs, AudioTime.wantsArabicDigits(LocalConfiguration.current.locales[0])))
     val source = if (row.owner == VoiceConversation.INBOX) stringResource(R.string.voice_inbox)
@@ -73,21 +74,27 @@ private fun RecordingRow(row: RecordingSummary, job: SpeechJobState?, onOpen: (R
         SpeechJobState.Queued -> R.string.shell_queued
         SpeechJobState.Done, null -> if (row.hasTranscript) R.string.shell_transcribed else R.string.voice_not_transcribed
     }
-    Column(modifier.clickable(role = Role.Button) { onOpen(row) }.heightIn(min = 48.dp).padding(12.dp).testTag("voiceRecording")) {
-        Text(row.title.ifBlank { source }, color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
-        val date = formatDate(LocalContext.current, row.startedMs)
-        Text("\u2068$source\u2069 · $date · $time", color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodySmall)
-        row.waveform?.takeIf { it.isNotEmpty() }?.let { bars ->
-            Canvas(Modifier.widthIn(max = 180.dp).fillMaxWidth().height(28.dp).padding(vertical = 4.dp).testTag("recordingWave")) {
-                val step = size.width / bars.size
-                bars.forEachIndexed { index, level ->
-                    val x = (index + 0.5f) * step
-                    val half = center.y * level.coerceIn(0.06f, 1f)
-                    drawLine(ink.accent, Offset(x, center.y - half), Offset(x, center.y + half), step * 0.55f, StrokeCap.Round)
+    Row(modifier.clickable(enabled = enabled, role = Role.Button) { onOpen(row) }
+        .heightIn(min = 60.dp).padding(horizontal = 14.dp, vertical = 10.dp).testTag("voiceRecording"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(R.drawable.ic_mic), null,
+            Modifier.size(40.dp).background(ink.surfaceSunken, CircleShape).padding(9.dp), tint = ink.onSurface)
+        Column(Modifier.weight(1f)) {
+            Text(row.title.ifBlank { source }, color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
+            val date = formatDate(LocalContext.current, row.startedMs)
+            Text("\u2068$source\u2069 · $date · $time", color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodySmall)
+            row.waveform?.takeIf { it.isNotEmpty() }?.let { bars ->
+                Canvas(Modifier.widthIn(max = 180.dp).fillMaxWidth().height(28.dp).padding(vertical = 4.dp).testTag("recordingWave")) {
+                    val step = size.width / bars.size
+                    bars.forEachIndexed { index, level ->
+                        val x = (index + 0.5f) * step
+                        val half = center.y * level.coerceIn(0.06f, 1f)
+                        drawLine(ink.accent, Offset(x, center.y - half), Offset(x, center.y + half), step * 0.55f, StrokeCap.Round)
+                    }
                 }
             }
+            Text(stringResource(state), color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodySmall)
+            if (!row.local) Text(stringResource(R.string.audio_not_on_device), color = ink.onSurface, style = MaterialTheme.typography.bodySmall)
         }
-        Text(stringResource(state), color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodySmall)
-        if (!row.local) Text(stringResource(R.string.audio_not_on_device), color = ink.onSurface, style = MaterialTheme.typography.bodySmall)
     }
 }

@@ -200,32 +200,50 @@ fun AiSummarizeAndAskItem(sheets: AiSheets, path: String, close: () -> Unit) {
 
 internal enum class HomeAction(val label: Int) {
     Ask(R.string.ai_ask), Summary(R.string.ai_summarize), Views(R.string.ai_feature_views),
+    Cards(R.string.study_make_cards), Listen(R.string.ai_feature_listen), Recording(R.string.ai_feature_ask_recording),
     Exclusions(R.string.privacy_exclusions), Log(R.string.ai_log),
 }
 
-internal fun homeActions(state: AiState?, engine: (AiFeature?) -> EngineKind): List<HomeAction> {
-    if (state == null || !state.enabled || state.managedOff) return emptyList()
-    return buildList {
-        if (state.shows(AiSwitch.Ask) && engine(AiFeature.Ask) != EngineKind.Off) add(HomeAction.Ask)
-        if (state.shows(AiSwitch.Summaries) && engine(AiFeature.Summarize) != EngineKind.Off) add(HomeAction.Summary)
-        if (state.shows(AiSwitch.NoteViews) && engine(null) != EngineKind.Off) add(HomeAction.Views)
-        add(HomeAction.Exclusions)
-        add(HomeAction.Log)
+internal data class HomeEngine(val kind: EngineKind, val name: String)
+
+internal data class AssistantHome(
+    val actions: List<HomeAction>,
+    val engines: Map<HomeAction, HomeEngine>,
+    val exclusions: Int,
+)
+
+internal fun assistantHome(state: AiState?, rules: ExcludeRules, place: Boolean = false, recording: Boolean = false, config: (AiFeature?) -> EngineConfig): AssistantHome {
+    if (state == null || !state.enabled || state.managedOff) return AssistantHome(emptyList(), emptyMap(), 0)
+    val engines = buildMap<HomeAction, HomeEngine> {
+        fun tool(action: HomeAction, switch: AiSwitch, feature: AiFeature?) {
+            if (!state.shows(switch)) return
+            val engine = config(feature)
+            if (engine.engine != EngineKind.Off) put(action, HomeEngine(engine.engine, engine.name))
+        }
+        tool(HomeAction.Ask, AiSwitch.Ask, AiFeature.Ask)
+        tool(HomeAction.Summary, AiSwitch.Summaries, AiFeature.Summarize)
+        tool(HomeAction.Views, AiSwitch.NoteViews, null)
+        if (place) {
+            tool(HomeAction.Cards, AiSwitch.GenerateCards, AiFeature.Quiz)
+            tool(HomeAction.Listen, AiSwitch.Listen, AiFeature.Summarize)
+            if (recording) tool(HomeAction.Recording, AiSwitch.AskRecording, AiFeature.Ask)
+        }
     }
+    val actions = engines.keys.toList() + HomeAction.Exclusions + HomeAction.Log
+    return AssistantHome(actions, engines, rules.tags.size + rules.folders.size)
 }
 
-private fun AiService.actions(): List<HomeAction> {
+internal fun AiService.dashboard(place: Boolean = false, recording: Boolean = false): AssistantHome? {
     AiSwitchEvents.version
     return runCatching {
         settings
-        excludeRules
-        homeActions(aiState) { engineConfig(it).engine }
-    }.getOrDefault(emptyList())
+        assistantHome(aiState, excludeRules, place, recording, ::engineConfig)
+    }.getOrNull()
 }
 
 @Composable
 private fun HomeItem(sheets: AiSheets, path: String, close: () -> Unit) {
-    if (path.isBlank() || sheets.library == null || sheets.service?.actions().isNullOrEmpty()) return
+    if (path.isBlank() || sheets.library == null || sheets.service?.dashboard()?.actions.isNullOrEmpty()) return
     DropdownMenuItem(
         text = { Text(stringResource(R.string.lumen_area_ai)) },
         leadingIcon = { Icon(painterResource(R.drawable.ic_ai), contentDescription = null) },
@@ -234,29 +252,30 @@ private fun HomeItem(sheets: AiSheets, path: String, close: () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HomeLinks(actions: List<HomeAction>, open: (HomeAction) -> Unit) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s4),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-        LumenAiBadge()
-        actions.forEach { action ->
-            InkButton(stringResource(action.label), { open(action) }, style = InkButtonStyle.Secondary,
-                modifier = Modifier.fillMaxWidth().testTag("aiHome$action"))
-        }
+internal fun HomeLinks(home: AssistantHome, close: () -> Unit, open: (HomeAction) -> Unit) {
+    InkBottomSheet(
+        onDismissRequest = close,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        org.inkstead.app.lumen.ai.AssistantDashboard(home, open = open)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeSheet(sheets: AiSheets, path: String, onOpen: (Passage) -> Unit) {
+internal fun HomeSheet(
+    sheets: AiSheets, path: String, onOpen: (Passage) -> Unit,
+    initial: HomeAction? = null, close: () -> Unit = { sheets.homePath = null },
+) {
     val service = sheets.service ?: return
     val library = sheets.library ?: return
-    val actions = service.actions()
-    var destination by remember(path, service) { mutableStateOf<HomeAction?>(null) }
-    val close = { sheets.homePath = null }
+    val home = service.dashboard()
+    var destination by remember(path, service, initial) { mutableStateOf(initial) }
     val copied = stringResource(R.string.ai_copied)
     var notice by remember(service, path) { mutableStateOf<Pair<String, Pair<String, () -> Unit>?>?>(null) }
-    if (actions.isEmpty() || (destination != null && destination !in actions)) {
+    if (home == null || home.actions.isEmpty() || (destination != null && destination !in home.actions)) {
         LaunchedEffect(Unit) { close() }
         return
     }
@@ -287,13 +306,11 @@ private fun HomeSheet(sheets: AiSheets, path: String, onOpen: (Passage) -> Unit)
                 }
             }
         }
-        else -> InkBottomSheet(onDismissRequest = close) {
-            HomeLinks(actions) { action ->
-                when (action) {
-                    HomeAction.Ask -> { close(); sheets.ask(path, AiLogic.parent(path)) }
-                    HomeAction.Summary -> { close(); sheets.summarize(path) }
-                    else -> destination = action
-                }
+        else -> HomeLinks(home, close) { action ->
+            when (action) {
+                HomeAction.Ask -> { close(); sheets.ask(path, AiLogic.parent(path)) }
+                HomeAction.Summary -> { close(); sheets.summarize(path) }
+                else -> destination = action
             }
         }
     }
