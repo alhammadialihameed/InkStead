@@ -61,6 +61,11 @@ struct LumenToolRow: View {
                 : ["fountain", "ballpoint", "pencil", "highlighter", "eraser", "lasso", "ruler"]
     }
 
+    static func favorites(compact: Bool, setup: [String]) -> [String] {
+        let ids = setup == DisplaySettings.toolbarChoices.defaults ? defaults(compact: compact) : setup
+        return ids.filter { $0 != "more" }
+    }
+
     private var tools: [String] {
         let setup = DisplaySettings.shared.toolbar.tools
         if board {
@@ -68,9 +73,8 @@ struct LumenToolRow: View {
             if setup == DisplaySettings.toolbarChoices.defaults { return LumenBoardTools.pens(compact: compact) }
             return setup.filter { !["more", "lasso", "shapes", "connector"].contains($0) }
         }
-        let ids = setup == DisplaySettings.toolbarChoices.defaults ? Self.defaults(compact: compact) : setup
-        return ids.filter { id in
-            id != "more" && (compact || id != "shapes") && (model.hasCanvas || (id != "ruler" && !ToolbarTool(id: id).needsCanvas))
+        return Self.favorites(compact: compact, setup: setup).filter { id in
+            (compact || id != "shapes") && (model.hasCanvas || (id != "ruler" && !ToolbarTool(id: id).needsCanvas))
         }
     }
 
@@ -103,50 +107,64 @@ struct LumenToolRow: View {
         let length: CGFloat = compact ? (vertical ? 388 : (board ? 391 : 376))
             : (vertical ? 668 : (board ? 718 : 762))
         let inset = Self.endPadding(compact: compact, vertical: vertical) * 2
-        ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
-            let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-            layout {
-                if board {
-                    LumenBoardButton(symbol: "hand.raised", title: ToolbarTool(id: "lasso").title,
-                                     id: "tool.lasso", selected: model.tool == .lasso) { model.selectTool(.lasso) }
-                }
-                ForEach(tools, id: \.self) { id in
-                    if id == "ruler" {
-                        tool(.measure, color: colors.accent, selected: model.ruler?.kind == "ruler",
-                             title: CanvasL10n.tr("Ruler"), id: "aid.ruler") { model.toggleRuler() }
-                    } else {
-                        toolButton(ToolbarTool(id: id))
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        layout {
+            ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
+                layout {
+                    if board {
+                        LumenBoardButton(symbol: "hand.raised", title: ToolbarTool(id: "lasso").title,
+                                         id: "tool.lasso", selected: model.tool == .lasso) { model.selectTool(.lasso) }
+                    }
+                    ForEach(tools, id: \.self) { id in
+                        if id == "ruler" {
+                            tool(.measure, color: colors.accent, selected: model.ruler?.kind == "ruler",
+                                 title: CanvasL10n.tr("Ruler"), id: "aid.ruler") { model.toggleRuler() }
+                        } else {
+                            toolButton(ToolbarTool(id: id))
+                        }
+                    }
+                    if !compact {
+                        separator
+                        if board { boardActions } else if model.hasCanvas { shapes }
+                        more
+                        if board { finger }
+                        separator
+                        palette
+                        fold
                     }
                 }
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
+            .accessibilityIdentifier(compact ? "phoneTray" : "lumen.tools")
+            if compact {
                 separator
-                if board && !compact {
-                    LumenBoardButton(symbol: "note.text", title: CanvasL10n.tr("Sticky note"), id: "board.sticky") {
-                        model.insertStickyNote()
-                    }
-                    LumenBoardButton(symbol: "square.on.circle", title: CanvasL10n.tr("Shapes"), id: "tool.shape",
-                                     selected: model.tool == .shape) { model.pickToolbarTool(ToolbarTool(id: "shapes")) }
-                    LumenBoardButton(symbol: "point.topleft.down.to.point.bottomright.curvepath",
-                                     title: CanvasL10n.tr("Connector"), id: "board.connector",
-                                     selected: model.tool == .connector) { model.selectTool(.connector) }
-                } else if !board && !compact && model.hasCanvas { shapes }
                 more
-                if board {
-                    LumenBoardButton(symbol: "hand.draw", title: CanvasL10n.tr("Draw with finger"),
-                                     id: "board.finger", selected: model.fingerDraws, action: model.toggleFingerDrawing)
-                }
-                separator
+                if board { finger }
                 palette
-                if !compact { fold }
             }
         }
-        .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
         .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
         .frame(maxWidth: vertical ? nil : length - inset - 44, maxHeight: vertical ? length - inset - 44 : nil)
-        .accessibilityIdentifier(compact ? "phoneTray" : "lumen.tools")
         .sheet(isPresented: $customize) {
             NavigationStack { ToolbarCustomizeView() }.inkThemed()
         }
         .onDisappear { tray.fan = nil; tray.hover = nil }
+    }
+
+    @ViewBuilder private var boardActions: some View {
+        LumenBoardButton(symbol: "note.text", title: CanvasL10n.tr("Sticky note"), id: "board.sticky") {
+            model.insertStickyNote()
+        }
+        LumenBoardButton(symbol: "square.on.circle", title: CanvasL10n.tr("Shapes"), id: "tool.shape",
+                         selected: model.tool == .shape) { model.pickToolbarTool(ToolbarTool(id: "shapes")) }
+        LumenBoardButton(symbol: "point.topleft.down.to.point.bottomright.curvepath",
+                         title: CanvasL10n.tr("Connector"), id: "board.connector",
+                         selected: model.tool == .connector) { model.selectTool(.connector) }
+    }
+
+    private var finger: some View {
+        LumenBoardButton(symbol: "hand.draw", title: CanvasL10n.tr("Draw with finger"),
+                         id: "board.finger", selected: model.fingerDraws, action: model.toggleFingerDrawing)
     }
 
     private func toolButton(_ item: ToolbarTool) -> some View {
@@ -260,6 +278,7 @@ struct LumenToolRow: View {
                 LumenInkDot(ink: ink(hex))
             }
             .accessibilityLabel(L10n.color(InkPalette.name(for: hex)))
+            .accessibilityIdentifier("tool.quickColor")
         }
         if !board && !vertical && !compact {
             InkTapArea { tray.fullPenBox = !model.showsPenBox; model.showsPenBox.toggle() } label: {

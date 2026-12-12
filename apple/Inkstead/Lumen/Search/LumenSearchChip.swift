@@ -12,6 +12,7 @@ struct LumenSearchFilter<MenuContent: View>: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
+    private var controlContrast = LumenControlContrast()
 
     init(_ name: Text, value: Text?, clearLabel: Text, onClear: @escaping () -> Void,
          @ViewBuilder menu: () -> MenuContent) {
@@ -51,7 +52,7 @@ struct LumenSearchFilter<MenuContent: View>: View {
         .foregroundStyle(colors.onSurface)
         .background {
             Color.clear
-                .inkSelected(value != nil, in: Capsule(), unselectedFill: colors.surfaceSunken)
+                .inkSelected(value != nil, in: Capsule(), unselectedFill: colors.surfaceSunken, edgeWidth: controlContrast.edgeWidth)
                 .padding(.vertical, 7)
         }
     }
@@ -63,6 +64,7 @@ struct LumenSearchChip: View {
     let action: () -> Void
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
+    private var controlContrast = LumenControlContrast()
 
     var body: some View {
         let target = eink ? Tokens.Size.hitTargetEink : Tokens.Size.hitTarget
@@ -75,7 +77,8 @@ struct LumenSearchChip: View {
             .foregroundStyle(selected ? colors.surface : colors.onSurface)
             .padding(.horizontal, 10)
             .frame(minWidth: target, minHeight: 28)
-            .inkSelected(selected, in: Capsule(), unselectedFill: colors.surfaceSunken, selectedFill: colors.onSurface)
+            .inkSelected(selected, in: Capsule(), unselectedFill: colors.surfaceSunken, selectedFill: colors.onSurface,
+                         edgeWidth: controlContrast.edgeWidth)
             .frame(minHeight: target)
             .contentShape(Rectangle())
         }

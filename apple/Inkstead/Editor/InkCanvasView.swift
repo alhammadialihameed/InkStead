@@ -709,7 +709,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         lastViewportSize = scrollView.bounds.size
         let zoomBefore = scrollView.zoomScale
         let offset = scrollView.contentOffset
-        let atTop = offset.y <= -scrollView.contentInset.top + 1
+        let previousTop = scrollView.contentInset.top
+        let atTop = offset.y <= -previousTop + 1
         lastFit = fit
         setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: fitWidthScale, wholePage: isHorizontalFlow ? fit : nil))
         let firstFit = !didFitInitially
@@ -725,6 +726,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             // The live page's top: a notebook opens at its last page.
             let top = pageView.frame.minY * scrollView.zoomScale - scrollView.contentInset.top
             scrollView.contentOffset = CGPoint(x: -scrollView.contentInset.left + inspectorInset.left, y: top)
+        } else if atTop, !isZooming, previousTop != scrollView.contentInset.top, previousSize == lastViewportSize {
+            scrollView.contentOffset.y = -scrollView.contentInset.top
         } else if !isHorizontalFlow, !isZooming, previousSize != lastViewportSize {
             let ratio = scrollView.zoomScale / zoomBefore
             let inset = scrollView.contentInset
@@ -749,7 +752,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             let zoom = scrollView.zoomScale
             let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - bottomClearance - contentSize.height * zoom) / 2)
             scrollView.contentInset = UIEdgeInsets(
-                top: vertical, left: max(0, (scrollView.bounds.width - leftmost.width * zoom) / 2),
+                top: max(inspectorInset.top, vertical), left: max(0, (scrollView.bounds.width - leftmost.width * zoom) / 2),
                 bottom: vertical + bottomClearance + keyboardOverlap, right: max(0, (scrollView.bounds.width - rightmost.width * zoom) / 2)
             )
             return
@@ -759,7 +762,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         let vertical = max(fillsPaperWidth ? 0 : Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
         let bottom = vertical + bottomClearance + keyboardOverlap
-        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal + inspectorInset.left,
+        scrollView.contentInset = UIEdgeInsets(top: max(inspectorInset.top, vertical), left: horizontal + inspectorInset.left,
                                                bottom: bottom, right: horizontal + inspectorInset.right)
     }
 

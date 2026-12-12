@@ -184,14 +184,30 @@ struct LumenEmptyBoard: View {
     var body: some View {
         // On the page, in the page's colors: the dark theme's light text was lost on its light page.
         let ink = LumenBoardInk.colors(page: LumenBoardInk.page(theme, darkPages: AppSettings.shared.darkPages), theme: theme)
-        // The app's empty state (UI-16), with the whiteboard's own symbol from New.
-        InkEmptyState(systemImage: "square.dashed", title: Text(verbatim: LumenNotebookStrings.tr("An empty board")),
-                      message: Text(verbatim: LumenNotebookStrings.tr("Write or draw anywhere. Pinch to zoom, drag to move around.")))
-            .environment(\.inkColors, ink)
-            .frame(maxWidth: 360)
-            .allowsHitTesting(false)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("whiteboard.empty")
+        let title = LumenNotebookStrings.tr("An empty board")
+        let message = LumenNotebookStrings.tr("Write or draw anywhere. Pinch to zoom, drag to move around.")
+        let heading = Text(verbatim: title).font(.title3.bold()).foregroundStyle(ink.onSurface)
+        let hint = Text(verbatim: message).font(.subheadline).foregroundStyle(ink.onSurfaceMuted)
+        // The canvas must stay writable, so the hint cannot scroll over the zoom controls.
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 4) {
+                Image(systemName: "square.dashed").font(.largeTitle).foregroundStyle(ink.onSurfaceMuted)
+                    .padding(.bottom, 10)
+                heading
+                hint
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 4) { heading; hint }
+                .fixedSize(horizontal: false, vertical: true)
+            heading.fixedSize(horizontal: false, vertical: true)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 360)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityHint(Text(verbatim: message))
+        .accessibilityIdentifier("whiteboard.empty")
     }
 }
 

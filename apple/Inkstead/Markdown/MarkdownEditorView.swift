@@ -1057,25 +1057,20 @@ private struct MarkdownTitleBar: View {
     private var lumenBar: some View {
         LumenReaderHeader {
             backButton
+        } title: {
             if !isCompact { outlineButton }
-            if isCompact {
-                lumenPhoneTitle
-            } else {
-                lumenTitleBlock.beforeFold()
-            }
+            lumenTitleBlock.beforeFold()
         } actions: {
-            if !isCompact { PresenceBar(path: model.path) }
-            undoButton
             if !isCompact {
+                PresenceBar(path: model.path)
+                undoButton
                 redoButton
                 barDivider
             }
             if model.editorMode == .advanced {
                 viewShortcut
-                if !isCompact {
-                    modePicker
-                    if model.mode != .reading { InsertBlockMenu(model: model, onTemplate: onTemplate) }
-                }
+                modePicker
+                if !isCompact && model.mode != .reading { InsertBlockMenu(model: model, onTemplate: onTemplate) }
             }
             viewsButton
             infoButton
@@ -1098,12 +1093,15 @@ private struct MarkdownTitleBar: View {
     /// The pill's words: the title (semibold 15) over the folder and the open view (medium 12, muted).
     private var lumenTitleBlock: some View {
         InkTapArea(action: onRename) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: isCompact ? .center : .leading, spacing: 1) {
                 Text(verbatim: model.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(1)
-                Text(verbatim: lumenSubtitle)
+                Group {
+                    if isCompact { Text(model.mode.title) }
+                    else { Text(verbatim: lumenSubtitle) }
+                }
                     .font(.caption.weight(.medium))
                     .foregroundStyle(colors.onSurfaceMuted)
                     .lineLimit(1)
@@ -1115,38 +1113,6 @@ private struct MarkdownTitleBar: View {
         .accessibilityIdentifier("markdown.title")
     }
 
-    /// On a phone the title opens the view menu. Rename remains in More.
-    @ViewBuilder private var lumenPhoneTitle: some View {
-        if model.editorMode == .advanced {
-            VStack(spacing: 0) {
-                InkMenuButton {
-                    viewsPicker
-                } label: {
-                    VStack(spacing: 1) {
-                        Text(verbatim: model.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(colors.onSurface)
-                            .lineLimit(1)
-                        HStack(spacing: 4) {
-                            Text(model.mode.title)
-                            Image(systemName: "chevron.down").imageScale(.small)
-                        }
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .accessibilityIdentifier("markdown.mode")
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("markdown.title")
-        } else {
-            lumenTitleBlock
-        }
-    }
-
-    /// "Thesis · Live": the folder, then the open view in the Advanced editor.
     private var lumenSubtitle: String {
         guard model.editorMode == .advanced else { return context }
         let view = switch model.mode {
@@ -1264,7 +1230,14 @@ private struct MarkdownTitleBar: View {
 
     private var moreMenu: some View {
         InkMenuButton {
-            if LumenMarkdown.isOn { LumenReaderTabActions(close: onBack) }
+            if LumenMarkdown.isOn {
+                if isCompact {
+                    InkMenuItemButton("Undo", systemImage: "arrow.uturn.backward", action: model.undo)
+                        .disabled(!model.canUndo)
+                        .accessibilityIdentifier("markdown.undo")
+                }
+                LumenReaderTabActions(close: onBack)
+            }
             if !LumenMarkdown.isOn && isCompact && model.editorMode == .advanced {
                 viewsPicker
             }
@@ -1359,7 +1332,7 @@ private struct MarkdownTitleBar: View {
                     Text("View")
                 }
             } label: {
-                Image(systemName: model.mode == .reading ? "book" : (model.mode == .source ? "chevron.left.forwardslash.chevron.right" : "text.cursor"))
+                Image(systemName: LumenMarkdown.isOn || model.mode == .reading ? "book" : (model.mode == .source ? "chevron.left.forwardslash.chevron.right" : "text.cursor"))
                     .foregroundStyle(colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
             }

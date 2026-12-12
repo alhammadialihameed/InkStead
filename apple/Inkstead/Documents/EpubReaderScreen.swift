@@ -926,6 +926,7 @@ struct EpubReaderView: View {
     private var lumenHeader: some View {
         LumenReaderHeader {
             backButton
+        } title: {
             if !isNarrow { contentsButton }
             LumenEpubTitle(title: model.title,
                            subtitle: LumenEpub.subtitle(chapter: model.chapterLine, author: isNarrow ? nil : model.author),

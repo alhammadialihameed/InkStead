@@ -56,6 +56,18 @@ final class LumenToolArtTests: XCTestCase {
         }
     }
 
+    func testPDFTrayKeepsTheNotebookOrderAndRoomForThreeColors() {
+        let defaults = DisplaySettings.toolbarChoices.defaults
+        XCTAssertEqual(PDFPenTray.phoneTools(setup: defaults, length: 402), [.pen(.fountain), .pen(.ballpoint), .pen(.highlighter)])
+        XCTAssertEqual(PDFPenTray.phoneTools(setup: ["text", "lasso", "pencil", "eraser", "more"], length: 375),
+                       [.lasso, .pen(.pencil)])
+        for length: CGFloat in [320, 375, 390, 402, 440] {
+            let tools = PDFPenTray.phoneTools(setup: defaults, length: length)
+            XCTAssertLessThanOrEqual(CGFloat(tools.count + 5) * 44 + 17 + 24, length)
+            XCTAssertFalse(tools.isEmpty)
+        }
+    }
+
     func testCompactToolsAndRecentColors() {
         XCTAssertEqual(LumenToolRow.defaults(compact: true), ["fountain", "ballpoint", "highlighter", "eraser", "lasso"])
         let colors = LumenToolRow.swatches(current: "#2457c580", recent: ["#111114", "#111114FF"], highlighter: false)

@@ -948,6 +948,29 @@
         }
       }
     },
+    "Pens and tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقلام والأدوات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pens and tools"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pennen en gereedschap"
+          }
+        }
+      }
+    },
     "Red ballpoint" : {
       "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
       "extractionState" : "manual",

@@ -86,7 +86,13 @@ enum DemoEpub {
     }
 
     private static func page(number: Int, _ chapter: (title: String, paragraphs: [String])) -> String {
-        let body = chapter.paragraphs.map { "<p>\($0)</p>" }.joined(separator: "\n")
+        let additional = number == 1 && TestSwitches.has("-demo.readerParity") ? [
+            "The keeper climbed the tower with a lantern each evening. From the gallery he could see the last carts coming off the bridge and the river turning silver between the houses.",
+            "His first job was to wind the clock. He fitted a wooden handle to the iron drum and turned it until the stone weights had risen from the floor below. Then he listened.",
+            "A slow tick meant the bell would be late in the morning. He made a small adjustment and waited for the next stroke, counting quietly as the gears began to move again.",
+            "By daylight the square would be full of people who set their watches by that sound. Few of them had ever seen the room above the bell.",
+        ] : []
+        let body = (chapter.paragraphs + additional).map { "<p>\($0)</p>" }.joined(separator: "\n")
         return """
         <?xml version="1.0" encoding="UTF-8"?>
         <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">

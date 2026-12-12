@@ -2,6 +2,12 @@
 
 import SwiftUI
 
+public extension EnvironmentValues {
+    /// Opt in only when the control has another visible cue for selection.
+    @Entry var inkSoftControlEdges = false
+    @Entry var inkSoftSearchFields = false
+}
+
 // The one selected look for every selectable control: the accent-container fill and a 1.5 pt accent edge. The fill on
 // its own is 1.15 to 1.57:1 against the surfaces, too little to tell an on button from an off one (WCAG 1.4.11 asks
 // 3:1 of a state); the edge is 6.0:1 (light) and 9.2:1 (dark). Ali, 2026-11-28: "many buttons and switches are hard

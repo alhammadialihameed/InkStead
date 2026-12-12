@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Keep the native reader mounted when the user hides the controls. Only this
 /// header leaves the stack, so scroll position and text selection survive.
-struct LumenReaderHeader<Title: View, Actions: View>: View {
+struct LumenReaderHeader<Back: View, Title: View, Actions: View>: View {
+    @ViewBuilder let back: () -> Back
     @ViewBuilder let title: () -> Title
     @ViewBuilder let actions: () -> Actions
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -12,15 +13,35 @@ struct LumenReaderHeader<Title: View, Actions: View>: View {
     @State private var actionsHeight: CGFloat = 0
 
     var body: some View {
+        if sizeClass == .compact {
+            LumenGlassGroup(spacing: 0) {
+                HStack(spacing: 8) {
+                    back().frame(minWidth: 44, minHeight: 44).lumenGlass(in: Circle())
+                    title().frame(maxWidth: .infinity)
+                    HStack(spacing: 0) { actions() }
+                        .padding(.horizontal, 2)
+                        .frame(minHeight: 44)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .lumenGlass(in: Capsule())
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+            }
+        } else {
+            regularHeader
+        }
+    }
+
+    private var regularHeader: some View {
         Color.clear
             .lumenDocumentHeader {
-                HStack(spacing: 2) { title() }
+                HStack(spacing: 2) { back(); title() }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
             } actions: {
                 HStack(spacing: 0) { actions() }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionsHeight = $0 }
             }
-            .frame(height: max(sizeClass == .compact ? 44 : 52, titleHeight, actionsHeight) + 8)
+            .frame(height: max(52, titleHeight, actionsHeight) + 8)
     }
 }
 

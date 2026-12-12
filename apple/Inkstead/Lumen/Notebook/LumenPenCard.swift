@@ -8,6 +8,7 @@ struct LumenPenCard: View {
     @Bindable var model: NotebookEditorModel
     let tray: LumenTrayState
     let compact: Bool
+    private var controlContrast = LumenControlContrast()
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var type
     @State private var pressure = PenPressure.choice
@@ -34,7 +35,7 @@ struct LumenPenCard: View {
                     VStack(alignment: .leading, spacing: 8) {
                         if compact {
                             HStack {
-                                Text("Pens and tools").font(.headline)
+                                Text(verbatim: LumenNotebookStrings.tr("Pens and tools")).font(.headline)
                                 Spacer()
                                 InkButton(CanvasL10n.tr("Done"), variant: .quiet) { model.showsPenBox = false }
                                     .accessibilityIdentifier("penBox.done")
@@ -54,6 +55,7 @@ struct LumenPenCard: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 14)
                 }
+                .environment(\.inkSoftControlEdges, !controlContrast.needsEdge)
                 .scrollBounceBehavior(.basedOnSize)
                 .frame(maxHeight: compact ? nil : 560)
                 .fixedSize(horizontal: false, vertical: !compact)
@@ -121,7 +123,9 @@ struct LumenPenCard: View {
                             Text(verbatim: mm.formatted(.number.precision(.fractionLength(1)).locale(AppSettings.shared.locale)))
                         }
                         .frame(maxWidth: .infinity, minHeight: 34)
-                        .inkSelected(selected, in: RoundedRectangle(cornerRadius: 10), unselectedFill: colors.surfaceSunken)
+                        .fontWeight(selected ? .bold : .medium)
+                        .inkSelected(selected, in: RoundedRectangle(cornerRadius: 10), unselectedFill: colors.surfaceSunken,
+                                     edgeWidth: controlContrast.edgeWidth)
                         .frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .accessibilityLabel(PenBoxView.millimetres(Float(mm)))

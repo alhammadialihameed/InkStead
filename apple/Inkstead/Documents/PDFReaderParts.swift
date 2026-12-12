@@ -204,6 +204,38 @@ private extension PDFReaderModel {
     }
 }
 
+private extension ReaderTool {
+    var id: String {
+        switch self {
+        case .pen(let pen): pen.rawValue
+        case .lasso: "lasso"
+        case .eraser: "eraser"
+        case .excerpt: "excerpt"
+        case .select: "select"
+        }
+    }
+
+    var label: Text {
+        switch self {
+        case .pen(let pen): Text(verbatim: pen.name)
+        case .lasso: Text("Lasso")
+        case .eraser: Text("Eraser")
+        case .excerpt: Text("Excerpt pen")
+        case .select: Text("Select")
+        }
+    }
+
+    var glyph: TrayGlyph {
+        switch self {
+        case .pen(let pen): TrayGlyph(InkIcon.forTool(pen)) ?? .ballpoint
+        case .lasso: .lasso
+        case .eraser: .eraser
+        case .excerpt: .excerpt
+        case .select: .lasso
+        }
+    }
+}
+
 // MARK: - Pen tray (Read A1)
 
 /// The pens standing in a tray at the bottom, then the active pen's colors (flow 4 `tray`): the pens, the Excerpt
@@ -218,6 +250,7 @@ struct PDFPenTray: View {
     var vertical = false
     var dock: LumenTrayDock = .bottom
     var compact = false
+    var availableLength: CGFloat = 0
 
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
@@ -239,20 +272,68 @@ struct PDFPenTray: View {
 
     @ViewBuilder private var lumenBody: some View {
         let thickness: CGFloat = compact ? 62 : 68
-        ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
-            let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        if compact {
+            let favorites = Self.phoneTools(setup: DisplaySettings.shared.toolbar.tools, length: availableLength)
             layout {
-                tools(spacing: 0)
+                ForEach(favorites, id: \.self) { item in
+                    trayButton(glyph: item.glyph, label: item.label, id: "pdf.tool." + item.id,
+                               color: item.penTool.map { inkColor(model.style(for: $0).color) } ?? colors.accent,
+                               isOn: model.tool == item) { toggle(item) }
+                }
                 Rectangle().fill(colors.outlineStrong)
                     .frame(width: vertical ? 26 : 1, height: vertical ? 1 : 26)
-                    .padding(vertical ? .vertical : .horizontal, 6)
+                    .padding(vertical ? .vertical : .horizontal, 4)
                     .accessibilityHidden(true)
+                InkMenuButton {
+                    ForEach(Self.availableTools.filter { !favorites.contains($0) }, id: \.self) { item in
+                        InkMenuItemButton { toggle(item) } label: {
+                            if item == model.tool {
+                                Label { item.label } icon: { Image(systemName: "checkmark") }
+                            } else {
+                                item.label
+                            }
+                        }
+                        .accessibilityIdentifier("pdf.tool." + item.id)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(colors.onSurface)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(canvas: "More tools"))
+                .accessibilityIdentifier("pdf.tool.more")
                 railSwatches
             }
+            .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
+        } else {
+            ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
+                layout {
+                    tools(spacing: 0)
+                    Rectangle().fill(colors.outlineStrong)
+                        .frame(width: vertical ? 26 : 1, height: vertical ? 1 : 26)
+                        .padding(vertical ? .vertical : .horizontal, 6)
+                        .accessibilityHidden(true)
+                    railSwatches
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
+            .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
+            .frame(maxWidth: vertical ? nil : 585, maxHeight: vertical ? 497 : nil)
         }
-        .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
-        .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
-        .frame(maxWidth: vertical ? nil : (compact ? 324 : 585), maxHeight: vertical ? (compact ? 324 : 497) : nil)
+    }
+
+    private func toggle(_ tool: ReaderTool) {
+        model.tool = model.tool == tool ? .select : tool
+    }
+
+    static let availableTools: [ReaderTool] = InkTool.allCases.map(ReaderTool.pen) + [.excerpt, .eraser, .lasso]
+
+    static func phoneTools(setup: [String], length: CGFloat) -> [ReaderTool] {
+        // Reserve the grip, More and three colors before fitting whole 44 pt targets.
+        let room = min(length - 2 * LumenTrayLayout.margin(compact: true), 376) - 8 - 9
+        let count = max(0, Int(room / Tokens.Size.hitTarget) - 5)
+        let ids = LumenToolRow.favorites(compact: true, setup: setup)
+        return Array(ids.compactMap { id in availableTools.first { $0.id == id } }.prefix(count))
     }
 
     @ViewBuilder private var railSwatches: some View {
@@ -268,6 +349,7 @@ struct PDFPenTray: View {
                 LumenInkDot(ink: inkColor(hex))
             }
             .accessibilityLabel(InkPalette.title(for: hex))
+            .accessibilityIdentifier("pdf.tool.quickColor")
         }
         if !vertical && !compact { colorWheel(style: style) }
     }

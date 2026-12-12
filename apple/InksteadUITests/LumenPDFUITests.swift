@@ -23,6 +23,22 @@ final class LumenPDFUITests: XCTestCase {
         LumenPDF.annotate(app)
         let tray = app.otherElements["lumen.tray"].firstMatch
         XCTAssertTrue(tray.waitForExistence(timeout: 5), "no Lumen tray while annotating")
+        if LumenPDF.isPhone(app) {
+            let colors = app.buttons.matching(identifier: "pdf.tool.quickColor")
+            XCTAssertEqual(colors.count, 2)
+            for color in colors.allElementsBoundByIndex + [app.buttons["pdf.tool.current"].firstMatch] {
+                XCTAssertTrue(color.isHittable)
+                XCTAssertGreaterThanOrEqual(color.frame.width, 44)
+                XCTAssertGreaterThanOrEqual(color.frame.height, 44)
+            }
+            app.buttons["pdf.tool.more"].firstMatch.tap()
+            let excerpt = app.buttons["pdf.tool.excerpt"].firstMatch
+            XCTAssertTrue(excerpt.waitForExistence(timeout: 5))
+            excerpt.tap()
+            let pen = app.buttons["pdf.tool.ballpoint"].firstMatch
+            pen.tap()
+            XCTAssertTrue(pen.isSelected)
+        }
         let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
         let area = pages.frame.intersection(app.windows.firstMatch.frame)
         let origin = app.coordinate(withNormalizedOffset: .zero)

@@ -870,6 +870,7 @@ struct PDFReaderView: View {
     private var lumenHeader: some View {
         LumenReaderHeader {
             backButton
+        } title: {
             if !isNarrow { sidebarButton }
             if isNarrow || penOut || model.textSelection != nil || model.marginPull != nil {
                 VStack(spacing: 0) {
@@ -1641,6 +1642,7 @@ struct HintBar: View {
 
 /// A 44 pt title bar button, a circle with the accent fill when on.
 struct DocBarButton<Label: View>: View {
+    private var controlContrast = LumenControlContrast()
     let label: Text
     let id: String
     var isOn = false
@@ -1667,9 +1669,8 @@ struct DocBarButton<Label: View>: View {
             content()
                 .foregroundStyle(isOn ? colors.onAccentContainer : (isEnabled ? colors.onSurface : colors.onSurfaceDisabled))
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .background(Circle().fill(isOn ? colors.accentContainer : Color.clear))
-                // On is also an accent edge: the fill alone is about 1.2:1 against the bar (selected = accent edge).
-                .overlay(Circle().strokeBorder(isOn ? colors.accent : Color.clear, lineWidth: 1.5))
+                .inkSelected(isOn, in: Circle(), selectedFill: colors.accentContainer,
+                             edgeWidth: LumenFlags.shared.pdf && id == "pdf.annotate" ? controlContrast.edgeWidth : 1.5)
                 .contentShape(Circle())
         }
         .accessibilityLabel(label)

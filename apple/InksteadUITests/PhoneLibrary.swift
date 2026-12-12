@@ -25,12 +25,17 @@ enum PhoneTabs {
         let place = "lumen.tab." + names[index].lowercased()
         let lumen = bar.buttons[place].firstMatch
         if lumen.exists { return lumen }
-        if bar.buttons[names[index]].firstMatch.exists { return bar.buttons[names[index]].firstMatch }
+        // Native tabs can expose just their localized label when the icon is drawn.
+        let labels = [names[index], ["اليوم", "الملاحظات", "الدراسة", "المهام", "الصوت"][index],
+                      ["Vandaag", "Notities", "Leren", "Taken", "Spraak"][index]]
+        let labeled = bar.buttons.matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+        if labeled.exists { return labeled }
         let shown = bar.exists ? bar.buttons.count : 0
         if shown == 1 {
             bar.buttons.firstMatch.tap()
             _ = bar.buttons.element(boundBy: 1).waitForExistence(timeout: 2)
             if lumen.exists { return lumen }
+            if labeled.exists { return labeled }
         }
         let scope = bar.exists ? bar.buttons : app.buttons
         let symbol = symbols[index]
@@ -41,6 +46,7 @@ enum PhoneTabs {
         let withImage = scope.containing(NSPredicate(format: "identifier BEGINSWITH %@", symbol))
         for _ in 0..<10 {
             if byIdentifier.exists { return byIdentifier }
+            if labeled.exists { return labeled }
             let candidates = withImage.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 0 }
             if let tab = candidates.min(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) { return tab }
             _ = byIdentifier.waitForExistence(timeout: 1)
