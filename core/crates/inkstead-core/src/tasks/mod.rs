@@ -167,6 +167,7 @@ pub fn task_id(path: &str, source: &str, text: &str, occurrence: usize) -> Strin
 pub fn markdown_tasks(path: &str, text: &str) -> Vec<TaskItem> {
     let mut out = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
+    let choices = crate::study::quiz::choice_lines(text);
     let mut in_fence: Option<(char, usize)> = None;
     for (i, raw) in text.split('\n').enumerate() {
         let line = raw.trim_end_matches('\r');
@@ -204,6 +205,10 @@ pub fn markdown_tasks(path: &str, text: &str) -> Vec<TaskItem> {
         let n = seen.entry(t.description.clone()).or_insert(0);
         let occurrence = *n;
         *n += 1;
+        // A hidden choice still occupies its original occurrence in saved ids.
+        if t.description.is_empty() || choices.contains(&i) {
+            continue;
+        }
         out.push(TaskItem {
             id: task_id(path, "markdown", &t.description, occurrence),
             path: path.to_owned(),
@@ -390,9 +395,16 @@ pub fn is_calendar_file(name: &str) -> bool {
     n == "calendar.txt" || n.ends_with(".calendar.txt")
 }
 
-type FileTasks = (i64, u64, Arc<Vec<TaskItem>>);
+#[derive(PartialEq, Eq)]
+struct TaskStamp {
+    modified: i64,
+    size: u64,
+    template: bool,
+}
 
-/// Parsed files, by library and path, kept while their size and time stay.
+type FileTasks = (TaskStamp, Arc<Vec<TaskItem>>);
+
+/// A folder setting can change a note's role without changing the file.
 fn cache() -> &'static Mutex<HashMap<(String, String), FileTasks>> {
     static CACHE: OnceLock<Mutex<HashMap<(String, String), FileTasks>>> = OnceLock::new();
     CACHE.get_or_init(Mutex::default)
@@ -600,7 +612,8 @@ impl Library {
     ) -> Arc<Vec<TaskItem>> {
         let _guard = self.lock_tree();
         before_read();
-        self.file_tasks_checked(rel, kind, true).0
+        self.file_tasks_checked(rel, kind, true, &self.template_settings().folder)
+            .0
     }
 
     /// Tasks of one file, and why they may be incomplete (R-14). Only a complete read is cached: a read error is
@@ -610,6 +623,7 @@ impl Library {
         rel: &str,
         kind: ItemKind,
         use_cache: bool,
+        template_folder: &str,
     ) -> (Arc<Vec<TaskItem>>, Option<UnreadReason>) {
         let name = paths::name(rel);
         // The walk has already resolved any stand-in to its logical path.
@@ -638,7 +652,15 @@ impl Library {
         let Ok(meta) = std::fs::metadata(&abs) else {
             return unread_file(UnreadReason::Unreadable);
         };
-        let stamp = (crate::util::mtime_ms(&meta), meta.len());
+        let stamp = TaskStamp {
+            modified: crate::util::mtime_ms(&meta),
+            size: meta.len(),
+            // With the library root as the templates folder every note would count as a template and the
+            // task list would be empty, so the root hides nothing.
+            template: kind == ItemKind::Note
+                && !template_folder.is_empty()
+                && paths::is_within(rel, template_folder),
+        };
         if use_cache
             && matches!(kind, ItemKind::Note | ItemKind::Text)
             && let Err(reason) =
@@ -648,8 +670,9 @@ impl Library {
         }
         if use_cache
             && kind != ItemKind::Notebook
-            && let Some((t, s, tasks)) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key)
-            && (*t, *s) == stamp
+            && let Some((cached, tasks)) =
+                cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key)
+            && *cached == stamp
         {
             return (Arc::clone(tasks), None);
         }
@@ -666,6 +689,8 @@ impl Library {
                         .ok_or(UnreadReason::Unreadable)
                 });
                 match source {
+                    // Templates still go through the protection and readability checks.
+                    Ok(_) if stamp.template => Vec::new(),
                     Ok(text) if kind == ItemKind::Note => markdown_tasks(rel, &text),
                     Ok(text) => todo_tasks(rel, &text),
                     Err(reason) => {
@@ -796,7 +821,7 @@ impl Library {
             cache()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .insert(key, (stamp.0, stamp.1, Arc::clone(&tasks)));
+                .insert(key, (stamp, Arc::clone(&tasks)));
         } else {
             evict();
         }
@@ -838,6 +863,7 @@ impl Library {
         // Encryption changes the visible names and their protection together under the tree lock.
         let guard = self.lock_tree();
         before_walk();
+        let template_folder = self.template_settings().folder;
         let mut out = Vec::new();
         let mut unread = Vec::new();
         let mut seen = std::collections::HashSet::new();
@@ -851,7 +877,8 @@ impl Library {
                 if !seen.insert(s.path.clone()) {
                     continue;
                 }
-                let (tasks, why) = self.file_tasks_checked(&s.path, s.kind, use_cache);
+                let (tasks, why) =
+                    self.file_tasks_checked(&s.path, s.kind, use_cache, &template_folder);
                 if let Some(reason) = why {
                     unread.push(Unread {
                         path: s.path.clone(),
@@ -882,9 +909,7 @@ impl Library {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .iter()
-            .filter(|((lib, _), (_, _, tasks))| {
-                lib == self.id() && tasks.iter().any(|t| t.id == id)
-            })
+            .filter(|((lib, _), (_, tasks))| lib == self.id() && tasks.iter().any(|t| t.id == id))
             .map(|((_, p), _)| p.clone())
             .collect();
         for p in known {

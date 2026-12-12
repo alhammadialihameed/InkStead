@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::sources::ItemRef;
 use super::{AiError, Assistant};
-use crate::markdown::{links, props, tag_key};
+use crate::markdown::{note_tags, tag_key};
 use crate::paths;
 use crate::templates::setting_json;
 use crate::tree::ItemKind;
@@ -61,16 +61,6 @@ impl Exclusion {
             Exclusion::Encrypted => "encrypted".to_owned(),
         }
     }
-}
-
-/// The tags of a note's text: front matter and inline.
-pub(crate) fn note_tags(text: &str) -> Vec<String> {
-    props::tags(text)
-        .into_iter()
-        .chain(links::extract(text).tags.into_iter().map(|t| t.tag))
-        .map(|t| tag_key(&t))
-        .filter(|t| !t.is_empty())
-        .collect()
 }
 
 impl Assistant {
