@@ -10,3 +10,5 @@ fn library() -> (tempfile::TempDir, std::sync::Arc<crate::InkLibrary>) {
 }
 mod annotated;
 mod board;
+mod pdf_pages;
+pub use pdf_pages::*;
