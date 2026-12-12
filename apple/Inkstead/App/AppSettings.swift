@@ -579,6 +579,7 @@ enum LumenFlagKey {
     static let math = "lumen.math"
     static let ai = "lumen.ai"
     static let whiteboard = "lumen.whiteboard"
+    static let importer = "lumen.import"
     static let extraPlaces = "lumen.extraPlaces"
 }
 

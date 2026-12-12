@@ -81,8 +81,8 @@ object LumenShell {
     /**
      * Whether [place] draws its own large title, so the shell's top app bar leaves the title out and it never shows
      * twice: the Notes home, and with their Lumen areas on ([on]) the library's folders and All notes, Today and Search.
-     * The large title stays with the place as it scrolls; it does not move into the bar. Places say nothing about it
-     * themselves: this is the one list.
+     * Once the page scrolls the large title away the bar takes it over ([LumenTitleCollapse]). Places say nothing about
+     * it themselves: this is the one list.
      */
     fun ownsTitle(place: Place, on: (LumenArea) -> Boolean): Boolean = when {
         place == Place.Home -> true
