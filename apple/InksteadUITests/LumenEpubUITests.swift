@@ -14,7 +14,12 @@ final class LumenEpubUITests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += [demo, "-lumen.all"] + UITestLaunch.fresh(language: language)
-        if let theme { app.launchArguments += ["-ui.theme", theme] }
+        if let theme {
+            // The font and colour are saved per book, outside the reset demo library.
+            let book = "epub.book.Letters from the sea.epub"
+            app.launchArguments += ["-ui.theme", theme, "-\(book).themeChoice", "auto", "-epub.themeChoice", "auto",
+                                    "-\(book).font", "1.0", "-documents.bookText", "100"]
+        }
         UITestLaunch.silenceLogs(app)
         app.launch()
         return app
@@ -113,7 +118,8 @@ extension LumenEpubUITests {
         XCTAssertNotNil(page(app))
         func capture(_ name: String) throws {
             let file = "\(pad ? "ipad" : "iphone")-\(language)-\(theme)-\(name).png"
-            try app.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(file))
+            // The app snapshot crops the landscape spread to its portrait bounds.
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appendingPathComponent(file))
         }
         let display = app.buttons["epub.typography"].firstMatch
         if pad {
@@ -121,7 +127,8 @@ extension LumenEpubUITests {
             display.tap()
             let larger = app.buttons["epub.size.larger"].firstMatch
             XCTAssertTrue(larger.waitForExistence(timeout: 5))
-            for _ in 0..<11 { larger.tap() }
+            // Start from the default size each time so repeated captures never reach 300%.
+            for _ in 0..<4 { larger.tap() }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
             XCTAssertTrue(larger.waitForNonExistence(timeout: 5))
             // The ink panel can take the viewport below Readium's 60 em spread breakpoint.
