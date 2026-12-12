@@ -154,27 +154,35 @@ fun HeatmapCard(counts: List<Int>, title: String, modifier: Modifier = Modifier)
 }
 
 @Composable
-fun HeatLegend() {
+fun HeatLegend(outlined: Boolean = false) {
     val ink = LocalInkColors.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(stringResource(R.string.study_less), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
-        for (level in 0..4) Box(Modifier.size(9.dp).background(heatColor(level, ink), RoundedCornerShape(2.dp)))
+        val shape = RoundedCornerShape(2.dp)
+        for (level in 0..4) {
+            val square = Modifier.size(9.dp).background(heatColor(level, ink, outlined), shape)
+            Box(if (outlined && level == 0) square.border(1.dp, ink.outlineStrong, shape) else square)
+        }
         Text(stringResource(R.string.study_more), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
     }
 }
 
-fun heatColor(level: Int, ink: InkTokens.Colors): Color = when (level) {
-    0 -> ink.surfaceSunken
-    // Steps from no study to the accent, mixed solid so each step keeps its contrast.
-    1 -> lerp(ink.surfaceSunken, ink.accent, 0.3f)
-    2 -> lerp(ink.surfaceSunken, ink.accent, 0.5f)
-    3 -> lerp(ink.surfaceSunken, ink.accent, 0.75f)
-    else -> ink.accent
+fun heatColor(level: Int, ink: InkTokens.Colors, outlined: Boolean = false): Color {
+    // The outlined grid starts at the accent so even the lightest filled day stands out on the card.
+    if (outlined && level > 0) return lerp(ink.accent, ink.onSurface, (level - 1) * 0.22f)
+    return when (level) {
+        0 -> ink.surfaceSunken
+        // Steps from no study to the accent, mixed solid so each step keeps its contrast.
+        1 -> lerp(ink.surfaceSunken, ink.accent, 0.3f)
+        2 -> lerp(ink.surfaceSunken, ink.accent, 0.5f)
+        3 -> lerp(ink.surfaceSunken, ink.accent, 0.75f)
+        else -> ink.accent
+    }
 }
 
 /** Days as squares in columns of a week, today at the end of the last column. */
 @Composable
-fun Heatmap(counts: List<Int>, modifier: Modifier = Modifier, rows: Int = 7) {
+fun Heatmap(counts: List<Int>, modifier: Modifier = Modifier, rows: Int = 7, outlined: Boolean = false) {
     val ink = LocalInkColors.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val label = stringResource(R.string.study_heat_label, counts.count { it > 0 }, counts.size)
@@ -190,7 +198,15 @@ fun Heatmap(counts: List<Int>, modifier: Modifier = Modifier, rows: Int = 7) {
             val level = if (n == 0 || top == 0) 0 else minOf(4, 1 + (n.toFloat() / top * 3.99f).toInt())
             // Time runs with the reading direction: today is at the start's far end in Arabic.
             val x = if (rtl) size.width - (col + 1) * side - col * gap else col * (side + gap)
-            drawRoundRect(heatColor(level, ink), Offset(x, row * (side + gap)), Size(side, side), CornerRadius(2.dp.toPx()))
+            val origin = Offset(x, row * (side + gap))
+            val size = Size(side, side)
+            val radius = CornerRadius(2.dp.toPx())
+            drawRoundRect(heatColor(level, ink, outlined), origin, size, radius)
+            if (outlined && level == 0) {
+                val stroke = 1.dp.toPx()
+                drawRoundRect(ink.outlineStrong, origin + Offset(stroke / 2, stroke / 2),
+                    Size(side - stroke, side - stroke), radius, style = Stroke(stroke))
+            }
         }
     }
 }
