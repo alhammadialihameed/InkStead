@@ -19,6 +19,10 @@ struct ImportSheet: View {
     @State private var path: [ImportApp] = []
     @State private var query = ""
     @State private var showSearch = false
+    @State private var moreApps = false
+    @State private var direct: LumenImportSource?
+    @State private var exchange = ExchangeController()
+    var controlContrast = LumenControlContrast()
     @State private var appleNotes = false
     @State private var sheetWidth: CGFloat = 0
     @State private var selectionGeneration = 0
@@ -71,7 +75,7 @@ struct ImportSheet: View {
                 NavigationStack(path: inDetail ? .constant([]) : $path) {
                     sourceLayout
                         .background(colors.surfaceRaised)
-                        .importTitle(inlineSource.map { Text(verbatim: sourceName($0)) } ?? Text("Import notes"))
+                        .importTitle(inlineSource.map { Text(verbatim: sourceName($0)) } ?? (LumenImport.isOn ? Text(verbatim: "") : Text("Import notes")))
                         .toolbar {
                             closeItem
                             if inlineSource != nil {
@@ -116,18 +120,25 @@ struct ImportSheet: View {
                maxWidth: .infinity, minHeight: 0, idealHeight: 720, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sheetWidth = $0 }
         .modifier(ImportPresentation())
-        .interactiveDismissDisabled(run != nil && run?.isFinished == false)
+        .background { if LumenImport.isOn { ExchangeHost(controller: exchange) } }
+        .interactiveDismissDisabled(exchange.busy != nil || (run != nil && run?.isFinished == false))
         .fileImporter(
             isPresented: $picking,
-            allowedContentTypes: fileChoice.contentTypes(for: currentApp),
-            allowsMultipleSelection: fileChoice.allowsMultiple(for: currentApp)
+            allowedContentTypes: pickerTypes,
+            allowsMultipleSelection: direct == .archive ? false : direct == .office || fileChoice.allowsMultiple(for: currentApp)
         ) { result in
             guard pickerGeneration == selectionGeneration else { return }
             if case .failure(let error) = result, wide, (error as? CocoaError)?.code != .userCancelled {
                 store.errorMessage = error.userMessage
             }
             guard case .success(let urls) = result, !urls.isEmpty else { return }
-            if let app = fileChoice.directImporter {
+            if direct == .archive, let url = urls.first {
+                exchange.pick(.archive, into: request.folder)
+                exchange.picking = nil
+                exchange.picked(url, store: store)
+            } else if direct == .office {
+                start(.other, files: urls)
+            } else if let app = fileChoice.directImporter {
                 oneNote?.signOut()
                 oneNote = nil
                 start(app, files: urls)
@@ -200,6 +211,14 @@ struct ImportSheet: View {
         store.importRun = nil
     }
 
+    private var pickerTypes: [UTType] {
+        switch direct {
+        case .archive: ExchangeController.contentTypes(.archive)
+        case .office: ["docx", "pptx", "xlsx"].compactMap { UTType(filenameExtension: $0) }
+        default: fileChoice.contentTypes(for: currentApp)
+        }
+    }
+
     private var currentApp: ImportApp? { path.last }
 
     private func close() {
@@ -218,7 +237,7 @@ struct ImportSheet: View {
     private var inlineSource: ImportApp? { inDetail && !wide ? currentApp : nil }
 
     @ViewBuilder private var sourceLayout: some View {
-        if wide {
+        if wide, !path.isEmpty {
             HStack(spacing: 0) {
                 pickStep
                     .frame(width: min(360, sheetWidth * 0.41))
@@ -233,9 +252,6 @@ struct ImportSheet: View {
                         .accessibilityIdentifier("import.detail")
                 }
             }
-            .onAppear {
-                if path.isEmpty { choose(.other, apple: true) }
-            }
         } else if let inlineSource {
             sourceStep(inlineSource)
         } else {
@@ -246,6 +262,7 @@ struct ImportSheet: View {
     private var selectedSource: LumenImportSource? {
         guard let app = currentApp else { return nil }
         if appleNotes { return .appleNotes }
+        if app == .noteful || app == .starnote { return .pdfs }
         return app == .goodnotes || app == .notability ? .notebooks : .app(app)
     }
 
@@ -256,6 +273,18 @@ struct ImportSheet: View {
                 if LumenImport.isOn {
                     if showSearch { searchField } else { bannerText }
                     lumenSources
+                    if query.isEmpty {
+                        InkTapArea { moreApps.toggle() } label: {
+                            HStack {
+                                Text(verbatim: LumenImportStrings.tr("More apps"))
+                                Spacer()
+                                Image(systemName: moreApps ? "chevron.up" : "chevron.down")
+                            }.font(.subheadline.weight(.medium)).foregroundStyle(colors.onSurfaceMuted)
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("import.moreApps")
+                        if moreApps { sourceGrid(LumenImportSource.additional) }
+                    }
                     earlierImports
                 } else {
                     banner
@@ -293,6 +322,7 @@ struct ImportSheet: View {
             }
             .padding(EdgeInsets(top: 20, leading: 24, bottom: 24, trailing: 24))
         }
+        .background(LumenImport.isOn ? colors.surfaceGrouped : colors.surfaceRaised)
         .scrollDismissesKeyboard(.interactively)
     }
 
@@ -315,22 +345,34 @@ struct ImportSheet: View {
     }
 
     private var lumenSources: some View {
-        let standing = !wide && gridWidth >= 520 && !typeSize.isAccessibilitySize
+        let sources = query.isEmpty ? LumenImportSource.ordered : LumenImportSource.matching(query)
+        return sourceGrid(sources.filter { $0 != .archive || store.backend is ExchangeBackend })
+    }
+
+    private func sourceGrid(_ sources: [LumenImportSource]) -> some View {
+        let standing = gridWidth >= 520 && !typeSize.isAccessibilitySize
         let columns = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: standing ? 3 : 1)
         return LazyVGrid(columns: columns, spacing: 12) {
-            ForEach(LumenImportSource.matching(query), id: \.self) { source in
+            ForEach(sources, id: \.self) { source in
                 let selected = wide && selectedSource == source
-                if source == .notebooks {
+                if source == .archive || source == .office {
+                    InkTapArea {
+                        direct = source
+                        pickerGeneration = selectionGeneration
+                        picking = true
+                    } label: { LumenImportSourceCard(app: .other, standing: standing, source: source) }
+                    .accessibilityIdentifier(source == .archive ? "import.app.archive" : "import.app.office")
+                } else if source == .notebooks || source == .pdfs {
                     InkMenuButton {
                         ForEach(source.routes) { app in
                             InkMenuItemButton { choose(app) } label: { Text(verbatim: app.name) }
                                 .accessibilityIdentifier("import.app.\(app.id)")
                         }
                     } label: {
-                        LumenImportSourceCard(app: .goodnotes, standing: standing, source: source, selected: selected)
+                        LumenImportSourceCard(app: source == .pdfs ? .noteful : .goodnotes, standing: standing, source: source, selected: selected)
                     }
                     .accessibilityAddTraits(selected ? .isSelected : [])
-                    .accessibilityIdentifier("import.app.notebooks")
+                    .accessibilityIdentifier(source == .pdfs ? "import.app.pdfs" : "import.app.notebooks")
                 } else if let app = source.routes.first {
                     InkTapArea { choose(app, apple: source == .appleNotes) } label: {
                         LumenImportSourceCard(app: app, standing: standing, source: source, selected: selected)
@@ -409,7 +451,8 @@ struct ImportSheet: View {
     private var bannerText: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Bring your notes along")
-                .font(.title3.weight(.bold))
+                .font(LumenImport.isOn ? .largeTitle.bold() : .title3.bold())
+                .accessibilityAddTraits(.isHeader)
                 .foregroundStyle(colors.onSurface)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Ink stays editable where the source allows it. Your originals are never changed.")
@@ -431,7 +474,7 @@ struct ImportSheet: View {
     }
 
     private var searchField: some View {
-        InkSearchField(Text("Search apps and file types"), text: $query, cancelLabel: Text("Cancel"), fieldIdentifier: "import.search")
+        InkSearchField(Text("Search apps and file types"), text: $query, cancelLabel: Text("Cancel"), fieldIdentifier: "import.search", softFill: LumenImport.isOn && !controlContrast.needsEdge)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
     }
@@ -569,6 +612,7 @@ struct ImportSheet: View {
     }
 
     private func pickFiles(_ choice: ImportFileChoice = .export) {
+        direct = nil
         #if DEBUG
         // Supply a local document in place of the system picker. The regular importer handles it.
         if LumenImport.isOn, TestSwitches.has("-import.localPDF") {
@@ -1159,9 +1203,18 @@ struct ImportReportView: View {
                         top
                         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                             let columns = typeSize.isAccessibilitySize ? 1 : (summary.copiedPDFPages ? min(3, summary.tiles.count) : 3)
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
-                                ForEach(summary.tiles) { tile in
-                                    ImportCountTile(value: tile.value, label: tile.label, large: true, history: LumenImport.isOn)
+                            if LumenImport.isOn {
+                                VStack(spacing: 0) {
+                                    ForEach(summary.tiles.filter { $0.value > 0 }) { tile in
+                                        LabeledContent(tile.label, value: L10n.number(tile.value))
+                                            .frame(minHeight: 44)
+                                    }
+                                }.lumenCard(radius: 22)
+                            } else {
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
+                                    ForEach(summary.tiles) { tile in
+                                        ImportCountTile(value: tile.value, label: tile.label, large: true, history: false)
+                                    }
                                 }
                             }
                             issues

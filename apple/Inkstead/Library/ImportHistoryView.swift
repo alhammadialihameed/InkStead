@@ -42,12 +42,14 @@ struct ImportHistoryView: View {
             ForEach(history.rows, id: \.id) { run in
                 InkTapArea { selected = Selection(id: run.id) } label: {
                     HStack {
+                        let kind = LumenImportArt.history(run.source)
+                        LumenSettingsTile(kind.0, hue: kind.1)
                         RunHeading(run: run)
                         Spacer()
                         Image(systemName: "chevron.forward").accessibilityHidden(true)
                     }
-                    .padding()
-                    .background(scheme == .light ? colors.surfaceSunken : colors.surface, in: RoundedRectangle(cornerRadius: 16))
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 16))
                     .accessibilityElement(children: .combine)
                 }
                 .accessibilityIdentifier("import.history.report")
@@ -107,10 +109,13 @@ private struct RunHeading: View {
                 .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
             Text(verbatim: Words.tr(ImportHistoryLabels.state(run.state))).font(.subheadline.weight(.medium))
             if showCounts {
-                Text(verbatim: [(Words.tr("Notes"), run.notes), (Words.tr("Notebooks"), run.notebooks),
-                                (Words.tr("Files"), run.files), (Words.tr("Issues"), run.issueCount)]
-                    .map { "\($0.0) \($0.1.formatted(.number.locale(AppSettings.shared.locale)))" }.joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                let counts = [(Words.tr("Notes"), run.notes), (Words.tr("Notebooks"), run.notebooks),
+                              (Words.tr("Files"), run.files), (Words.tr("Issues"), run.issueCount)]
+                    .filter { $0.1 > 0 }
+                if !counts.isEmpty {
+                    Text(verbatim: counts.map { $0.0 + " " + L10n.number(Int($0.1)) }.joined(separator: " · "))
+                        .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -190,34 +195,13 @@ private struct PastImportReport: View {
         .background { DottedPaper(dot: colors.outline, spacing: 22) }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("import.history.heading")
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top),
-                            count: typeSize.isAccessibilitySize ? 1 : 3)
-        LazyVGrid(columns: columns, spacing: 10) {
-            ImportCountTile(value: Int(run.notes), label: Words.tr("Notes"), large: true, history: true)
-            ImportCountTile(value: Int(run.notebooks), label: Words.tr("Notebooks"), large: true, history: true)
-            ImportCountTile(value: Int(run.files), label: Words.tr("Files"), large: true, history: true)
-        }
-        if result == nil, !report.outcomes.isEmpty || run.state == "undone" {
-            undoCard(report.outcomes, previous: true)
-        }
-        if result == nil, failure == nil, ImportHistoryPage.allowsUndo(run.state) {
-            InkButton(Words.tr("Review undo"), variant: .secondary) { Task { await perform(.preview) } }
-                .accessibilityIdentifier("import.history.preview")
-        }
-        if !report.issues.isEmpty {
-            card("Issues") {
-                ForEach(report.issues.keys.sorted(), id: \.self) { key in
-                    if let format = NotebookImportReport.issueKey(key), let number = report.issues[key] {
-                        Text(verbatim: NotebookImportL10n.format(format, Int(number)))
-                    } else {
-                        count(ImportHistoryLabels.issue(key), report.issues[key])
-                    }
-                }
-            }
-        }
-        if [report.folders, report.pages, report.images, report.strokes, report.texts,
-            report.relinked, report.unresolvedLinks].contains(where: { $0 > 0 }) {
+        if run.notes > 0 || run.notebooks > 0 || run.files > 0 ||
+            [report.folders, report.pages, report.images, report.strokes, report.texts, report.relinked,
+             report.unresolvedLinks].contains(where: { $0 > 0 }) {
             card("Import details") {
+                count("Notes", run.notes)
+                count("Notebooks", run.notebooks)
+                count("Files", run.files)
                 count("Folders", report.folders)
                 count("Pages", report.pages)
                 count("Images", report.images)
@@ -227,12 +211,30 @@ private struct PastImportReport: View {
                 count("Links without a target", report.unresolvedLinks)
             }
         }
+        if result == nil, !report.outcomes.isEmpty || run.state == "undone" {
+            undoCard(report.outcomes, previous: true)
+        }
+        if result == nil, failure == nil, ImportHistoryPage.allowsUndo(run.state) {
+            InkButton(Words.tr("Review undo"), variant: .secondary) { Task { await perform(.preview) } }
+                .accessibilityIdentifier("import.history.preview")
+        }
+        if report.issues.values.contains(where: { $0 > 0 }) {
+            card("Issues") {
+                ForEach(report.issues.keys.filter { (report.issues[$0] ?? 0) > 0 }.sorted(), id: \.self) { key in
+                    if let format = NotebookImportReport.issueKey(key), let number = report.issues[key] {
+                        Text(verbatim: NotebookImportL10n.format(format, Int(number)))
+                    } else {
+                        count(ImportHistoryLabels.issue(key), report.issues[key])
+                    }
+                }
+            }
+        }
     }
 
     private func undoCard(_ values: [String: UInt32], previewing: Bool = false,
                           warning: Bool = false, previous: Bool = false) -> some View {
         card(previewing ? "Undo this import?" : previous ? "Previous undo" : "Undo result") {
-            count(previewing ? "Eligible for Trash" : "Moved to Trash", values["moved"], includeZero: true)
+            count(previewing ? "Eligible for Trash" : "Moved to Trash", values["moved"])
             count("Changed since import", values["changed"])
             count("In use", values["used"])
             count("Could not be verified", values["uncertain"])
@@ -254,8 +256,8 @@ private struct PastImportReport: View {
         .background(scheme == .light ? colors.surfaceSunken : colors.surface, in: RoundedRectangle(cornerRadius: 16))
     }
 
-    @ViewBuilder private func count(_ key: String.LocalizationValue, _ number: UInt32?, includeZero: Bool = false) -> some View {
-        if includeZero || (number ?? 0) > 0 {
+    @ViewBuilder private func count(_ key: String.LocalizationValue, _ number: UInt32?) -> some View {
+        if (number ?? 0) > 0 {
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: Words.tr(key))
                 Spacer()

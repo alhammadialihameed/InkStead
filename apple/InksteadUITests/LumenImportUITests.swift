@@ -36,7 +36,7 @@ final class LumenImportUITests: XCTestCase {
         LibraryTestSteps.openImport(app)
         let source = app.buttons["import.app.onenote"].firstMatch
         XCTAssertTrue(source.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["import.choose"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["import.choose"].firstMatch.exists)
         source.tap()
         let signIn = app.buttons["import.onenote.signIn"].firstMatch
         XCTAssertTrue(signIn.waitForExistence(timeout: 5))
