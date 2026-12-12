@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
+import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.StubCore
@@ -57,6 +58,8 @@ class LumenKnowledgeScreenTest {
     private fun show(enabled: Boolean, language: String = "en", dark: Boolean = false) {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(StubCore(), folder.path, null, { null }, { handler.post(it) })
+        // The graph fixture has fixed coordinates. Calendar queries need the matching core handle.
+        val places = InkRepository(CoreBridge.core, File(folder, "places").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
         val library = repository.library
         fun note(name: String, text: String) {
             library.openNote(library.createNote("", name).path).apply { setText(text); save() }
@@ -69,6 +72,7 @@ class LumenKnowledgeScreenTest {
         note("Lecture 9", "[[Waves]] #reading")
         note("Book", "#reading")
         library.markOpened("Waves.md")
+        places.library.createNote("", "Waves")
         val settings = AppSettings.inMemory().apply {
             lumen.set(LumenArea.Knowledge, enabled)
             lumen.set(LumenArea.Extras, enabled)
@@ -88,7 +92,7 @@ class LumenKnowledgeScreenTest {
                     } else if (destination.value == "tags") {
                         org.inkstead.app.ui.TagsScreen(repository, onTag = {})
                     } else {
-                        KnowledgePlaceContent(repository, Place.Knowledge(destination.value)) { _, _ -> }
+                        KnowledgePlaceContent(places, Place.Knowledge(destination.value)) { _, _ -> }
                     }
                 }
             }
@@ -157,9 +161,15 @@ class LumenKnowledgeScreenTest {
             if (view == "knowledge") {
                 compose.onNodeWithTag("knowledgeDaily").performScrollTo().performClick()
                 compose.onNodeWithTag("knowledgeMonth").assertIsDisplayed()
+                compose.onNodeWithText(localizedError(language)).assertDoesNotExist()
                 capture("daily-", language, dark)
             }
         }
+    }
+
+    private fun localizedError(language: String): String {
+        val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+        return context.createConfigurationContext(config).getString(org.inkstead.app.R.string.kb_action_failed)
     }
 
     private fun capture(prefix: String, language: String, dark: Boolean) {

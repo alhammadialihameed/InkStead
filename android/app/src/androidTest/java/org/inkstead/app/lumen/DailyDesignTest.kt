@@ -16,7 +16,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
@@ -96,6 +98,8 @@ class DailyDesignTest {
             compose.waitForTag(ready, 30_000)
             check(shot)
             compose.waitForIdle()
+            // Wait for this frame to reach the surface before taking the whole window.
+            compose.onRoot().captureToImage()
             shot.save("daily", area.name.lowercase())
         }
     }
