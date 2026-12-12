@@ -80,6 +80,7 @@ extension NotebookEditorModel {
     func canvasContent(for info: InkPageInfo) -> CanvasPageContent {
         var content = CanvasPageContent()
         content.objects = Perf.measure("content: objects") { (try? board?.objects()) ?? [] }
+        boardMarkers = info.isWhiteboard && LumenFlags.shared.whiteboard ? content.objects.map(LumenBoardMarker.init) : []
         Perf.measure("content: layers") { reloadLayers() }
         content.layers = layers
         templateArt = Perf.measure("content: template") { notebookCanvas?.templateArt(pageID: info.id) }
@@ -158,7 +159,15 @@ extension NotebookEditorModel {
     // MARK: Editing helpers
 
     /// Book-keeping after the core changed the page; the canvas draws `change` itself.
+    func updateBoardMarkers(_ change: InkPageChange) {
+        guard !change.addedObjects.isEmpty || !change.removedObjects.isEmpty,
+              currentPageIsWhiteboard, LumenFlags.shared.whiteboard else { return }
+        let replaced = Set(change.removedObjects + change.addedObjects.map(\.id))
+        boardMarkers = boardMarkers.filter { !replaced.contains($0.id) } + change.addedObjects.map(LumenBoardMarker.init)
+    }
+
     func noteEdited(_ change: InkPageChange, pendingOnCanvas: Bool = false) {
+        updateBoardMarkers(change)
         // Pen-up commits to the core before the canvas receives the change. Menu edits
         // have already updated the canvas, so counting their delta again would double it.
         if let canvas, !pendingOnCanvas {

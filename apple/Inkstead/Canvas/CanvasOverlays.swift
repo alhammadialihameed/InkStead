@@ -15,6 +15,7 @@ struct MinimapView: View {
     /// Lumen (LumenFlags.whiteboard): the map with its own padding and the view's box filled in the tint;
     /// Fit moves to the zoom pill.
     var lumen = false
+    var small = false
 
     @State private var image: UIImage?
     @State private var box: CGRect = .zero
@@ -22,7 +23,9 @@ struct MinimapView: View {
     @State private var dragWorld: CGRect?
     @Environment(\.inkColors) private var colors
 
-    private let size = CGSize(width: 180, height: 120)
+    private var size: CGSize {
+        small ? CGSize(width: 108, height: 70) : CGSize(width: 180, height: lumen ? 117 : 120)
+    }
 
     var body: some View {
         VStack(alignment: .trailing, spacing: Tokens.Spacing.s1) {
@@ -40,13 +43,26 @@ struct MinimapView: View {
                         .frame(width: max(1, content.width), height: max(1, content.height))
                         .offset(x: content.minX, y: content.minY)
                 }
-                let view = viewportRect
-                RoundedRectangle(cornerRadius: lumen ? 3 : 0, style: .continuous)
-                    .fill(lumen ? colors.tintSoft : .clear)
-                    .overlay(RoundedRectangle(cornerRadius: lumen ? 3 : 0, style: .continuous)
-                        .strokeBorder(lumen ? colors.tint : colors.accent, lineWidth: 1.5))
-                    .frame(width: max(6, view.width), height: max(6, view.height))
-                    .offset(x: view.minX, y: view.minY)
+                if lumen {
+                    ForEach(model.boardMarkers) { marker in
+                        let r = mapped(marker.rect)
+                        let fill = marker.paper.flatMap { InkColor(hex: $0)?.color } ?? colors.surfaceSunken
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(marker.frame ? Color.clear : fill)
+                            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(colors.outlineStrong, lineWidth: 1))
+                            .frame(width: max(2, r.width), height: max(2, r.height))
+                            .offset(x: r.minX, y: r.minY)
+                    }
+                }
+                if !lumen || (!box.isEmpty && !model.viewport.contains(box)) {
+                    let view = viewportRect
+                    RoundedRectangle(cornerRadius: lumen ? 3 : 0, style: .continuous)
+                        .fill(lumen ? colors.tintSoft.opacity(0.35) : .clear)
+                        .overlay(RoundedRectangle(cornerRadius: lumen ? 3 : 0, style: .continuous)
+                            .strokeBorder(lumen ? colors.tint : colors.accent, lineWidth: 1.5))
+                        .frame(width: max(6, view.width), height: max(6, view.height))
+                        .offset(x: view.minX, y: view.minY)
+                }
             }
             // The board, as it is: the minimap never mirrors in Arabic (its offsets are the board's own x).
             .environment(\.layoutDirection, .leftToRight)
@@ -86,6 +102,7 @@ struct MinimapView: View {
             }
         }
         .task(id: model.strokeCount) { refresh() }
+        .onChange(of: lumen ? model.boardMarkers : []) { refresh() }
     }
 
     /// The content box plus the viewport, mapped into the minimap.
@@ -119,6 +136,9 @@ struct MinimapView: View {
 
     private func refresh() {
         box = (try? model.board?.contentBounds()) ?? .zero
+        if lumen {
+            for marker in model.boardMarkers { box = box.isEmpty ? marker.rect : box.union(marker.rect) }
+        }
         if box.isNull { box = .zero }
         guard let text = model.minimapSVG(), let svg = SVGImage(text) else {
             image = nil

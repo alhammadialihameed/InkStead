@@ -42,7 +42,7 @@ struct LumenWhiteboardOverlay: View {
     @Environment(\.layoutDirection) private var direction
 
     var body: some View {
-        let empty = model.strokeCount == 0
+        let empty = model.strokeCount == 0 && model.boardMarkers.isEmpty
         VStack(spacing: Tokens.Spacing.s3) {
             if empty, !model.isReadOnly {
                 Spacer(minLength: 0)
@@ -53,14 +53,23 @@ struct LumenWhiteboardOverlay: View {
             Spacer(minLength: 0)
             let size = tray?.traySize ?? .zero
             let rail = tray?.dock.isVertical == true && tray?.folded == false ? min(size.width, size.height) + Tokens.Spacing.s4 : 0
-            let wide = areaWidth - rail >= 480
+            let compact = areaWidth < 600
+            let wide = areaWidth - rail >= 460
+            let bottom = tray?.dock == .bottom && tray?.folded == false
+            let inset: CGFloat = compact ? 12 : 24
+            let beside = areaWidth >= max(718, size.width) + 2 * (196 + inset + 4)
+            let lift: CGFloat = bottom && !beside ? (compact ? 86 : 96) : 0
             let layout = wide ? AnyLayout(HStackLayout(alignment: .bottom)) : AnyLayout(VStackLayout(alignment: .trailing))
             layout {
-                if showsMinimap, !empty { MinimapView(model: model, lumen: true) }
+                if showsMinimap, !empty {
+                    MinimapView(model: model, lumen: true, small: !wide)
+                }
                 if wide { Spacer(minLength: Tokens.Spacing.s2) }
                 LumenWhiteboardZoomPill(model: model, areaWidth: areaWidth - rail)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.horizontal, inset)
+            .padding(.bottom, lift + inset)
             .padding((tray?.dock == .left) == (direction == .leftToRight) ? .leading : .trailing, rail)
         }
     }
@@ -117,7 +126,7 @@ struct LumenWhiteboardZoomPill: View {
             guard let scroll = model.canvas?.scrollView else { return }
             zoom(to: scroll.zoomScale * (up ? 1.25 : 0.8))
         } label: {
-            Image(systemName: up ? "plus" : "minus")
+            Image(systemName: up ? "plus.magnifyingglass" : "minus.magnifyingglass")
                 .foregroundStyle(colors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
@@ -138,14 +147,14 @@ struct LumenWhiteboardZoomPill: View {
                     }
                 }
             } label: {
-                Text(verbatim: percent.map { "\($0)%" } ?? "–")
+                Text(verbatim: percent.map { L10n.number($0) + "%" } ?? "–")
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurface)
                     .frame(minWidth: 52, minHeight: Tokens.Size.hitTarget)
             }
             .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Zoom")))
-            .accessibilityValue(Text(verbatim: percent.map { "\($0)%" } ?? ""))
+            .accessibilityValue(Text(verbatim: percent.map { L10n.number($0) + "%" } ?? ""))
             .accessibilityIdentifier("whiteboard.zoom")
             step(true)
             InkTapArea {
@@ -295,5 +304,95 @@ struct LumenBoardExport: View {
             guard !Task.isCancelled, available, model.currentPage?.id == page, unlocked == store?.encryption.isUnlocked else { return }
             failure = error.userMessage
         }
+    }
+}
+
+/// Only geometry and paper colours travel to the map. Text and attachments stay on the canvas.
+struct LumenBoardMarker: Identifiable, Equatable {
+    let id: String
+    let rect: CGRect
+    let frame: Bool
+    let paper: String?
+
+    init(_ object: InkObject) {
+        id = object.id
+        rect = object.bounds
+        frame = object.kind == .frame
+        paper = StickyNote(object)?.color
+    }
+}
+
+enum LumenBoardTools {
+    static func pens(compact: Bool) -> [String] {
+        compact ? ["fountain", "highlighter", "eraser"] : ["fountain", "ballpoint", "highlighter", "eraser"]
+    }
+
+    static func swatches(current: String, pen: InkTool, presets: [InkPreset], recent: [String]) -> [String] {
+        let saved = presets.map(\.style).filter {
+            $0.tool != .tape && ($0.tool == .highlighter) == (pen == .highlighter)
+        }.map(\.color)
+        let defaults = InkPalette.quickColors(for: pen) + InkPalette.colors(for: pen)
+        var seen = Set([InkColor.opaque(current)])
+        return (saved + recent + defaults.map(\.hex)).map(InkColor.opaque).filter { seen.insert($0).inserted }
+    }
+}
+
+struct LumenBoardButton: View {
+    let symbol: String
+    let title: String
+    let id: String
+    var selected = false
+    let action: () -> Void
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        InkTapArea(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 21, weight: .medium))
+                .foregroundStyle(selected ? colors.accent : colors.onSurface)
+                .frame(width: 38, height: 38)
+                .inkSelected(selected, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Only this label and the zoom controls follow the viewport.
+struct LumenBoardTitle: View {
+    let model: NotebookEditorModel
+    let compact: Bool
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        let zoom = LumenWhiteboardZoom.percent(areaWidth: model.canvas?.bounds.width ?? 0, viewport: model.viewport)
+        let percent = zoom.map { L10n.number($0) + "%" }
+        let count = model.boardMarkers.lazy.filter { $0.paper != nil }.count
+        VStack(alignment: compact ? .center : .leading, spacing: 1) {
+            Text(verbatim: model.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .accessibilityIdentifier("editor.title")
+            HStack(spacing: 4) {
+                if !compact {
+                    Text(canvas: "Whiteboard")
+                    if count > 0 {
+                        Text(verbatim: "·")
+                        Label(L10n.number(count), systemImage: "note.text")
+                            .accessibilityLabel(CanvasL10n.tr("Sticky note") + " " + L10n.number(count))
+                    }
+                    if percent != nil { Text(verbatim: "·") }
+                }
+                if let percent { Text(verbatim: percent) }
+            }
+            .font(.caption.weight(.medium).monospacedDigit())
+            .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .lineLimit(1)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
     }
 }

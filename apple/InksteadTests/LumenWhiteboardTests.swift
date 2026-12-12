@@ -21,6 +21,7 @@ final class LumenWhiteboardTests: XCTestCase {
     }
 
     #if canImport(InksteadCore)
+    @MainActor
     func testOnlyNewLumenBoardsGetDotsWithoutAnUndoStep() throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }
@@ -130,6 +131,19 @@ final class LumenWhiteboardTests: XCTestCase {
         XCTAssertEqual(UIImage(data: png)?.size, crop.size)
     }
     #endif
+
+    func testBoardUsesSavedPensBeforeRecentColoursWithoutDuplicates() {
+        func preset(_ tool: InkTool, _ color: String) -> InkPreset {
+            InkPreset(id: color, name: "Study", style: InkStyle(tool: tool, color: color, width: 1))
+        }
+        let saved = [preset(.highlighter, "#A0202077"), preset(.fountain, "#123456AA"),
+                     preset(.tape, "#BBCCDDFF"), preset(.ballpoint, "#123456FF"), preset(.pencil, "#FF4488FF")]
+        let ink = LumenBoardTools.swatches(current: "#FF4488", pen: .ballpoint, presets: saved, recent: ["#234567"])
+        XCTAssertEqual(Array(ink.prefix(2)), ["#123456FF", "#234567FF"])
+        let marker = LumenBoardTools.swatches(current: "#FFE24D", pen: .highlighter, presets: saved, recent: [])
+        XCTAssertEqual(marker.first, "#A02020FF")
+        XCTAssertFalse(marker.contains("#123456FF"))
+    }
 
     func testTheWhiteboardHasItsOwnFlagOffByDefault() {
         XCTAssertEqual(LumenArea.whiteboard.key, "lumen.whiteboard")

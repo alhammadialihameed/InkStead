@@ -178,6 +178,7 @@ final class NotebookEditorModel {
     private(set) var canRedo = false
     var selection: [String] = []
     var strokeCount = 0
+    var boardMarkers: [LumenBoardMarker] = []
     /// Something on the pages changed since the notebook opened (flow 11:
     /// the first-open hint goes away).
     private(set) var hasEdits = false
@@ -477,6 +478,7 @@ final class NotebookEditorModel {
 
     func apply(_ change: InkPageChange) {
         canvas?.apply(change)
+        updateBoardMarkers(change)
         strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
         refreshUndoState()
         if !change.isEmpty { markEdited() }
@@ -1028,7 +1030,9 @@ final class NotebookEditorModel {
         windowFollow = nil
         if !pageID.isEmpty, pageID == currentPage?.id, let page {
             let strokes = (try? page.strokes()) ?? []
-            canvas?.follow(strokes: strokes, objects: (try? board?.objects()) ?? [])
+            let objects = (try? board?.objects()) ?? []
+            canvas?.follow(strokes: strokes, objects: objects)
+            if currentPageIsWhiteboard && LumenFlags.shared.whiteboard { boardMarkers = objects.map(LumenBoardMarker.init) }
             strokeCount = strokes.count
             refreshUndoState()
         }
@@ -1142,6 +1146,7 @@ final class NotebookEditorModel {
         guard !change.isEmpty else { return 0 }
         if !selection.isEmpty, !Set(change.removed).isDisjoint(with: selection) { clearSelection() }
         canvas?.apply(change)
+        updateBoardMarkers(change)
         strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
         refreshUndoState()
         if let id = currentPage?.id { thumbnails.invalidate(id) }
