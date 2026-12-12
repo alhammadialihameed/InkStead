@@ -43,8 +43,11 @@ struct MarkdownTheme {
     /// The note's own font (UI-27, its `font` property): a built-in name or a kept catalog font's id; nil keeps
     /// the reading font.
     var bodyFamily: String?
-    /// Lumen (LumenFlags.markdown): checked tasks are struck through in the muted colour, as the board draws them.
-    var strikesDoneTasks = false
+    var lumen = false
+
+    private func usesLiveType(_ mode: MarkdownMode) -> Bool {
+        lumen && mode == .live && (bodyFamily?.isEmpty ?? true)
+    }
 
     init(colors: Tokens.Color, scale: CGFloat = 1, dark: Bool = false) {
         isDark = dark
@@ -60,7 +63,9 @@ struct MarkdownTheme {
     }
 
     func bodyFont(_ mode: MarkdownMode) -> UIFont {
-        mode == .source ? mono(Tokens.TypeSize.code) : serif(Tokens.TypeSize.mdBody, weight: .regular)
+        // The system cascade shapes Arabic and mixed-script runs with the matching face.
+        if usesLiveType(mode) { return UIFont.systemFont(ofSize: 17 * scale) }
+        return mode == .source ? mono(Tokens.TypeSize.code) : serif(Tokens.TypeSize.mdBody, weight: .regular)
     }
 
     func serif(_ size: CGFloat, weight: UIFont.Weight) -> UIFont {
@@ -76,6 +81,15 @@ struct MarkdownTheme {
 
     func headingFont(level: Int, mode: MarkdownMode) -> UIFont {
         if mode == .source { return mono(Tokens.TypeSize.code + CGFloat(max(0, 4 - level)), weight: .bold) }
+        if usesLiveType(mode) {
+            let size: CGFloat = switch level {
+            case 1: 34
+            case 2: 22.1
+            case 3: 20
+            default: 17
+            }
+            return UIFont.systemFont(ofSize: size * scale, weight: .bold)
+        }
         let size: CGFloat
         switch level {
         case 1: size = Tokens.TypeSize.mdH1
@@ -91,8 +105,12 @@ struct MarkdownTheme {
         return (arabic ? Tokens.LineHeight.arBody : Tokens.LineHeight.mdBody) * scale
     }
 
-    func headingLineHeight(level: Int) -> CGFloat {
-        switch level {
+    func headingLineHeight(level: Int, mode: MarkdownMode) -> CGFloat {
+        if usesLiveType(mode) {
+            let font = headingFont(level: level, mode: mode)
+            return ceil(max(font.lineHeight, font.pointSize * 1.15))
+        }
+        return switch level {
         case 1: Tokens.LineHeight.mdH1 * scale
         case 2: Tokens.LineHeight.mdH2 * scale
         case 3: Tokens.LineHeight.mdH3 * scale
@@ -264,7 +282,7 @@ enum MarkdownStyler {
         case .heading:
             storage.addAttribute(.font, value: theme.headingFont(level: span.level, mode: mode), range: range)
             if mode != .source {
-                storage.addAttribute(.paragraphStyle, value: paragraph(height: theme.headingLineHeight(level: span.level), spacingBefore: 8), range: range)
+                storage.addAttribute(.paragraphStyle, value: paragraph(height: theme.headingLineHeight(level: span.level, mode: mode), spacingBefore: 8), range: range)
             }
         case .bold:
             addTrait(.traitBold, storage: storage, range: range)
@@ -297,7 +315,7 @@ enum MarkdownStyler {
             storage.addAttribute(.foregroundColor, value: theme.accent, range: taskBox(range, in: storage.string as NSString))
         case .taskDone:
             storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
-            if theme.strikesDoneTasks {
+            if theme.lumen {
                 let words = doneTaskWords(range, in: storage.string as NSString)
                 if words.length > 0 {
                     storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: words)

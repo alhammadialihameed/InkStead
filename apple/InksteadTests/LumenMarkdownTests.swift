@@ -35,6 +35,39 @@ final class LumenMarkdownTests: XCTestCase {
                        "another area's flag leaves the editor alone")
     }
 
+    func testLiveUsesScaledSansTypeWithoutAFontChoice() {
+        var theme = MarkdownTheme(colors: Tokens.light, scale: 1.5)
+        theme.lumen = true
+        XCTAssertEqual(theme.bodyFont(.live), UIFont.systemFont(ofSize: 25.5))
+        XCTAssertEqual(theme.headingFont(level: 1, mode: .live), UIFont.systemFont(ofSize: 51, weight: .bold))
+        XCTAssertEqual(theme.headingFont(level: 2, mode: .live).pointSize, 33.15, accuracy: 0.01)
+        XCTAssertGreaterThanOrEqual(theme.headingLineHeight(level: 1, mode: .live), theme.headingFont(level: 1, mode: .live).lineHeight)
+    }
+
+    func testLivePreservesExplicitFontsIncludingArabic() {
+        for name in ["serif", "monospace", "naskh", "sans-arabic"] {
+            var classic = MarkdownTheme(colors: Tokens.light)
+            classic.bodyFamily = name
+            var lumen = classic
+            lumen.lumen = true
+            XCTAssertEqual(lumen.bodyFont(.live), classic.bodyFont(.live))
+            XCTAssertEqual(lumen.headingFont(level: 1, mode: .live), classic.headingFont(level: 1, mode: .live))
+            XCTAssertEqual(lumen.headingLineHeight(level: 1, mode: .live), classic.headingLineHeight(level: 1, mode: .live))
+        }
+    }
+
+    func testClassicLiveAndNonLiveModesKeepTheirFonts() {
+        let classic = MarkdownTheme(colors: Tokens.light)
+        XCTAssertEqual(classic.bodyFont(.live), ReadingFont.uiFont(size: Tokens.TypeSize.mdBody, weight: .regular))
+        XCTAssertEqual(classic.headingFont(level: 1, mode: .live), ReadingFont.uiFont(size: Tokens.TypeSize.mdH1, weight: .semibold))
+        var lumen = classic
+        lumen.lumen = true
+        for mode in [MarkdownMode.source, .reading] {
+            XCTAssertEqual(lumen.bodyFont(mode), classic.bodyFont(mode))
+            XCTAssertEqual(lumen.headingFont(level: 1, mode: mode), classic.headingFont(level: 1, mode: mode))
+        }
+    }
+
     func testTheReadingTypeChangesOnlyWithTheFlag() {
         let classic = ReadingPage.document(body: "<p>x</p>", colors: Tokens.light, rightToLeft: false)
         let lumen = ReadingPage.document(body: "<p>x</p>", colors: Tokens.light, rightToLeft: false, lumen: true)
@@ -68,7 +101,7 @@ final class LumenMarkdownTests: XCTestCase {
         for strikes in [false, true] {
             let storage = NSTextStorage(string: text)
             var theme = MarkdownTheme(colors: Tokens.light)
-            theme.strikesDoneTasks = strikes
+            theme.lumen = strikes
             MarkdownStyler.style(storage, spans: [span], mode: .live, cursorLine: nil, theme: theme)
             let strike = storage.attribute(.strikethroughStyle, at: 8, effectiveRange: nil) as? Int
             XCTAssertEqual(strike != nil, strikes, "strikes: \(strikes)")
