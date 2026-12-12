@@ -10,7 +10,9 @@ pub mod fields;
 pub mod natural;
 mod notebook;
 pub mod recurrence;
+mod steps;
 pub mod todotxt;
+pub use steps::{StepEdit, TaskStep, TaskSteps};
 
 use std::collections::{HashMap, HashSet};
 use std::io::{self, ErrorKind};
@@ -96,6 +98,9 @@ pub struct TaskItem {
     /// The description, without fields.
     pub text: String,
     pub done: bool,
+    /// Direct nested Markdown tasks, before filtering.
+    pub steps_done: u32,
+    pub steps_total: u32,
     pub due: Option<String>,
     pub scheduled: Option<String>,
     pub start: Option<String>,
@@ -165,13 +170,29 @@ pub fn task_id(path: &str, source: &str, text: &str, occurrence: usize) -> Strin
 
 /// The Markdown tasks of a note's text.
 pub fn markdown_tasks(path: &str, text: &str) -> Vec<TaskItem> {
-    let mut out = Vec::new();
+    parse_markdown_tasks(path, text, |_, _| {})
+}
+
+fn parse_markdown_tasks(
+    path: &str,
+    text: &str,
+    mut child: impl FnMut(&TaskItem, &TaskItem),
+) -> Vec<TaskItem> {
+    let mut parents: Vec<(steps::Indent, usize)> = Vec::new();
+    let mut out: Vec<TaskItem> = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
     let choices = crate::study::quiz::choice_lines(text);
     let mut in_fence: Option<(char, usize)> = None;
     for (i, raw) in text.split('\n').enumerate() {
         let line = raw.trim_end_matches('\r');
         let trimmed = line.trim_start();
+        let indent = steps::indent(line);
+        while parents
+            .last()
+            .is_some_and(|(level, _)| !level.contains(indent))
+        {
+            parents.pop();
+        }
         // Fenced code (``` or ~~~) holds no tasks.
         let fence = trimmed.chars().next().filter(|c| *c == '`' || *c == '~');
         if let Some(c) = fence {
@@ -209,7 +230,7 @@ pub fn markdown_tasks(path: &str, text: &str) -> Vec<TaskItem> {
         if t.description.is_empty() || choices.contains(&i) {
             continue;
         }
-        out.push(TaskItem {
+        let task = TaskItem {
             id: task_id(path, "markdown", &t.description, occurrence),
             path: path.to_owned(),
             source: "markdown".to_owned(),
@@ -228,7 +249,17 @@ pub fn markdown_tasks(path: &str, text: &str) -> Vec<TaskItem> {
             contexts: Vec::new(),
             text: t.description,
             object_id: None,
-        });
+            steps_done: 0,
+            steps_total: 0,
+        };
+        if let Some(&(_, index)) = parents.last() {
+            let parent = &mut out[index];
+            parent.steps_total += 1;
+            parent.steps_done += u32::from(task.done);
+            child(parent, &task);
+        }
+        parents.push((indent, out.len()));
+        out.push(task);
     }
     out
 }
@@ -268,6 +299,8 @@ pub fn todo_tasks(path: &str, text: &str) -> Vec<TaskItem> {
             contexts: t.contexts.clone(),
             text: description,
             object_id: None,
+            steps_done: 0,
+            steps_total: 0,
         });
     }
     out
