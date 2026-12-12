@@ -37,8 +37,12 @@ struct LumenToolRow: View {
     let tray: LumenTrayState
     let compact: Bool
     let dock: LumenTrayDock
+    let area: CGSize
+    @Environment(\.layoutDirection) private var direction
+    @Environment(\.lumenTrayAreaOrigin) private var origin
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
+    @State private var customize = false
     @State private var recent: [String] = []
     @State private var highlights: [String] = []
 
@@ -98,6 +102,10 @@ struct LumenToolRow: View {
         .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
         .frame(maxWidth: vertical ? nil : length - inset - 44, maxHeight: vertical ? length - inset - 44 : nil)
         .accessibilityIdentifier(compact ? "phoneTray" : "lumen.tools")
+        .sheet(isPresented: $customize) {
+            NavigationStack { ToolbarCustomizeView() }.inkThemed()
+        }
+        .onDisappear { tray.fan = nil; tray.hover = nil }
     }
 
     private func toolButton(_ item: ToolbarTool) -> some View {
@@ -116,6 +124,29 @@ struct LumenToolRow: View {
             }
         }
         .accessibilityValue(Text(verbatim: model.toolValue(item) ?? ""))
+        .simultaneousGesture(holdForFan, isEnabled: compact)
+    }
+
+    private var holdForFan: some Gesture {
+        LongPressGesture(minimumDuration: 0.38, maximumDistance: 8)
+            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+            .onChanged { phase in
+                guard case .second(true, let drag) = phase else { return }
+                if tray.fan == nil {
+                    let centre = tray.centre(area: area, margin: LumenTrayLayout.margin(compact: compact))
+                    tray.fan = LumenFanLayout(area: area, dock: dock, centre: centre, direction: direction, canvas: model.hasCanvas)
+                    model.showsPenBox = false
+                    Tips.shared.dismiss(.penSettings)
+                }
+                if let drag {
+                    tray.hover = tray.fan?.nearest(CGPoint(x: drag.location.x - origin.x, y: drag.location.y - origin.y))
+                }
+            }
+            .onEnded { _ in
+                if let tool = tray.hover { model.pickToolbarTool(tool) }
+                tray.hover = nil
+                tray.fan = nil
+            }
     }
 
     private func tool(_ glyph: TrayGlyph, color: Color, selected: Bool, title: String, id: String,
@@ -153,6 +184,11 @@ struct LumenToolRow: View {
         }
         .accessibilityLabel(Text(canvas: "More tools"))
         .accessibilityIdentifier("tool.more")
+        .contextMenu {
+            InkMenuItemButton { customize = true } label: {
+                Label(DL.tr("Customize toolbar…"), systemImage: "slider.horizontal.3")
+            }
+        }
         .popover(isPresented: $model.showsMoreTools) {
             MoreToolsView(model: model, lumen: true) { model.showsMoreTools = false }
                 .inkThemed()
@@ -161,7 +197,7 @@ struct LumenToolRow: View {
     }
 
     @ViewBuilder private var palette: some View {
-        InkTapArea { model.showsPenBox.toggle() } label: {
+        InkTapArea { tray.fullPenBox = !model.showsPenBox; model.showsPenBox.toggle() } label: {
             Circle().fill(ink(current)).frame(width: 24, height: 24)
                 .background(Circle().fill(colors.surfaceRaised).padding(-2.5))
                 .background(Circle().fill(ink(current)).padding(-5))
@@ -183,7 +219,7 @@ struct LumenToolRow: View {
             .accessibilityLabel(L10n.color(InkPalette.name(for: hex)))
         }
         if !vertical && !compact {
-            InkTapArea { model.showsPenBox.toggle() } label: {
+            InkTapArea { tray.fullPenBox = !model.showsPenBox; model.showsPenBox.toggle() } label: {
                 Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))
                     .frame(width: 21, height: 21).frame(width: 44, height: 44).contentShape(Rectangle())
             }

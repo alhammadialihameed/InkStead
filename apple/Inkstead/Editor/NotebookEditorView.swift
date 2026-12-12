@@ -757,8 +757,9 @@ struct NotebookEditorView: View {
                 } else if model.isReadOnly {
                     ReadModeBar(model: model)
                 } else if lumen {
-                    // The Lumen tray lives in its own layer, where it can dock to any edge or float.
-                    EmptyView()
+                    if model.hasRailOptions, model.selection.isEmpty, !model.showsPenBox {
+                        ToolOptionsBar(model: model)
+                    }
                 } else if isCompact {
                     // The selection bar takes the tray's place while something is selected (e2-phone-lasso).
                     if model.selection.isEmpty { PhoneToolBar(model: model) }

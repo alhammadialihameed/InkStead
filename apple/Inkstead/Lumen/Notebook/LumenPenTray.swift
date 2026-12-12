@@ -58,6 +58,9 @@ struct LumenTrayLayer: View {
                 // Clear of the inspector: a layout offset only, the kept position stays. A jump with Reduce Motion.
                 .offset(x: shift)
                 .transaction(value: shift) { if InkMotion.isReduced { $0.animation = nil } }
+                if let fan = tray.fan {
+                    LumenToolFan(model: model, layout: fan, hover: tray.hover)
+                }
                 if model.showsPenBox, !isCompact, !tray.folded {
                     penCard(area, shift: shift)
                 }
@@ -71,7 +74,7 @@ struct LumenTrayLayer: View {
         .onChange(of: tray.folded) { _, folded in if folded { model.showsPenBox = false } }
         .sheet(isPresented: Binding(get: { isCompact && model.showsPenBox },
                                     set: { if !$0 { model.showsPenBox = false } })) {
-            PenBoxView(model: model, lumen: true)
+            LumenPenCard(model: model, tray: tray, compact: true)
                 .inkThemed()
                 .presentationDetents([.medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -145,8 +148,9 @@ struct LumenTrayLayer: View {
         // Whole on the page area.
         let clampedX = min(max(x, margin + card.width / 2), max(margin + card.width / 2, area.width - margin - card.width / 2))
         let clampedY = min(max(y, margin + card.height / 2), max(margin + card.height / 2, area.height - margin - card.height / 2))
-        return PenBoxView(model: model, asPanel: true, lumen: true)
-            .frame(maxWidth: min(360, area.width - 2 * margin), maxHeight: max(44, area.height - traySize.height - gap - margin * 2))
+        return LumenPenCard(model: model, tray: tray, compact: false)
+            .frame(maxWidth: min(360, area.width - 2 * margin), maxHeight: max(44, area.height - (visibleDock.isVertical ? 0 : traySize.height + gap) - margin * 2))
+            .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.14), radius: 16, y: 10)
             .environment(\.layoutDirection, appDirection)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
             .position(x: clampedX, y: clampedY)
@@ -191,7 +195,7 @@ struct LumenPenTray: View {
     }
 
     @ViewBuilder private var content: some View {
-        LumenToolRow(model: model, tray: tray, compact: isCompact, dock: dock)
+        LumenToolRow(model: model, tray: tray, compact: isCompact, dock: dock, area: area)
             .tipAnchor(InkTip.penSettings.anchorID)
     }
 }

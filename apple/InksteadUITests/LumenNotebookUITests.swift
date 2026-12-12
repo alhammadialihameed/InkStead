@@ -129,6 +129,21 @@ final class LumenNotebookUITests: XCTestCase {
         XCTAssertEqual(canvas.frame, page)
     }
 
+    @MainActor
+    func testActivePenOpensQuickSettingsAndPaperFillsTheWindow() {
+        let (app, canvas) = LumenNotebook.open()
+        let pen = app.buttons["tool.fountain"].firstMatch
+        XCTAssertTrue(pen.waitForExistence(timeout: 5))
+        XCTAssertEqual(canvas.frame.width, app.windows.firstMatch.frame.width, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(pen.frame.width, 44)
+        if !pen.isSelected { pen.tap() }
+        pen.tap()
+        let width = app.descendants(matching: .any)["penBox.width"].firstMatch
+        XCTAssertTrue(width.waitForExistence(timeout: 5))
+        app.buttons["penBox.presets"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["penBox.opacity"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     /// The pen card grows out of the tray, and the inspector shows Pen, Page and Info.
     @MainActor
     func testPenCardAndInspectorOpen() {

@@ -282,6 +282,9 @@ final class LumenTrayState {
     private(set) var dock: LumenTrayDock
     /// Folded into its active tool (a tap on the grip); a tap on that brings the tray back.
     var folded = false
+    var fullPenBox = false
+    var fan: LumenFanLayout?
+    var hover: ToolbarTool?
     /// How far the grip has moved the tray, while it is dragged.
     private(set) var drag: CGSize = .zero
     private(set) var isDragging = false

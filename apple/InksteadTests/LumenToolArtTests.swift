@@ -2,6 +2,7 @@
 
 import XCTest
 import SwiftUI
+import InkDesign
 @testable import Inkstead
 
 @MainActor
@@ -37,6 +38,22 @@ final class LumenToolArtTests: XCTestCase {
         XCTAssertEqual(LumenDockTool.angle(.floating(x: 0.3, y: 0.7)), 0)
         XCTAssertEqual(LumenDockTool.angle(.left), 90)
         XCTAssertEqual(LumenDockTool.angle(.right), -90)
+    }
+
+    func testPhoneFanPicksEachDisplayedToolInBothDirections() {
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            for dock in [LumenTrayDock.top, .bottom, .left, .right] {
+                let area = CGSize(width: 402, height: 760)
+                let centre = LumenTrayLayout.centre(of: dock, area: area, tray: CGSize(width: 62, height: 62), margin: 12)
+                let layout = LumenFanLayout(area: area, dock: dock, centre: centre, direction: direction, canvas: true)
+                XCTAssertNil(layout.nearest(centre))
+                for index in layout.tools.indices {
+                    let point = layout.position(index)
+                    XCTAssertTrue(CGRect(origin: .zero, size: area).contains(point))
+                    XCTAssertEqual(layout.nearest(point), layout.tools[index])
+                }
+            }
+        }
     }
 
     func testCompactToolsAndRecentColors() {

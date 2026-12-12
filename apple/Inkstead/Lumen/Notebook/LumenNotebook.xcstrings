@@ -47,6 +47,29 @@
         }
       }
     },
+    "All pen settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل إعدادات القلم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All pen settings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle peninstellingen"
+          }
+        }
+      }
+    },
     "An empty board" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -945,6 +968,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rode balpen"
+          }
+        }
+      }
+    },
+    "Save to Pen box" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ في علبة الأقلام"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save to Pen box"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaar in pennendoos"
           }
         }
       }
