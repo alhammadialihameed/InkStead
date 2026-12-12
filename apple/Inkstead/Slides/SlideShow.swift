@@ -728,7 +728,7 @@ struct SlideShowView: View {
                 .accessibilityLabel(Text(k: "Export as PDF"))
                 .accessibilityIdentifier("slides.export")
             }
-            .padding(.horizontal, Tokens.Spacing.s4)
+            .padding(.horizontal, Tokens.Spacing.s2)
             .padding(.bottom, Tokens.Spacing.s6)
         }
     }

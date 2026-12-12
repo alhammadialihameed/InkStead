@@ -139,16 +139,22 @@ struct LumenSlideControlBar<Tools: View>: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// An iPhone's width: tighter, so the whole bar fits beside the screen's edges (End wrapped one letter a line).
+    private var narrow: Bool { sizeClass == .compact }
 
     var body: some View {
-        HStack(spacing: Tokens.Spacing.s1) {
+        HStack(spacing: narrow ? 0 : Tokens.Spacing.s1) {
             iconButton(Text(k: "Previous slide"), "chevron.backward", enabled: canGoBack, action: onBack)
                 .accessibilityIdentifier("slides.bar.previous")
             Text(verbatim: counter)
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(colors.onSurface)
-                .frame(minWidth: 56)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(minWidth: narrow ? 40 : 56)
                 .accessibilityIdentifier("slides.bar.counter")
             iconButton(Text(k: "Next slide"), "chevron.forward", enabled: canGoForward, action: onForward)
                 .accessibilityIdentifier("slides.bar.next")
@@ -159,14 +165,16 @@ struct LumenSlideControlBar<Tools: View>: View {
                 Text(k: "End")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.danger)
-                    .padding(.horizontal, Tokens.Spacing.s3)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, narrow ? Tokens.Spacing.s2 : Tokens.Spacing.s3)
                     .frame(minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(Text(k: "End presentation"))
             .accessibilityIdentifier("slides.bar.end")
         }
-        .padding(.horizontal, Tokens.Spacing.s2)
+        .padding(.horizontal, narrow ? Tokens.Spacing.s1 : Tokens.Spacing.s2)
         .padding(.vertical, Tokens.Spacing.s1)
         .background(Capsule().fill(colors.surfaceRaised))
         // An edge in every theme: the bar sits on the slide's paper, which can be the same white as the bar.
@@ -177,7 +185,7 @@ struct LumenSlideControlBar<Tools: View>: View {
     }
 
     private var divider: some View {
-        Rectangle().fill(colors.outline).frame(width: 0.5, height: 24).padding(.horizontal, Tokens.Spacing.s1)
+        Rectangle().fill(colors.outline).frame(width: 0.5, height: 24).padding(.horizontal, narrow ? 2 : Tokens.Spacing.s1)
             .accessibilityHidden(true)
     }
 

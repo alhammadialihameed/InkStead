@@ -21,6 +21,12 @@ final class LumenSlidesUITests: XCTestCase {
         let counter = app.staticTexts["slides.bar.counter"].firstMatch
         XCTAssertTrue(counter.waitForExistence(timeout: 15), "no bar over the slide")
         XCTAssertTrue(counter.label.hasPrefix("1 / "), counter.label)
+        // The whole bar on the screen, End on one line (on an iPhone End wrapped one letter a line).
+        let bar = app.descendants(matching: .any)["slides.bar"].firstMatch
+        let end = app.buttons["slides.bar.end"].firstMatch
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(screen.contains(bar.frame), "the bar runs off the screen: \(bar.frame) in \(screen)")
+        XCTAssertLessThan(end.frame.height, 60, "End wraps: \(end.frame)")
         app.buttons["slides.bar.next"].firstMatch.tap()
         XCTAssertTrue(counter.label.hasPrefix("2 / "), "Next did not move on: \(counter.label)")
         app.buttons["slides.bar.end"].firstMatch.tap()
@@ -74,7 +80,10 @@ final class LumenSlidesShotsUITests: XCTestCase {
         try capture("1-split", app)
         app.buttons[language == "ar" ? "slides.split.heading1" : "slides.split.heading2"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["slides.bar.counter"].firstMatch.waitForExistence(timeout: 15))
-        sleep(2)
+        // The slide is a web view on the black stage: wait until its text is there, not a fixed time (the dark picture
+        // of the first run was taken before WebKit had drawn).
+        XCTAssertTrue(LumenSlidesSteps.slideText(app, note).waitForExistence(timeout: 15), "the slide did not draw")
+        sleep(1)
         try capture("2-slide", app)
         app.buttons["slides.laser"].firstMatch.tap()
         sleep(1)
@@ -90,13 +99,59 @@ final class LumenSlidesShotsUITests: XCTestCase {
     }
 }
 
+/// How long the first slide takes to draw after the split is chosen, in the light and the dark theme, with the Lumen
+/// chrome and without: printed for the review and held under 4 s each. A slide that stayed black for a visible moment
+/// in one look only would show here as an outlier.
+final class LumenSlidesTimingUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testTheFirstSlideDrawsAsSoonInEveryLook() throws {
+        var lines: [String] = []
+        for lumen in [true, false] {
+            for theme in ["light", "dark"] {
+                var times: [Double] = []
+                for _ in 0..<3 {
+                    let app = LumenSlidesSteps.launch(extra: ["-ui.theme", theme], lumen: lumen)
+                    LumenSlidesSteps.present(app, note: "The pendulum")
+                    let level2 = app.buttons["slides.split.heading2"].firstMatch
+                    XCTAssertTrue(level2.waitForExistence(timeout: 10), "no split chooser")
+                    let text = LumenSlidesSteps.slideText(app, "The pendulum")
+                    let start = Date()
+                    level2.tap()
+                    XCTAssertTrue(text.waitForExistence(timeout: 15), "the slide did not draw (\(theme), lumen \(lumen))")
+                    times.append(Date().timeIntervalSince(start))
+                    app.terminate()
+                }
+                let line = String(format: "slides first draw, %@, lumen %@: %@ s", theme, lumen ? "on" : "off",
+                                  times.map { String(format: "%.2f", $0) }.joined(separator: " / "))
+                print(line)
+                lines.append(line)
+                XCTAssertLessThan(times.max() ?? 0, 4, line)
+            }
+        }
+        let attachment = XCTAttachment(string: lines.joined(separator: "\n"))
+        attachment.name = "slides-first-draw"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
+
 /// Steps to a note's slides with the Lumen look.
 enum LumenSlidesSteps {
+    /// Text of the slide's own page, inside its web view.
     @MainActor
-    static func launch(language: String = "en", extra: [String] = []) -> XCUIApplication {
+    static func slideText(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+        app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+    }
+
+    @MainActor
+    static func launch(language: String = "en", extra: [String] = [], lumen: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh(language: language)
-            + ["-markdown.editorMode", "advanced", "-lumen.slides"] + extra
+            + ["-markdown.editorMode", "advanced"] + (lumen ? ["-lumen.slides"] : []) + extra
         UITestLaunch.silenceLogs(app)
         app.launch()
         return app

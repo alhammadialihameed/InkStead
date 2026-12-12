@@ -84,14 +84,16 @@ final class LumenSlidesTests: XCTestCase {
 
     func testTheLumenPiecesBuildInBothDirections() throws {
         for direction in [LayoutDirection.leftToRight, .rightToLeft] {
-            let window = try host(VStack {
+            let host = UIHostingController(rootView: VStack {
                 LumenSlideSplitChooser(modes: SlideSplitMode.choices, count: { _ in 3 }, onChoose: { _ in }, onCancel: {})
                 LumenSlideControlBar(counter: "1 / 3", canGoBack: false, canGoForward: true, onBack: {}, onForward: {}, onEnd: {}) {
                     LumenSlideToolLabel(systemImage: "smallcircle.filled.circle", isOn: true)
                 }
             }
-            .environment(\.layoutDirection, direction), size: CGSize(width: 700, height: 900))
-            XCTAssertGreaterThan(window.rootViewController?.view.subviews.count ?? 0, 0)
+            .environment(\.layoutDirection, direction).inkThemed())
+            // Its measured size, not its UIKit subviews: an iPhone's hosting view had none to count.
+            let size = host.sizeThatFits(in: CGSize(width: 700, height: 2000))
+            XCTAssertGreaterThan(size.height, 200, "\(direction)")
         }
     }
 
