@@ -53,6 +53,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.sheetSurface
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.reader.BarRule
 import org.inkstead.app.reader.ReaderButton
@@ -90,9 +91,9 @@ internal fun LumenSplitSheet(
     val ink = LocalInkColors.current
     InkBottomSheet(
         onClose, Modifier.testTag("lumen.slideSplit"), rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = ink.surfaceGrouped,
+        containerColor = ink.sheetSurface,
     ) {
-        Column(Modifier.fillMaxWidth().background(ink.surfaceGrouped).verticalScroll(rememberScrollState()).padding(16.dp),
+        Column(Modifier.fillMaxWidth().background(ink.sheetSurface).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.lumen_slides_split), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
             Column(Modifier.selectableGroup().clip(RoundedCornerShape(20.dp)).background(ink.surfaceRaised)) {

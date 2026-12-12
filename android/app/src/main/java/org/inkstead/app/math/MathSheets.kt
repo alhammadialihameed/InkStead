@@ -77,6 +77,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.sheetSurface
 import org.inkstead.app.editor.CanvasScreenState
 import org.inkstead.app.editor.GraphDrawing
 import org.inkstead.app.editor.copyToClipboard
@@ -231,7 +232,7 @@ private fun SheetFrame(tag: String, onClose: () -> Unit, handwriting: Boolean = 
     }
     InkDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            color = if (lumen) ink.surfaceGrouped else ink.surfaceRaised,
+            color = if (lumen) ink.sheetSurface else ink.surfaceRaised,
             shape = if (lumen) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
             shadowElevation = if (lumen) 0.dp else 8.dp,
             modifier = Modifier

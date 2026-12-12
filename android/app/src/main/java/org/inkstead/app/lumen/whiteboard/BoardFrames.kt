@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.sheetSurface
 import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.Json
@@ -135,8 +136,11 @@ internal fun BoardExportSheet(
     val choice = BoardExport(areas[area], paper, png)
     val ink = LocalInkColors.current
     val card = RoundedCornerShape(20.dp)
-    InkBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().background(ink.surfaceGrouped).verticalScroll(rememberScrollState()).padding(16.dp),
+    InkBottomSheet(
+        onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = ink.sheetSurface,
+    ) {
+        Column(Modifier.fillMaxWidth().background(ink.sheetSurface).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.lumen_board_export), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
             Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

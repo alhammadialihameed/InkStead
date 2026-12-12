@@ -109,6 +109,7 @@ import org.inkstead.app.design.InkEdge
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.sheetSurface
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.design.inkSlideIn
 import org.inkstead.app.design.inkSlideOut
@@ -1646,7 +1647,7 @@ private fun NoteEditor(
             InkBottomSheet(
                 onDismissRequest = { infoOpen = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                containerColor = if (lumen) ink.surfaceGrouped else null,
+                containerColor = if (lumen) ink.sheetSurface else null,
             ) {
                 // The modal lives outside the editor's composition local.
                 CompositionLocalProvider(org.inkstead.app.lumen.markdown.LocalLumenMarkdown provides lumenLook) {
@@ -1677,7 +1678,7 @@ private fun NoteEditor(
                             onAddTag = ::addTag,
                             onTagSheet = { tagSheetTag = it },
                             modifier = Modifier.heightIn(max = 560.dp).then(
-                                if (lumen && infoTab == InfoTab.Links) Modifier.background(ink.surfaceGrouped).padding(horizontal = 12.dp) else Modifier,
+                                if (lumen && infoTab == InfoTab.Links) Modifier.background(ink.sheetSurface).padding(horizontal = 12.dp) else Modifier,
                             ),
                             section = infoTab,
                         )
