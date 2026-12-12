@@ -6,6 +6,7 @@ import SwiftUI
 /// beside it in the same group. The settings that sync live in the core;
 /// the key lives in the Keychain.
 struct AISettingsView: View {
+    var privacyOnly = false
     @Environment(LibraryStore.self) private var store: LibraryStore?
     @State private var values = AISettingsValues()
     @State private var engine = AIEngineConfig()
@@ -24,6 +25,8 @@ struct AISettingsView: View {
             if service == nil {
                 Text(ai: "Open a library to set up AI.")
                     .foregroundStyle(.inkMuted)
+            } else if privacyOnly {
+                if aiState.enabled { privacySection }
             } else if let service {
                 // AUD-22: one switch first; the engine and the rest only while it is on.
                 AIFeaturesSection(service: service, state: $aiState, asksRemoveModels: $asksRemoveModels, onError: { errorMessage = $0 })
@@ -39,7 +42,7 @@ struct AISettingsView: View {
         }
         .readsAIState(service, into: $aiState)
         .modifier(RemoveModelsAlert(service: service, isPresented: $asksRemoveModels, onError: { errorMessage = $0 }))
-        .navigationTitle(Text(ai: "AI"))
+        .navigationTitle(privacyOnly ? Text(verbatim: LumenAIStrings.tr("Privacy")) : Text(ai: "AI"))
         .navigationBarTitleDisplayMode(.inline)
         .inkAlert(
             Text(ai: "Something went wrong"),

@@ -7,6 +7,30 @@ import XCTest
 /// floats, folds, and never takes a stroke from the page; the pen card and the inspector open. On an iPad
 /// (landscape) and an iPhone. The simulator has no Apple Pencil, so finger drawing is on (PEN-04 "always").
 final class LumenNotebookUITests: XCTestCase {
+    @MainActor
+    func testReadOnlyPageOverview() throws {
+        let (app, _) = LumenNotebook.open()
+        app.buttons["editor.more"].firstMatch.tap()
+        let read = app.buttons["editor.readMode"].firstMatch
+        XCTAssertTrue(read.waitForExistence(timeout: 5))
+        read.tap()
+        app.buttons["editor.inspector"].firstMatch.tap()
+        app.buttons["Page"].firstMatch.tap()
+        let overview = app.buttons["inspector.overview"].firstMatch
+        XCTAssertTrue(overview.waitForExistence(timeout: 5))
+        XCTAssertTrue(overview.isEnabled)
+        for id in ["inspector.paper", "inspector.addPage"] {
+            XCTAssertTrue(app.buttons[id].firstMatch.exists)
+            XCTAssertFalse(app.buttons[id].firstMatch.isEnabled)
+        }
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] {
+            try app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir)
+                .appendingPathComponent("notebook-read-only.png"))
+        }
+        overview.tap()
+        XCTAssertTrue(app.buttons["overview.done"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     override func setUpWithError() throws {
         continueAfterFailure = false
     }

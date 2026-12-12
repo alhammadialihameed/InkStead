@@ -8,6 +8,19 @@ import XCTest
 /// before.
 @MainActor
 final class LumenStudyTests: XCTestCase {
+    func testRetentionUsesReviewsInsteadOfRatings() {
+        let settings = AppSettings.shared
+        let saved = settings.language
+        defer { settings.setLanguage(saved) }
+        settings.setLanguage(.en)
+        var stats = StudyStatsInfo(retentionPeriod: 74.6, ratingsPeriod: 91)
+        XCTAssertEqual(LumenDeckRetention.label(stats), "No reviews in the last 7 days")
+        stats.reviewsPeriod = 12
+        XCTAssertEqual(LumenDeckRetention.label(stats), "7 days · Retention 75% · Reviews 12")
+        stats.retentionPeriod = 0
+        XCTAssertTrue(LumenDeckRetention.label(stats).contains("0%"))
+    }
+
     func testTodayAndStudyShareTheSameEstimate() {
         XCTAssertEqual(StudyModel.minutes(waiting: 13, msPerCard: 0), 2)
         XCTAssertEqual(StudyModel.minutes(waiting: 6, msPerCard: 30_000), 3)

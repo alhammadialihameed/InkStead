@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 /// shelf fills up while the import runs, and the summary at the end.
 struct ImportSheet: View {
     let request: ImportSheetRequest
+    var inDetail = false
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -19,6 +20,14 @@ struct ImportSheet: View {
     @State private var query = ""
     @State private var showSearch = false
     @State private var appleNotes = false
+    @State private var sheetWidth: CGFloat = 0
+    @State private var selectionGeneration = 0
+    @State private var pickerGeneration = 0
+    private var wide: Bool {
+        inDetail && LumenImport.usesColumns(width: sheetWidth, pad: UIDevice.current.userInterfaceIdiom == .pad,
+                                                   accessibilitySize: typeSize.isAccessibilitySize)
+    }
+
     @State private var gridWidth: CGFloat = 0
     @State private var picking = false
     @State private var fileChoice = ImportFileChoice.export
@@ -48,7 +57,7 @@ struct ImportSheet: View {
                             if let pdf = run.pdfRequest {
                                 PDFImportPrompt(name: pdf.name, recoverable: pdf.recoverable, choose: run.resolvePDF)
                             } else {
-                                ImportProgressView(run: run) { dismiss() }
+                                ImportProgressView(run: run) { close() }
                             }
                         }
                         .background(colors.surfaceRaised)
@@ -57,13 +66,22 @@ struct ImportSheet: View {
                     }
                 }
             } else {
-                NavigationStack(path: $path) {
-                    pickStep
+                // Keep the iPad detail at the root. A pushed source covers that
+                // root and stops it observing the sidebar giving its width back.
+                NavigationStack(path: inDetail ? .constant([]) : $path) {
+                    sourceLayout
                         .background(colors.surfaceRaised)
-                        .importTitle(Text("Import notes"))
+                        .importTitle(inlineSource.map { Text(verbatim: sourceName($0)) } ?? Text("Import notes"))
                         .toolbar {
                             closeItem
-                            if LumenImport.isOn {
+                            if inlineSource != nil {
+                                ToolbarItem(placement: .navigation) {
+                                    InkBarButton { path = [] } label: {
+                                        Label("Back", systemImage: "chevron.backward")
+                                    }
+                                    .accessibilityIdentifier("import.sources.back")
+                                }
+                            } else if LumenImport.isOn {
                                 ToolbarItem(placement: .primaryAction) {
                                     InkBarButton {
                                         showSearch.toggle()
@@ -94,7 +112,9 @@ struct ImportSheet: View {
             }
         }
         .background(colors.surfaceRaised)
-        .frame(minWidth: 0, idealWidth: 640, maxWidth: .infinity, minHeight: 0, idealHeight: 720, maxHeight: .infinity)
+        .frame(minWidth: 0, idealWidth: LumenImport.isOn && UIDevice.current.userInterfaceIdiom == .pad ? 900 : 640,
+               maxWidth: .infinity, minHeight: 0, idealHeight: 720, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sheetWidth = $0 }
         .modifier(ImportPresentation())
         .interactiveDismissDisabled(run != nil && run?.isFinished == false)
         .fileImporter(
@@ -102,6 +122,10 @@ struct ImportSheet: View {
             allowedContentTypes: fileChoice.contentTypes(for: currentApp),
             allowsMultipleSelection: fileChoice.allowsMultiple(for: currentApp)
         ) { result in
+            guard pickerGeneration == selectionGeneration else { return }
+            if case .failure(let error) = result, wide, (error as? CocoaError)?.code != .userCancelled {
+                store.errorMessage = error.userMessage
+            }
             guard case .success(let urls) = result, !urls.isEmpty else { return }
             if let app = fileChoice.directImporter {
                 oneNote?.signOut()
@@ -116,7 +140,9 @@ struct ImportSheet: View {
         .onChange(of: store.encryption.isUnlocked) { leavePDFImport() }
         .onChange(of: store.backend.map(ObjectIdentifier.init)) { leavePDFImport() }
         .onDisappear {
-            leavePDFImport()
+            // Moving between presenters is not a dismissal, even at a foreground PDF prompt.
+            if LumenImport.isOn, store.importSheet?.id == request.id, store.importRun != nil { return }
+            leavePDFImport(dismissing: true)
             // A finished run is forgotten once its report closes; one still
             // running keeps going and says so in a toast.
             if let run = store.importRun, run.isFinished { store.importRun = nil }
@@ -134,7 +160,7 @@ struct ImportSheet: View {
         }
         .sheet(item: Binding(
             get: { store.importRun?.passwordRequest },
-            set: { if $0 == nil { store.importRun?.cancelPassword() } }
+            set: { if $0 == nil, !LumenImport.isOn { store.importRun?.cancelPassword() } }
         )) { request in
             EncryptedArchivePasswordSheet(fileName: request.fileName, initialError: request.error) { password in
                 store.importRun?.submitPassword(password)
@@ -145,11 +171,12 @@ struct ImportSheet: View {
                 store.importRun?.skipPassword()
             }
             .inkThemed()
+            .interactiveDismissDisabled(LumenImport.isOn)
             .presentationSizing(.form)
         }
         .sheet(item: Binding(
             get: { store.importRun?.duplicateRequest },
-            set: { if $0 == nil { store.importRun?.resolveDuplicate(.skip, applyToRemaining: false) } }
+            set: { if $0 == nil, !LumenImport.isOn { store.importRun?.resolveDuplicate(.skip, applyToRemaining: false) } }
         )) { request in
             ImportDuplicateSheet(request: request) { choice, applyToRemaining in
                 store.importRun?.resolveDuplicate(choice, applyToRemaining: applyToRemaining)
@@ -161,7 +188,13 @@ struct ImportSheet: View {
         .storeErrorAlert(store)
     }
 
-    private func leavePDFImport() {
+    private func leavePDFImport(dismissing: Bool = false) {
+        if selectionGeneration > 0, run == nil {
+            selectionGeneration += 1
+            picking = false
+            picked = []
+            if !dismissing { close() }
+        }
         guard let run, run.requiresForeground, !run.isFinished else { return }
         run.leavePDFImport()
         store.importRun = nil
@@ -170,17 +203,51 @@ struct ImportSheet: View {
     private var currentApp: ImportApp? { path.last }
 
     private func close() {
-        dismiss()
+        if inDetail { store.importSheet = nil } else { dismiss() }
     }
 
     private var closeItem: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            SheetCloseButton { dismiss() }
+            SheetCloseButton { close() }
                 .accessibilityIdentifier("import.close")
         }
     }
 
     // MARK: Step 1, choose the app
+
+    private var inlineSource: ImportApp? { inDetail && !wide ? currentApp : nil }
+
+    @ViewBuilder private var sourceLayout: some View {
+        if wide {
+            HStack(spacing: 0) {
+                pickStep
+                    .frame(width: min(360, sheetWidth * 0.41))
+                    .disabled(signingIn || picking)
+                    .accessibilityIdentifier("import.sources")
+                Divider()
+                if let app = currentApp {
+                    sourceStep(app)
+                        .id(app)
+                        .id(selectedSource)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("import.detail")
+                }
+            }
+            .onAppear {
+                if path.isEmpty { choose(.other, apple: true) }
+            }
+        } else if let inlineSource {
+            sourceStep(inlineSource)
+        } else {
+            pickStep
+        }
+    }
+
+    private var selectedSource: LumenImportSource? {
+        guard let app = currentApp else { return nil }
+        if appleNotes { return .appleNotes }
+        return app == .goodnotes || app == .notability ? .notebooks : .app(app)
+    }
 
     private var pickStep: some View {
         let groups = ImportApp.groups(matching: query)
@@ -234,6 +301,13 @@ struct ImportSheet: View {
     }
 
     private func choose(_ app: ImportApp, apple: Bool = false) {
+        if wide {
+            guard currentApp != app || appleNotes != apple else { return }
+            selectionGeneration += 1
+            oneNoteFile = false
+            signInError = nil
+            pickedMeta = ""
+        }
         appleNotes = apple
         picked = []
         choices = ImportChoices()
@@ -241,10 +315,11 @@ struct ImportSheet: View {
     }
 
     private var lumenSources: some View {
-        let standing = gridWidth >= 520 && !typeSize.isAccessibilitySize
+        let standing = !wide && gridWidth >= 520 && !typeSize.isAccessibilitySize
         let columns = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: standing ? 3 : 1)
         return LazyVGrid(columns: columns, spacing: 12) {
             ForEach(LumenImportSource.matching(query), id: \.self) { source in
+                let selected = wide && selectedSource == source
                 if source == .notebooks {
                     InkMenuButton {
                         ForEach(source.routes) { app in
@@ -252,13 +327,15 @@ struct ImportSheet: View {
                                 .accessibilityIdentifier("import.app.\(app.id)")
                         }
                     } label: {
-                        LumenImportSourceCard(app: .goodnotes, standing: standing, source: source)
+                        LumenImportSourceCard(app: .goodnotes, standing: standing, source: source, selected: selected)
                     }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("import.app.notebooks")
                 } else if let app = source.routes.first {
                     InkTapArea { choose(app, apple: source == .appleNotes) } label: {
-                        LumenImportSourceCard(app: app, standing: standing, source: source)
+                        LumenImportSourceCard(app: app, standing: standing, source: source, selected: selected)
                     }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier(source == .appleNotes ? "import.app.appleNotes" : "import.app.\(app.id)")
                 }
             }
@@ -513,6 +590,7 @@ struct ImportSheet: View {
             return
         }
         #endif
+        pickerGeneration = selectionGeneration
         fileChoice = choice
         picking = true
     }
@@ -702,6 +780,7 @@ struct ImportSheet: View {
     /// Opens Microsoft's sign-in in a system browser sheet, then lists the
     /// notebooks. Every notebook starts chosen.
     private func signInToMicrosoft() async {
+        let generation = selectionGeneration
         signingIn = true
         signInError = nil
         defer { signingIn = false }
@@ -724,6 +803,10 @@ struct ImportSheet: View {
             let books = try await Task.detached(priority: .userInitiated) {
                 try sessionBox.value.notebooks()
             }.value
+            guard generation == selectionGeneration else {
+                session.signOut()
+                return
+            }
             withInkAnimation(Tokens.Motion.crossfade) {
                 oneNote = session
                 oneNoteBooks = books
@@ -732,6 +815,7 @@ struct ImportSheet: View {
         } catch CloudSignInError.cancelled {
             // Closed by the person: nothing to say.
         } catch {
+            guard generation == selectionGeneration else { return }
             signInError = error.localizedDescription
         }
     }
@@ -1287,16 +1371,17 @@ extension View {
     }
 
     /// The import sheet of flow 1, over the shell.
-    func importSheet(_ store: LibraryStore) -> some View {
-        modifier(ImportSheetModifier(store: store))
+    func importSheet(_ store: LibraryStore, inDetail: Bool) -> some View {
+        modifier(ImportSheetModifier(store: store, inDetail: inDetail))
     }
 }
 
 private struct ImportSheetModifier: ViewModifier {
     @Bindable var store: LibraryStore
+    let inDetail: Bool
 
     func body(content: Content) -> some View {
-        content.sheet(item: $store.importSheet) { request in
+        content.sheet(item: inDetail ? .constant(nil) : $store.importSheet) { request in
             ImportSheet(request: request)
                 .environment(store)
                 .inkThemed()
@@ -1434,7 +1519,7 @@ private struct ImportDuplicateSheet: View {
 
 private struct ImportPresentation: ViewModifier {
     func body(content: Content) -> some View {
-        if LumenImport.isOn { content.presentationSizing(.page) }
+        if LumenImport.isOn { content }
         else { content.presentationSizing(.form) }
     }
 }

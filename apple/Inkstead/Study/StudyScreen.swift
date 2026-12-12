@@ -1127,3 +1127,31 @@ private struct StudyCardStyle: ViewModifier {
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l).stroke(colors.outline))
     }
 }
+
+struct LumenDeckRetention: View {
+    let deck: String
+    @Environment(LibraryStore.self) private var store
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        LumenLibraryRead(load: { backend in
+            guard let study = backend.study else { throw LumenReadError.unavailable }
+            return try study.studyStats(deck: deck, days: 7, nowMs: Date().studyMs)
+        }, showsLoading: false) { stats in
+            Text(verbatim: Self.label(stats))
+                .font(.footnote)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .id(store.studyRevision)
+        .id(deck)
+    }
+
+    static func label(_ stats: StudyStatsInfo) -> String {
+        guard stats.reviewsPeriod > 0 else { return LumenStudyStrings.tr("No reviews in the last 7 days") }
+        let rate = stats.retentionPeriod.map {
+            (Double($0) / 100).formatted(.percent.precision(.fractionLength(0)).locale(AppSettings.shared.locale))
+        } ?? "–"
+        return LumenStudyStrings.tr("7 days · Retention \(rate) · Reviews \(stats.reviewsPeriod)")
+    }
+}

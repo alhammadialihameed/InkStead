@@ -271,6 +271,7 @@ final class NoteViewsModel {
 /// The panel: tabs, the view, the stale notice, the footer, and Add view.
 struct NoteViewsPanel: View {
     @Bindable var model: NoteViewsModel
+    var hasEditor = true
     let onClose: () -> Void
 
     @Environment(\.inkColors) private var colors
@@ -414,10 +415,12 @@ struct NoteViewsPanel: View {
             } else {
                 viewLines
             }
-            InkButton(Text(ai: "Copy to notes"), variant: .secondary) { Task { await model.copyToNotes() } }
-                .disabled(model.copying)
-                .accessibilityHint(Text(ai: "Puts this view on the page as a callout. Undo takes it off."))
-                .accessibilityIdentifier("views.copy")
+            if hasEditor {
+                InkButton(Text(ai: "Copy to notes"), variant: .secondary) { Task { await model.copyToNotes() } }
+                    .disabled(model.copying)
+                    .accessibilityHint(Text(ai: "Puts this view on the page as a callout. Undo takes it off."))
+                    .accessibilityIdentifier("views.copy")
+            }
         } else {
             Text(ai: "No views yet. Add one to see this note as key points, action items, a Cornell sheet and more. Views are made on this device.")
                 .font(.subheadline)

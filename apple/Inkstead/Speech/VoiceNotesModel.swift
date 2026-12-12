@@ -34,17 +34,29 @@ final class VoiceNotesModel {
         conversations.first { $0.path == current }
     }
 
+    private var recordingGeneration = 0
+
+    func openRecording(in path: String, messages: [InkVoiceMessage]) {
+        recordingGeneration += 1
+        VoicePlayer.shared.stop()
+        current = path
+        searchQuery = ""
+        self.messages = messages
+    }
+
     // MARK: Loading
 
     func load() async {
         let library = library
         let wanted = current
+        let generation = recordingGeneration
         let (list, path, items) = await Task.detached(priority: .userInitiated) { () -> ([InkVoiceConversation], String, [InkVoiceMessage]) in
             let inbox = (try? library.voiceInbox()) ?? "Voice notes/Inbox.md"
             let list = (try? library.voiceConversations()) ?? []
             let path = list.contains { $0.path == wanted } ? wanted : inbox
             return (list, path, (try? library.voiceMessages(conversation: path)) ?? [])
         }.value
+        guard generation == recordingGeneration else { return }
         conversations = list
         current = path
         messages = items

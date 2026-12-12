@@ -100,6 +100,11 @@ struct LevelBars: View {
     let width: CGFloat
     let maxHeight: CGFloat
     let minHeight: CGFloat
+    @Environment(\.self) private var environment
+
+    static func animation(for mode: LumenMotionMode) -> Animation? {
+        mode == .full ? .linear(duration: 0.08) : nil
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 2) {
@@ -109,7 +114,7 @@ struct LevelBars: View {
                     .frame(width: width, height: minHeight + (maxHeight - minHeight) * CGFloat(level))
             }
         }
-        .animation(.linear(duration: 0.08), value: levels)
+        .animation(Self.animation(for: LumenMotionMode(environment)), value: levels)
         .accessibilityHidden(true)
     }
 }

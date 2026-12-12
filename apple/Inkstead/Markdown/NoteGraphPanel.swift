@@ -14,6 +14,7 @@ struct NoteGraphPanel: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var options = NoteGraphOptions()
     @State private var loadedOptions = false
@@ -138,30 +139,37 @@ struct NoteGraphPanel: View {
     // MARK: Controls
 
     private var controls: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            // Lumen: the segments alone, as the board; they keep "Depth" as their name.
-            if !lumen {
-                Text("Depth")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-            }
-            InkSegmentedControl(Text("Depth"), selection: Binding(get: { options.depth }, set: { d in setOptions { $0.depth = d } }),
-                segments: (1...3).map { InkSegment($0, Text(verbatim: "\($0)")) })
-            .frame(maxWidth: 150)
-            .fixedSize(horizontal: lumen, vertical: false)
-            .accessibilityIdentifier("graph.depth")
-            Spacer(minLength: 0)
-            filterMenu
-            InkIconButton(Text("Fit graph"), systemImage: "scope") {
-                withInkAnimation(Tokens.Motion.crossfade) {
-                    zoom = 1
-                    pan = .zero
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
+        return layout {
+            HStack(spacing: Tokens.Spacing.s2) {
+                // Lumen: the segments alone, as the board; they keep "Depth" as their name.
+                if !lumen {
+                    Text("Depth")
+                        .font(.subheadline)
+                        .foregroundStyle(colors.onSurfaceMuted)
                 }
+                InkSegmentedControl(Text("Depth"), selection: Binding(get: { options.depth }, set: { d in setOptions { $0.depth = d } }),
+                    segments: (1...3).map { InkSegment($0, Text(verbatim: "\($0)")) })
+                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 150)
+                .fixedSize(horizontal: lumen && !typeSize.isAccessibilitySize, vertical: false)
+                .accessibilityIdentifier("graph.depth")
             }
-            .accessibilityIdentifier("graph.fit")
-            if !expanded, let onExpand {
-                InkIconButton(Text("Full screen"), systemImage: "arrow.up.left.and.arrow.down.right", action: onExpand)
-                    .accessibilityIdentifier("graph.expand")
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            HStack(spacing: Tokens.Spacing.s2) {
+                filterMenu
+                InkIconButton(Text("Fit graph"), systemImage: "scope") {
+                    withInkAnimation(Tokens.Motion.crossfade) {
+                        zoom = 1
+                        pan = .zero
+                    }
+                }
+                .accessibilityIdentifier("graph.fit")
+                if !expanded, let onExpand {
+                    InkIconButton(Text("Full screen"), systemImage: "arrow.up.left.and.arrow.down.right", action: onExpand)
+                        .accessibilityIdentifier("graph.expand")
+                }
             }
         }
         .foregroundStyle(colors.onSurface)
@@ -314,16 +322,21 @@ struct NoteGraphPanel: View {
             .allowsHitTesting(false)
             // Only nodes in the panel: one outside would still take taps.
             let visible = CGRect(origin: .zero, size: size).insetBy(dx: -8, dy: -8)
-            ForEach(graph.nodes.filter { visible.contains(view.point($0.position)) }) { node in
-                nodeButton(node, showLabel: showLabels || node.depth <= 1)
-                    .position(view.point(node.position))
-            }
             if graph.nodes.count <= 1 {
-                Text("No links yet")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .offset(y: 48)
-                    .accessibilityIdentifier("graph.empty")
+                // Both labels can span several lines at accessibility sizes.
+                VStack(spacing: Tokens.Spacing.s4) {
+                    if let node = graph.nodes.first { nodeButton(node, showLabel: true) }
+                    Text("No links yet")
+                        .font(.subheadline)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                        .accessibilityIdentifier("graph.empty")
+                }
+            } else {
+                ForEach(graph.nodes.filter { visible.contains(view.point($0.position)) }) { node in
+                    nodeButton(node, showLabel: showLabels || node.depth <= 1)
+                        .position(view.point(node.position))
+                }
             }
         }
         .contentShape(Rectangle())

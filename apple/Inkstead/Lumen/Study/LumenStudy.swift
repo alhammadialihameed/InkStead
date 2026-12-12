@@ -262,6 +262,7 @@ struct LumenDeckRow: View {
                         .foregroundStyle(colors.onSurfaceMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                LumenDeckRetention(deck: deck.deck)
             }
             Spacer(minLength: Tokens.Spacing.s2)
             Image(systemName: "chevron.forward")

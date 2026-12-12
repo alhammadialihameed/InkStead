@@ -40,6 +40,9 @@ struct LumenTrashList: View {
     let items: [TrashItem]
     let restore: (TrashItem) -> Void
     let delete: (TrashItem) -> Void
+    let results: [LumenRestoreResult]
+    let restoring: Bool
+    let restoreAll: () -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -60,6 +63,31 @@ struct LumenTrashList: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("trash.footer")
             }
+            if restoring {
+                ProgressView(LumenExtrasStrings.tr("Restoring…"))
+            } else if !items.isEmpty {
+                InkButton(Text(verbatim: LumenExtrasStrings.tr("Restore all")), variant: .secondary, action: restoreAll)
+                    .accessibilityIdentifier("trash.restoreAll")
+            }
+            ForEach([false, true], id: \.self) { success in
+                let rows = results.filter { ($0.failure == nil) == success }
+                if !rows.isEmpty {
+                    Section {
+                        ForEach(rows) { result in
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                                Text(verbatim: PlacesBidi.name(result.item.name))
+                                if let failure = result.failure {
+                                    Text(verbatim: failure).font(.footnote).foregroundStyle(colors.danger)
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier(success ? "trash.restored" : "trash.failed")
+                        }
+                    } header: {
+                        Text(verbatim: success ? LumenExtrasStrings.tr("Restored") : LumenExtrasStrings.tr("Not restored"))
+                    }
+                }
+            }
             Section {
                 ForEach(items) { item in
                     LumenTrashRow(item: item, restore: { restore(item) }, delete: { delete(item) })
@@ -68,6 +96,7 @@ struct LumenTrashList: View {
                             InkMenuItemButton { restore(item) } label: {
                                 Label("Restore", systemImage: "arrow.uturn.backward")
                             }
+                            .disabled(item.locked)
                             .tint(colors.accent)
                         }
                         .swipeActions(edge: .trailing) {
@@ -118,6 +147,11 @@ private struct LumenTrashRow: View {
                     .font(.body.weight(.medium))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(lines)
+                if item.locked {
+                    Label(LumenExtrasStrings.tr("Locked"), systemImage: "lock.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                }
                 meta
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
@@ -145,6 +179,7 @@ private struct LumenTrashRow: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s1) {
             InkButton(Text("Restore"), variant: .secondary, action: restore)
+                .disabled(item.locked)
                 .accessibilityIdentifier("trash.restore")
             InkButton(variant: .icon, role: .destructive, action: delete) {
                 Label("Delete permanently", systemImage: "trash")

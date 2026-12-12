@@ -20,6 +20,12 @@ struct NoteInfoPanel: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @ScaledMetric(relativeTo: .headline) private var titleSize: CGFloat = 18
+
+    static func stacksPanelHeader(lumen: Bool, size: DynamicTypeSize) -> Bool {
+        lumen && size.isAccessibilitySize
+    }
+
     @State private var backlinks: [Mention] = []
     @State private var unlinked: [Mention] = []
     @State private var modified: Date?
@@ -157,14 +163,18 @@ struct NoteInfoPanel: View {
                     VStack { sheetTitle; done }.frame(maxWidth: .infinity)
                 }
             } else {
-                HStack(spacing: Tokens.Spacing.s2) {
+                let stacked = Self.stacksPanelHeader(lumen: LumenMarkdown.isOn, size: typeSize)
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+                                     : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
+                layout {
                     (tab == .graph ? Text("Graph") : Text("Note info"))
                         // Lumen: the panel's head, bold 18 and tight (board `pn-head`).
-                        .font(LumenMarkdown.isOn ? .system(size: 18, weight: .bold) : .headline)
+                        .font(LumenMarkdown.isOn ? .system(size: titleSize, weight: .bold) : .headline)
                         .tracking(LumenMarkdown.isOn ? -0.3 : 0)
                         .foregroundStyle(colors.onSurface)
                         .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: stacked ? .infinity : nil, alignment: .leading)
+                    if !stacked { Spacer(minLength: 0) }
                     InkTapArea(action: onClose) {
                         Image(systemName: "xmark")
                             .font(.body.weight(.medium))

@@ -11,7 +11,7 @@ import SwiftUI
 struct LumenPhoneRootView: View {
     let showsExtraPlaces: Bool
 
-    @State private var store = LibraryStore()
+    @State private var store: LibraryStore
     @State private var tab: LumenPhoneTab
     @State private var showsSettings = false
     @State private var settingsPage: SettingsPage?
@@ -21,7 +21,8 @@ struct LumenPhoneRootView: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
 
-    init(showsExtraPlaces: Bool) {
+    init(library: LibraryStore? = nil, showsExtraPlaces: Bool) {
+        _store = State(initialValue: library ?? LibraryStore())
         self.showsExtraPlaces = showsExtraPlaces
         let tabs = LumenShellPlaces.phoneTabs(showsExtraPlaces: showsExtraPlaces)
         _tab = State(initialValue: LumenPhoneTab.start(saved: UserDefaults.standard.string(forKey: LumenPhoneTab.lastKey), tabs: tabs))
@@ -43,6 +44,11 @@ struct LumenPhoneRootView: View {
                 } else {
                     Tab(value: item) {
                         content(item).libraryToast(store)
+                            .onAppear {
+                                // Opening an overflow row can leave the tab binding
+                                // on Notes even while Voice or Tasks is visible.
+                                if item == .voice || item == .tasks, tab != item { tab = item }
+                            }
                     } label: {
                         Label(item.title, systemImage: item.systemImage)
                     }
