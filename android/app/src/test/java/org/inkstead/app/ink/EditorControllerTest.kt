@@ -382,6 +382,8 @@ class EditorControllerTest {
         controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Page)
         assertEquals(listOf(EditorMessage.LiveMathNoReader), messages)
         messages.clear()
+        controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Notebook, reportMissingReader = false)
+        assertTrue(messages.isEmpty())
         controller.setLiveMathMode(org.inkstead.app.inktools.LiveMathMode.Off)
         assertTrue(messages.isEmpty())
     }
