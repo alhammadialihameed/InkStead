@@ -160,6 +160,9 @@ fun NotesHome(
                 if (onOpenLibraries != null) {
                     HomeRow(R.drawable.ic_book, stringResource(R.string.collab_my_library), null, "home-libraries", onClick = onOpenLibraries)
                 }
+                org.inkstead.app.knowledge.knowledgeEntries().forEach { e ->
+                    HomeRow(e.icon, stringResource(e.title), null, "home-${e.view}") { onPlace(Place.Knowledge(e.view)) }
+                }
                 HomeRow(R.drawable.ic_trash, stringResource(R.string.trash), trashCount.takeIf { it > 0 }, "home-trash") { onPlace(Place.Trash) }
             }
         }

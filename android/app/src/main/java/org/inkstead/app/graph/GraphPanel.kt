@@ -103,8 +103,11 @@ fun GraphPanel(
     onOpen: (GraphNode) -> Unit,
     modifier: Modifier = Modifier,
     onExpand: (() -> Unit)? = null,
+    onCentre: ((String) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
+    val lumen = knowledgeOn
+    var centre by remember(path, lumen) { mutableStateOf(path) }
     val api = remember(repository.library) { GraphBridge.of(repository.library) }
     var options by remember { mutableStateOf<GraphOptions?>(null) }
     var graph by remember { mutableStateOf<NoteGraph?>(null) }
@@ -115,9 +118,9 @@ fun GraphPanel(
         options = GraphOptions.fromJson(runCatching { repository.io { setting(GraphOptions.SETTING_KEY) } }.getOrNull())
     }
     val current = options
-    LaunchedEffect(path, repository.revision, current) {
+    LaunchedEffect(centre, repository.revision, current) {
         if (current == null) return@LaunchedEffect
-        val next = runCatching { repository.io { api.localGraph(path, current) } }.getOrDefault(NoteGraph())
+        val next = runCatching { repository.io { api.localGraph(centre, current) } }.getOrDefault(NoteGraph())
             .let { g -> g.copy(nodes = g.nodes.map { if (it.titleHidden) it.copy(title = lockedNotebook) else it }) }
         if (next.nodes.map { it.path } != graph?.nodes?.map { it.path }) view = ViewState()
         graph = next
@@ -127,7 +130,6 @@ fun GraphPanel(
         if (synced) scope.launch { runCatching { repository.io { setSetting(GraphOptions.SETTING_KEY, next.toJson()) } } }
     }
 
-    val lumen = knowledgeOn
     Column(modifier.knowledgeCanvas().testTag("graphPanel")) {
         if (current != null) {
             GraphControls(
@@ -159,6 +161,13 @@ fun GraphPanel(
                     graph = g,
                     viewport = viewport,
                     onOpen = onOpen,
+                    onTap = { node ->
+                        if (lumen && node.depth > 0 && node.kind != GraphNodeKind.Missing && !node.locked && !node.titleHidden) {
+                            view = ViewState()
+                            centre = node.path
+                            onCentre?.invoke(node.path)
+                        } else onOpen(node)
+                    },
                     onTransform = { centroid, pan, zoom ->
                         val next = viewport.zoomed(zoom, centroid.x, centroid.y)
                         view = ViewState(next.zoom, next.panX + pan.x, next.panY + pan.y)
@@ -298,6 +307,7 @@ private fun GraphCanvas(
     graph: NoteGraph,
     viewport: GraphViewport,
     onOpen: (GraphNode) -> Unit,
+    onTap: (GraphNode) -> Unit,
     onTransform: (Offset, Offset, Float) -> Unit,
     onFit: () -> Unit,
 ) {
@@ -339,6 +349,7 @@ private fun GraphCanvas(
                     showLabel = showLabels || node.depth <= 1,
                     x = viewport.x(node.x),
                     y = viewport.y(node.y),
+                    onTap = { onTap(node) },
                     onOpen = { onOpen(node) },
                 )
             }
@@ -375,7 +386,7 @@ private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both:
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, onOpen: () -> Unit) {
+private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, onTap: () -> Unit, onOpen: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
@@ -403,7 +414,7 @@ private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, on
             modifier = Modifier
                 .size(hit.dp)
                 .clip(CircleShape)
-                .combinedClickable(role = Role.Button, onLongClick = { details = true }, onClick = onOpen)
+                .combinedClickable(role = Role.Button, onLongClick = { details = true }, onClick = onTap)
                 .semantics {
                     contentDescription = node.title
                     stateDescription = description
@@ -475,6 +486,7 @@ object GraphFollow {
 @Composable
 fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: (GraphNode) -> Unit, onClose: () -> Unit) {
     val ink = LocalInkColors.current
+    var centreTitle by remember(path, title) { mutableStateOf(title) }
     InkDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = ink.surface, modifier = Modifier.fillMaxSize().testTag("graphDialog")) {
             Column {
@@ -483,7 +495,7 @@ fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: 
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s1),
                 ) {
                     Text(
-                        title,
+                        centreTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = ink.onSurface,
                         maxLines = 1,
@@ -492,7 +504,7 @@ fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: 
                     )
                     InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("graphClose"), tint = ink.onSurface)
                 }
-                GraphPanel(repository, path, onOpen = onOpen, modifier = Modifier.weight(1f))
+                GraphPanel(repository, path, onOpen = onOpen, modifier = Modifier.weight(1f), onCentre = { centreTitle = it })
             }
         }
     }

@@ -1,0 +1,25 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lk_news">What’s new</string>
+    <string name="lk_help">Help and tips</string>
+    <string name="lk_mentions">Mentions</string>
+    <string name="lk_bases">Recent database views</string>
+    <string name="lk_no_notes">Open a Markdown note first to explore its links.</string>
+    <string name="lk_no_bases">Open a .base file in your library to see it here.</string>
+    <string name="lk_csv">Export as CSV</string>
+    <string name="lk_csv_error">Could not save the CSV file.</string>
+    <string name="lk_remove">Remove tag from all notes</string>
+    <string name="lk_working">Working…</string>
+    <string name="lk_confirm">Remove %1$s from all matching notes? Notes to check: %2$d. The notes themselves will stay in your library.</string>
+    <string name="lk_report">Notes changed: %1$d. Could not update: %2$d.</string>
+    <string name="lk_tip_link">Type [[Waves]] in a Markdown note to link to a note called Waves. Open Waves to see which notes link to it.</string>
+    <string name="lk_tip_tag">Add #reading to a Markdown note. Use #reading/books for a tag inside it.</string>
+    <string name="lk_tip_search">Search for tag:#reading to find notes with that tag or its subtags.</string>
+    <string name="lk_tip_trash">Open Trash and choose Restore beside the item you want back.</string>
+    <string name="lk_new_help">Read tips on links, tags and search without an internet connection.</string>
+    <string name="lk_new_trash">Trash now groups items in a list with their original folder and time left to restore them.</string>
+    <string name="lk_new_home">Open Knowledge to browse daily notes, mentions and recent database views.</string>
+    <string name="lk_new_graph">Tap a linked note to centre the graph on it. Touch and hold it to open the menu.</string>
+    <string name="lk_new_csv">Save the filtered rows of a database view as a CSV file.</string>
+    <string name="lk_has_note">Daily note available</string>
+</resources>

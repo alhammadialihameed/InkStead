@@ -687,7 +687,7 @@ private fun NoteEditor(
      * and a link to a note that doesn't exist yet makes that note first, like tapping the link.
      */
     fun openGraphNode(node: GraphNode) {
-        if (node.depth == 0) return
+        if (node.depth == 0 && (!settings.lumen.knowledge || node.path == path)) return
         graphFullScreen = false
         when (node.kind) {
             GraphNodeKind.Note -> {

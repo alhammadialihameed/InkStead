@@ -9,7 +9,10 @@ import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import org.inkstead.app.ui.Place
+import org.inkstead.app.knowledge.KnowledgePlaceContent
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +25,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -47,6 +53,8 @@ class LumenKnowledgeScreenTest {
         folder.deleteRecursively()
     }
 
+    private val destination = mutableStateOf("graph")
+
     private fun show(enabled: Boolean, language: String = "en", dark: Boolean = false) {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(StubCore(), folder.path, null, { null }, { handler.post(it) })
@@ -59,8 +67,13 @@ class LumenKnowledgeScreenTest {
         note("Period", "")
         note("Amplitude", "")
         note("Phase", "")
-        note("Lecture 9", "[[Waves]]")
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Knowledge, enabled) }
+        note("Lecture 9", "[[Waves]] #reading")
+        note("Book", "#reading")
+        library.markOpened("Waves.md")
+        val settings = AppSettings.inMemory().apply {
+            lumen.set(LumenArea.Knowledge, enabled)
+            lumen.set(LumenArea.Extras, enabled)
+        }
         val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val localized = context.createConfigurationContext(config)
         compose.setContent {
@@ -72,7 +85,13 @@ class LumenKnowledgeScreenTest {
                 LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
                 InksteadTheme(darkTheme = dark) {
-                    org.inkstead.app.graph.GraphPanel(repository, "Waves.md", onOpen = {}, modifier = Modifier.fillMaxSize())
+                    if (destination.value == "graph") {
+                        org.inkstead.app.graph.GraphPanel(repository, "Waves.md", onOpen = {}, modifier = Modifier.fillMaxSize())
+                    } else if (destination.value == "tags") {
+                        org.inkstead.app.ui.TagsScreen(repository, onTag = {})
+                    } else {
+                        KnowledgePlaceContent(repository, Place.Knowledge(destination.value)) { _, _ -> }
+                    }
                 }
             }
         }
@@ -94,6 +113,29 @@ class LumenKnowledgeScreenTest {
         compose.onNodeWithTag("graphCenter").assertIsDisplayed()
     }
 
+    @Test fun tapRecentresWithoutLeavingGraph() {
+        show(true)
+        compose.onNodeWithTag("graphNode-Frequency").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphNode-Waves").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("graphNode-Period").assertIsDisplayed()
+    }
+
+    @Test fun removeTagShowsCountBeforeWriting() {
+        show(true)
+        compose.runOnIdle { destination.value = "tags" }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("tagActions-reading").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tagActions-reading").performClick()
+        compose.onNodeWithText("Remove tag from all notes").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("tagRemoveConfirm").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Notes to check: 2", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("tagRemoveConfirm").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Notes changed: 2. Could not update: 0.").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithTag("tagActions-reading").assertDoesNotExist()
+    }
+
     @Test fun lightEnglish() = review("en", false)
     @Test fun darkEnglish() = review("en", true)
     @Test fun lightArabic() = review("ar", false)
@@ -105,11 +147,29 @@ class LumenKnowledgeScreenTest {
         val centre = compose.onNodeWithTag("graphCenter").fetchSemanticsNode().boundsInRoot
         val link = compose.onNodeWithTag("graphNode-Frequency").fetchSemanticsNode().boundsInRoot
         assertTrue(link.center.x > centre.center.x)
+        capture("", language, dark)
+        for ((view, tag) in listOf("knowledge" to "knowledgeHome", "help" to "knowledgeHelp", "news" to "knowledgeNews")) {
+            compose.runOnIdle { destination.value = view }
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(tag).assertIsDisplayed()
+            if (view == "knowledge" && compose.onAllNodesWithTag("lumenGraph").fetchSemanticsNodes().isNotEmpty()) {
+                compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphCenter").fetchSemanticsNodes().isNotEmpty() }
+            }
+            capture("$view-", language, dark)
+            if (view == "knowledge") {
+                compose.onNodeWithTag("knowledgeDaily").performScrollTo().performClick()
+                compose.onNodeWithTag("knowledgeMonth").assertIsDisplayed()
+                capture("daily-", language, dark)
+            }
+        }
+    }
+
+    private fun capture(prefix: String, language: String, dark: Boolean) {
         if (InstrumentationRegistry.getArguments().getString("lumenShots") == "true") {
             val mode = if (dark) "dark" else "light"
             val output = File(context.filesDir, "lumen-review/knowledge").apply { mkdirs() }
             val image = compose.onRoot().captureToImage().asAndroidBitmap()
-            File(output, "$mode-$language.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            File(output, "$prefix$mode-$language.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         }
     }
 }

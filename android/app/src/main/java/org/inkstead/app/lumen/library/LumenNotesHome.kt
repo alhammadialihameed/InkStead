@@ -115,6 +115,9 @@ fun LumenNotesHome(
             Group(
                 buildList {
                     if (onOpenLibraries != null) add(HomeEntry(R.drawable.ic_book, stringResource(R.string.collab_my_library), null, "home-libraries", onOpenLibraries))
+                    org.inkstead.app.knowledge.knowledgeEntries().forEach { e ->
+                        add(HomeEntry(e.icon, stringResource(e.title), null, "home-${e.view}") { onPlace(Place.Knowledge(e.view)) })
+                    }
                     add(HomeEntry(R.drawable.ic_trash, stringResource(R.string.trash), counts.trash.takeIf { it > 0 }, "home-trash") { onPlace(Place.Trash) })
                 },
             )

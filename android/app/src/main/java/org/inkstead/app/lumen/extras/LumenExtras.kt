@@ -134,3 +134,42 @@ internal fun RecoveryTitle() {
             modifier = Modifier.semantics { heading() })
     }
 }
+
+@Composable
+internal fun OfflineGuide(news: Boolean) {
+    val ink = LocalInkColors.current
+    val knowledge = org.inkstead.app.lumen.knowledge.knowledgeOn
+    val sections = if (news) buildList {
+        add(R.string.lk_help to R.string.lk_new_help)
+        add(R.string.trash to R.string.lk_new_trash)
+        if (knowledge) {
+            add(R.string.lumen_area_knowledge to R.string.lk_new_home)
+            add(R.string.graph to R.string.lk_new_graph)
+            add(R.string.lk_csv to R.string.lk_new_csv)
+        }
+    } else listOf(
+        R.string.backlinks to R.string.lk_tip_link,
+        R.string.tags to R.string.lk_tip_tag,
+        R.string.search to R.string.lk_tip_search,
+        R.string.trash to R.string.lk_tip_trash,
+    )
+    LumenCanvas(Modifier.fillMaxSize().testTag(if (news) "knowledgeNews" else "knowledgeHelp")) {
+        LazyColumn(
+            Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (news) item {
+                Text("Inkstead ⁨${org.inkstead.app.BuildConfig.VERSION_NAME}⁩",
+                    style = MaterialTheme.typography.titleLarge, color = ink.accent, modifier = Modifier.semantics { heading() })
+            }
+            itemsIndexed(sections) { _, (title, body) ->
+                Column(Modifier.fillMaxWidth().lumenCard().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface,
+                        modifier = Modifier.semantics { heading() })
+                    Text(stringResource(body), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+                }
+            }
+        }
+    }
+}
