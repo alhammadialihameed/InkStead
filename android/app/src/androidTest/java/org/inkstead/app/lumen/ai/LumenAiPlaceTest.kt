@@ -22,7 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class LumenAiPlaceTest {
+class LumenAiPlaceTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule val compose = createComposeRule()
     private val library = FlowLibrary("ai-place")
 

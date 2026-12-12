@@ -37,7 +37,7 @@ import org.junit.Test
 import java.io.File
 import java.util.Locale
 
-class LumenVoiceScreenTest {
+class LumenVoiceScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val args = InstrumentationRegistry.getArguments()

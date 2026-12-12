@@ -62,7 +62,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class LumenTasksTest {
+class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule val compose = createComposeRule()
     private val restoration by lazy { StateRestorationTester(compose) }
     private val library = FlowLibrary("lumen-tasks")

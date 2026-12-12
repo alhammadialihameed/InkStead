@@ -220,6 +220,7 @@ class LumenSyncScreenTest {
         for (action in listOf("lumenSyncNow", "lumenSyncAddDevice")) {
             compose.onNode(hasTestTag(action) and hasAnyAncestor(hasTestTag("syncHero"))).assertExists()
         }
+        assertFalse(exists("syncAddDeviceRow"))
         compose.reviewShot("Sync")
     }
 }

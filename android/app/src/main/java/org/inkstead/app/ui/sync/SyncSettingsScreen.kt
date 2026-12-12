@@ -90,7 +90,6 @@ import org.inkstead.app.library.SyncMethod
 import org.inkstead.app.library.SyncPick
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncWays
-import org.inkstead.app.lumen.sync.LumenSyncAddDeviceRow
 import org.inkstead.app.lumen.sync.LumenSyncDeviceRow
 import org.inkstead.app.lumen.sync.LumenSyncKeyMissingCard
 import org.inkstead.app.lumen.sync.LumenSyncOffCard
@@ -425,10 +424,8 @@ private fun SyncOn(
                                 }
                             }
                         }
-                        if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
-                        if (lumen) {
-                            LumenSyncAddDeviceRow(onAddDevice, Modifier.testTag("syncAddDeviceRow"))
-                        } else {
+                        if (!lumen) {
+                            if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
                             NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
                         }
                     }
@@ -464,7 +461,11 @@ private fun SyncOn(
                     }
                 }
             }
-            if (wide) {
+            if (lumen) {
+                devicesPart(Modifier.fillMaxWidth())
+                TransportsSection(repository, onFailed)
+                optionsPart(Modifier.fillMaxWidth())
+            } else if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4)) {
                     devicesPart(Modifier.weight(1f))
                     optionsPart(Modifier.weight(1f))
@@ -476,7 +477,7 @@ private fun SyncOn(
         }
     }
 
-    TransportsSection(repository, onFailed)
+    if (!lumen) TransportsSection(repository, onFailed)
 
     // M8: other people in this library (SYN-24).
     if (onShareLibrary != null) {

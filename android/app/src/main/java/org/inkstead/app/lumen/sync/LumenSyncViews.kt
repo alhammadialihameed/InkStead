@@ -270,19 +270,6 @@ fun LumenSyncDeviceRow(device: DeviceInfo, now: Long, onClick: () -> Unit) {
     }
 }
 
-/** Add a device as the last row of the list: the plus on its tile, the words in the accent. */
-@Composable
-fun LumenSyncAddDeviceRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val ink = LocalInkColors.current
-    LumenSyncRow(R.drawable.ic_plus, LumenTileHue.Blue, onClick, modifier, chevron = false) {
-        Text(
-            stringResource(R.string.sync_add_device),
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = ink.accent,
-        )
-    }
-}
-
 /** A row of a Lumen sync card: the tile, the words, and a chevron when it opens something. */
 @Composable
 fun LumenSyncRow(

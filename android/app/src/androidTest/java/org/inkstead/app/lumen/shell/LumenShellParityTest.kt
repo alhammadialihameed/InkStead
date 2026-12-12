@@ -35,7 +35,7 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 
-class LumenShellParityTest {
+class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val fixture = FlowLibrary("shell-parity")
 
@@ -46,7 +46,12 @@ class LumenShellParityTest {
     @Test fun arabic() = library(ReadingShot.Arabic)
 
     /** Give the external capture tool time to photograph each settled screen only on review runs. */
-    private fun checkpoint(name: String) {
+    private fun checkpoint(shot: ReadingShot, name: String) {
+        if (InstrumentationRegistry.getArguments().getString("lumenShots") == "true") {
+            compose.waitForIdle()
+            SystemClock.sleep(600)
+            shot.save("shell", name)
+        }
         val delay = InstrumentationRegistry.getArguments().getString("shellCaptureMs")?.toLongOrNull() ?: return
         compose.waitForIdle()
         SystemClock.sleep(600)
@@ -92,7 +97,7 @@ class LumenShellParityTest {
             compose.waitForTag("homeFolder-Physics 201")
             compose.onNodeWithTag("topSearch").assertIsDisplayed()
             compose.onNodeWithTag("newButton").assertIsDisplayed()
-            checkpoint("home")
+            checkpoint(shot, "home")
             compose.onNodeWithTag("home-allNotes").performClick()
         }
         // Recent and the grid load separately. A short screen may initially compose only one.
@@ -104,18 +109,23 @@ class LumenShellParityTest {
         compose.onNodeWithTag("topSearch").assertIsDisplayed()
         compose.onNodeWithTag("lumenLargeTitle").assertIsDisplayed()
         compose.onAllNodesWithTag("newButton").assertCountEquals(1)
-        checkpoint("library")
+        checkpoint(shot, "library")
         if (!phone && TestWindow.widthDp < 840) {
             compose.onNodeWithTag("openDrawer").performClick()
             compose.waitForTag("folder-Physics 201")
-            checkpoint("drawer")
+            checkpoint(shot, "drawer")
             compose.onNodeWithTag("closeDrawer").performClick()
             compose.waitForIdle()
         }
         compose.onNodeWithTag(checkNotNull(visibleEntry())).performScrollTo().performClick()
         compose.waitForTag("noteTitle")
         compose.onNodeWithTag("wsStrip").assertDoesNotExist()
-        checkpoint("document")
+        checkpoint(shot, "document")
+        compose.onNodeWithTag("noteMore").performClick()
+        compose.onNodeWithTag("wsLibrary").assertIsDisplayed()
+        compose.onNodeWithTag("wsNewTab").assertIsDisplayed()
+        compose.onNodeWithTag("wsLibrary").performClick()
+        compose.waitForTag("lumenLargeTitle")
     }
 
     @Test fun theSecondTabRestoresTheStripAndClosingItReturnsToOneTitle() {
