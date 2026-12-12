@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Lumen Sync and devices (boards Phone-Sync, Tablet-Sync). Other words are the classic page's own (strings.xml, strings_sync7.xml). -->
+<resources>
+    <string name="lumen_area_sync">Synchronisatie en apparaten</string>
+    <string name="lumen_sync_now">Nu synchroniseren</string>
+    <string name="lumen_sync_key_missing">Sleutel ontbreekt</string>
+    <string name="lumen_sync_keys_title_phone">De synchronisatiesleutels van deze telefoon ontbreken</string>
+    <string name="lumen_sync_keys_title_tablet">De synchronisatiesleutels van deze tablet ontbreken</string>
+    <string name="lumen_sync_keys_title_computer">De synchronisatiesleutels van deze computer ontbreken</string>
+    <string name="lumen_sync_this_phone">Deze telefoon</string>
+    <string name="lumen_sync_this_tablet">Deze tablet</string>
+    <string name="lumen_sync_this_computer">Deze computer</string>
+    <string name="lumen_join_eyebrow_phone">Deze telefoon instellen</string>
+    <string name="lumen_join_eyebrow_tablet">Deze tablet instellen</string>
+    <string name="lumen_join_eyebrow_computer">Deze computer instellen</string>
+    <string name="lumen_pair_scan">Scan deze code met je andere apparaat</string>
+    <string name="lumen_pair_scan_with_new">Scan met je nieuwe apparaat</string>
+    <string name="lumen_pair_step1">Open Inkstead op het nieuwe apparaat</string>
+    <string name="lumen_pair_words_note">Voor een apparaat zonder camera: typ deze woorden daarop. Ze werken één keer, 5 minuten lang.</string>
+    <string name="lumen_pair_request_detail">Toont het andere apparaat deze code?</string>
+    <string name="lumen_pair_request_note">Er wordt niets gedeeld tot je op Toevoegen tikt. Fotografeert iemand de code, dan zie je dat apparaat hier en kun je het weigeren.</string>
+    <string name="lumen_pair_works_once">Werkt één keer, de komende 5 minuten.\nWachten op een scan…</string>
+    <string name="lumen_pair_works_once_words">Werkt één keer, de komende 5 minuten.\nWachten op de woorden…</string>
+    <string name="lumen_join_title">Koppel met je andere apparaat</string>
+    <string name="lumen_join_step1">Open op je andere apparaat Instellingen › Synchronisatie en apparaten</string>
+    <string name="lumen_join_step2_detail">Houd de apparaten ongeveer 30 cm uit elkaar.</string>
+    <string name="lumen_join_step2_words">Typ de zes woorden van je andere apparaat</string>
+    <string name="lumen_join_step3_detail">Beide schermen tonen dezelfde code. Tik op Toevoegen op het andere apparaat.</string>
+    <string name="lumen_join_point_at">Richt op de code op je andere apparaat</string>
+    <string name="lumen_join_words_hint">Tik op je andere apparaat op Gebruik zes woorden onder de code. Typ ze hier in dezelfde volgorde.</string>
+    <string name="lumen_join_words_none">Geen apparaat toont deze woorden. Controleer de eerste twee woorden, of toon een nieuwe code op je andere apparaat.</string>
+    <string name="lumen_join_words_wrong">Deze woorden kloppen niet. Controleer ze op je andere apparaat en probeer het opnieuw.</string>
+</resources>

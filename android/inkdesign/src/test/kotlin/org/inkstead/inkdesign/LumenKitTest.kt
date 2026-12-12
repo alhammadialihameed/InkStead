@@ -34,6 +34,9 @@ class LumenKitTest {
         // The breathe loop holds still with Reduce motion and is gone in e-ink.
         assertNull(Motion.breathe.inMode(LumenMotionMode.Reduced))
         assertNull(Motion.breathe.inMode(LumenMotionMode.Eink))
+        // Its light grows from 96 % to its own size, never past it.
+        assertEquals(LumenMotion.BREATHE_LOW_SCALE, LumenMotion.breatheScale(LumenMotion.BREATHE_LOW_ALPHA), 0.0001f)
+        assertEquals(1f, LumenMotion.breatheScale(1f), 0.0001f)
     }
 
     @Test
