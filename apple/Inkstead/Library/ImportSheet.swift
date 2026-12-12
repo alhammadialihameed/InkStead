@@ -44,10 +44,16 @@ struct ImportSheet: View {
                     ImportReportView(summary: summary) { close() }
                 } else {
                     NavigationStack {
-                        ImportProgressView(run: run) { dismiss() }
-                            .background(colors.surfaceRaised)
-                            .importTitle(Text("Importing"))
-                            .navigationBarBackButtonHidden(true)
+                        Group {
+                            if let pdf = run.pdfRequest {
+                                PDFImportPrompt(name: pdf.name, recoverable: pdf.recoverable, choose: run.resolvePDF)
+                            } else {
+                                ImportProgressView(run: run) { dismiss() }
+                            }
+                        }
+                        .background(colors.surfaceRaised)
+                        .importTitle(Text("Importing"))
+                        .navigationBarBackButtonHidden(true)
                     }
                 }
             } else {
@@ -106,7 +112,11 @@ struct ImportSheet: View {
                 pickedMeta = Self.meta(for: urls)
             }
         }
+        .onChange(of: AppLockController.shared.allowsSensitiveUI) { if !AppLockController.shared.allowsSensitiveUI { leavePDFImport() } }
+        .onChange(of: store.encryption.isUnlocked) { leavePDFImport() }
+        .onChange(of: store.backend.map(ObjectIdentifier.init)) { leavePDFImport() }
         .onDisappear {
+            leavePDFImport()
             // A finished run is forgotten once its report closes; one still
             // running keeps going and says so in a toast.
             if let run = store.importRun, run.isFinished { store.importRun = nil }
@@ -149,6 +159,12 @@ struct ImportSheet: View {
         }
         // An error while the sheet is up shows on it, not under it.
         .storeErrorAlert(store)
+    }
+
+    private func leavePDFImport() {
+        guard let run, run.requiresForeground, !run.isFinished else { return }
+        run.leavePDFImport()
+        store.importRun = nil
     }
 
     private var currentApp: ImportApp? { path.last }
@@ -478,6 +494,15 @@ struct ImportSheet: View {
     private func pickFiles(_ choice: ImportFileChoice = .export) {
         #if DEBUG
         // Supply a local document in place of the system picker. The regular importer handles it.
+        if LumenImport.isOn, TestSwitches.has("-import.localPDF") {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Lecture.pdf")
+            do {
+                try StubPDF.blankDocument().write(to: url)
+                picked = [url]
+                pickedMeta = Self.meta(for: picked)
+            } catch { assertionFailure("Could not prepare the PDF") }
+            return
+        }
         if LumenImport.isOn, TestSwitches.has("-import.localDocument") {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("Field journal.md")
             do {
@@ -507,7 +532,7 @@ struct ImportSheet: View {
             let ids = oneNoteBooks.map(\.id).filter { chosenBooks.contains($0) }
             run.startOneNote(oneNote, notebooks: ids, store: store, onFinish: done)
         } else {
-            run.start(files ?? picked, store: store, onFinish: done)
+            run.start(files ?? picked, store: store, lumenPDF: LumenImport.isOn, onFinish: done)
         }
     }
 
@@ -822,15 +847,22 @@ private struct ImportProgressView: View {
                     .accessibilityValue(Text(verbatim: L10n.number(run.percent) + "%"))
                 shelf
                 tiles
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 14) {
-                        backgroundNote
-                            .frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
-                        backgroundButtons
+                if run.requiresForeground {
+                    if run.canStop {
+                        InkButton("Stop import", variant: .secondary) { run.stop() }
+                            .disabled(run.isStopping)
                     }
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                        backgroundNote
-                        backgroundButtons
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 14) {
+                            backgroundNote
+                                .frame(minWidth: 200, maxWidth: .infinity, alignment: .leading)
+                            backgroundButtons
+                        }
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                            backgroundNote
+                            backgroundButtons
+                        }
                     }
                 }
             }

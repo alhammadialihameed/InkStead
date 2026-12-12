@@ -1226,7 +1226,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "صفحات"
+            "value" : "الصفحات"
           }
         },
         "en" : {
@@ -1699,6 +1699,121 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Andere apparaten hebben mogelijk offline koppelingen naar deze onderdelen die nog niet zijn gesynchroniseerd."
+          }
+        }
+      }
+    },
+    "Import editable ink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استيراد الحبر القابل للتعديل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import editable ink"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerkbare inkt importeren"
+          }
+        }
+      }
+    },
+    "Make a notebook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إنشاء دفتر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make a notebook"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitieboek maken"
+          }
+        }
+      }
+    },
+    "Open as PDF" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح كملف PDF"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open as PDF"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Openen als PDF"
+          }
+        }
+      }
+    },
+    "The original PDF stays unchanged. A notebook copy turns each page into an image. You lose text selection, links and interactive forms in the copy." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبقى ملف PDF الأصلي كما هو. في نسخة الدفتر تتحول كل صفحة إلى صورة، وتفقد إمكانية تحديد النص واستخدام الروابط والنماذج التفاعلية."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The original PDF stays unchanged. A notebook copy turns each page into an image. You lose text selection, links and interactive forms in the copy."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De originele PDF blijft ongewijzigd. In een notitieboek wordt elke pagina een afbeelding. In de kopie verlies je tekstselectie, links en interactieve formulieren."
+          }
+        }
+      }
+    },
+    "This PDF contains handwriting you can edit after import." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتوي ملف PDF هذا على كتابة يدوية يمكنك تعديلها بعد الاستيراد."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This PDF contains handwriting you can edit after import."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze PDF bevat handschrift dat je na het importeren kunt bewerken."
           }
         }
       }

@@ -10,6 +10,49 @@ final class LumenImportUITests: XCTestCase {
     }
 
     @MainActor
+    func testPDFNotebookAndUndo() throws {
+        let env = ProcessInfo.processInfo.environment
+        let theme = env["SCREENSHOT_THEME"] ?? "light"
+        let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+        let app = LumenExtras.launch(language: language, theme: theme, extra: ["-lumen.importer", "-import.localPDF"])
+        if !app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10) {
+            LibraryTestSteps.showSidebar(app)
+        }
+        func tap(_ id: String) {
+            let item = app.buttons[id].firstMatch
+            for _ in 0..<7 where !item.isHittable { app.swipeUp() }
+            XCTAssertTrue(item.waitForExistence(timeout: 5), id)
+            item.tap()
+        }
+        LibraryTestSteps.openImport(app)
+        XCTAssertTrue(app.buttons["import.app.appleNotes"].firstMatch.waitForExistence(timeout: 5))
+        tap("import.app.appleNotes")
+        tap("import.choose")
+        tap("import.start")
+        XCTAssertTrue(app.staticTexts["import.pdf.explanation"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["import.pdf.original"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["import.pdf.ink"].firstMatch.exists)
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-pdf-choice.png")
+            try app.screenshot().pngRepresentation.write(to: file)
+        }
+        tap("import.pdf.notebook")
+        let title = app.staticTexts["report.title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 30))
+        tap("report.close")
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        LibraryTestSteps.openImport(app)
+        XCTAssertTrue(app.buttons["import.app.appleNotes"].firstMatch.waitForExistence(timeout: 5))
+        tap("import.history.report")
+        XCTAssertTrue(app.buttons["import.history.preview"].firstMatch.waitForExistence(timeout: 10))
+        tap("import.history.preview")
+        XCTAssertTrue(app.buttons["import.history.confirm"].firstMatch.waitForExistence(timeout: 10))
+        tap("import.history.confirm")
+        XCTAssertTrue(app.descendants(matching: .any)["import.history.result"].firstMatch.waitForExistence(timeout: 15))
+    }
+
+    @MainActor
     func testReopenEarlierImportReport() throws {
         let env = ProcessInfo.processInfo.environment
         let theme = env["SCREENSHOT_THEME"] ?? "light"
