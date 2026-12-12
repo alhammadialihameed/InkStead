@@ -141,7 +141,8 @@ struct ScanSaveSheet: View {
                             .foregroundStyle(colors.onSurfaceMuted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Lumen: the three cards as tall as the tallest (review 3).
+                    .frame(maxWidth: .infinity, maxHeight: lumen ? .infinity : nil, alignment: .topLeading)
                     .padding(12)
                     // The one selected look (fill and accent edge); not chosen, the outline.
                     .inkSelected(on, in: RoundedRectangle(cornerRadius: lumen ? 18 : 14, style: .continuous), unselectedFill: colors.surfaceRaised)
@@ -154,6 +155,7 @@ struct ScanSaveSheet: View {
                 .accessibilityIdentifier("scan.save.\(destination.rawValue)")
             }
         }
+        .fixedSize(horizontal: false, vertical: lumen)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(scan: "Save as"))
     }
@@ -204,7 +206,8 @@ struct ScanSaveSheet: View {
     }
 
     private var pathLine: some View {
-        Text(verbatim: plan.pathLine)
+        // Lumen: "2026-12-11.pdf" in order in Arabic too (the display only, not the name saved).
+        Text(verbatim: lumen ? LumenScanText.isolatingRuns(plan.pathLine) : plan.pathLine)
             .font(.footnote)
             .foregroundStyle(colors.onSurfaceMuted)
             .accessibilityIdentifier("scan.save.path")
@@ -265,6 +268,33 @@ struct ScanSaveSheet: View {
         }
     }
 
+    private var languagesChip: some View {
+        InkTapArea { pickingLanguages = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "character.bubble").accessibilityHidden(true)
+                Text(verbatim: session.recognitionLanguagesSummary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(colors.onSurface)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(minHeight: 32)
+            .background(Capsule().fill(colors.surfaceSunken))
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(verbatim: ScanL10n.tr("Recognition languages") + ", " + session.recognitionLanguagesSummary))
+        .accessibilityIdentifier("scan.save.languages")
+    }
+
+    private var recognitionTime: some View {
+        Text(verbatim: ScanL10n.format("About %lld s", ScanRules.seconds(pages: session.pages.count)))
+            .font(.footnote)
+            .foregroundStyle(colors.onSurfaceMuted)
+            .accessibilityIdentifier("scan.save.time")
+    }
+
     private var recognizeCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             InkToggle(isOn: $session.recognize) {
@@ -288,7 +318,19 @@ struct ScanSaveSheet: View {
                 }
             }
             .accessibilityIdentifier("scan.save.recognize")
-            if session.recognize {
+            if session.recognize, lumen {
+                // Lumen: the languages on a line of their own, so their names have room (review 3).
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(scan: "Recognition languages")
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                        Spacer()
+                        recognitionTime
+                    }
+                    languagesChip
+                }
+            } else if session.recognize {
                 HStack {
                     Text(scan: "Recognition languages")
                         .font(.footnote)
