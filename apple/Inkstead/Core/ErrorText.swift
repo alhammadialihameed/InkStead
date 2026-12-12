@@ -19,6 +19,8 @@ extension Error {
                  .NotFound(let detail), .InvalidArgument(let detail), .SecretsMissing(let detail),
                  .SecretsUnavailable(let detail), .InsecureTransport(let detail):
                 return detail
+            case .ImportUndoUnavailable:
+                return LumenImportStrings.tr("Undo is unavailable. Check that the library is open and unlocked.")
             case .Locked, .WrongPassword, .WeakPassword:
                 return EncryptionFailure(error).message
             case .Sync(let detail):

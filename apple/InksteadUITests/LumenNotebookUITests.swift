@@ -85,7 +85,11 @@ final class LumenNotebookUITests: XCTestCase {
         LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 1, dy: 0.5)))
         XCTAssertEqual(tray.value as? String, "Pen tray docked on the right")
         // The dock value changes before the first measurement of the upright tray.
-        let right = app.windows.firstMatch.frame.maxX - 16
+        // Choosing the left hand in Welcome puts the strip and its divider to the right of the desk.
+        let strip = app.descendants(matching: .any)["pageStrip"].firstMatch
+        XCTAssertTrue(strip.waitForExistence(timeout: 5))
+        let deskRight = strip.frame.midX > canvas.frame.midX ? strip.frame.minX - 1 : app.windows.firstMatch.frame.maxX
+        let right = deskRight - 16
         let deadline = Date().addingTimeInterval(4)
         while abs(tray.frame.maxX - right) > 1, Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
         let docked = tray.frame
@@ -100,6 +104,29 @@ final class LumenNotebookUITests: XCTestCase {
         app.buttons["inspector.close"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(tray.frame, docked, "the tray didn't go back to the right edge")
+    }
+
+    @MainActor
+    func testPortraitInspectorKeepsTheRailOutsideThePage() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Only iPad floats the inspector above the page")
+        let (app, canvas) = LumenNotebook.open()
+        XCUIDevice.shared.orientation = .portrait
+        Thread.sleep(forTimeInterval: 1.5)
+        LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 1, dy: 0.5)))
+        let tray = app.otherElements["lumen.tray"].firstMatch
+        let saved = tray.frame
+        let page = canvas.frame
+        XCTAssertGreaterThan(saved.midX, page.midX)
+        app.buttons["editor.inspector"].firstMatch.tap()
+        let close = app.buttons["inspector.close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThanOrEqual(tray.frame.maxX, canvas.frame.minX + 1)
+        XCTAssertEqual(canvas.frame.size, page.size)
+        close.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(tray.frame, saved)
+        XCTAssertEqual(canvas.frame, page)
     }
 
     /// The pen card grows out of the tray, and the inspector shows Pen, Page and Info.
@@ -261,24 +288,43 @@ final class LumenNotebookShotsUITests: XCTestCase {
             LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, edge))
             try capture(name, app)
         }
-        // iPad: the inspector open with the tray docked on its side (the right; in Arabic the trailing panel is on
-        // the left), drawn beside the panel.
         if pad {
-            if language == "ar" { LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 0, dy: 0.5))) }
+            let tray = app.otherElements["lumen.tray"].firstMatch
             let counter = app.descendants(matching: .any)["editor.pagePill"].firstMatch
             XCTAssertTrue(counter.waitForExistence(timeout: 5))
             let page = counter.label
-            let frame = canvas.frame
-            app.buttons["editor.inspector"].firstMatch.tap()
-            _ = app.descendants(matching: .any)["inspector"].firstMatch.waitForExistence(timeout: 5)
-            Thread.sleep(forTimeInterval: 1)
-            XCTAssertEqual(counter.label, page)
-            XCTAssertEqual(canvas.frame, frame, "The portrait inspector must float above the page")
-            try capture("inspector", app)
-            app.buttons["inspector.close"].firstMatch.tap()
-            Thread.sleep(forTimeInterval: 0.8)
-            XCTAssertEqual(counter.label, page)
-            XCTAssertEqual(canvas.frame, frame)
+            for (name, edge) in [("left", CGVector(dx: 0, dy: 0.5)), ("right", CGVector(dx: 1, dy: 0.5)),
+                                 ("bottom", CGVector(dx: 0.5, dy: 1))] {
+                LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, edge))
+                let saved = tray.frame
+                let frame = canvas.frame
+                switch name {
+                case "left": XCTAssertLessThanOrEqual(saved.maxX, frame.minX + 1)
+                case "right": XCTAssertGreaterThanOrEqual(saved.minX, frame.maxX - 1)
+                default: XCTAssertGreaterThan(saved.width, saved.height)
+                }
+                app.buttons["editor.inspector"].firstMatch.tap()
+                let panel = app.descendants(matching: .any)["inspector"].firstMatch
+                XCTAssertTrue(panel.waitForExistence(timeout: 5))
+                Thread.sleep(forTimeInterval: 1)
+                XCTAssertEqual(counter.label, page)
+                XCTAssertFalse(tray.frame.intersects(panel.frame))
+                if name != "bottom" {
+                    XCTAssertEqual(canvas.frame.size, frame.size, "The portrait inspector must float above the page")
+                    if language == "ar" {
+                        XCTAssertGreaterThanOrEqual(tray.frame.minX, canvas.frame.maxX - 1)
+                    } else {
+                        XCTAssertLessThanOrEqual(tray.frame.maxX, canvas.frame.minX + 1)
+                    }
+                }
+                try capture("inspector-" + name, app)
+                app.buttons["inspector.close"].firstMatch.tap()
+                XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+                Thread.sleep(forTimeInterval: 0.8)
+                XCTAssertEqual(counter.label, page)
+                XCTAssertEqual(canvas.frame, frame)
+                XCTAssertEqual(tray.frame, saved, "Closing the inspector must restore the " + name + " dock")
+            }
         }
         LumenNotebook.drag(app, to: LumenNotebook.at(app, area, 0.5, 0.6))
         try capture("floating", app)

@@ -485,36 +485,6 @@ struct ImportDuplicateBatchState {
     }
 }
 
-/// Keep report snapshots only for the lifetime of the open library. Paths in
-/// old reports may have been reused, so snapshots have no live file actions.
-@MainActor
-final class ImportHistory {
-    struct Report: Identifiable {
-        let id = UUID()
-        let date = Date()
-        let title: String
-        let text: String
-    }
-
-    private static let sessions = NSMapTable<AnyObject, ImportHistory>(
-        keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: .strongMemory
-    )
-    private(set) var reports: [Report] = []
-
-    static func session(for library: AnyObject) -> ImportHistory {
-        if let existing = sessions.object(forKey: library) { return existing }
-        let history = ImportHistory()
-        sessions.setObject(history, forKey: library)
-        return history
-    }
-
-    func record(_ summary: ImportSummary) {
-        let title = [summary.appName ?? summary.folderName, summary.headline].joined(separator: " · ")
-        reports.insert(Report(title: title, text: summary.reportText), at: 0)
-        reports = Array(reports.prefix(20))
-    }
-}
-
 /// One import from the sheet, running off the main thread. It lives in the
 /// store, so it keeps going when the sheet closes ("Continue in
 /// background"); the toast says when it is done.
@@ -990,7 +960,7 @@ final class ImportRun {
                 app: app, folder: folder, notebooks: notebooks, files: files, exchange: exchange, failed: failed,
                 skippedDuplicates: skippedDuplicates, skippedPassword: skippedPasswordArchives
             )
-            finish(summary, library: backend, store: store, onFinish: onFinish)
+            finish(summary, onFinish: onFinish)
         }
     }
 
@@ -1013,7 +983,7 @@ final class ImportRun {
         return path
     }
 
-    private func finish(_ summary: ImportSummary, library: LibraryBackend, store: LibraryStore, onFinish: @escaping (ImportSummary) -> Void) {
+    private func finish(_ summary: ImportSummary, onFinish: @escaping (ImportSummary) -> Void) {
         if summary.count > 0 { GetStarted.markImported() }
         if choices.recognizeNow {
             // The new notebooks go to the front of the handwriting queue.
@@ -1021,7 +991,6 @@ final class ImportRun {
             HandwritingQueue.shared.libraryChanged()
             HandwritingQueue.shared.setOpen(inks, window: "import")
         }
-        if LumenImport.isOn { ImportHistory.session(for: library).record(summary) }
         self.summary = summary
         onFinish(summary)
     }
@@ -1071,7 +1040,7 @@ final class ImportRun {
             let summary = ImportSummary.make(
                 app: app, folder: parent, notebooks: [], files: [], exchange: exchange, failed: failed
             )
-            finish(summary, library: backend, store: store, onFinish: onFinish)
+            finish(summary, onFinish: onFinish)
         }
     }
 }

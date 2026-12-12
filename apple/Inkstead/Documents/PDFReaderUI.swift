@@ -376,11 +376,15 @@ struct PDFReaderView: View {
         return LumenTrayLayout.inspectorRoom(width: pagesSize.width, pageInsets: lumenPageInsets)
     }
 
+    private var floatingInspector: Bool {
+        lumen && showsInspector && !isNarrow && inspectorRoom == 0
+    }
+
     private var pages: some View {
         ZStack(alignment: .bottom) {
             PDFReaderRepresentable(model: model, startPage: startPage, pageTurn: pageTurn, twoFingerTap: twoFingerTap,
                                    inspectorInset: LumenTrayLayout.inspectorScrollRoom(
-                                    floating: lumen && showsInspector && !isNarrow && inspectorRoom == 0,
+                                    floating: floatingInspector,
                                     direction: direction)) {
                 twoFingerTap.perform(undo: model.undo, toggleStrip: toggleStrip)
             }
@@ -389,7 +393,7 @@ struct PDFReaderView: View {
                 .environment(\.layoutDirection, .leftToRight)
                 // Lumen: a docked tray keeps its edge, so it never lies on the page's text; the pages fit the width
                 // that is left (review 2, notebook must-fix 2, PDF must-fixes 2 and 4).
-                .padding(lumenPageInsets)
+                .padding(LumenTrayLayout.visibleInsets(lumenPageInsets, floatingInspector: floatingInspector))
                 .padding(.trailing, inspectorRoom)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
@@ -440,7 +444,7 @@ struct PDFReaderView: View {
             // Lumen: the annotation tray over the pages, docked or floating; only its grip moves it.
             if lumen, penOut, model.textSelection == nil, let lumenTray {
                 LumenPDFTrayLayer(model: model, tray: lumenTray, isCompact: isNarrow,
-                                  inspector: showsInspector && !isNarrow ? inspectorFrame : nil)
+                                  inspector: showsInspector && !isNarrow ? inspectorFrame : nil, floatingInspector: floatingInspector)
                     .transition(.inkFade)
             }
         }
@@ -466,6 +470,7 @@ struct PDFReaderView: View {
         // Lumen: the inspector as a large sheet (iPhone).
         .sheet(isPresented: Binding(get: { lumen && isNarrow && showsInspector }, set: { showsInspector = $0 })) {
             inspector(isSheet: true)
+                .presentationBackground(colors.surfaceGrouped)
                 .inkThemed()
                 .presentationDetents([.large])
         }

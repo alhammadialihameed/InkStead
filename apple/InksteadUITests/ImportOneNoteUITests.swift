@@ -20,6 +20,7 @@ final class ImportOneNoteUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
+        if PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showSidebar(app) }
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
 
         LibraryTestSteps.openImport(app)

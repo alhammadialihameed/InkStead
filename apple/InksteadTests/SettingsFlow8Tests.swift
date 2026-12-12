@@ -24,6 +24,15 @@ final class SettingsFlow8Tests: XCTestCase {
         XCTAssertEqual(StartupRules.action(.newNote, hasFrontTab: true, isMainWindow: true, firstLoad: true), .newNote)
     }
 
+    func testLaunchSheetKeepsAutomaticPresentationsOutOfTheMainWindow() {
+        for choice in [StartupChoice.lastNotebook, .newNote] {
+            XCTAssertEqual(StartupRules.action(choice, hasFrontTab: true, isMainWindow: true, firstLoad: true,
+                                              launchSheetPending: true), .stayInLibrary)
+        }
+        XCTAssertEqual(StartupRules.action(.lastNotebook, hasFrontTab: true, isMainWindow: false, firstLoad: true,
+                                          launchSheetPending: true), .openFrontTab)
+    }
+
     func testStartupChoiceAppliesOnlyOnceAndOnlyInTheMainWindow() {
         // A second load (another library) and other windows keep their tabs.
         XCTAssertEqual(StartupRules.action(.newNote, hasFrontTab: true, isMainWindow: true, firstLoad: false), .openFrontTab)

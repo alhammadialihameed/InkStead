@@ -2,6 +2,9 @@
 
 import SwiftUI
 import XCTest
+#if canImport(InksteadCore)
+import InksteadCore
+#endif
 @testable import Inkstead
 
 /// The Lumen look of Import: behind its own flag (off by default), presentation only. The cards are the apps Import
@@ -34,20 +37,88 @@ final class LumenImportTests: XCTestCase {
         XCTAssertTrue(LumenImportSource.matching("Apple Notes").contains(.appleNotes))
     }
 
-    func testHistoryKeepsOnlyThisLibrarysRecentReports() {
-        let first = NSObject()
-        let second = NSObject()
-        let history = ImportHistory.session(for: first)
-        for index in 0...20 {
-            let summary = ImportSummary.make(app: .other, folder: "Folder \(index)", notebooks: [],
-                                             files: [], exchange: [], failed: ["Item \(index)"])
-            history.record(summary)
+    #if canImport(InksteadCore)
+    nonisolated func testCoreHistorySurvivesReopeningAndRecordsOnlyConfirmedMoves() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let device = newDeviceId()
+        func open() throws -> CoreLibraryBackend {
+            try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                   appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                   deviceID: device)
         }
-        XCTAssertTrue(ImportHistory.session(for: second).reports.isEmpty)
-        let reports = ImportHistory.session(for: first).reports
-        XCTAssertEqual(reports.count, 20)
-        XCTAssertTrue(reports[0].text.contains("Item 20"))
-        XCTAssertTrue(reports[19].text.contains("Item 1"))
+        let source = temp.appending(path: "Field journal.md")
+        try "# Field journal".write(to: source, atomically: true, encoding: .utf8)
+        let id: String
+        do {
+            let backend = try open()
+            _ = try backend.importFile(at: source.path(percentEncoded: false), into: "")
+            id = try XCTUnwrap(backend.library.listImportRuns(offset: 0, limit: 1).first?.id)
+        }
+        let reopened = try open()
+        XCTAssertEqual(try reopened.library.previewImportUndo(id: id).moved, 1)
+        XCTAssertTrue(try reopened.listTrash().isEmpty)
+        XCTAssertEqual(try reopened.library.undoImport(id: id).moved, 1)
+        XCTAssertEqual(try reopened.listTrash().count, 1)
+        let report = try reopened.library.importRunReport(id: id)
+        XCTAssertEqual(report.run.state, "undone")
+        XCTAssertEqual(report.outcomes["moved"], 1)
+    }
+
+    nonisolated func testUndoReportsTheActualResultAfterARename() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let backend = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let source = temp.appending(path: "Journal.md")
+        try "# Journal".write(to: source, atomically: true, encoding: .utf8)
+        let imported = try backend.importFile(at: source.path(percentEncoded: false), into: "")
+        let id = try XCTUnwrap(backend.library.listImportRuns(offset: 0, limit: 1).first?.id)
+        XCTAssertEqual(try backend.library.previewImportUndo(id: id).moved, 1)
+        let renamed = try backend.rename(imported.path, to: "Diary.md")
+        let result = try backend.library.undoImport(id: id)
+        XCTAssertEqual(result.moved, 0)
+        XCTAssertEqual(result.changed, 1)
+        XCTAssertEqual(try backend.library.importRunReport(id: id).outcomes, ["changed": 1])
+        XCTAssertTrue(try backend.listTrash().isEmpty)
+        XCTAssertEqual(try backend.item(renamed.path).path, renamed.path)
+    }
+
+    func testHistoryPagesKeepOrderWithoutRepeatingTheLookahead() {
+        let rows = (0...12).map { index in
+            InksteadCore.ImportRun(id: String(index), source: "folder", startedMs: Int64(100 - index),
+                                  endedMs: nil, state: "interrupted", notes: 1, notebooks: 0, files: 0, issueCount: 0)
+        }
+        var history = ImportHistoryPage()
+        XCTAssertTrue(history.rows.isEmpty)
+        history.append(Array(rows.prefix(11)))
+        XCTAssertEqual(history.rows.count, 10)
+        XCTAssertTrue(history.hasMore)
+        history.append(Array(rows.suffix(4)))
+        XCTAssertEqual(history.rows.map(\.id), rows.map(\.id))
+        XCTAssertFalse(history.hasMore)
+    }
+
+    func testUndoRequiresASettledImportOrAnInterruptedUndo() {
+        for state in ["running", "undone", "unknown"] { XCTAssertFalse(ImportHistoryPage.allowsUndo(state)) }
+        for state in ["complete", "interrupted", "undoing"] { XCTAssertTrue(ImportHistoryPage.allowsUndo(state)) }
+    }
+
+    func testUndoMappingKeepsLateEditsSeparate() {
+        let undo = ImportUndo(moved: 1, changed: 2, missing: 3, used: 4, uncertain: 5, changedInTrash: 6, otherDevices: true)
+        XCTAssertEqual(undo.decisions, ["moved": 1, "changed": 2, "missing": 3, "used": 4,
+                                        "uncertain": 5, "changed_in_trash": 6])
+    }
+    #endif
+
+    func testHistoryLabelsDoNotExposeRawCodes() {
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.source("encrypted_archive")), LumenImportStrings.tr("Encrypted archive"))
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.state("interrupted")), LumenImportStrings.tr("Interrupted"))
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.issue("MissingAttachment")), LumenImportStrings.tr("Missing attachments"))
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.issue("future_code")), LumenImportStrings.tr("Other issues"))
     }
 
     func testEveryAppHasItsCard() {

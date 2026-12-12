@@ -109,11 +109,12 @@ final class Flow11E2EUITests: XCTestCase {
         XCTAssertEqual(app.buttons["onboarding.continue"].firstMatch.label, "Connect a server")
         notNow.tap()
 
-        // The library, with the toast that says sync stays off.
-        XCTAssertTrue(settingsButton(app, timeout: 10), "the library did not open")
+        // The toast expires before a collapsed sidebar can reveal Settings.
         let toast = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier == %@ OR label CONTAINS %@", "library.toast", "Sync stays off")).firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 5), "no Sync stays off toast")
+
+        XCTAssertTrue(settingsButton(app, timeout: 10), "the library did not open")
 
         // 5. First open: the welcome notebook, with its first tip. On the iPad the pen line over the tray; the
         // iPhone's compact tray has no pen line (NotebookEditorView: regular width only; b13 iPhone: no tip.pen), so

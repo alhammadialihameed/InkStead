@@ -426,7 +426,14 @@ struct EncryptionUnlockScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Lumen (LumenFlags.extras, board `unlock`): the grouped canvas behind the lock tile and the field.
-        .background(LumenExtras.isOn ? colors.surfaceGrouped : colors.surface)
+        .background {
+            if LumenExtras.isOn {
+                // The focused field shortens the content when the keyboard appears.
+                colors.surfaceGrouped.ignoresSafeArea()
+            } else {
+                colors.surface
+            }
+        }
         .task {
             usesBiometrics = BiometricKey.kind != nil && BiometricKey.isEnabled(libraryID: backend.encryptionLibraryID)
             // Ask once when the screen opens; the button asks again.

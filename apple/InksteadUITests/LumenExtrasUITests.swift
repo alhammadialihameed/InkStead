@@ -217,7 +217,15 @@ final class LumenExtrasShotsUITests: XCTestCase {
         try capture("5-crash", app)
 
         app.terminate()
-        app = LumenExtras.launch(language: language, theme: theme, extra: ["-extras.unlockPreview"])
+        try captureUnlock()
+    }
+
+    @MainActor
+    func testCaptureUnlock() throws { try captureUnlock() }
+
+    @MainActor
+    private func captureUnlock() throws {
+        let app = LumenExtras.launch(language: language, theme: theme, extra: ["-extras.unlockPreview"])
         XCTAssertTrue(app.descendants(matching: .any)["lock.password"].firstMatch.waitForExistence(timeout: 10))
         sleep(1)
         try capture("6-unlock", app)
