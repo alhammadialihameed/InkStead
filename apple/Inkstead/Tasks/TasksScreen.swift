@@ -215,6 +215,7 @@ struct TasksScreen: View {
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var screenTypeSize
     @Environment(\.scenePhase) private var scenePhase
     @Environment(LibraryStore.self) private var store
     @State private var model: TasksModel?
@@ -431,7 +432,12 @@ struct TasksScreen: View {
             }
             .accessibilityLabel(Text(k: "Search"))
             .accessibilityIdentifier("tasks.search")
-            InkButton(variant: .primary) { adding = true } label: { KLabel("New task", systemImage: "plus") }
+            InkButton(variant: .primary) { adding = true } label: {
+                // Lumen: "New task" on one line; the title and its count wrap beside it instead (review 3: the Arabic
+                // button broke over two lines on an iPhone). At the accessibility sizes it may wrap as before.
+                KLabel("New task", systemImage: "plus")
+                    .fixedSize(horizontal: lumen && !screenTypeSize.isAccessibilitySize, vertical: false)
+            }
                 .accessibilityIdentifier("tasks.new")
                 .popover(isPresented: $adding, arrowEdge: .top) {
                     NewTaskPopover { text, due in
