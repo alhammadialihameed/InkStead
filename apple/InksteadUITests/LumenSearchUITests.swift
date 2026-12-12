@@ -50,7 +50,9 @@ final class LumenSearchUITests: XCTestCase {
             app.launchArguments += UITestLaunch.fresh(language: "en")
             UITestLaunch.silenceLogs(app)
             app.launch()
-            XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 20), "the English start did not finish")
+            // Settings lives in the collapsible sidebar. New stays in the library toolbar.
+            let ready = PhoneLibrary.usesTabletShell(app) ? "library.new" : "settings.open"
+            XCTAssertTrue(app.buttons[ready].firstMatch.waitForExistence(timeout: 20), "the English start did not finish")
             app.terminate()
         }
         try shots(name: "arabic", ["-ui.theme", "light"], language: "ar")

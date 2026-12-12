@@ -11,7 +11,7 @@ final class LumenSidebarFooterUITests: XCTestCase {
 
     @MainActor
     func testTheSidebarListEndsAboveTheFooter() throws {
-        // Landscape: the iPad shows its sidebar beside the content there, whatever a test before left the device in.
+        // The sidebar can stay collapsed across launches, even in landscape.
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         for language in ["en", "ar"] {
             let app = XCUIApplication()
@@ -22,6 +22,7 @@ final class LumenSidebarFooterUITests: XCTestCase {
                 app.terminate()
                 throw XCTSkip("The sidebar and its footer are the iPad shell's; a phone has the tab bar.")
             }
+            LibraryTestSteps.showSidebar(app)
             // The list is the collection that holds the places; the footer is the sync row with Settings, the
             // sidebar's last controls. Found by what they hold, so the test reads any layout of the sidebar.
             let allNotes = app.descendants(matching: .any)["sidebar.allNotes"].firstMatch
