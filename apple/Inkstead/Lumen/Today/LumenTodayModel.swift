@@ -29,7 +29,7 @@ final class LumenTodayModel {
     var hero: LibraryEntry? { snapshot.remote ?? items.first }
 
     /// Nothing at all for today: no item, task or agenda entry. Today then shows its empty state under the note card.
-    var isEmpty: Bool { isLoaded && isToday && hero == nil && tasks.isEmpty && agenda.isEmpty && snapshot.study == nil && snapshot.modified == nil }
+    var isEmpty: Bool { isLoaded && snapshot.taskError == nil && snapshot.agendaError == nil && snapshot.dailyError == nil && isToday && hero == nil && tasks.isEmpty && agenda.isEmpty && snapshot.study == nil && snapshot.modified == nil }
 
     /// How long a ticked task stays struck through before it leaves, so the strike can be seen and undone.
     static let settle: Duration = .milliseconds(900)
@@ -40,6 +40,8 @@ final class LumenTodayModel {
         var agenda: [AgendaEntry] = []
         var days: [CalendarDayEntry] = []
         var daily: LumenDay?
+        var taskError: String?
+        var agendaError: String?
         var dailyError: String?
         var preview: String? {
             if case .available(_, let excerpt) = daily?.note { return excerpt }
@@ -85,7 +87,9 @@ final class LumenTodayModel {
 
     private(set) var access: LumenAccess?
 
-    func load(_ backend: LibraryBackend?, handoff: HandoffInfo? = nil, access: LumenAccess? = nil) async {
+    func load(_ backend: LibraryBackend?, handoff: HandoffInfo? = nil, access: LumenAccess? = nil,
+              readTasks: @escaping @Sendable (KnowledgeBackend) throws -> [TaskEntry] = { try $0.tasks(TaskQuery()) },
+              readAgenda: @escaping @Sendable (KnowledgeBackend, String) throws -> [AgendaEntry] = { try $0.agenda(from: $1, to: $1) }) async {
         if self.access != access {
             snapshot = Snapshot()
             isLoaded = false
@@ -96,7 +100,12 @@ final class LumenTodayModel {
         }
         generation += 1
         let request = generation
-        guard let backend, access?.locked != true else { return }
+        guard access?.locked != true else { return }
+        guard let backend else {
+            snapshot = Snapshot(taskError: LumenReadError.unavailable.userMessage, agendaError: LumenReadError.unavailable.userMessage)
+            isLoaded = true
+            return
+        }
         let box = UncheckedSendable(backend)
         let date = selected
         let day = self.day
@@ -123,18 +132,26 @@ final class LumenTodayModel {
                     result.minutes = StudyModel.minutes(waiting: overview.waiting, msPerCard: Double(stats?.msPerCard ?? 0))
                 }
             }
-            guard let knowledge = library.knowledge else { return result }
-            result.tasks = ((try? knowledge.tasks(TaskQuery())) ?? []).filter { Self.matches($0, day: day, today: today) }
-            result.days = (try? knowledge.calendarDays(path, from: week.first ?? day, to: week.last ?? day)) ?? []
-            result.agenda = (try? knowledge.agenda(from: day, to: day)) ?? []
-            // Agenda scans calendar.txt files. A custom file name can be outside that scan.
-            if !result.agenda.contains(where: { $0.path == path && $0.source == "calendar" }),
-               let selected = result.days.first(where: { $0.date == day }) {
-                result.agenda += selected.items.map {
-                    AgendaEntry(date: day, start: $0.start, end: $0.end, title: $0.text, source: "calendar", path: path, line: selected.line)
-                }
-                result.agenda.sort { ($0.start ?? "24:00") < ($1.start ?? "24:00") }
+            guard let knowledge = library.knowledge else {
+                result.taskError = LumenReadError.unavailable.userMessage
+                result.agendaError = result.taskError
+                return result
             }
+            do {
+                result.tasks = try readTasks(knowledge).filter { Self.matches($0, day: day, today: today) }
+            } catch { result.taskError = error.userMessage }
+            do {
+                result.days = try knowledge.calendarDays(path, from: week.first ?? day, to: week.last ?? day)
+                result.agenda = try readAgenda(knowledge, day)
+                // Agenda scans calendar.txt files. A custom file name can be outside that scan.
+                if !result.agenda.contains(where: { $0.path == path && $0.source == "calendar" }),
+                   let selected = result.days.first(where: { $0.date == day }) {
+                    result.agenda += selected.items.map {
+                        AgendaEntry(date: day, start: $0.start, end: $0.end, title: $0.text, source: "calendar", path: path, line: selected.line)
+                    }
+                    result.agenda.sort { ($0.start ?? "24:00") < ($1.start ?? "24:00") }
+                }
+            } catch { result.agendaError = error.userMessage }
             do {
                 let daily = try LumenDay.read(library, date: day)
                 result.daily = daily
@@ -148,6 +165,12 @@ final class LumenTodayModel {
         struck.subtract(written)
         snapshot = found
         isLoaded = true
+    }
+
+    func retry() {
+        isLoaded = false
+        snapshot.taskError = nil
+        snapshot.agendaError = nil
     }
 
     /// A task Today lists: dated today or earlier, the date being due, then scheduled, then start (the old Today's

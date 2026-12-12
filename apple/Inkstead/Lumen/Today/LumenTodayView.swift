@@ -54,12 +54,12 @@ struct LumenTodayView: View {
                             tasksSection
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        LumenTodayAgenda(model: model).frame(maxWidth: 330)
+                        LumenTodayAgenda(model: model, retry: retry).frame(maxWidth: 330)
                     }
                 } else {
                     dailyAndStudy
                     tasksSection
-                    LumenTodayAgenda(model: model)
+                    LumenTodayAgenda(model: model, retry: retry)
                 }
                 openedSection
                 if model.isEmpty {
@@ -347,14 +347,20 @@ struct LumenTodayView: View {
                 sectionHeader(model.isToday ? LumenTodayStrings.tr("Tasks for today") : DayWords.tr("Tasks"))
                 Spacer(minLength: 0)
                 // Count roll: the number of open tasks rolls as they are ticked off.
-                Text(model.openCount, format: .number.locale(AppSettings.shared.locale))
+                if model.isLoaded && model.snapshot.taskError == nil {
+                    Text(model.openCount, format: .number.locale(AppSettings.shared.locale))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(colors.onSurfaceMuted)
                     .inkRollingCount(model.openCount, lumen: true)
                     .accessibilityIdentifier("lumen.today.taskCount")
+                }
             }
             VStack(spacing: 0) {
-                if model.tasks.isEmpty {
+                if !model.isLoaded {
+                    ProgressView(DayWords.tr("Loading tasks")).padding()
+                } else if let error = model.snapshot.taskError {
+                    TodayReadFailure(message: error, retry: retry).padding()
+                } else if model.tasks.isEmpty {
                     Text(verbatim: model.isToday ? LumenTodayStrings.tr("Nothing due today.") : DayWords.tr("Nothing due."))
                         .font(.body)
                         .foregroundStyle(colors.onSurfaceMuted)
@@ -370,6 +376,11 @@ struct LumenTodayView: View {
             }
             .lumenCard(padding: 0)
         }
+    }
+
+    private func retry() {
+        model.retry()
+        activityRevision += 1
     }
 
     private func tick(_ task: TaskEntry) {

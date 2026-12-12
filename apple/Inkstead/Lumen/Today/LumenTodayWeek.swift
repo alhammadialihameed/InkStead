@@ -78,8 +78,21 @@ struct LumenTodayWeek: View {
     }
 }
 
+struct TodayReadFailure: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(verbatim: message)
+            InkButton(DayWords.tr("Retry"), variant: .quiet) { retry() }
+        }
+    }
+}
+
 struct LumenTodayAgenda: View {
     let model: LumenTodayModel
+    let retry: () -> Void
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @State private var adding = false
@@ -91,24 +104,30 @@ struct LumenTodayAgenda: View {
                 .font(.title3.bold())
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                TimelineView(.everyMinute) { context in
-                    let now = String(DayString.reminderValue(context.date).suffix(5))
-                    let slot = LumenTodayModel.marker(in: model.agenda, time: now)
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                        ForEach(0...model.agenda.count, id: \.self) { index in
-                            if model.isToday && slot == index {
-                                HStack {
-                                    Text(verbatim: now).font(.footnote.bold().monospacedDigit())
-                                    Circle().frame(width: 6, height: 6)
-                                    Rectangle().frame(height: 1)
+                if !model.isLoaded {
+                    ProgressView(DayWords.tr("Loading agenda"))
+                } else if let error = model.snapshot.agendaError {
+                    TodayReadFailure(message: error, retry: retry)
+                } else {
+                    TimelineView(.everyMinute) { context in
+                        let now = String(DayString.reminderValue(context.date).suffix(5))
+                        let slot = LumenTodayModel.marker(in: model.agenda, time: now)
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                            ForEach(0...model.agenda.count, id: \.self) { index in
+                                if model.isToday && slot == index {
+                                    HStack {
+                                        Text(verbatim: now).font(.footnote.bold().monospacedDigit())
+                                        Circle().frame(width: 6, height: 6)
+                                        Rectangle().frame(height: 1)
+                                    }
+                                    .foregroundStyle(colors.accent)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel(Text(verbatim: DayWords.tr("Now") + " " + now))
                                 }
-                                .foregroundStyle(colors.accent)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(Text(verbatim: DayWords.tr("Now") + " " + now))
-                            }
-                            if index < model.agenda.count {
-                                row(model.agenda[index])
-                                Divider()
+                                if index < model.agenda.count {
+                                    row(model.agenda[index])
+                                    Divider()
+                                }
                             }
                         }
                     }
