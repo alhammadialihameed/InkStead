@@ -66,4 +66,24 @@ final class LumenImportTests: XCTestCase {
             XCTAssertEqual(Set(localizations.keys), ["en", "nl", "ar"], key)
         }
     }
+
+    /// The Arabic beside Latin names reads right to left: it starts with a right-to-left mark when it opens with a Latin
+    /// word, and no و is glued to a Latin name ("وePub" broke the line apart).
+    func testTheArabicKeepsItsOrderBesideLatinNames() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Inkstead/Lumen/Import/LumenImport.xcstrings")
+        let catalog = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let strings = try XCTUnwrap(catalog["strings"] as? [String: [String: Any]])
+        for (key, entry) in strings {
+            let ar = try XCTUnwrap(((entry["localizations"] as? [String: Any])?["ar"] as? [String: Any])?["stringUnit"] as? [String: Any])
+            let value = try XCTUnwrap(ar["value"] as? String, key)
+            XCTAssertNil(value.range(of: "و[A-Za-z]", options: .regularExpression), "و glued to a Latin name: \(key)")
+            if let first = value.unicodeScalars.first, ("A"..."z").contains(Character(first)) {
+                XCTFail("starts with a Latin word without a right-to-left mark: \(key)")
+            }
+        }
+        // Only "Other files" comes from this table; the other cards keep the shared words.
+        XCTAssertEqual(LumenImport.what(.goodnotes), ImportApp.goodnotes.what)
+    }
 }

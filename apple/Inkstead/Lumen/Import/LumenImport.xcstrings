@@ -24,6 +24,29 @@
         }
       }
     },
+    "PDF, ePub, images, Markdown, Apple Notes, Keep, Bear or Notion exports" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‏PDF و ePub والصور و Markdown، وملفات مُصدَّرة من ملاحظات Apple و Keep و Bear و Notion"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF, ePub, images, Markdown, Apple Notes, Keep, Bear or Notion exports"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pdf, ePub, afbeeldingen, Markdown, exports van Apple Notities, Keep, Bear of Notion"
+          }
+        }
+      }
+    },
     "Text and Markdown" : {
       "extractionState" : "manual",
       "localizations" : {
