@@ -5,11 +5,15 @@ import Observation
 
 /// An area of the app that moves to the Lumen design on its own, behind its own flag.
 enum LumenArea: String, CaseIterable, Identifiable, Sendable {
-    case shell, firstRun, library, today, search, markdown, settings, notebook, pdf, sync, share, tasks, study, scan, knowledge
+    case shell, firstRun, library, today, search, markdown, settings, notebook, pdf, sync, share, tasks, study, scan, knowledge, math, ai
     /// The places outside the first Lumen release. Off: they are hidden while the Lumen shell is on.
     case extraPlaces
 
     var id: String { rawValue }
+
+    /// An area of the new design. `extraPlaces` is not one: it shows places outside the first release, so
+    /// `-lumen.all` leaves it off and shows what testers will see.
+    var isDesignArea: Bool { self != .extraPlaces }
 
     /// The saved setting (AppSettings.swift, `LumenFlagKey`).
     var key: String {
@@ -29,6 +33,8 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
         case .study: LumenFlagKey.study
         case .scan: LumenFlagKey.scan
         case .knowledge: LumenFlagKey.knowledge
+        case .math: LumenFlagKey.math
+        case .ai: LumenFlagKey.ai
         case .extraPlaces: LumenFlagKey.extraPlaces
         }
     }
@@ -51,6 +57,8 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
         case .study: LumenStudyStrings.tr("Study")
         case .scan: LumenScanStrings.tr("Scan")
         case .knowledge: LumenKnowledgeStrings.tr("Knowledge")
+        case .math: LumenMathStrings.tr("Math")
+        case .ai: LumenAIStrings.tr("AI")
         case .extraPlaces: LumenStrings.tr("Extra places")
         }
     }
@@ -61,7 +69,7 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
 ///
 /// A flag is read from what the app saved itself, never from a launch argument: UserDefaults answers from launch
 /// arguments first, and a Release build must not let `-lumen.shell YES` change what the app shows around the app lock
-/// and the library. Debug builds have switches of their own through `TestSwitches`: `-lumen.all` turns every area on,
+/// and the library. Debug builds have switches of their own through `TestSwitches`: `-lumen.all` turns every design area on (not extraPlaces),
 /// and `-lumen.<area>` one area (`-lumen.shell -lumen.extraPlaces`), for one start; Settings › Developer (Debug
 /// builds) turns single areas on and off and saves them.
 @Observable
@@ -74,7 +82,7 @@ final class LumenFlags {
     private let defaults: UserDefaults
     /// The areas turned on and saved.
     private(set) var saved: Set<LumenArea>
-    /// `-lumen.all` (Debug builds only).
+    /// `-lumen.all` (Debug builds only): every design area on, `extraPlaces` as saved.
     let allOn: Bool
     /// The areas a `-lumen.<area>` argument turned on for this start (Debug builds only).
     let launched: Set<LumenArea>
@@ -93,7 +101,13 @@ final class LumenFlags {
 
     /// Whether `area` shows its Lumen screens.
     func isOn(_ area: LumenArea) -> Bool {
-        allOn || launched.contains(area) || saved.contains(area)
+        (allOn && area.isDesignArea) || launched.contains(area) || saved.contains(area)
+    }
+
+    /// Whether a launch argument holds `area` on for this start (`-lumen.all` for a design area, or `-lumen.<area>`),
+    /// so its saved switch can't turn it off until the next start.
+    func isForced(_ area: LumenArea) -> Bool {
+        (allOn && area.isDesignArea) || launched.contains(area)
     }
 
     /// The Debug launch argument that turns `area` on for one start: `-lumen.shell`, `-lumen.extraPlaces`.
@@ -122,6 +136,8 @@ final class LumenFlags {
     var study: Bool { isOn(.study) }
     var scan: Bool { isOn(.scan) }
     var knowledge: Bool { isOn(.knowledge) }
+    var math: Bool { isOn(.math) }
+    var ai: Bool { isOn(.ai) }
     var settings: Bool { isOn(.settings) }
     var notebook: Bool { isOn(.notebook) }
     var pdf: Bool { isOn(.pdf) }

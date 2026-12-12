@@ -44,13 +44,18 @@ struct SyncOnPage: View {
                     SyncStatusCard(info: info, devices: devices, diagram: diagram)
                 }
             }
+            .lumenSyncRow()
             devicesSection
+                .lumenSyncRow()
             optionsSection
+                .lumenSyncRow()
             Section {
                 RestoreDefaultsButton(group: .sync, onRestored: onRestored)
             }
+            .lumenSyncRow()
         }
         .listStyle(.insetGrouped)
+        .lumenSyncCanvas()
         // On the List, not on the Devices section: a sheet on a section inside a List is not presented (K6: the
         // Waiting for you row opened nothing, on the iPhone and the iPad).
         .sheet(isPresented: AppLockController.shared.protectedPresentation($answersWaiting, blocked: false)) {
@@ -214,11 +219,16 @@ private struct SyncDeviceLine: View {
     let device: SyncDevice
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// The "This iPhone" badge: not in Lumen on a narrow page, where the line under the name already says it and
+    /// the badge cut the name off.
+    private var showsBadge: Bool { device.isThisDevice && !(LumenSync.isOn && sizeClass == .compact) }
 
     var body: some View {
         HStack(spacing: Tokens.Spacing.s3) {
             DeviceRow(device: device, showsLastSeen: !device.isThisDevice)
-            if device.isThisDevice {
+            if showsBadge {
                 Text(verbatim: device.platform == "ios" ? L10n.tr("This iPhone") : L10n.tr("This iPad"))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.accent)
