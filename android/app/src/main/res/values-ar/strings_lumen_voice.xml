@@ -7,4 +7,5 @@
     <string name="recording_loading">جارٍ تحميل التسجيلات…</string>
     <string name="recording_retry">تعذّر تحميل التسجيلات. حاول مجددًا</string>
     <string name="recording_more">تحميل المزيد من التسجيلات</string>
+    <string name="lumen_voice_new">جديد</string>
 </resources>

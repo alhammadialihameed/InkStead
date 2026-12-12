@@ -21,6 +21,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.audio.*
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.ReadingShot
+import org.inkstead.app.design.LocalTextScale
 import org.inkstead.app.speech.*
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
@@ -39,8 +41,14 @@ class LumenVoiceScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val args = InstrumentationRegistry.getArguments()
-    private val arabic = args.getString("voiceLanguage") == "ar"
-    private val title = if (arabic) "اجتماع المختبر" else "Lab meeting"
+    private var shot = when {
+        args.getString("voiceLanguage") == "ar" -> ReadingShot.Arabic
+        args.getString("voiceTheme") == "dark" -> ReadingShot.Dark
+        else -> ReadingShot.Light
+    }
+    private var scale = 100
+    private val arabic get() = shot == ReadingShot.Arabic
+    private val title get() = if (arabic) "اجتماع المختبر" else "Lab meeting"
     private val library = FlowLibrary("lumen-voice")
 
     @After fun cleanUp() = library.delete()
@@ -53,11 +61,12 @@ class LumenVoiceScreenTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
+                LocalTextScale provides scale,
                 LocalConfiguration provides config,
                 LocalResources provides resources,
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                InksteadTheme(darkTheme = args.getString("voiceTheme") == "dark") {
+                InksteadTheme(darkTheme = shot == ReadingShot.Dark) {
                     LumenCanvas(Modifier.fillMaxSize().systemBarsPadding()) { content() }
                 }
             }
@@ -76,7 +85,8 @@ class LumenVoiceScreenTest {
         val repository = library.repository
         val speech = requireNotNull(SpeechBridge.support?.library(repository.library))
         val inbox = speech.voiceInbox()
-        speech.createVoiceConversation(title)
+        val meeting = speech.createVoiceConversation(title)
+        speech.addVoiceText(meeting.path, if (arabic) "أحضر دفتر المختبر." else "Bring the lab notebook.")
         speech.createVoiceConversation(if (arabic) "مشروع التخرج" else "Thesis")
         speech.addVoiceText(inbox, if (arabic) "مراجعة نتائج التجربة يوم الخميس." else "Review the results on Thursday.")
         // The same ADTS fixture as the core speech tests. No microphone or model required.
@@ -86,13 +96,33 @@ class LumenVoiceScreenTest {
         }
         checkNotNull(speech.finishVoiceNote())
         show(enabled) { VoiceNotesScreen(repository) {} }
+        if (enabled) {
+            compose.waitForTag("voiceBrowser")
+            compose.waitForTag("voiceRecording")
+            compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
+            capture("browser")
+            if (compose.onAllNodesWithTag("voiceThread").fetchSemanticsNodes().isEmpty()) {
+                compose.onNodeWithText(if (arabic) "الوارد" else "Inbox", substring = true).performClick()
+            }
+        }
         compose.waitForTag("voicePlay")
         val control = compose.onNodeWithTag("voiceMic").fetchSemanticsNode().config
         org.junit.Assert.assertEquals(androidx.compose.ui.semantics.Role.Button, control[androidx.compose.ui.semantics.SemanticsProperties.Role])
         org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
         compose.onNodeWithTag("voiceMic").assertIsDisplayed()
-        compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
+        if (enabled) capture("thread") else compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
     }
+
+    private fun capture(name: String) {
+        if (args.getString("lumenShots") == "true") {
+            compose.onRoot().captureToImage()
+            shot.save("places-voice", if (scale == 200) "$name-200" else name)
+        }
+    }
+
+    @Test fun darkBrowser() { shot = ReadingShot.Dark; notes(true) }
+    @Test fun arabicBrowser() { shot = ReadingShot.Arabic; notes(true) }
+    @Test fun largeBrowser() { scale = 200; notes(true) }
 
     // A 1.6 s stereo 440 Hz sine with a linear fade-in, encoded as AAC in an M4A container.
     @Test fun risingToneWindowsAndConversation() {
@@ -144,6 +174,9 @@ class LumenVoiceScreenTest {
         review()
         compose.onNodeWithTag("voicePlay").performClick()
         compose.waitUntil(5000) { VoicePlayer.state.value != null }
+        if (compose.onAllNodesWithTag("voiceBack").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("voiceBack").performClick()
+        }
         compose.onNodeWithText(title).performClick()
         compose.waitUntil(5000) { VoicePlayer.state.value == null }
     }
