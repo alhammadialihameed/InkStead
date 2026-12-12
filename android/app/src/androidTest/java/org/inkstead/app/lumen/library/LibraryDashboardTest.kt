@@ -48,6 +48,7 @@ class LibraryDashboardTest {
 
     @Test fun protectedSourcesDoNotReachEitherDashboard() {
         val lib = repo.library
+        lib.attachIndex(fixture.dir.resolve("index").apply { mkdirs() }.absolutePath)
         val folder = lib.createFolder("", "Private lab")
         val note = lib.createNote(folder.path, "Hidden revision")
         lib.openNote(note.path).apply { setText("#flashcards/Lab\n\nQuestion::Answer\n"); save() }

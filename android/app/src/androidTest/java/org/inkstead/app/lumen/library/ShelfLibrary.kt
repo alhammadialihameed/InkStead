@@ -25,6 +25,7 @@ import org.inkstead.app.ui.FlowLibrary
 /** A disposable native library shared by the two dashboard tests. */
 internal fun FlowLibrary.populateShelf() {
     val lib = repository.library
+    lib.attachIndex(dir.resolve("index").apply { mkdirs() }.absolutePath)
     val looks = checkNotNull(LooksBridge.support?.service(lib))
     val colors = mapOf("Physics 201" to "orange", "Journal" to "green", "Thesis" to "blue",
         "Studio sketches" to "pink", "Recipes" to "yellow", "Lab group" to "purple")
