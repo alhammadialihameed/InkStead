@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performSemanticsAction
@@ -46,6 +47,35 @@ class LumenMarkdownLiveTest {
     private val library = FlowLibrary("markdown-live")
 
     @After fun cleanUp() = library.delete()
+
+    @Test fun copyAndTypeAcrossHiddenMarkers() {
+        val settings = AppSettings.inMemory().apply {
+            lumen.set(LumenArea.Markdown, true)
+            editorModes.deviceDefault = EditorMode.Advanced
+        }
+        val text = "Read **Carnot** today."
+        library.root.resolve("Class.md").writeText(text)
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides library.repository) {
+                ReadingShot.Light.Theme {
+                    MarkdownEditorScreen(library.repository, settings, "Class.md", 7, false,
+                        NoteNavigation({}, { _, _ -> }, {}))
+                }
+            }
+        }
+        compose.waitForTag("noteText")
+        val field = compose.onNodeWithTag("noteText")
+        field.performClick()
+        val range = TextRange(text.indexOf("**"), text.indexOf(" today"))
+        field.performTextInputSelection(range)
+        field.performSemanticsAction(SemanticsActions.CopyText)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val clipboard = checkNotNull(context.getSystemService(android.content.ClipboardManager::class.java))
+        compose.waitUntil(5_000) { clipboard.primaryClip?.getItemAt(0)?.text?.toString() == "**Carnot**" }
+        field.performTextInputSelection(range)
+        field.performTextInput("Clausius")
+        assertEquals("Read Clausius today.", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text.trimEnd())
+    }
 
     @Test fun light() = checkLive(ReadingShot.Light)
     @Test fun dark() = checkLive(ReadingShot.Dark)

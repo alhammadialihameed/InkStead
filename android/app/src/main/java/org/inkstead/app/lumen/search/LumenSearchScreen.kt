@@ -121,6 +121,7 @@ import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenSettingsTile
 import org.inkstead.inkdesign.LumenTileHue
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.graphics.SolidColor
@@ -206,6 +207,7 @@ fun LumenSearchScreen(
         active.results = SourceResults(hits = result.hits.map { it.hit }, pendingPages = result.pendingPages)
         completed = request
     }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     LumenCanvas(modifier.fillMaxSize().testTag("search")) {
@@ -227,6 +229,7 @@ fun LumenSearchScreen(
                         onValueChange = { field = it; query = it.text },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                         cursorBrush = SolidColor(ink.accent),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink.onSurface),
                         modifier = Modifier.weight(1f).focusRequester(focus).testTag("searchField"),
