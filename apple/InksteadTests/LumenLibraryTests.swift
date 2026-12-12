@@ -25,6 +25,19 @@ final class LumenLibraryTests: XCTestCase {
         return entry
     }
 
+    func testWelcomePageUsesTheDirectionOfEachLineAtThumbnailScale() throws {
+        let svg = #"<text x="525.25" y="95" direction="rtl">أهلاً بك في Inkstead</text><text x="70" y="145">Welcome</text>"#
+        let lines = SamplePageArt.texts(in: svg)
+        XCTAssertEqual(lines.count, 2)
+        let arabic = try XCTUnwrap(lines.first)
+        let english = try XCTUnwrap(lines.last)
+        for scale: CGFloat in [0.25, 0.5, 1] {
+            let width = 300 * scale
+            XCTAssertEqual(arabic.left(scale: scale, width: width) + width, 525.25 * scale)
+            XCTAssertEqual(english.left(scale: scale, width: width), 70 * scale)
+        }
+    }
+
     func testShelfHidesProtectedDescendantsEvenForStaleRecents() {
         var info = EncryptionInfo()
         info.encryptedFolders = ["School/Private"]
