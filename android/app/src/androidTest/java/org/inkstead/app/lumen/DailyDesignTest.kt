@@ -30,6 +30,7 @@ import org.inkstead.app.knowledge.know
 import org.inkstead.app.lumen.today.TodayPlace
 import org.inkstead.app.lumen.today.weekOf
 import org.inkstead.app.study.StudyScreen
+import org.inkstead.app.tasks.Reminders
 import org.inkstead.app.tasks.TasksScreen
 import org.inkstead.app.ui.AppLayout
 import org.inkstead.app.ui.AppSettings
@@ -56,7 +57,13 @@ class DailyDesignTest {
     private val today = LocalDate.now()
     private val tomorrow = today.plusDays(1)
 
-    @After fun cleanUp() = fixture.delete()
+    private val pendingPermission = Reminders.askPermissions
+
+    @After fun cleanUp() {
+        // This isolated Tasks screen has no permission host to consume the first reminder request.
+        compose.runOnIdle { Reminders.askPermissions = pendingPermission }
+        fixture.delete()
+    }
 
     private fun shots(area: LumenArea, ready: String, check: (ReadingShot) -> Unit = {}) {
         val settings = AppSettings.inMemory().also { it.lumen.set(area, true) }
