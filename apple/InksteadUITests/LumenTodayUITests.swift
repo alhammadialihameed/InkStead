@@ -33,6 +33,34 @@ final class LumenTodayUITests: XCTestCase {
     }
 
     @MainActor
+    func testWeekAndAgendaShots() {
+        let app = launchToday()
+        let calendar = app.buttons["today.calendar"].firstMatch
+        XCTAssertTrue(calendar.waitForExistence(timeout: 10))
+        let count = app.descendants(matching: .any)["lumen.today.taskCount"].firstMatch
+        XCTAssertTrue(count.wait(for: \.label, toEqual: "2", timeout: 20))
+        func capture(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        capture("Today week")
+        calendar.tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        capture("Today calendar")
+        done.tap()
+        let addEntry = app.buttons["today.calendar.add"].firstMatch
+        scrollTo(addEntry, in: app)
+        XCTAssertTrue(addEntry.isHittable)
+        capture("Today agenda")
+        addEntry.tap()
+        XCTAssertTrue(app.textFields.firstMatch.waitForExistence(timeout: 5))
+        capture("Today new entry")
+    }
+
+    @MainActor
     func testTickingATaskOffCountsDownAndUndoBringsItBack() {
         let app = launchToday()
         let count = app.descendants(matching: .any)["lumen.today.taskCount"].firstMatch

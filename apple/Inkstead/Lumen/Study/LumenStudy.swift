@@ -61,6 +61,7 @@ struct LumenStudyHero<Actions: View>: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Tokens.Spacing.s3) { actions }
+                    HStack(spacing: Tokens.Spacing.s2) { actions }.labelStyle(.titleOnly)
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s3) { actions }
                 }
                 .padding(.top, Tokens.Spacing.s2)
@@ -108,7 +109,7 @@ struct LumenGoalRing: View {
     let goal: Int
 
     @Environment(\.inkColors) private var colors
-    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 76
+    @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 56
 
     var body: some View {
         let share = goal > 0 ? min(1, Double(done) / Double(goal)) : 0
