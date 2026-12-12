@@ -100,15 +100,17 @@ final class LumenSlidesShotsUITests: XCTestCase {
 }
 
 /// How long the first slide takes to draw after the split is chosen, in the light and the dark theme, with the Lumen
-/// chrome and without: printed for the review and held under 4 s each. A slide that stayed black for a visible moment
-/// in one look only would show here as an outlier.
+/// chrome and without, three times each. The time includes loading the deck and the test's own polling, the same in
+/// every look, so the test compares the looks: the dark slide may take no visibly longer than the light one, and the
+/// Lumen chrome no longer than the classic slide show. The times are printed and attached for the review.
 final class LumenSlidesTimingUITests: XCTestCase {
     override func setUpWithError() throws {
-        continueAfterFailure = false
+        continueAfterFailure = true
     }
 
     @MainActor
     func testTheFirstSlideDrawsAsSoonInEveryLook() throws {
+        var medians: [String: Double] = [:]
         var lines: [String] = []
         for lumen in [true, false] {
             for theme in ["light", "dark"] {
@@ -125,17 +127,27 @@ final class LumenSlidesTimingUITests: XCTestCase {
                     times.append(Date().timeIntervalSince(start))
                     app.terminate()
                 }
-                let line = String(format: "slides first draw, %@, lumen %@: %@ s", theme, lumen ? "on" : "off",
-                                  times.map { String(format: "%.2f", $0) }.joined(separator: " / "))
+                let key = "\(theme)-\(lumen ? "on" : "off")"
+                medians[key] = times.sorted()[1]
+                let line = String(format: "slides first draw, %@, lumen %@: %@ s (median %.2f)", theme, lumen ? "on" : "off",
+                                  times.map { String(format: "%.2f", $0) }.joined(separator: " / "), times.sorted()[1])
                 print(line)
                 lines.append(line)
-                XCTAssertLessThan(times.max() ?? 0, 4, line)
+                XCTAssertLessThan(times.max() ?? 0, 10, line)
             }
         }
         let attachment = XCTAttachment(string: lines.joined(separator: "\n"))
         attachment.name = "slides-first-draw"
         attachment.lifetime = .keepAlways
         add(attachment)
+        // A second is the margin of a loaded Mac between launches; a slide black for a visible moment in one look only
+        // would stand out above it.
+        for lumen in ["on", "off"] {
+            XCTAssertLessThan(medians["dark-\(lumen)"]!, medians["light-\(lumen)"]! + 1, "dark is slower, lumen \(lumen)")
+        }
+        for theme in ["light", "dark"] {
+            XCTAssertLessThan(medians["\(theme)-on"]!, medians["\(theme)-off"]! + 1, "Lumen is slower, \(theme)")
+        }
     }
 }
 
