@@ -128,6 +128,7 @@ class LumenImportSheetTest {
         assertEquals(1, flow.outcome?.count)
         assertEquals(listOf("Missing.md"), flow.outcome?.failed)
         compose.onNodeWithText("Missing.md").assertExists()
+        if (review == "ar") compose.onNodeWithText("تعذّر استيرادها", useUnmergedTree = true).assertExists()
         node("reportSave").assertExists()
         node("reportShow").assertExists()
         holdForReview()

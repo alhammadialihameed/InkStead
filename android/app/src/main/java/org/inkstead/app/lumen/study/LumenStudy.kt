@@ -158,7 +158,7 @@ private data class Tool(val title: Int, val hint: Int, val icon: Int, val hue: L
 @Composable
 private fun Tools(fromNote: (() -> Unit)?, handwriting: () -> Unit, quiz: () -> Unit, timer: () -> Unit) {
     val tools = buildList {
-        if (fromNote != null) add(Tool(R.string.lumen_study_ai, R.string.cfn_from_note_line, R.drawable.ic_note, LumenTileHue.Purple, "studyCardsFromNote", fromNote))
+        if (fromNote != null) add(Tool(R.string.lumen_study_ai, R.string.lumen_study_ai_hint, R.drawable.ic_note, LumenTileHue.Purple, "studyCardsFromNote", fromNote))
         add(Tool(R.string.cfn_from_handwriting, R.string.lumen_study_handwriting, R.drawable.ic_lasso, LumenTileHue.Orange, "studyMakeCards", handwriting))
         add(Tool(R.string.study_quiz, R.string.lumen_study_quiz, R.drawable.ic_callout_help, LumenTileHue.Cobalt, "studyQuiz", quiz))
         add(Tool(R.string.timer_study_timer, R.string.lumen_study_timer, R.drawable.ic_kb_timer, LumenTileHue.Green, "studyTimer", timer))
