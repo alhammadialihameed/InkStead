@@ -1,6 +1,98 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Trash shows the original folder and how many days you have left to restore each item." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعرض سلة المهملات المجلد الأصلي وعدد الأيام المتبقية لاستعادة كل عنصر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trash shows the original folder and how many days you have left to restore each item."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In de prullenmand zie je de oorspronkelijke map en hoeveel dagen je nog hebt om elk onderdeel terug te zetten."
+          }
+        }
+      }
+    },
+    "Browse daily notes by month and revisit recent databases in Knowledge." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصفّح الملاحظات اليومية حسب الشهر وأعد فتح قواعد البيانات الأخيرة في المعرفة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse daily notes by month and revisit recent databases in Knowledge."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blader in Kennis per maand door dagnotities en open recente databases opnieuw."
+          }
+        }
+      }
+    },
+    "Tap a linked note in the graph to put it in the centre." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط على ملاحظة مرتبطة في الرسم البياني لوضعها في الوسط."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap a linked note in the graph to put it in the centre."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik in de grafiek op een gekoppelde notitie om die centraal te zetten."
+          }
+        }
+      }
+    },
+    "What’s new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الجديد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s new"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw"
+          }
+        }
+      }
+    },
     "%lld min" : {
       "extractionState" : "manual",
       "localizations" : {

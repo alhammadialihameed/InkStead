@@ -334,6 +334,18 @@ struct AboutView: View {
                 .accessibilityIdentifier("about.licenses")
                 .settingsRow("about.licenses")
             }
+            if lumen {
+                Section {
+                    ForEach(LumenGuide.allCases, id: \.self) { guide in
+                        NavigationLink {
+                            LumenGuidePage(guide: guide)
+                        } label: {
+                            Text(verbatim: guide.title)
+                        }
+                        .accessibilityIdentifier("about.\(guide.rawValue)")
+                    }
+                }
+            }
             if AppInfo.isTestBuild {
                 // TestFlight and debug builds only: what the owner's iPad check needs (docs/perf/ipad-check.md).
                 Section {
