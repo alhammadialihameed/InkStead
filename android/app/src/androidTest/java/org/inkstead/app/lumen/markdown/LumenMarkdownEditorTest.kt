@@ -19,13 +19,14 @@ import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.WidthClass
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Markdown editor behind LumenFlags.markdown, on the phone frame and the stub core: on, the Lumen title bar, the
+ * The Markdown editor behind LumenFlags.markdown, at compact and tablet widths with the stub core: on, the Lumen title bar, the
  * empty note, the docked formatting bar with Hide keyboard and the properties card; off, the editor as it was.
  */
 @RunWith(AndroidJUnit4::class)
@@ -100,20 +101,28 @@ class LumenMarkdownEditorTest {
         compose.onNodeWithTag("propertyTag-thesis").assertExists()
         compose.onNodeWithTag("lumenAddProperty").assertExists()
         waitForTag("formattingBar")
-        // The phone bar holds the board's most used actions, all on screen without scrolling, and More at its end.
+        val editor = compose.onNodeWithTag("markdownEditor").fetchSemanticsNode()
+        val width = with(compose.density) { editor.size.width.toDp() }
         listOf("fmtBullets", "fmtTask", "fmtLink", "fmtMore", "fmtHideKeyboard").forEach {
             compose.onNodeWithTag(it).assertIsDisplayed()
         }
-        assertTrue(gone("fmtStrike"))
-        // More opens the sheet with the rest, each named for TalkBack; using one closes it.
-        compose.onNodeWithTag("fmtMore").performClick()
-        waitForTag("fmtMoreSheet")
-        compose.onNodeWithTag("fmtStrike").assertTextContains("Strikethrough")
-        listOf("fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers", "insertTable").forEach { compose.onNodeWithTag(it).assertExists() }
-        compose.onNodeWithTag("fmtCode").performClick()
-        compose.waitUntil(5_000) { gone("fmtMoreSheet") }
-        // The phone's outline sheet takes the Lumen outline too.
-        compose.onNodeWithTag("noteMore").performClick()
+        if (WidthClass.of(width).isCompact) {
+            assertTrue(gone("fmtStrike"))
+            compose.onNodeWithTag("fmtMore").performClick()
+            waitForTag("fmtMoreSheet")
+            compose.onNodeWithTag("fmtStrike").assertTextContains("Strikethrough")
+            listOf("fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers", "insertTable").forEach { compose.onNodeWithTag(it).assertExists() }
+            compose.onNodeWithTag("fmtCode").performClick()
+            compose.waitUntil(5_000) { gone("fmtMoreSheet") }
+            compose.onNodeWithTag("noteMore").performClick()
+        } else {
+            // Wide editors expose formatting and the outline directly on their bars.
+            listOf("fmtStrike", "fmtHighlight", "fmtCode", "fmtQuote").forEach {
+                compose.onNodeWithTag(it).assertIsDisplayed()
+            }
+            compose.onNodeWithTag("fmtCode").performClick()
+            compose.onNodeWithTag("toggleOutline").assertIsDisplayed()
+        }
         compose.onNodeWithTag("toggleOutline").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("outlineItem", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         // A heading jumps the caret there and closes the sheet.
