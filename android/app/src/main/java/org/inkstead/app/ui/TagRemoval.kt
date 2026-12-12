@@ -23,6 +23,8 @@ import org.inkstead.inkdesign.InkButtonStyle
 
 @Composable
 internal fun TagRemoval(repository: InkRepository, tag: String, close: () -> Unit) {
+    val library = repository.librarySwitches
+    val version = repository.revision
     val root = repository.libraryRoot
     val lock = repository.encryptionRevision
     var subtree by remember(tag) { mutableStateOf(false) }
@@ -34,7 +36,8 @@ internal fun TagRemoval(repository: InkRepository, tag: String, close: () -> Uni
     var preview by remember(subtree, repository.revision) { mutableStateOf<TagChanges?>(null) }
     suspend fun remove(dryRun: Boolean): TagChanges? = try {
         repository.io {
-            check(repository.libraryRoot == root && repository.encryptionRevision == lock)
+            check(repository.librarySwitches == library && repository.libraryRoot == root && repository.encryptionRevision == lock)
+            check(dryRun || repository.revision == version)
             removeTagEverywhere(tag, includeChildren, dryRun)
         }
     } catch (cancelled: CancellationException) {
@@ -83,7 +86,7 @@ internal fun TagRemoval(repository: InkRepository, tag: String, close: () -> Uni
                                 report = remove(false)
                             } finally {
                                 running = false
-                                if (repository.libraryRoot == root) repository.changed()
+                                if (repository.librarySwitches == library && repository.libraryRoot == root) repository.changed()
                             }
                         }
                     }

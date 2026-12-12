@@ -129,7 +129,7 @@ fun RecentScreen(
 
 @Composable
 internal fun rememberRecent(repository: InkRepository, limit: Int): List<LibraryItem>? =
-    rememberLoaded(repository, refresh = repository.recentRevision) { repository.io { recent(limit) } }
+    rememberLoaded(repository, limit, repository.librarySwitches, repository.encryptionRevision, refresh = repository.recentRevision) { repository.io { recent(limit) } }
 
 @Composable
 internal fun rememberClearRecent(repository: InkRepository, snackbar: SnackbarHostState?): () -> Unit {
@@ -244,7 +244,7 @@ fun TagsScreen(
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState? = null,
 ) {
-    val tags = rememberLoaded<TagCount>(repository) { repository.io { tags() } } ?: return
+    val tags = rememberLoaded<TagCount>(repository, repository.librarySwitches, repository.encryptionRevision) { repository.io { tags() } } ?: return
     val lumenTags = LocalAppSettings.current?.lumen?.knowledge == true || extrasOn
     val canRemove = org.inkstead.app.lumen.knowledge.knowledgeOn
     var removing by remember(repository, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf<String?>(null) }
@@ -397,8 +397,8 @@ fun TagItemsScreen(
     onTagChanged: ((String) -> Unit)? = null,
     snackbar: SnackbarHostState? = null,
 ) {
-    val items = rememberLoaded(repository, tag) { repository.io { itemsWithTag(tag) } } ?: return
-    val allTags = rememberLoaded<TagCount>(repository) { repository.io { tags() } }.orEmpty()
+    val items = rememberLoaded(repository, tag, repository.librarySwitches, repository.encryptionRevision) { repository.io { itemsWithTag(tag) } } ?: return
+    val allTags = rememberLoaded<TagCount>(repository, repository.librarySwitches, repository.encryptionRevision) { repository.io { tags() } }.orEmpty()
     val canRemove = org.inkstead.app.lumen.knowledge.knowledgeOn
     var removing by remember(tag, repository, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf<String?>(null) }
     if (canRemove) removing?.let { TagRemoval(repository, it) { removing = null } }

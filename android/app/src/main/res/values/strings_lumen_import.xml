@@ -18,4 +18,6 @@
     <string name="lumen_import_recover">Recover editable ink</string>
     <string name="lumen_import_pdf_loss">The notebook copy loses text selection, links and forms. The original PDF stays unchanged.</string>
     <string name="lumen_import_pdf_notebook">Make a notebook</string>
+    <string name="lumen_import_pdf_restricted">%1$s does not allow copying. Open it as a PDF instead.</string>
+    <string name="lumen_import_pdf_large">%1$s is too large to convert to a notebook. Open it as a PDF instead.</string>
 </resources>

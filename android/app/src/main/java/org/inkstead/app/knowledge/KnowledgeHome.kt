@@ -65,6 +65,13 @@ private enum class Section(val title: Int, val icon: Int) {
 
 @Composable
 internal fun KnowledgeHome(repository: InkRepository, open: (String, Int?) -> Unit) {
+    key(repository, repository.librarySwitches, repository.encryptionRevision) {
+        KnowledgeContent(repository, open)
+    }
+}
+
+@Composable
+private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> Unit) {
     val recent = rememberRecent(repository, 100) ?: return
     val notes = recent.filter { it.kind == ItemKind.Note }
     var choice by rememberSaveable { mutableStateOf<Section?>(null) }
@@ -318,7 +325,7 @@ private fun DailyCalendar(repository: InkRepository, open: (String) -> Unit) {
 
 @Composable
 private fun Mentions(repository: InkRepository, path: String, open: (String, Int?) -> Unit) {
-    var groups by remember(path) { mutableStateOf<List<Pair<Int, List<LinkRef>>>?>(null) }
+    var groups by remember(path, repository.revision) { mutableStateOf<List<Pair<Int, List<LinkRef>>>?>(null) }
     LaunchedEffect(path, repository.revision) {
         groups = runCatching {
             repository.io { listOf(R.string.backlinks to backlinks(path), R.string.unlinked_mentions to unlinkedMentions(path)) }

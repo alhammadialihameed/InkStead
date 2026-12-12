@@ -104,6 +104,7 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.lumen.importer.PdfImport
 import org.inkstead.app.lumen.importer.PdfPrompt
+import org.inkstead.app.lumen.importer.pdfImportMessage
 import org.inkstead.app.lumen.importer.ImportAvailability
 import org.inkstead.app.lumen.importer.ImportDestination
 import org.inkstead.app.lumen.importer.ImportService
@@ -243,7 +244,21 @@ class ImportFlow internal constructor(
     private val scope: CoroutineScope,
     internal var snackbar: SnackbarHostState,
 ) {
-    internal val history = ImportHistory(scope, { repository.library as ImportJournal }, repository::changed)
+    private var journalKey: Pair<Int, Int>? = null
+    private var journal: ImportHistory? = null
+    internal val history: ImportHistory
+        get() {
+            val key = repository.librarySwitches to repository.encryptionRevision
+            if (key == journalKey) return requireNotNull(journal)
+            val target = repository.library
+            val current = ImportHistory(scope, {
+                check(repository.library === target && key == (repository.librarySwitches to repository.encryptionRevision))
+                target as ImportJournal
+            }, repository::changed)
+            journalKey = key
+            journal = current
+            return current
+        }
     var open by mutableStateOf(false)
         private set
     var step by mutableStateOf(ImportStep.Pick)
@@ -963,7 +978,10 @@ class ImportFlow internal constructor(
                 .onFailure {
                     if (it is SkippedImport) {
                         if (!stopping) skippedDuplicates += incomingName
-                    } else failed += incomingName
+                    } else {
+                        val reason = if (lumenRun && BackupFiles.isPdf(incomingName)) pdfImportMessage(it.message) else null
+                        failed += if (reason == null) incomingName else context.getString(reason, isolate(incomingName))
+                    }
                 }
             progress = ImportProgress(i + 1, uris.size)
             RunningImport.progress = progress
@@ -1233,13 +1251,18 @@ internal suspend fun importUri(
                 return report.items.first()
             }
             if (onPdfChoice != null && BackupFiles.isPdf(safe)) {
+                val target = repository.library
+                val generation = repository.librarySwitches
+                val lock = repository.encryptionRevision
                 val prompt = PdfPrompt(safe, options.pdfHasRecoverableInk(temp.absolutePath))
-                val report = when (onPdfChoice(prompt)) {
+                val choice = onPdfChoice(prompt)
+                check(repository.librarySwitches == generation && repository.encryptionRevision == lock && repository.library === target)
+                val report = when (choice) {
                     PdfImport.Read -> null // Keep the normal duplicate check below.
                     PdfImport.Recover -> options.importPdfExport(
-                        repository.library, temp.absolutePath, folder, requireNotNull(choices).copy(keepInk = true),
+                        target, temp.absolutePath, folder, requireNotNull(choices).copy(keepInk = true),
                     )
-                    PdfImport.Notebook -> options.importPdfNotebook(repository.library, temp.absolutePath, folder)
+                    PdfImport.Notebook -> options.importPdfNotebook(target, temp.absolutePath, folder)
                     null -> throw SkippedImport()
                 }
                 if (report != null) {

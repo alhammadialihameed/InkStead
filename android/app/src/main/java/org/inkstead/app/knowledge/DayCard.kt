@@ -28,6 +28,7 @@ import org.inkstead.inkdesign.lumenCard
 
 @Composable
 internal fun DayCard(repository: InkRepository, date: LocalDate, open: (String) -> Unit, step: ((LocalDate) -> Unit)? = null) {
+    val library = repository.librarySwitches
     val root = repository.libraryRoot
     val lock = repository.encryptionRevision
     key(repository, repository.librarySwitches, root, lock, date) {
@@ -62,10 +63,10 @@ internal fun DayCard(repository: InkRepository, date: LocalDate, open: (String) 
                                 scope.launch {
                                     try {
                                         val made = repository.know {
-                                            check(repository.libraryRoot == root && repository.encryptionRevision == lock)
+                                            check(repository.librarySwitches == library && repository.libraryRoot == root && repository.encryptionRevision == lock)
                                             dailyNote(date.toString())
                                         }
-                                        if (repository.libraryRoot == root && repository.encryptionRevision == lock) {
+                                        if (repository.librarySwitches == library && repository.libraryRoot == root && repository.encryptionRevision == lock) {
                                             repository.changed()
                                             open(made.path)
                                         }

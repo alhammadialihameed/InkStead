@@ -22,6 +22,7 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.text
 import org.inkstead.app.ui.waitForTag
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -30,6 +31,30 @@ class DayPreviewTest {
     private val fixture = FlowLibrary("day-preview")
 
     @After fun cleanUp() = fixture.delete()
+
+    @Test fun exactRemovalMatchesPreviewAndLeavesChildrenAndLockedNotesAlone() {
+        val library = fixture.repository.library
+        fun tagged(name: String, tag: String): String {
+            val path = library.createNote("", name).path
+            library.openNote(path).apply { setText(tag); save() }
+            return path
+        }
+        val exact = tagged("Book", "#reading")
+        val child = tagged("Research", "#reading/research")
+        val locked = tagged("Private", "#reading")
+        val encryption = requireNotNull(EncryptionBridge.support?.service(library))
+        encryption.setUp("correct horse battery staple", recoveryCode = false)
+        encryption.encrypt(locked)
+        encryption.lock()
+        val preview = library.removeTagEverywhere("reading", subtree = false, preview = true)
+        assertEquals(1, preview.matched)
+        assertEquals(listOf(locked), preview.locked)
+        val result = library.removeTagEverywhere("reading", subtree = false, preview = false)
+        assertEquals(preview.matched, result.changed.size)
+        assertEquals(listOf(exact), result.changed)
+        assertEquals(preview.locked, result.locked)
+        assertEquals("#reading/research", library.openNote(child).text())
+    }
 
     @Test fun nextDayKeepsTheAgendaWhenTheNoteIsLocked() {
         val repository = fixture.repository

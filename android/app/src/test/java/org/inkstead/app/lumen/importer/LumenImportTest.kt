@@ -3,6 +3,7 @@
 package org.inkstead.app.lumen.importer
 
 import java.io.File
+import org.inkstead.app.R
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.inkstead.app.ui.AppSettings
@@ -12,6 +13,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LumenImportTest {
+    @Test fun pdfConversionReportsTheSpecificLimitWithoutExposingNativeErrors() {
+        assertEquals(R.string.lumen_import_pdf_restricted, pdfImportMessage("detail=invalid argument: PDF does not allow copying"))
+        assertEquals(R.string.lumen_import_pdf_large, pdfImportMessage("detail=invalid argument: PDF backgrounds exceed 128 MiB"))
+        assertEquals(null, pdfImportMessage("unrelated file error"))
+    }
+
     @Test
     fun plainPdfDefaultsToReadAndOnlyOffersConversionWithoutRecoverableInk() {
         val plain = PdfPrompt("plain.pdf", false)

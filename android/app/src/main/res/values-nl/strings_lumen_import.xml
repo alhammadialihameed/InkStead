@@ -18,4 +18,6 @@
     <string name="lumen_import_recover">Herstel bewerkbare inkt</string>
     <string name="lumen_import_pdf_loss">In de notitieboekkopie werken tekstselectie, links en formulieren niet meer. De originele PDF blijft ongewijzigd.</string>
     <string name="lumen_import_pdf_notebook">Notitieboek maken</string>
+    <string name="lumen_import_pdf_restricted">Kopiëren is niet toegestaan voor %1$s. Open het bestand als PDF.</string>
+    <string name="lumen_import_pdf_large">%1$s is te groot om naar een notitieboek te converteren. Open het bestand als PDF.</string>
 </resources>

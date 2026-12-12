@@ -123,7 +123,9 @@ import org.inkstead.inkdesign.LumenToastState
 @Composable
 fun TodayPlace(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier) {
     if (LocalAppSettings.current?.lumen?.today == true) {
-        TodayLumen(repository, onOpenPath, modifier)
+        androidx.compose.runtime.key(repository, repository.librarySwitches, repository.encryptionRevision) {
+            TodayLumen(repository, onOpenPath, modifier)
+        }
     } else {
         TodayScreen(repository, onOpenPath, modifier)
     }
