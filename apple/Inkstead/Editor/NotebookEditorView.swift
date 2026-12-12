@@ -1029,7 +1029,20 @@ private struct EditorTitleBar: View {
 
     @Environment(\.inkColors) private var colors
 
+    @Environment(\.dynamicTypeSize) private var headerTypeSize
     private var narrow: Bool { width < 1060 }
+    private var roomy: Bool { lumen && headerTypeSize.isAccessibilitySize }
+    private var actionSpacing: CGFloat { roomy ? 12 : (lumen ? 0 : Tokens.Spacing.s1) }
+    private var showsHistoryButtons: Bool {
+        guard lumen else { return true }
+        if isCompact {
+            return !roomy && !recordingOnPhone && width >= (LumenFlags.shared.math && model.hasInkTools ? 440 : 380)
+        }
+        return width >= (roomy ? 800 : 700)
+    }
+    private var showsMicrophone: Bool {
+        !isCompact ? (!roomy || width >= 800) : (!roomy && width >= 380)
+    }
 
     /// Lumen on an iPad: the title's least width in the bar.
     static let lumenTitleWidth: CGFloat = 240
@@ -1072,8 +1085,8 @@ private struct EditorTitleBar: View {
 
             Spacer(minLength: Tokens.Spacing.s2)
 
-            if lumen, !isCompact, !model.isReadOnly {
-                HStack(spacing: 0) { writingButtons }
+            if lumen, !isCompact, !model.isReadOnly, showsHistoryButtons {
+                HStack(spacing: actionSpacing) { writingButtons }
                     .modifier(LumenBarGroup(isOn: true))
             }
 
@@ -1101,7 +1114,7 @@ private struct EditorTitleBar: View {
 
     private var titleGroup: some View {
         // Back, Pages and the title; on the open Duo they end before the hinge.
-        HStack(spacing: Tokens.Spacing.s1) {
+        HStack(spacing: roomy ? 12 : Tokens.Spacing.s1) {
             BarButton(text: backTitle, id: "editor.back", action: onBack) {
                 // Points the way back, so to the right in Arabic (UI-08).
                 Image(systemName: "chevron.backward").font(.body.weight(.semibold))
@@ -1146,7 +1159,7 @@ private struct EditorTitleBar: View {
     }
 
     private var actionGroup: some View {
-        HStack(spacing: lumen ? 0 : Tokens.Spacing.s1) {
+        HStack(spacing: actionSpacing) {
             if model.hasAudio, recorder.isRecording(in: model.notebookID) {
                 RecordingCapsule(recorder: recorder, isOpen: model.audio.showsRecordingCard) { model.audio.showsRecordingCard.toggle() }
                     .transition(.inkSlide(.top))
@@ -1185,17 +1198,17 @@ private struct EditorTitleBar: View {
             } else if !lumen {
                 writingButtons
             } else if isCompact {
-                if width >= 380 && !recordingOnPhone { writingButtons }
-                if model.hasAudio && !model.isRecordingHere && width >= 380 { recordButton }
+                if showsHistoryButtons { writingButtons }
+                if model.hasAudio && !model.isRecordingHere && showsMicrophone { recordButton }
             } else {
-                if let page = model.currentPage, width >= 850 {
+                if let page = model.currentPage, width >= (roomy ? 1000 : 850) {
                     BarButton(label: "Bookmark this page", id: "editor.bookmark", isOn: page.bookmarked,
                               action: { model.toggleBookmark(page.id) }) {
                         Image(systemName: page.bookmarked ? "bookmark.fill" : "bookmark")
                     }
                 }
                 if model.hasCanvas { insertMenu }
-                if model.hasAudio && !model.isRecordingHere { recordButton }
+                if model.hasAudio && !model.isRecordingHere && showsMicrophone { recordButton }
             }
             // What goes onto the page, grouped on a sunken track (flow 2, Writing):
             // text box, shapes and image in notebooks with the canvas, and the
@@ -1278,7 +1291,7 @@ private struct EditorTitleBar: View {
                 }
             }
             if lumen, LumenFlags.shared.math, model.hasInkTools, !model.isReadOnly {
-                LumenMathModeControl(model: model, segmented: !isCompact && width >= 1000)
+                LumenMathModeControl(model: model, segmented: !roomy && !isCompact && width >= 1000)
             }
             if lumen, let onInspector {
                 // Lumen: Pen, Page and Info in one inspector.
@@ -1508,7 +1521,7 @@ private struct EditorTitleBar: View {
 
     private var moreGroups: [[MoreRow]] {
         var page: [MoreRow] = []
-        if lumen, isCompact, !model.readMode {
+        if lumen, !showsHistoryButtons, !model.readMode {
             page.append(MoreRow(id: "editor.undo", title: Text("Undo"), symbol: "arrow.uturn.backward",
                                 enabled: model.canUndo, kind: .action(model.undo)))
             page.append(MoreRow(id: "editor.redo", title: Text("Redo"), symbol: "arrow.uturn.forward",
@@ -1546,7 +1559,7 @@ private struct EditorTitleBar: View {
             }
         }
         if model.hasAudio {
-            if isCompact, !recorder.isRecording(in: model.notebookID) {
+            if lumen ? !showsMicrophone : isCompact, !recorder.isRecording(in: model.notebookID) {
                 work.append(MoreRow(id: "editor.record", title: Text(verbatim: AudioL10n.tr("Record")), symbol: "mic",
                                     kind: .action { Task { await model.startRecording() } }))
             }
@@ -1667,6 +1680,7 @@ private struct LumenBarGroup: ViewModifier {
         if isOn {
             LumenGlassGroup {
                 content
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .padding(.horizontal, compact ? 2 : 4)
                     .frame(minHeight: compact ? 48 : 52)
                     .lumenGlass(in: Capsule(), interactive: false)
