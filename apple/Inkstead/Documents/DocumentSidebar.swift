@@ -584,6 +584,7 @@ private struct PageGrid: View {
                     if !compact { number(index, current: current) }
                 }
             }
+            .accessibilityIdentifier("pdf.thumbnail.\(index)")
             .accessibilityLabel(Text("Page \(index + 1)"))
             .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
             .accessibilityAddTraits(current ? .isSelected : [])

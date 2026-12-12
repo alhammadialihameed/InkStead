@@ -363,6 +363,7 @@ final class LibraryStore {
                 #if DEBUG
                 // Tasks dated today for the Lumen Today's screenshots, only with `-demo.today` as well.
                 LumenTodayDemo.seed(backend)
+                LumenDay.seedPreview(backend)
                 #endif
             } else if let sample,
                       let entry = (try? backend.listFolder("", sort: SortSpec()))?.first(where: { $0.fileName == sample }) {

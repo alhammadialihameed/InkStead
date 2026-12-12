@@ -10,9 +10,9 @@ final class LumenLibraryCallUITests: XCTestCase {
     private var theme: String { env["SCREENSHOT_THEME"] ?? "light" }
     private var any: XCUIElementQuery { app.descendants(matching: .any) }
 
-    private func launch(tablet: String, phone: String) {
+    private func launch(tablet: String, phone: String, extra: [String] = []) {
         continueAfterFailure = false
-        app.launchArguments += UITestLaunch.fresh(language: language) + ["-demo.seed", "-lumen.all", "-ui.theme", theme]
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-demo.seed", "-lumen.all", "-ui.theme", theme] + extra
         UITestLaunch.silenceLogs(app)
         app.launch()
         let wide = PhoneLibrary.usesTabletShell(app)
@@ -41,7 +41,7 @@ final class LumenLibraryCallUITests: XCTestCase {
     }
 
     func testTagRemovalShot() throws {
-        launch(tablet: "sidebar.tags", phone: "notes.tags")
+        launch(tablet: "sidebar.tags", phone: "notes.tags", extra: ["-lumen.extraPlaces"])
         element("tags.tag").press(forDuration: 1)
         element("tags.removeEverywhere").tap()
         element("tags.includeNested").tap()
@@ -69,7 +69,7 @@ final class LumenLibraryCallUITests: XCTestCase {
     }
 
     func testDayPreviewShot() throws {
-        launch(tablet: "sidebar.knowledge.hub", phone: "notes.knowledge")
+        launch(tablet: "sidebar.knowledge.hub", phone: "notes.knowledge", extra: ["-demo.dayPreview"])
         if PhoneLibrary.usesTabletShell(app) {
             _ = element("knowledge.tabs")
             let title = ["nl": "Dagnotities", "ar": "الملاحظات اليومية"][language] ?? "Daily notes"
@@ -77,13 +77,20 @@ final class LumenLibraryCallUITests: XCTestCase {
         } else {
             element("knowledge.go.daily").tap()
         }
+        let existing = element("knowledge.day.note")
+        if !existing.isHittable { app.swipeUp() }
+        existing.tap()
+        let preview = element("knowledge.excerpt")
+        if !preview.isHittable { app.swipeUp() }
+        XCTAssertFalse(preview.label.isEmpty)
+        try capture("day-preview")
         let day = element("knowledge.day")
-        if !day.isHittable { app.swipeUp() }
+        if !day.isHittable { app.swipeDown() }
         day.tap()
         let create = element("knowledge.openDay")
         if !create.isHittable { app.swipeUp() }
         XCTAssertTrue(element("knowledge.calendar").descendants(matching: .any)["knowledge.counts"].exists)
-        try capture("day-preview")
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 5))
         create.tap()
         _ = element("markdown.title")
     }
@@ -94,12 +101,7 @@ final class LumenLibraryCallUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         let wide = PhoneLibrary.usesTabletShell(app)
-        if !wide {
-            PhoneLibrary.showNotes(app)
-            element("notes.allNotes").tap()
-        }
-        element("library.notebook").tap()
-        _ = element("editor.canvas")
+        PhoneLibrary.openNotebook(app, titled: "Sketchbook")
         element("editor.back").tap()
         if wide { LibraryTestSteps.showSidebar(app) } else { PhoneLibrary.showNotes(app) }
         element(wide ? "sidebar.recent" : "notes.recent").tap()

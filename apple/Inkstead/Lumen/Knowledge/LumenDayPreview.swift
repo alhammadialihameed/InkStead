@@ -50,7 +50,10 @@ struct LumenDaySummary: View {
             case .locked: Label(tr("Daily note locked"), systemImage: "lock")
             case .missing: EmptyView()
             case .available(_, let excerpt):
-                if !excerpt.isEmpty { Text(verbatim: excerpt).fixedSize(horizontal: false, vertical: true) }
+                if !excerpt.isEmpty {
+                    Text(verbatim: excerpt).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("knowledge.excerpt")
+                }
             }
             Text(verbatim: tr("Tasks: \(L10n.number(day.tasks)) · Events: \(L10n.number(day.events))"))
                 .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
@@ -110,9 +113,30 @@ struct LumenDailyAction: View {
                     if target == .missing { store.changed() }
                     store.open(entry, from: TaskDates.display(day))
                 } catch {
-                    if !Task.isCancelled { failure = error.userMessage }
+                    if !Task.isCancelled, access == LumenAccess(store) { failure = error.userMessage }
                 }
             }
         }
     }
 }
+
+#if DEBUG
+extension LumenDay {
+    static func seedPreview(_ backend: LibraryBackend) {
+        guard TestSwitches.has("-demo.dayPreview"), TestSwitches.has("-library.reset"),
+              let knowledge = backend.knowledge else { return }
+        let date = String(DayString.today.prefix(8)) + "08"
+        let arabic = AppSettings.shared.locale.language.languageCode?.identifier == "ar"
+        do {
+            guard try read(backend, date: date).note == .missing else { return }
+            let entry = try knowledge.dailyNote(date: date)
+            let note = try backend.openNote(entry.path)
+            try note.setText(arabic ? "قارنّا زمن اهتزاز البندول عند ثلاثة أطوال مختلفة." : "We compared the period of the pendulum at three different lengths.")
+            try note.save()
+            try knowledge.calendarAdd("calendar.txt", date: date, text: arabic ? "09:00 مختبر الفيزياء" : "09:00 Physics lab")
+        } catch {
+            // The UI test checks that the sample is present.
+        }
+    }
+}
+#endif

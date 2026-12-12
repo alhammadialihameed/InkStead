@@ -267,9 +267,11 @@ final class LumenPDFShotsUITests: XCTestCase {
 
     @MainActor
     func testCaptureAnnotatedPages() throws {
-        let app = try LumenPDF.open(language: language, extra: ["-ui.theme", theme])
+        let app = try LumenPDF.open(language: language, extra: ["-ui.theme", theme, "-demo.annotatedPage"])
         XCUIDevice.shared.orientation = .portrait
         LumenPDF.showAnnotatedPages(app)
+        XCTAssertTrue(app.buttons["pdf.thumbnail.0"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["pdf.thumbnail.1"].firstMatch.exists)
         try capture("annotated-pages", app)
     }
 

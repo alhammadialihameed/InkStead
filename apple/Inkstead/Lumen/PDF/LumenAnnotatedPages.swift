@@ -13,13 +13,13 @@ struct LumenAnnotatedPages<Content: View>: View {
     private struct Request: Equatable {
         let reader: ObjectIdentifier
         let revision: Int
-        let unlocked: Bool?
+        let access: LumenAccess?
     }
 
     private var request: Request? {
         guard active, AppLockController.shared.allowsSensitiveUI,
               store == nil || store?.backend === model.library else { return nil }
-        return Request(reader: ObjectIdentifier(model), revision: model.annotationRevision, unlocked: store?.encryption.isUnlocked)
+        return Request(reader: ObjectIdentifier(model), revision: model.annotationRevision, access: store.map { LumenAccess($0) })
     }
 
     var body: some View {
@@ -31,6 +31,7 @@ struct LumenAnnotatedPages<Content: View>: View {
                 switch result.1 {
                 case .success(let pages):
                     content(pages)
+                        .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("pdf.annotated.results")
                 case .failure(let error):
                     Text(verbatim: error.userMessage).padding()
