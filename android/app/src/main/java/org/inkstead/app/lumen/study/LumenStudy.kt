@@ -206,7 +206,14 @@ private fun ActivityCard(counts: List<Int>, onStatistics: () -> Unit) {
                 InkButton(stringResource(R.string.study_statistics), onStatistics, Modifier.testTag("studyStatistics"), InkButtonStyle.Quiet)
             }
             Detail(stringResource(R.string.study_heat_label, counts.count { it > 0 }, counts.size))
-            Heatmap(counts, Modifier.fillMaxWidth().height(126.dp).clearAndSetSemantics {}, outlined = true)
+            // The squares follow the card's width (13 weeks across), so the grid fills it on a phone; a fixed height would
+            // size them by height and leave a gap beside the grid.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val weeks = (counts.size + 6) / 7
+                val gap = 3.dp
+                val side = (maxWidth - gap * (weeks - 1).coerceAtLeast(0)) / weeks.coerceAtLeast(1)
+                Heatmap(counts, Modifier.fillMaxWidth().height(side * 7 + gap * 6).clearAndSetSemantics {}, outlined = true)
+            }
             HeatLegend(outlined = true)
         }
     }
