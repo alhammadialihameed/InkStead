@@ -23,6 +23,7 @@ final class LibraryAllNotesUITests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh()
+        app.launchArguments += ["-lumen.fresh"]
         UITestLaunch.silenceLogs(app)
         app.launch()
         return app
