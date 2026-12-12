@@ -58,6 +58,7 @@ struct LumenSearchPage<Filters: View>: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    var controlContrast = LumenControlContrast()
     @Namespace private var sourceLine
     /// The result set that arrived last, and when: rows of a new set arrive one after another; rows scrolled to
     /// later show at once.
@@ -81,6 +82,7 @@ struct LumenSearchPage<Filters: View>: View {
                     cancelLabel: Text("Cancel"),
                     focus: focus,
                     fieldIdentifier: "search.field",
+                    softFill: !controlContrast.needsEdge,
                     onSubmit: actions.submit
                 )
                 .textInputAutocapitalization(.never)
