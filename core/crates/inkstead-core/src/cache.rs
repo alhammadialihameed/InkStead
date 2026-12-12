@@ -308,6 +308,13 @@ impl Cache {
              CREATE TABLE IF NOT EXISTS outbox (
                  id INTEGER PRIMARY KEY AUTOINCREMENT, doc TEXT NOT NULL, data BLOB NOT NULL,
                  created INTEGER NOT NULL, msg INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE IF NOT EXISTS import_runs (id TEXT PRIMARY KEY, source TEXT NOT NULL,
+                 started INTEGER NOT NULL, ended INTEGER, state TEXT NOT NULL, report TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS import_files (run TEXT NOT NULL, name_hash TEXT NOT NULL,
+                 item TEXT, kind TEXT NOT NULL, version TEXT NOT NULL, doc TEXT,
+                 result TEXT, sv TEXT, PRIMARY KEY(run,name_hash));
+             CREATE INDEX IF NOT EXISTS import_staged ON import_files(name_hash) WHERE kind='staged';
+             CREATE INDEX IF NOT EXISTS import_pending ON import_files(result) WHERE result='moving';
              CREATE TABLE IF NOT EXISTS authors (
                  client INTEGER PRIMARY KEY, device BLOB NOT NULL);",
         )?;
@@ -320,7 +327,7 @@ impl Cache {
         self.path.as_deref()
     }
 
-    fn conn(&self) -> MutexGuard<'_, Connection> {
+    pub(crate) fn conn(&self) -> MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(|e| e.into_inner())
     }
 

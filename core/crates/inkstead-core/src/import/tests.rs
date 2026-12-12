@@ -180,7 +180,7 @@ fn page(id: &str, template: &str, key: &str) -> Vec<u8> {
 /// A two-page notebook on lined paper: strokes of every kind, a picture,
 /// a text box, a shape and an erased element. The pages are listed in
 /// the wrong order in `index.notes.pb`, as newer files do.
-fn goodnotes_paper(path: &Path) {
+pub(crate) fn goodnotes_paper(path: &Path) {
     // A4 in canvas units (pt x 11/6).
     let a4 = (1091.347f32, 1543.465f32);
     let paper = lined_paper(595.28, 841.89);

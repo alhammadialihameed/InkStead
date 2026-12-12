@@ -415,6 +415,16 @@ impl OneNoteAccount {
         parent: &str,
         options: &ImportOptions,
     ) -> Result<ImportReport> {
+        lib.track_import("onenote", || self.import_inner(lib, ids, parent, options))
+    }
+
+    fn import_inner(
+        &self,
+        lib: &Library,
+        ids: &[String],
+        parent: &str,
+        options: &ImportOptions,
+    ) -> Result<ImportReport> {
         self.cancel.store(false, Ordering::SeqCst);
         self.set_progress(|p| *p = OneNoteProgress::default());
         let notebooks = self.notebooks()?;

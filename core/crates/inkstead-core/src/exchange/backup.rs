@@ -115,6 +115,15 @@ impl Library {
         parent: &str,
         options: &ImportOptions,
     ) -> Result<ImportReport> {
+        self.track_import("backup", || self.import_backup_inner(path, parent, options))
+    }
+
+    fn import_backup_inner(
+        &self,
+        path: &Path,
+        parent: &str,
+        options: &ImportOptions,
+    ) -> Result<ImportReport> {
         let meta = fs::metadata(path).at(path)?;
         let staging = self.staging()?;
         let mut report = ImportReport::new(ImportSource::Folder);
@@ -182,8 +191,13 @@ impl Library {
                         report.notebooks += r.notebooks;
                         report.files += r.files;
                         report.folders += r.folders;
+                        report.issue_count += r.issue_count;
+                        report.unresolved_links += r.unresolved_links;
+                        report.relinked += r.relinked;
                         for i in r.issues {
-                            report.issue(i.kind, &i.path, &i.detail);
+                            if report.issues.len() < super::import::MAX_LISTED {
+                                report.issues.push(i);
+                            }
                         }
                     }),
                 Kind::Plain => self.import_file(&source, &target).map(|item| {
@@ -198,6 +212,7 @@ impl Library {
                 report.issue(ImportIssueKind::Unreadable, &shown, &e.to_string());
             }
         }
+        self.exchange_counts(&report)?;
         Ok(report)
     }
 
