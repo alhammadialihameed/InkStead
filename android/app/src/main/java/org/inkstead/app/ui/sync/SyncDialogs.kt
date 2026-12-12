@@ -81,6 +81,8 @@ import org.inkstead.app.library.SyncNoticeLevel
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncTiming
+import org.inkstead.app.lumen.sync.lumenSyncOn
+import org.inkstead.app.lumen.sync.syncWord
 import org.inkstead.app.sync.DeviceAuth
 import org.inkstead.app.sync.QrCodes
 import org.inkstead.app.ui.isolate
@@ -282,7 +284,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                                     PairingWords(o.words, Modifier.fillMaxWidth().widthIn(max = 300.dp))
                                     Spacer(Modifier.height(Spacing.s3))
                                     Text(
-                                        stringResource(R.string.pair_words_note),
+                                        syncWord(R.string.pair_words_note),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ink.onSurface,
                                         textAlign = TextAlign.Center,
@@ -301,7 +303,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                             if (o != null && secondsLeft > 0) {
                                 if (request != null && !showWords) {
                                     Spacer(Modifier.height(Spacing.s3))
-                                    Text(stringResource(R.string.pair_scan_with_new), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+                                    Text(syncWord(R.string.pair_scan_with_new), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
                                 }
                                 Spacer(Modifier.height(Spacing.s3))
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
@@ -310,7 +312,7 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                                         if (request != null) {
                                             stringResource(R.string.pair_single_use, "\u2066${SyncText.countdown(secondsLeft)}\u2069")
                                         } else {
-                                            stringResource(if (showWords) R.string.pair_works_once_words else R.string.pair_works_once)
+                                            syncWord(if (showWords) R.string.pair_works_once_words else R.string.pair_works_once)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ink.onSurfaceMuted,
@@ -333,11 +335,11 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                                     onNewCode = { attempt++ },
                                 )
                             } else {
-                                Text(stringResource(R.string.pair_scan), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+                                Text(syncWord(R.string.pair_scan), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
                                 Spacer(Modifier.height(Spacing.s1))
                                 Text(stringResource(R.string.pair_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                                 Spacer(Modifier.height(Spacing.s4))
-                                Step(1, stringResource(R.string.pair_step1), stringResource(R.string.pair_step1_detail))
+                                Step(1, syncWord(R.string.pair_step1), stringResource(R.string.pair_step1_detail))
                                 Step(2, stringResource(R.string.pair_step2), stringResource(R.string.pair_step2_detail))
                                 if (showWords) {
                                     Step(3, stringResource(R.string.pair_step3_words), stringResource(R.string.pair_step3_words_detail))
@@ -363,20 +365,28 @@ fun AddDeviceDialog(repository: InkRepository, onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
-                    if (!useCode && request == null) {
-                        InkButton(
-                            stringResource(R.string.sync_add_cloud_same_wifi),
-                            { useCode = true },
-                            style = InkButtonStyle.Quiet,
-                            icon = painterResource(R.drawable.ic_qr),
-                            modifier = Modifier.testTag("pairSameWifi"),
-                        )
+                    val other: @Composable () -> Unit = {
+                        if (!useCode && request == null) {
+                            InkButton(
+                                stringResource(R.string.sync_add_cloud_same_wifi),
+                                { useCode = true },
+                                style = InkButtonStyle.Quiet,
+                                icon = painterResource(R.drawable.ic_qr),
+                                modifier = Modifier.testTag("pairSameWifi"),
+                            )
+                        }
+                        // Over the LAN only the QR code works: no words there.
+                        if (useCode && offer?.words?.isNotEmpty() == true && request == null) {
+                            InkButton(stringResource(if (showWords) R.string.pair_show_qr else R.string.pair_cant_scan), { showWords = !showWords }, style = InkButtonStyle.Quiet, icon = painterResource(if (showWords) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), modifier = Modifier.testTag("pairToggle"))
+                        }
                     }
-                    // Over the LAN only the QR code works: no words there.
-                    if (useCode && offer?.words?.isNotEmpty() == true && request == null) {
-                        InkButton(stringResource(if (showWords) R.string.pair_show_qr else R.string.pair_cant_scan), { showWords = !showWords }, style = InkButtonStyle.Quiet, icon = painterResource(if (showWords) R.drawable.ic_qr else R.drawable.ic_kb_keyboard), modifier = Modifier.testTag("pairToggle"))
+                    // Lumen: on a phone the longer words wrap in the room Done leaves, instead of squeezing Done.
+                    if (lumenSyncOn()) {
+                        Box(Modifier.weight(1f)) { other() }
+                    } else {
+                        other()
+                        Spacer(Modifier.weight(1f))
                     }
-                    Spacer(Modifier.weight(1f))
                     InkButton(stringResource(R.string.done), ::close, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("pairDone"))
                 }
             }
@@ -646,7 +656,7 @@ private fun PairingRequestBody(
             Spacer(Modifier.height(Spacing.s3))
             when (answer) {
                 Answer.None, Answer.Sending -> {
-                    Text(stringResource(R.string.pair_request_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                    Text(syncWord(R.string.pair_request_detail), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                     Spacer(Modifier.height(Spacing.s2))
                     DigitBoxes(request.confirmCode)
                     if (error != null) {
@@ -683,7 +693,7 @@ private fun PairingRequestBody(
         }
     }
     Spacer(Modifier.height(Spacing.s3))
-    Text(stringResource(R.string.pair_request_note), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+    Text(syncWord(R.string.pair_request_note), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
 }
 
 /** A numbered step, as in the pairing design. */
