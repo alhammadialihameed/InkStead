@@ -195,15 +195,15 @@ struct LumenKnowledgeGraphTab: View {
                 let beside = area.size.width >= 740 && !typeSize.isAccessibilitySize
                 HStack(alignment: .top, spacing: 20) {
                     VStack(alignment: .leading, spacing: 4) {
-                        centrePicker(centre, showsOpen: !beside)
-                        NoteGraphPanel(path: centre) { node in
+                        if !beside { centrePicker(centre, showsOpen: true) }
+                        NoteGraphPanel(path: centre, onOpen: { node in
                             if node.kind == .missing { return }
                             if node.depth == 0 || node.kind != .note {
                                 store.open(path: node.path)
                             } else {
                                 data.centre = node.path
                             }
-                        }
+                        }, focusControl: beside ? AnyView(centrePicker(centre, showsOpen: false)) : nil)
                         .id(centre)
                     }
                     if beside {
@@ -237,11 +237,12 @@ struct LumenKnowledgeGraphTab: View {
                     }
                 }
             }
+            .frame(minHeight: Tokens.Size.hitTarget)
             .accessibilityLabel(Text(verbatim: LumenKnowledgeStrings.tr("Centre of the graph")))
             .accessibilityValue(Text(verbatim: LibraryPath.stem(centre)))
             .accessibilityIdentifier("knowledge.centre")
-            Spacer(minLength: Tokens.Spacing.s2)
             if showsOpen {
+                Spacer(minLength: Tokens.Spacing.s2)
                 InkButton(variant: .quiet) { store.open(path: centre) } label: {
                     Label(LumenKnowledgeStrings.tr("Open"), systemImage: "doc.text")
                 }
@@ -480,13 +481,13 @@ struct LumenKnowledgeHub: View {
                 NavigationLink {
                     Group {
                         if let path = data.centre {
-                            LumenMentionColumn(path: path).padding(.horizontal, 16)
+                            LumenMentionColumn(path: path, showsFocusCard: false).padding(.horizontal, 16)
                         } else {
                             LumenKnowledgeGraphTab(data: data)
                         }
                     }
                     .background(colors.surfaceGrouped)
-                    .navigationTitle(Text(verbatim: LumenKnowledgeStrings.tr("Linked and unlinked mentions")))
+                    .navigationTitle(Text(verbatim: LumenKnowledgeStrings.tr("Mentions")))
                     .navigationBarTitleDisplayMode(.inline)
                 } label: {
                     HStack(spacing: 12) {

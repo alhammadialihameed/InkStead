@@ -11,6 +11,7 @@ struct NoteGraphPanel: View {
     var expanded = false
     let onOpen: (NoteGraphNode) -> Void
     var onExpand: (() -> Void)?
+    var focusControl: AnyView? = nil
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -140,6 +141,10 @@ struct NoteGraphPanel: View {
 
     private var controls: some View {
         HStack(spacing: Tokens.Spacing.s2) {
+            if lumen, let focusControl {
+                focusControl
+                Spacer(minLength: 0)
+            }
             // Lumen: the segments alone, as the board; they keep "Depth" as their name.
             if !lumen {
                 Text("Depth")
@@ -151,7 +156,7 @@ struct NoteGraphPanel: View {
             .frame(maxWidth: 150)
             .fixedSize(horizontal: lumen, vertical: false)
             .accessibilityIdentifier("graph.depth")
-            Spacer(minLength: 0)
+            if focusControl == nil { Spacer(minLength: 0) }
             filterMenu
             InkIconButton(Text("Fit graph"), systemImage: "scope") {
                 withInkAnimation(Tokens.Motion.crossfade) {

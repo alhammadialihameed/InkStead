@@ -58,6 +58,29 @@ final class LumenLibraryCallTests: XCTestCase {
         XCTAssertEqual(list.sources.last?.path, entry.path)
     }
 
+    func testMentionCountsExcludeLockedSourcesAndRejectLockedFocus() throws {
+        let backend = try library()
+        let focus = try backend.createNote(in: "", title: "Optics")
+        let linked = try backend.createNote(in: "", title: "Reading")
+        let plain = try backend.createNote(in: "", title: "Journal")
+        for (entry, text) in [(linked, "See [[Optics]]"), (plain, "Study Optics today")] {
+            let note = try backend.openNote(entry.path)
+            try note.setText(text)
+            try note.save()
+        }
+        let visible = try LumenMentions.read(backend, path: focus.path)
+        XCTAssertEqual(visible.linked.map(\.sourcePath), [linked.path])
+        XCTAssertEqual(visible.unlinked.map(\.sourcePath), [plain.path])
+        _ = try backend.setUpEncryption(password: UUID().uuidString, recoveryCode: false)
+        let sealed = try backend.encrypt(linked.path)
+        _ = try backend.encrypt(plain.path)
+        try backend.lockEncryption()
+        let filtered = try LumenMentions.read(backend, path: focus.path)
+        XCTAssertTrue(filtered.linked.isEmpty)
+        XCTAssertTrue(filtered.unlinked.isEmpty)
+        XCTAssertThrowsError(try LumenMentions.read(backend, path: sealed.path))
+    }
+
     func testProtectedGraphNodesDoNotContributeToLabelsOrLinkCounts() {
         func node(_ path: String, locked: Bool = false) -> NoteGraphNode {
             NoteGraphNode(path: path, title: path, kind: .note, depth: 1, encrypted: false,
