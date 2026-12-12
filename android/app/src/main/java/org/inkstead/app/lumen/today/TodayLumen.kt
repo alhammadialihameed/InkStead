@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import org.inkstead.inkdesign.InkTextField
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -477,7 +478,23 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     }
 
     if (monthOpen) {
-        GoToDateDialog(repository, day, locale, onDismiss = { monthOpen = false }) { day ->
+        GoToDateDialog(
+            repository = repository,
+            today = day,
+            locale = locale,
+            // The phone's bar has these in its More menu. Without that bar the week strip has only the calendar button.
+            options = if (LocalTodayBar.current != null) null else ({
+                CalendarOptions(
+                    showSystemCalendar = showSystemCalendar,
+                    onToggleSystemCalendar = { toggleSystemCalendar(!showSystemCalendar) },
+                    onOpenCalendarTxt = {
+                        monthOpen = false
+                        onOpenPath(calendar, null)
+                    },
+                )
+            }),
+            onDismiss = { monthOpen = false },
+        ) { day ->
             monthOpen = false
             selected = day.toString()
         }
@@ -526,8 +543,16 @@ private fun TodayTitle(
         if (week != null) Box(Modifier.width(350.dp).align(Alignment.CenterVertically)) { week() }
         if (bar == null) {
             // Align with the title baseline even when an Arabic line is taller.
+            // Tablet keeps only the calendar button beside the week strip; calendar options live in its dialog.
             val baseline: (Measured) -> Int = { it.measuredHeight * 3 / 4 }
-            Row(Modifier.alignBy(baseline)) { buttons() }
+            Row(Modifier.alignBy(baseline)) {
+                InkIconButton(
+                    painterResource(R.drawable.ic_kb_calendar),
+                    stringResource(R.string.lumen_today_go_to_date),
+                    onGoToDate,
+                    modifier = Modifier.testTag("todayGoToDate"),
+                )
+            }
         }
     }
 }
@@ -710,6 +735,7 @@ private fun GoToDateDialog(
     repository: InkRepository,
     today: LocalDate,
     locale: Locale,
+    options: (@Composable () -> Unit)?,
     onDismiss: () -> Unit,
     onPick: (LocalDate) -> Unit,
 ) {
@@ -724,7 +750,8 @@ private fun GoToDateDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.lumen_today_go_to_date)) },
         text = {
-            Column {
+            // The options and large text can be taller than a low window.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)),
@@ -736,11 +763,59 @@ private fun GoToDateDialog(
                     InkIconButton(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.kb_next_month), { month = month.plusMonths(1) })
                 }
                 MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = today, today = LocalDate.now(), marked = dates, onPick = onPick)
+                if (options != null) options()
             }
         },
         confirmButton = {},
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
+}
+
+/** What the phone keeps in Today's More menu: your Android calendar in the agenda, and calendar.txt. */
+@Composable
+private fun CalendarOptions(showSystemCalendar: Boolean, onToggleSystemCalendar: () -> Unit, onOpenCalendarTxt: () -> Unit) {
+    val ink = LocalInkColors.current
+    HorizontalDivider(Modifier.padding(vertical = Spacing.s2), color = ink.outline)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(Spacing.s2))
+            .toggleable(value = showSystemCalendar, role = Role.Checkbox) { onToggleSystemCalendar() }
+            .padding(horizontal = Spacing.s2)
+            .testTag("todayShowCalendar"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+    ) {
+        Text(
+            stringResource(R.string.kb_today_show_calendar),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (showSystemCalendar) {
+            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(Spacing.s2))
+            .clickable(role = Role.Button, onClick = onOpenCalendarTxt)
+            .padding(horizontal = Spacing.s2)
+            .testTag("todayOpenCalendar"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+    ) {
+        Icon(painterResource(R.drawable.ic_kb_calendar), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+        Text(
+            stringResource(R.string.kb_open_calendar_txt),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 /** "Friday 11 December" in the reader's language. */
