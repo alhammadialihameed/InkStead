@@ -50,6 +50,7 @@ mod speech;
 mod study;
 mod sync;
 mod system_search;
+mod tables;
 mod tasks;
 mod touch;
 mod transport;
@@ -73,8 +74,10 @@ pub use library::*;
 pub use planner::*;
 pub use recognize::*;
 pub use scan::*;
+pub use slides::{SlideSplit, SlideSplitInfo, slide_split_info, slide_split_patch};
 pub use speech::*;
 pub use sync::*;
+pub use tables::*;
 pub use workspace::*;
 
 use inkstead_core as core;

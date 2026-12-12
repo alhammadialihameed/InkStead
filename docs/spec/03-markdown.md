@@ -948,6 +948,7 @@ Performance targets apply to the reference tablets in [00-overview.md](00-overvi
 - `presentation: true`: the note opens in presentation-editing mode (slide breaks shown in the editor).
 - `aspect: 16:9` (16:9, 4:3).
 - `theme: default` (default, dark, contrast).
+- `slides: breaks` (breaks, h1, h2, scroll): where a new slide starts. `breaks` uses the `---` lines, `h1` and `h2` start a slide at each heading of that level outside quotes, lists and code, and `scroll` keeps the note as one slide. Without this property the rules above apply. Inkstead leaves any other value as it is.
 - Ink on slides: temporary (temporary, permanent).
 
 **Edge cases:**
