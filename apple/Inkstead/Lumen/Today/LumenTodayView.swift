@@ -35,7 +35,10 @@ struct LumenTodayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if model.access == LumenAccess(store), model.access?.locked == false {
-                    if sizeClass == .regular {
+                    if typeSize.isAccessibilitySize && sizeClass == .regular {
+                        pageHeader
+                        LumenTodayWeek(model: model)
+                    } else if sizeClass == .regular {
                         ViewThatFits(in: .horizontal) {
                             HStack(alignment: .bottom, spacing: 16) {
                                 pageHeader.fixedSize(horizontal: true, vertical: false)

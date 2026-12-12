@@ -13,6 +13,7 @@ struct LumenTodayWeek: View {
     @Bindable var model: LumenTodayModel
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var showsCalendar = false
     private var locale: Locale { AppSettings.shared.locale }
 
@@ -20,10 +21,18 @@ struct LumenTodayWeek: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
             HStack(spacing: 0) {
                 ViewThatFits(in: .horizontal) {
-                    strip
-                    ScrollView(.horizontal) { strip }
+                    strip.fixedSize(horizontal: true, vertical: false)
+                    ScrollViewReader { reader in
+                        ScrollView(.horizontal) {
+                            strip.fixedSize(horizontal: true, vertical: false)
+                        }
+                        .onChange(of: model.day, initial: true) { _, day in
+                            reader.scrollTo(day, anchor: .center)
+                        }
+                    }
                 }
                 InkIconButton(DayWords.tr("Calendar"), systemImage: "calendar") { showsCalendar = true }
+                    .fixedSize()
                     .accessibilityIdentifier("today.calendar")
             }
             if let date = model.snapshot.days.first(where: { $0.date == model.day })?.hijri {
@@ -67,6 +76,9 @@ struct LumenTodayWeek: View {
                         Circle().frame(width: 4, height: 4).opacity(marked ? 1 : 0)
                     }
                     .foregroundStyle(selected ? colors.surface : colors.onSurfaceMuted)
+                    // Reserve the measured width of the longest localized weekday before laying out its neighbour.
+                    .fixedSize()
+                    .padding(.horizontal, typeSize.isAccessibilitySize ? 10 : 2)
                     .padding(.vertical, Tokens.Spacing.s2)
                     .frame(minWidth: sizeClass == .regular ? 46 : 44, minHeight: 58)
                     .background { if selected { RoundedRectangle(cornerRadius: 16).fill(colors.onSurface) } }
@@ -76,6 +88,7 @@ struct LumenTodayWeek: View {
                 .accessibilityValue(Text(verbatim: marked ? DayWords.tr("Has events") : ""))
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("today.day." + key)
+                .id(key)
             }
         }
     }

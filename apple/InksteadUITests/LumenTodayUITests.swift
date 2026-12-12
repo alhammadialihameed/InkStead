@@ -33,6 +33,23 @@ final class LumenTodayUITests: XCTestCase {
     }
 
     @MainActor
+    func testWeekdaysKeepTheirOwnSpaceAtLargestTextSize() {
+        let app = launchToday(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'today.day.'"))
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 10))
+        let frames = days.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }.sorted { $0.minX < $1.minX }
+        XCTAssertGreaterThanOrEqual(frames.count, 2)
+        for (day, next) in zip(frames, frames.dropFirst()) {
+            XCTAssertLessThanOrEqual(day.maxX, next.minX, "weekday targets overlap")
+            XCTAssertGreaterThanOrEqual(day.width, 44)
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = (UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone") + "-light-en-Today-large"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
     func testWeekAndAgendaShots() {
         let app = launchToday()
         let calendar = app.buttons["today.calendar"].firstMatch
@@ -78,11 +95,11 @@ final class LumenTodayUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchToday() -> XCUIApplication {
+    private func launchToday(extra: [String] = []) -> XCUIApplication {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         if pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
-        app.launchArguments += UITestLaunch.fresh() + ["-demo.seed", "-demo.today", "-lumen.shell", "-lumen.today"]
+        app.launchArguments += UITestLaunch.fresh() + ["-demo.seed", "-demo.today", "-lumen.shell", "-lumen.today"] + extra
         UITestLaunch.silenceLogs(app)
         app.launch()
         if pad {
