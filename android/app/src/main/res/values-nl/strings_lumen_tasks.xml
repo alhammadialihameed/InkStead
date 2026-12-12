@@ -6,4 +6,7 @@
     <string name="lumen_tasks_overdue">Te laat · %1$s</string>
     <string name="lumen_tasks_reminder">Herinnering om %1$s</string>
     <string name="lumen_tasks_muted">Meldingen uit · %1$s</string>
+    <string name="lumen_tasks_upcoming">Gepland</string>
+    <string name="lumen_tasks_flagged">Gemarkeerd</string>
+    <string name="lumen_tasks_all">Alle</string>
 </resources>

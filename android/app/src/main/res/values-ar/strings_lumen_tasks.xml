@@ -6,4 +6,7 @@
     <string name="lumen_tasks_overdue">متأخرة · %1$s</string>
     <string name="lumen_tasks_reminder">تذكير في %1$s</string>
     <string name="lumen_tasks_muted">الإشعارات متوقفة · %1$s</string>
+    <string name="lumen_tasks_upcoming">القادمة</string>
+    <string name="lumen_tasks_flagged">المُعلَّمة</string>
+    <string name="lumen_tasks_all">الكل</string>
 </resources>
