@@ -30,6 +30,7 @@ import org.inkstead.app.ink.StubCore
 import org.inkstead.app.ink.StubSync
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.SyncText
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
@@ -85,11 +86,17 @@ class LumenSyncScreenTest {
         }
     }
 
-    private fun show(lumen: Boolean, on: Boolean = true, status: SyncStatus? = null, language: String = "en") {
+    /** The repository's clock. */
+    @Volatile
+    private var now = System.currentTimeMillis()
+
+    private fun show(lumen: Boolean, on: Boolean = true, status: SyncStatus? = null, language: String = "en", connecting: Boolean = false) {
         // The made-up device would ask to join while a test reads the words of the code.
         StubSync.pairingDelayMs = 10 * 60_000L
         val handler = Handler(Looper.getMainLooper())
-        val repository = InkRepository(core(status), File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
+        val repository = InkRepository(core(status), File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) }, clock = { now })
+        // The app reads Offline as Connecting for its first 15 seconds (SyncText.shown); the tests start after them.
+        if (!connecting) now += SyncText.CONNECT_WINDOW_MS
         if (on && status == null) repository.library.enableSync("https://sync.example.org", "Test device", "android")
         InstrumentationRegistry.getInstrumentation().runOnMainSync { repository.refreshSync() }
         val settings = AppSettings.inMemory().apply { this.lumen.set(LumenArea.Sync, lumen) }
@@ -160,9 +167,19 @@ class LumenSyncScreenTest {
     @Test
     fun offlineSaysWhatWaitsOnAPlainCard() {
         show(lumen = true, status = SyncStatus(SyncState.Offline, "https://sync.example.org", 4, 1, 2, null))
-        // Opening the page starts a connection, so for its first 15 seconds the card says Connecting.
-        compose.waitUntil(30_000) { compose.onAllNodesWithText("4 changes waiting").fetchSemanticsNodes().isNotEmpty() }
+        waitForTag("lumenSyncState")
+        compose.onNodeWithText("4 changes waiting").assertIsDisplayed()
+        assertTrue(exists("lumenSyncStateTile"))
         assertFalse(exists("lumenSyncOrb"))
+    }
+
+    /** While the first connection is being made the card is the glowing hero, not the offline one. */
+    @Test
+    fun theFirstSecondsSayConnecting() {
+        show(lumen = true, status = SyncStatus(SyncState.Offline, "https://sync.example.org", 4, 1, 2, null), connecting = true)
+        waitForTag("lumenSyncState")
+        compose.onNodeWithText("Reaching sync.example.org").assertIsDisplayed()
+        assertFalse(exists("lumenSyncStateTile"))
     }
 
     @Test
