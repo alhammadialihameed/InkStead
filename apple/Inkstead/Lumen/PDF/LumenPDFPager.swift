@@ -2,6 +2,12 @@
 
 import SwiftUI
 
+enum LumenPDFWell {
+    static func color(_ colors: Tokens.Color) -> Color {
+        colors.surfaceGrouped.mix(with: Tokens.Ink.inkBlack, by: 0.08)
+    }
+}
+
 /// Ticks preview a jump. Commit once on release so scrubbing does not
 /// fill the reader's back history with intermediate pages.
 struct LumenPDFPager<Previous: View, Next: View>: View {
@@ -44,7 +50,7 @@ struct LumenPDFPager<Previous: View, Next: View>: View {
             HStack(spacing: 0) {
                 ForEach(0..<19, id: \.self) { index in
                     Capsule()
-                        .fill(index == active ? colors.accent : colors.onSurfaceMuted.opacity(0.55))
+                        .fill(index == active ? colors.accent : colors.outlineStrong)
                         .frame(width: 4, height: index == active ? 22 : 14)
                         .frame(maxWidth: .infinity)
                 }

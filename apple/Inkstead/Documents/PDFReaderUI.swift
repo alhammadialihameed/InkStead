@@ -364,7 +364,7 @@ struct PDFReaderView: View {
         }
         .background {
             if lumen {
-                colors.surfaceSunken.overlay { Color.black.opacity(0.08) }.ignoresSafeArea()
+                LumenPDFWell.color(colors).ignoresSafeArea()
             } else {
                 colors.surfaceSunken
             }
