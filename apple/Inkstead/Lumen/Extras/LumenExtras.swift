@@ -90,54 +90,70 @@ private struct LumenTrashRow: View {
     let delete: () -> Void
 
     @Environment(\.inkColors) private var colors
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let tile = LumenTrashKind.tile(item.kind)
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
-            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
-        layout {
+        // One line when the name, its line and the actions fit; else the actions go under them, so a phone or a
+        // large text size shows where it came from, when it went and the days left in full instead of cut short.
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: Tokens.Spacing.s3) {
-                LumenSettingsTile(tile.symbol, hue: tile.hue)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: item.name)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(colors.onSurface)
-                        .lineLimit(wrappingAtLargeSizes: 1)
-                    HStack(spacing: Tokens.Spacing.s1) {
-                        if item.originalParent.isEmpty {
-                            Text("From All notes")
-                        } else {
-                            Text("From \(PlacesBidi.name(LibraryPath.lastComponent(item.originalParent)))")
-                        }
-                        Text(verbatim: "·")
-                        Text("Deleted \(Text(item.trashed, format: .dateTime.day().month(.abbreviated).year()))")
-                        Text(verbatim: "·")
-                        Text("\(item.daysLeft) days left")
-                            // Under a week left turns it to the danger color (trash-row.json).
-                            .foregroundStyle(item.daysLeft < 7 ? colors.danger : colors.onSurfaceMuted)
-                    }
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(wrappingAtLargeSizes: 1)
-                }
-                .accessibilityElement(children: .combine)
-                // On the name, not the row: an identifier on the row would override Restore's and Delete's own.
-                .accessibilityIdentifier("trash.item")
+                info(lines: 1)
+                Spacer(minLength: 0)
+                actions
             }
-            Spacer(minLength: 0)
-            HStack(spacing: Tokens.Spacing.s1) {
-                InkButton(Text("Restore"), variant: .secondary, action: restore)
-                    .accessibilityIdentifier("trash.restore")
-                InkButton(variant: .icon, role: .destructive, action: delete) {
-                    Label("Delete permanently", systemImage: "trash")
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(colors.danger)
-                }
-                .accessibilityIdentifier("trash.delete")
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                info(lines: nil)
+                actions
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .frame(minHeight: 52)
+    }
+
+    private func info(lines: Int?) -> some View {
+        let tile = LumenTrashKind.tile(item.kind)
+        return HStack(alignment: lines == nil ? .top : .center, spacing: Tokens.Spacing.s3) {
+            LumenSettingsTile(tile.symbol, hue: tile.hue)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: item.name)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(colors.onSurface)
+                    .lineLimit(lines)
+                meta
+                    .font(.footnote)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(lines)
+            }
+            .fixedSize(horizontal: lines != nil, vertical: lines == nil)
+            .accessibilityElement(children: .combine)
+            // On the name, not the row: an identifier on the row would override Restore's and Delete's own.
+            .accessibilityIdentifier("trash.item")
+        }
+    }
+
+    /// Where it came from, when it went and the days left, as one text that wraps.
+    private var meta: Text {
+        let from = item.originalParent.isEmpty ? Text("From All notes")
+            : Text("From \(PlacesBidi.name(LibraryPath.lastComponent(item.originalParent)))")
+        let deleted = Text("Deleted \(Text(item.trashed, format: .dateTime.day().month(.abbreviated).year()))")
+        // Under a week left turns it to the danger color (trash-row.json).
+        let left = Text("\(item.daysLeft) days left")
+            .foregroundStyle(item.daysLeft < 7 ? colors.danger : colors.onSurfaceMuted)
+        let dot = Text(verbatim: " · ")
+        return from + dot + deleted + dot + left
+    }
+
+    private var actions: some View {
+        HStack(spacing: Tokens.Spacing.s1) {
+            InkButton(Text("Restore"), variant: .secondary, action: restore)
+                .accessibilityIdentifier("trash.restore")
+            InkButton(variant: .icon, role: .destructive, action: delete) {
+                Label("Delete permanently", systemImage: "trash")
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(colors.danger)
+            }
+            .accessibilityIdentifier("trash.delete")
+        }
+        .fixedSize()
     }
 }
 
