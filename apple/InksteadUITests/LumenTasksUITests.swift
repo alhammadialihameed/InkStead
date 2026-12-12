@@ -55,6 +55,27 @@ final class LumenTasksUITests: XCTestCase {
         date.tap()
         XCTAssertTrue(app.staticTexts["tasks.picker.line"].firstMatch.waitForExistence(timeout: 5), "the picker did not open")
     }
+
+    /// Review 3: on an iPhone the sort order is in a menu (the words beside the filters cut the second filter off),
+    /// and its value says which order is on.
+    @MainActor
+    func testOnAnIPhoneTheSortOrderIsAMenu() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "the iPad keeps the words beside the filters")
+        let app = LumenTasks.open()
+        let sort = app.buttons["tasks.sort"].firstMatch
+        XCTAssertTrue(sort.waitForExistence(timeout: 5), "no sort menu")
+        XCTAssertEqual(sort.value as? String, "Sorted by date")
+        // The third filter is whole beside the sort menu (it was cut to half its icon).
+        let tag = app.buttons["tasks.filter.tag"].firstMatch
+        XCTAssertTrue(tag.exists, "no Tag filter")
+        XCTAssertLessThanOrEqual(tag.frame.maxX, sort.frame.minX, "the Tag filter \(tag.frame) runs under the sort menu \(sort.frame)")
+        sort.tap()
+        let priority = app.buttons["tasks.sort.priority"].firstMatch
+        XCTAssertTrue(priority.waitForExistence(timeout: 5), "the menu did not open")
+        priority.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ AND value == %@", "tasks.sort", "Sorted by priority"))
+            .firstMatch.waitForExistence(timeout: 5), "the order did not change")
+    }
 }
 
 enum LumenTasks {

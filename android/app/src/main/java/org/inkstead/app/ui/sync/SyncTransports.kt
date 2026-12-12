@@ -66,6 +66,8 @@ import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.Transport
 import org.inkstead.app.library.TransportText
+import org.inkstead.app.lumen.sync.LumenSync
+import org.inkstead.app.lumen.sync.lumenSyncOn
 import org.inkstead.app.sync.CloudConfig
 import org.inkstead.app.sync.CloudSignIn
 import org.inkstead.app.sync.OAuthRedirects
@@ -76,6 +78,9 @@ import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkRadio
 import org.inkstead.inkdesign.InkSwitch
 import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.LumenCard
+import org.inkstead.inkdesign.LumenSettingsTile
+import org.inkstead.inkdesign.LumenTileHue
 
 /*
  * M2b part 2 on the sync screens (flow 7): "Choose how to sync" with sync off, the transports of
@@ -96,16 +101,26 @@ fun syncOffer(): SyncOffer =
 @Composable
 fun ChooseHowToSync(selected: SyncMethod, onSelect: (SyncMethod) -> Unit) {
     val ink = LocalInkColors.current
-    Text(stringResource(R.string.sync_choose_title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+    // Lumen: in line with the section title above and the words on the card under it.
+    val lumen = lumenSyncOn()
+    Text(
+        stringResource(R.string.sync_choose_title),
+        style = MaterialTheme.typography.titleMedium,
+        color = ink.onSurface,
+        modifier = if (lumen) Modifier.padding(start = Spacing.s4) else Modifier,
+    )
     Spacer(Modifier.height(Spacing.s3))
     val offer = remember { syncOffer() }
     TransportCard {
-        SyncMethod.entries.forEachIndexed { i, method ->
+        // Lumen lists only the ways this build has; the classic page dims the others.
+        val methods = if (lumen) LumenSync.ways(offer) else SyncMethod.entries
+        methods.forEachIndexed { i, method ->
             if (i > 0) HorizontalDivider(color = ink.outline)
             val dimmed = SyncChoice.dimmed(method, offer)
             val available = dimmed == null
             MethodRow(
                 icon = methodIcon(method),
+                hue = LumenSync.wayHue(method),
                 title = methodTitle(method),
                 detail = methodLine(method, dimmed),
                 selected = method == selected,
@@ -120,7 +135,7 @@ fun ChooseHowToSync(selected: SyncMethod, onSelect: (SyncMethod) -> Unit) {
         stringResource(R.string.sync_choose_e2e),
         style = MaterialTheme.typography.bodySmall,
         color = ink.onSurfaceMuted,
-        modifier = Modifier.padding(top = Spacing.s2, start = Spacing.s1),
+        modifier = Modifier.padding(top = Spacing.s2, start = if (lumen) Spacing.s4 else Spacing.s1),
     )
     Spacer(Modifier.height(Spacing.s4))
 }
@@ -257,7 +272,11 @@ private fun ProviderRow(provider: CloudProvider, signIn: CloudSignInState, join:
             .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
             .testTag("cloud-${provider.name}"),
     ) {
-        Icon(painterResource(R.drawable.ic_cloud), contentDescription = null, tint = if (configured) ink.accent else ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
+        if (lumenSyncOn()) {
+            LumenSettingsTile(painterResource(R.drawable.ic_cloud), if (configured) LumenTileHue.Cobalt else LumenTileHue.Gray)
+        } else {
+            Icon(painterResource(R.drawable.ic_cloud), contentDescription = null, tint = if (configured) ink.accent else ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
+        }
         Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
             Text(name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             Text(
@@ -461,6 +480,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         if (server != null) {
             TransportRow(
                 icon = R.drawable.ic_server,
+                hue = LumenTileHue.Slate,
                 title = "\u2066${hostOf(server)}\u2069",
                 detail = stringResource(if (Transport.Server in active) R.string.server_reachable else R.string.server_unreachable),
                 tag = "transport-Server",
@@ -474,6 +494,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             val name = TransportText.providerName(provider)
             TransportRow(
                 icon = R.drawable.ic_cloud,
+                hue = LumenTileHue.Cobalt,
                 title = name,
                 detail = when {
                     inUse -> stringResource(R.string.cloud_active)
@@ -493,6 +514,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         val webDavInUse = Transport.WebDav in active || webDavLine != null
         if (webDavInUse || moreWays || webDavOpen) TransportRow(
             icon = R.drawable.ic_server,
+            hue = LumenTileHue.Slate,
             title = stringResource(R.string.sync_webdav_title),
             detail = if (webDavNeedsHttps) {
                 stringResource(R.string.wd_use_https)
@@ -542,6 +564,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         if (webDavInUse || moreWays || webDavOpen) HorizontalDivider(color = ink.outline)
         TransportRow(
             icon = R.drawable.ic_wifi,
+            hue = LumenTileHue.Teal,
             title = stringResource(R.string.lan_title),
             detail = when {
                 !repository.lanEnabled -> stringResource(R.string.lan_detail)
@@ -672,6 +695,10 @@ internal fun methodDetail(method: SyncMethod): String = when (method) {
 
 @Composable
 private fun TransportCard(content: @Composable () -> Unit) {
+    if (lumenSyncOn()) {
+        LumenCard(Modifier.fillMaxWidth()) { content() }
+        return
+    }
     Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column { content() }
     }
@@ -680,6 +707,7 @@ private fun TransportCard(content: @Composable () -> Unit) {
 @Composable
 private fun MethodRow(
     @DrawableRes icon: Int,
+    hue: LumenTileHue,
     title: String,
     detail: String,
     selected: Boolean,
@@ -698,7 +726,11 @@ private fun MethodRow(
             .padding(horizontal = Spacing.s4, vertical = Spacing.s3)
             .testTag(tag),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = if (enabled) ink.accent else ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
+        if (lumenSyncOn()) {
+            LumenSettingsTile(painterResource(icon), hue)
+        } else {
+            Icon(painterResource(icon), contentDescription = null, tint = if (enabled) ink.accent else ink.onSurfaceMuted, modifier = Modifier.size(22.dp))
+        }
         Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = if (enabled) ink.onSurface else ink.onSurfaceMuted)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
@@ -710,6 +742,7 @@ private fun MethodRow(
 @Composable
 private fun TransportRow(
     @DrawableRes icon: Int,
+    hue: LumenTileHue,
     title: String,
     detail: String,
     tag: String,
@@ -724,7 +757,11 @@ private fun TransportRow(
             .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
             .testTag(tag),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        if (lumenSyncOn()) {
+            LumenSettingsTile(painterResource(icon), hue)
+        } else {
+            Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        }
         Column(Modifier.weight(1f).padding(start = Spacing.s3)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)

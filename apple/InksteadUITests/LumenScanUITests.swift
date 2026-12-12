@@ -22,17 +22,54 @@ final class LumenScanUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         XCTAssertEqual(save.label, "Save 3 pages")
         XCTAssertTrue(app.buttons["scan.rotate"].firstMatch.exists, "no page tools")
-        app.buttons["scan.filter.greyscale"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["scan.filter.greyscale"].firstMatch.isSelected, "the filter did not change")
+        // On an iPhone the filters and Use for all pages are in the Filter menu (it says the page's filter).
+        let menu = app.buttons["scan.filter.menu"].firstMatch
+        let compact = menu.exists
+        if compact {
+            XCTAssertEqual(menu.value as? String, "Original")
+            menu.tap()
+            XCTAssertTrue(app.buttons["scan.filter.all"].firstMatch.waitForExistence(timeout: 5), "no Use for all pages in the menu")
+        }
+        // The bar shows "Gray"; VoiceOver keeps the full name.
+        let gray = app.buttons["scan.filter.greyscale"].firstMatch
+        XCTAssertTrue(gray.waitForExistence(timeout: 5), "no Grayscale")
+        XCTAssertEqual(gray.label, "Grayscale")
+        gray.tap()
+        if compact {
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ AND value == %@", "scan.filter.menu", "Grayscale"))
+                .firstMatch.waitForExistence(timeout: 5), "the filter did not change")
+            XCTAssertTrue(app.buttons["scan.delete"].firstMatch.isHittable, "the bar does not fit: Delete is off screen")
+        } else {
+            XCTAssertTrue(gray.isSelected, "the filter did not change")
+        }
         save.tap()
         for choice in ["pdf", "notebook", "attachment"] {
             XCTAssertTrue(app.buttons["scan.save.\(choice)"].firstMatch.waitForExistence(timeout: 5), "no \(choice) choice")
         }
+        let heights = ["pdf", "notebook", "attachment"].map { app.buttons["scan.save.\($0)"].firstMatch.frame.height }
+        XCTAssertLessThan((heights.max() ?? 0) - (heights.min() ?? 0), 1, "the choices differ in height: \(heights)")
         app.buttons["scan.save.pdf"].firstMatch.tap()
         let go = app.buttons["scan.save.go"].firstMatch
         XCTAssertTrue(go.exists, "no Save")
         go.tap()
         XCTAssertTrue(app.descendants(matching: .any)["pdf.title"].firstMatch.waitForExistence(timeout: 20), "the PDF did not open")
+    }
+}
+
+extension LumenScanUITests {
+    /// Review 3: in Arabic the file name under the folder keeps its left-to-right part in order ("2026-12-11.pdf"):
+    /// that part is held between left-to-right marks in the text shown.
+    @MainActor
+    func testTheFileNameReadsInOrderInArabic() throws {
+        let app = LumenScan.open(language: "ar")
+        let save = app.buttons["scan.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
+        save.tap()
+        let path = app.staticTexts["scan.save.path"].firstMatch
+        XCTAssertTrue(path.waitForExistence(timeout: 5), "no file name line")
+        let scalars = path.label.unicodeScalars.map { String(format: "%04X", $0.value) }.joined(separator: " ")
+        XCTAssertTrue(path.label.contains("\u{200E}20"), "\(path.label) [\(scalars)]")
+        XCTAssertTrue(path.label.hasSuffix(".pdf\u{200E}") && !path.label.contains("\u{2069}"), "\(path.label) [\(scalars)]")
     }
 }
 

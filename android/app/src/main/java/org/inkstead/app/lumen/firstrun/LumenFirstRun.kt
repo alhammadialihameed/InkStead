@@ -559,15 +559,17 @@ private fun DrawScope.drawAura(glow: Color, tint: Color, mask: Color, breath: Fl
 /**
  * A round light in [color] that fades out by [stops] (fraction of the radius to strength). The fade is an alpha mask
  * in its own layer, so the light thins toward clear instead of toward grey; [mask] is any opaque color, only its
- * alpha counts.
+ * alpha counts. The mask covers the square past the circle: a round mask would be smoothed along the same edge as the
+ * light and leave a thin ring of color there.
  */
-private fun DrawScope.softLight(color: Color, mask: Color, center: Offset, radius: Float, vararg stops: Pair<Float, Float>) {
+internal fun DrawScope.softLight(color: Color, mask: Color, center: Offset, radius: Float, vararg stops: Pair<Float, Float>) {
     val bounds = Rect(center, radius)
     drawIntoCanvas { canvas ->
         canvas.saveLayer(bounds, Paint())
         drawCircle(color, radius, center)
         val fade = stops.map { (at, strength) -> at to lerp(Color.Transparent, mask, strength) }.toTypedArray()
-        drawCircle(Brush.radialGradient(*fade, center = center, radius = radius), radius, center, blendMode = BlendMode.DstIn)
+        val square = bounds.inflate(2f)
+        drawRect(Brush.radialGradient(*fade, center = center, radius = radius), square.topLeft, square.size, blendMode = BlendMode.DstIn)
         canvas.restore()
     }
 }

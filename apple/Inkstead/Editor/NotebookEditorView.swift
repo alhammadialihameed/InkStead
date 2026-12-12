@@ -135,8 +135,15 @@ struct NotebookEditorView: View {
     private var focused: Bool { FocusMode.shared.isActive }
 
     /// The notebook's Lumen chrome (LumenFlags.notebook, off by default): the draggable pen tray, the pen card, the
-    /// page pill, the inspector and the title pill. Off, the editor is as it was.
-    private var lumen: Bool { LumenFlags.shared.notebook }
+    /// page pill, the inspector and the title pill. Off, the editor is as it was. A whiteboard page has it with its
+    /// own flag too (LumenFlags.whiteboard, A16), so the board's tray is the notebook's, at the same place.
+    private var lumen: Bool { LumenFlags.shared.notebook || lumenWhiteboard }
+
+    /// The whiteboard page's Lumen chrome (LumenFlags.whiteboard): the glass minimap, the zoom pill, the empty board.
+    private var lumenWhiteboard: Bool { LumenFlags.shared.whiteboard && model.currentPageIsWhiteboard }
+
+    /// The page area's width, for the whiteboard's zoom.
+    @State private var boardWidth: CGFloat = 0
 
     var body: some View {
         let _ = EditorBodies.ran(.editor)
@@ -628,7 +635,12 @@ struct NotebookEditorView: View {
                     .transition(.inkFade)
             }
 
-            if model.currentPageIsWhiteboard, CanvasSettings.shared.showMinimap, model.hasCanvas {
+            if lumenWhiteboard, model.hasCanvas {
+                LumenWhiteboardOverlay(model: model, areaWidth: boardWidth, showsMinimap: CanvasSettings.shared.showMinimap)
+                    .padding(Tokens.Spacing.s4)
+                    .padding(.bottom, model.isReadOnly ? 0 : 104)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.currentPageIsWhiteboard, CanvasSettings.shared.showMinimap, model.hasCanvas {
                 MinimapView(model: model)
                     .padding(Tokens.Spacing.s4)
                     .padding(.bottom, model.isReadOnly ? 0 : 104)
@@ -754,7 +766,8 @@ struct NotebookEditorView: View {
             }
             .inkAnimation(Tokens.Motion.bar, value: model.isReadOnly)
             .inkAnimation(Tokens.Motion.toast, value: model.toast)
-            if lumen, model.hasCanvas {
+            // A whiteboard is one page: no page pill on it (board ink/whiteboard.js).
+            if lumen, !lumenWhiteboard, model.hasCanvas {
                 // Its own view: the page in view changes while the flow scrolls, and only the pill is drawn again,
                 // not the editor (as EditorTitleLines, #180).
                 LumenEditorPagePill(model: model, onTap: openOverview)
@@ -770,6 +783,7 @@ struct NotebookEditorView: View {
             }
         }
         .editorTips()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boardWidth = $0 }
         .inkAnimation(Tokens.Motion.crossfade, value: model.hasEdits)
         // Flow 2: the first-use line over the tray, once (Tips, flow 11).
         .task {

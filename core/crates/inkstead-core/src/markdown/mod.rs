@@ -172,6 +172,16 @@ pub(crate) fn find_tags(text: &str, range: std::ops::Range<usize>) -> Vec<std::o
     out
 }
 
+/// The tags of a note's text: front matter and inline.
+pub(crate) fn note_tags(text: &str) -> Vec<String> {
+    props::tags(text)
+        .into_iter()
+        .chain(links::extract(text).tags.into_iter().map(|t| t.tag))
+        .map(|t| tag_key(&t))
+        .filter(|t| !t.is_empty())
+        .collect()
+}
+
 /// A tag as the index stores it: without `#`, NFC, lowercase.
 pub(crate) fn tag_key(tag: &str) -> String {
     crate::text::nfc(tag.trim_start_matches('#')).to_lowercase()

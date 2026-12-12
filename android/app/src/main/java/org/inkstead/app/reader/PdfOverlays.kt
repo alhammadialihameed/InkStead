@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
@@ -305,11 +306,15 @@ private fun SelectionMenu(
 ) {
     val ink = LocalInkColors.current
     var more by remember { mutableStateOf(false) }
+    // Lumen (LumenArea.Pdf, board read/pdf.js `selmenu`): the tray's surface in the card's 20 dp corners, its edge
+    // only in e-ink where no shadow lifts it.
+    val lumen = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true
+    val eink = org.inkstead.app.design.LocalEink.current
     Surface(
-        color = ink.surfaceRaised,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, ink.outline),
-        shadowElevation = 8.dp,
+        color = if (lumen) org.inkstead.inkdesign.TrayDockTokens.fill(ink) else ink.surfaceRaised,
+        shape = RoundedCornerShape(if (lumen) org.inkstead.inkdesign.LumenSurfaces.cardRadius else 16.dp),
+        border = if (!lumen) BorderStroke(1.dp, ink.outline) else if (eink) BorderStroke(1.5.dp, org.inkstead.inkdesign.TrayDockTokens.edge(ink)) else null,
+        shadowElevation = if (lumen && eink) 0.dp else 8.dp,
         modifier = Modifier
             .absoluteOffset { at }
             .onSizeChanged { onSize(IntOffset(it.width, it.height)) }
@@ -321,7 +326,8 @@ private fun SelectionMenu(
                 HighlightSwatches(selected = null, onPick = onColor)
             }
             androidx.compose.material3.HorizontalDivider(color = ink.outline)
-            Row(Modifier.padding(top = 6.dp)) {
+            // One row where it fits; longer words or larger text go on to a second, so More is always there.
+            FlowRow(Modifier.padding(top = 6.dp)) {
                 MenuAction(R.drawable.ic_copy, R.string.doc_copy, "selCopy", onCopy)
                 MenuAction(R.drawable.ic_note, R.string.doc_add_note, "selNote", onNote)
                 if (onLookUp != null) MenuAction(R.drawable.ic_globe, R.string.reader_look_up, "selLookUp", onLookUp)
@@ -353,7 +359,7 @@ private fun SelectionMenu(
     }
 }
 
-/** An action in a reader menu bar: the icon over its name, 64 wide. */
+/** An action in a reader menu bar: the icon over its name, at least 56 wide so six fit beside each other on a phone. */
 @Composable
 internal fun MenuAction(icon: Int, label: Int, tag: String, onClick: () -> Unit) {
     val ink = LocalInkColors.current
@@ -361,7 +367,7 @@ internal fun MenuAction(icon: Int, label: Int, tag: String, onClick: () -> Unit)
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier
-            .widthIn(min = 64.dp)
+            .widthIn(min = 56.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) { role = Role.Button }

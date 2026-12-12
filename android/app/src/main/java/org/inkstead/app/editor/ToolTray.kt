@@ -117,6 +117,9 @@ fun ToolTray(
     val current = state.styles.getValue(pen).color
     // The eraser says its mode, which a tap on the active eraser switches (PEN-10).
     val eraserMode = stringResource(if (state.eraserMode == EraserMode.Precise) R.string.eraser_precise else R.string.eraser_whole)
+    // The Lumen tray (it has a grip) holds its shorter pens whole inside the card.
+    val lumen = grip != null
+    val thickness = if (lumen) LumenTrayPens.tray else 86.dp
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(30.dp),
@@ -124,14 +127,15 @@ fun ToolTray(
         // No shadow on e-ink: gray gradients are what the panel shows worst.
         shadowElevation = if (eink) 0.dp else shadow ?: 6.dp,
         modifier = modifier
-            .then(if (side == null) Modifier.height(86.dp) else Modifier.width(86.dp))
+            .then(if (side == null) Modifier.height(thickness) else Modifier.width(thickness))
             .semantics { contentDescription = trayLabel }
             .testTag("toolTray"),
     ) {
         if (side != null) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                // With one more object the rail still fits beside the PDF on a tablet in landscape.
+                verticalArrangement = Arrangement.spacedBy(if (extra != null) 2.dp else 6.dp),
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = if (grip != null) 4.dp else 16.dp),
@@ -141,10 +145,11 @@ fun ToolTray(
                     val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
                     // The tool lies on its side; the whole 86 × 48 dp slot takes the tap (M3 touch target).
                     ToolButton(
-                        tool, selected = state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
-                        side = side,
+                        tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
+                        side = side, lumen = lumen,
                     )
                 }
+                extra?.invoke()
                 Box(Modifier.size(width = 44.dp, height = 1.dp).background(ink.outline))
                 if (!compact) PenDefaults.trayColors(pen).forEach { c ->
                     ColorSwatch(
@@ -164,6 +169,7 @@ fun ToolTray(
             val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
             ToolButton(
                 tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
+                lumen = lumen,
                 modifier = if (onToolPlaced == null) Modifier else Modifier.onGloballyPositioned { onToolPlaced(tool, it.boundsInRoot().center.x) },
             )
         }
@@ -177,7 +183,7 @@ fun ToolTray(
                 // 48 dp swatches carry their own gap (M3 sizes, 4.1).
                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                 modifier = Modifier
-                    .height(86.dp)
+                    .height(thickness)
                     .padding(start = 4.dp),
             ) {
                 // On phones the colors live in the pen box only, so the tray fits.
@@ -301,49 +307,57 @@ fun trayToolsFor(setup: ToolbarSetup?, hasCanvas: Boolean, compact: Boolean): Li
  * its tip, raised while it is in hand.
  */
 @Composable
-fun ExcerptPenButton(selected: Boolean, onClick: () -> Unit) {
+fun ExcerptPenButton(selected: Boolean, side: ToolbarPlacement? = null, lumen: Boolean = false, onClick: () -> Unit) {
     val rise by animateDpAsState(
-        targetValue = if (selected) 2.dp else 16.dp,
+        targetValue = if (selected) 2.dp else if (lumen) LumenTrayPens.lowered else 16.dp,
         animationSpec = Motion.select.spec(),
         label = "excerptRise",
     )
     val label = stringResource(R.string.doc_tool_excerpt)
     val teal = LocalInkColors.current.accent
     val look = trayLook(LocalInkColors.current)
+    val touch = Modifier
+        .clickable(onClick = onClick)
+        .semantics {
+            contentDescription = label
+            role = Role.Button
+            this.selected = selected
+        }
+        .testTag("tool-Excerpt")
+    if (lumen) {
+        LumenPenSlot(side, rise, touch, Modifier) { drawExcerptGlyph(look, teal) }
+        return
+    }
     Box(
         modifier = Modifier
             .width(34.dp)
             .height(78.dp)
             .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-            .clickable(onClick = onClick)
-            .semantics {
-                contentDescription = label
-                role = Role.Button
-                this.selected = selected
-            }
-            .testTag("tool-Excerpt"),
+            .then(touch),
     ) {
         Canvas(
             Modifier
                 .offset(y = rise)
                 .size(width = 34.dp, height = 100.dp),
         ) {
-            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) {
-                nib(look, Path().apply { moveTo(8f, 30f); lineTo(9.5f, 14f); lineTo(24.5f, 14f); lineTo(26f, 30f); close() }, teal)
-                barrel(look, 28f)
-                drawRect(
-                    teal,
-                    Offset(11f, 2f),
-                    Size(12f, 9f),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 1.4f,
-                        pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.4f, 1.8f)),
-                    ),
-                )
-                band(teal, 28f)
-            }
+            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawExcerptGlyph(look, teal) }
         }
     }
+}
+
+private fun DrawScope.drawExcerptGlyph(look: TrayLook, color: Color) {
+    nib(look, Path().apply { moveTo(8f, 30f); lineTo(9.5f, 14f); lineTo(24.5f, 14f); lineTo(26f, 30f); close() }, color)
+    barrel(look, 28f)
+    drawRect(
+        color,
+        Offset(11f, 2f),
+        Size(12f, 9f),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 1.4f,
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.4f, 1.8f)),
+        ),
+    )
+    band(color, 28f)
 }
 
 @Composable
@@ -355,9 +369,10 @@ private fun ToolButton(
     modifier: Modifier = Modifier,
     mode: String? = null,
     side: ToolbarPlacement? = null,
+    lumen: Boolean = false,
 ) {
     val rise by animateDpAsState(
-        targetValue = if (selected) 2.dp else 16.dp,
+        targetValue = if (selected) 2.dp else if (lumen) LumenTrayPens.lowered else 16.dp,
         animationSpec = Motion.select.spec(),
         label = "toolRise",
     )
@@ -374,7 +389,9 @@ private fun ToolButton(
         }
         .testTag("tool-${tool.name}")
     org.inkstead.app.a11y.LargeToolbarLabel(label) {
-        if (side != null) {
+        if (lumen) {
+            LumenPenSlot(side, rise, touch, modifier) { drawToolGlyph(tool, color, look) }
+        } else if (side != null) {
             // In the upright tray beside the page the pen lies on its side, its tip toward the page; the slot
             // around it takes the tap.
             Box(contentAlignment = Alignment.Center, modifier = modifier.size(width = 86.dp, height = 48.dp).then(touch)) {
@@ -402,6 +419,60 @@ private fun ToolButton(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The pens' size in the Lumen tray (board pen.js `tray`, as on the iPad): shorter pens that end inside the card, so
+ * none reaches its edge in any dock. The classic tray keeps its 86 dp pens running off its bottom edge.
+ */
+internal object LumenTrayPens {
+    /** The row's height, and the side rail's width. */
+    val tray: Dp = 68.dp
+
+    /** A pen's slot along the pen; the room left over in [tray] is above a lowered pen's tip. */
+    val slot: Dp = 60.dp
+
+    /** The pen as drawn, and its length in the slot. */
+    val width: Dp = 26.dp
+    val length: Dp = 52.dp
+
+    /** Between the pen's end and the card's edge. */
+    val inset: Dp = 8.dp
+
+    /** How far a pen not in hand sits lowered. */
+    val lowered: Dp = 12.dp
+}
+
+/**
+ * One pen in the Lumen tray: [LumenTrayPens.width] wide, [LumenTrayPens.length] long and rounded at its end, inside a
+ * slot that takes the tap. In a side rail ([side]) the pen lies on its side, its tip toward the page.
+ */
+@Composable
+private fun LumenPenSlot(side: ToolbarPlacement?, rise: Dp, touch: Modifier, modifier: Modifier, glyph: DrawScope.() -> Unit) {
+    val pen = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
+    val drawn: @Composable () -> Unit = {
+        Canvas(Modifier.offset(y = rise).size(width = LumenTrayPens.width, height = LumenTrayPens.width * (100f / 34f))) {
+            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { glyph() }
+        }
+    }
+    if (side != null) {
+        Box(contentAlignment = Alignment.Center, modifier = modifier.size(width = LumenTrayPens.tray, height = InkTokens.Size.hitTarget).then(touch)) {
+            Box(
+                Modifier
+                    .requiredSize(width = LumenTrayPens.width, height = LumenTrayPens.length)
+                    .rotate(if (side == ToolbarPlacement.Left) 90f else -90f)
+                    .clip(pen)
+                    .testTag("lumen.pen"),
+            ) { drawn() }
+        }
+    } else {
+        Box(
+            contentAlignment = Alignment.BottomCenter,
+            modifier = modifier.width(InkTokens.Size.hitTarget).height(LumenTrayPens.slot).then(touch).padding(bottom = LumenTrayPens.inset),
+        ) {
+            Box(Modifier.size(width = LumenTrayPens.width, height = LumenTrayPens.length).clip(pen).testTag("lumen.pen")) { drawn() }
         }
     }
 }

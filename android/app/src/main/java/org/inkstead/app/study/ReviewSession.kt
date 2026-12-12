@@ -54,7 +54,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -74,7 +73,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -117,6 +115,7 @@ import org.inkstead.app.design.inkRevealIn
 import org.inkstead.app.design.inkRevealOut
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbIconButton
+import org.inkstead.app.ui.SystemBarIcons
 import kotlin.math.roundToInt
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
@@ -370,15 +369,7 @@ internal fun FullScreenDialog(onDismiss: () -> Unit, timer: Boolean = false, con
         // The dialog's window draws behind the system bars: give them icons that show on the page.
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         val view = LocalView.current
-        val light = LocalInkColors.current.surface.luminance() > 0.5f
-        SideEffect {
-            window?.let {
-                WindowCompat.getInsetsController(it, view).apply {
-                    isAppearanceLightStatusBars = light
-                    isAppearanceLightNavigationBars = light
-                }
-            }
-        }
+        SystemBarIcons(window)
         if (timer) {
             val focused = FocusMode.active
             DisposableEffect(window, focused) {

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Lumen Sync and devices (boards Phone-Sync, Tablet-Sync). Other words are the classic page's own (strings.xml, strings_sync7.xml). -->
+<resources>
+    <string name="lumen_area_sync">المزامنة والأجهزة</string>
+    <string name="lumen_sync_now">مزامنة الآن</string>
+    <string name="lumen_sync_key_missing">المفتاح مفقود</string>
+    <string name="lumen_sync_keys_title_phone">مفاتيح المزامنة لهذا الهاتف مفقودة</string>
+    <string name="lumen_sync_keys_title_tablet">مفاتيح المزامنة لهذا الجهاز اللوحي مفقودة</string>
+    <string name="lumen_sync_keys_title_computer">مفاتيح المزامنة لهذا الحاسوب مفقودة</string>
+    <string name="lumen_sync_this_phone">هذا الهاتف</string>
+    <string name="lumen_sync_this_tablet">هذا الجهاز اللوحي</string>
+    <string name="lumen_sync_this_computer">هذا الحاسوب</string>
+    <string name="lumen_join_eyebrow_phone">إعداد هذا الهاتف</string>
+    <string name="lumen_join_eyebrow_tablet">إعداد هذا الجهاز اللوحي</string>
+    <string name="lumen_join_eyebrow_computer">إعداد هذا الحاسوب</string>
+    <string name="lumen_pair_scan">امسح هذا الرمز بجهازك الآخر</string>
+    <string name="lumen_pair_scan_with_new">امسحه بجهازك الجديد</string>
+    <string name="lumen_pair_step1">افتح Inkstead على الجهاز الجديد</string>
+    <string name="lumen_pair_words_note">لجهاز بلا كاميرا: اكتب هذه الكلمات عليه. تعمل مرة واحدة لمدة 5 دقائق.</string>
+    <string name="lumen_pair_request_detail">هل يعرض الجهاز الآخر هذا الرمز؟</string>
+    <string name="lumen_pair_request_note">لا يُشارَك شيء حتى تضغط إضافة. إن صوّر أحدٌ الرمز فسترى جهازه هنا ويمكنك رفضه.</string>
+    <string name="lumen_pair_works_once">يعمل مرة واحدة، خلال الدقائق الخمس القادمة.\nبانتظار المسح…</string>
+    <string name="lumen_pair_works_once_words">يعمل مرة واحدة، خلال الدقائق الخمس القادمة.\nبانتظار الكلمات…</string>
+    <string name="lumen_join_title">اقترن بجهازك الآخر</string>
+    <string name="lumen_join_step1">على جهازك الآخر، افتح الإعدادات › المزامنة والأجهزة</string>
+    <string name="lumen_join_step2_detail">أبقِ الجهازين على بُعد 30 سم تقريبًا.</string>
+    <string name="lumen_join_step2_words">اكتب الكلمات الست من جهازك الآخر</string>
+    <string name="lumen_join_step3_detail">تعرض الشاشتان الرمز نفسه. اضغط إضافة على الجهاز الآخر.</string>
+    <string name="lumen_join_point_at">وجّه الكاميرا إلى الرمز على جهازك الآخر</string>
+    <string name="lumen_join_words_hint">على جهازك الآخر، اضغط «استخدم ست كلمات» أسفل الرمز. اكتبها هنا بالترتيب نفسه.</string>
+    <string name="lumen_join_words_none">لا يعرض أي جهاز هذه الكلمات. تحقّق من أول كلمتين، أو اعرض رمزًا جديدًا على جهازك الآخر.</string>
+    <string name="lumen_join_words_wrong">هذه الكلمات غير مطابقة. تحقّق منها على جهازك الآخر وحاول مجددًا.</string>
+</resources>

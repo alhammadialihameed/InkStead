@@ -101,6 +101,7 @@ import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.SystemBarIcons
 import org.inkstead.app.ui.ThemeChoice
 
 /**
@@ -251,6 +252,7 @@ class QuickCaptureActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalAppSettings provides appSettings, LocalActivityPhotoCapture provides camera) {
                 InksteadTheme(darkTheme = dark, paper = appSettings.theme == ThemeChoice.Paper) {
+                    SystemBarIcons(window)
                     QuickCaptureScreen(
                         kind = kind,
                         via = via,

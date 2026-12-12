@@ -622,7 +622,7 @@ struct StudyScreen: View {
             }
             let stats = Group {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    HeatmapCard(counts: Array(model.stats.heatmap.suffix(91)), title: SL.tr("Last 3 months"), columns: 13)
+                    HeatmapCard(counts: Array(model.stats.heatmap.suffix(91)), title: SL.tr("Last 3 months"), columns: 13, lumen: true)
                     InkTapArea { withInkAnimation(Tokens.Motion.crossfade) { tab = .statistics } } label: {
                         HStack(spacing: Tokens.Spacing.s1) {
                             Text(s: "Statistics")
@@ -943,23 +943,53 @@ struct HeatmapCard: View {
     let counts: [Int]
     let title: String
     let columns: Int
+    /// Lumen (review 3): how many days were studied beside the title, and the empty days drawn with an edge, so a
+    /// new heatmap reads as days to fill rather than an empty box.
+    var lumen = false
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
             HStack {
-                Text(title).font(.subheadline.weight(.semibold))
+                if lumen {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.subheadline.weight(.semibold))
+                        Text(verbatim: LumenStudyStrings.tr("\(counts.filter { $0 > 0 }.count) study days"))
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityIdentifier("study.heatmap.days")
+                    }
+                } else {
+                    Text(title).font(.subheadline.weight(.semibold))
+                }
                 Spacer()
-                HeatLegend()
+                HeatLegend(edged: lumen)
             }
-            Heatmap(counts: counts, rows: 7)
-                .frame(height: CGFloat(7) * 14)
+            // Lumen: the days grow with the card, so the heatmap fills its width (on an iPhone it used the left part).
+            Heatmap(counts: counts, rows: 7, edged: lumen)
+                .modifier(HeatmapSize(lumen: lumen, columns: columns))
         }
         .studyCard()
     }
 }
 
+/// The heatmap's size: 14 pt a row as before, or in Lumen the card's width with square days.
+private struct HeatmapSize: ViewModifier {
+    let lumen: Bool
+    let columns: Int
+
+    func body(content: Content) -> some View {
+        if lumen {
+            // Days of 20 with gaps of 3: the width over the height of the grid, so the days fill the width.
+            content.aspectRatio(CGFloat(columns * 20 + (columns - 1) * 3) / CGFloat(7 * 20 + 6 * 3), contentMode: .fit)
+        } else {
+            content.frame(height: CGFloat(7) * 14)
+        }
+    }
+}
+
 struct HeatLegend: View {
+    var edged = false
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -967,6 +997,11 @@ struct HeatLegend: View {
             Text(s: "Less")
             ForEach(0..<5) { level in
                 RoundedRectangle(cornerRadius: 2).fill(Heatmap.color(level: level, colors: colors)).frame(width: 9, height: 9)
+                    .overlay {
+                        if edged && level == 0 {
+                            RoundedRectangle(cornerRadius: 2).strokeBorder(colors.outline, lineWidth: 1)
+                        }
+                    }
             }
             Text(s: "More")
         }
@@ -980,6 +1015,8 @@ struct HeatLegend: View {
 struct Heatmap: View {
     let counts: [Int]
     let rows: Int
+    /// The days without study get an edge (Lumen), so they show on the raised card.
+    var edged = false
     @Environment(\.inkColors) private var colors
 
     static func color(level: Int, colors: Tokens.Color) -> Color {
@@ -1005,6 +1042,9 @@ struct Heatmap: View {
                 let level = n == 0 || top == 0 ? 0 : min(4, 1 + Int(Double(n) / Double(top) * 3.99))
                 let r = CGRect(x: CGFloat(col) * (side + gap), y: CGFloat(row) * (side + gap), width: side, height: side)
                 ctx.fill(Path(roundedRect: r, cornerRadius: 2), with: .color(Self.color(level: level, colors: colors)))
+                if edged && level == 0 {
+                    ctx.stroke(Path(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 2), with: .color(colors.outline), lineWidth: 1)
+                }
             }
         }
         .accessibilityElement()

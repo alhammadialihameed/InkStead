@@ -32,12 +32,15 @@ fun LumenGlow(live: Boolean, modifier: Modifier = Modifier, content: @Composable
     Box(modifier.lumenCard()) {
         if (LumenGlowLight.shows(ink)) {
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            Canvas(Modifier.matchParentSize().lumenBreathe(live)) {
+            val breathe = rememberLumenBreathe(live)
+            Canvas(Modifier.matchParentSize()) {
+                // The lights breathe, not the canvas: a smaller canvas would show its straight edges inside the card.
+                val level = breathe()
                 for (light in LumenGlowLight.lights(rtl)) {
                     val center = Offset(size.width * light.x, size.height * light.y)
-                    val radius = size.maxDimension * light.radius
+                    val radius = size.maxDimension * light.radius * LumenMotion.breatheScale(level)
                     drawCircle(
-                        Brush.radialGradient(listOf(ink.glow.copy(alpha = ink.glow.alpha * light.strength), Color.Transparent), center, radius),
+                        Brush.radialGradient(listOf(ink.glow.copy(alpha = ink.glow.alpha * light.strength * level), Color.Transparent), center, radius),
                         radius,
                         center,
                     )

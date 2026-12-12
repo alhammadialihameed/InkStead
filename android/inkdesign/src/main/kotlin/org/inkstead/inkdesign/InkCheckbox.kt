@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalInkColors
+import kotlin.math.roundToInt
 
 /**
  * Checkbox (group 1, `design/elements/checkbox.json`): marks a task done, or picks several choices that apply
@@ -61,7 +63,8 @@ fun InkCheckbox(
 
 /**
  * A settings choice (the variant "Settings choice"): the box at the leading end and the [label] after it; the whole
- * row is the tap target and TalkBack reads it as one checkbox ("Not checked, Lines, checkbox").
+ * row is the tap target and TalkBack reads it as one checkbox ("Not checked, Lines, checkbox"). The box is centered on
+ * the label's first line.
  */
 @Composable
 fun InkCheckboxRow(
@@ -73,10 +76,11 @@ fun InkCheckboxRow(
 ) {
     val ink = LocalInkColors.current
     val interactions = remember { MutableInteractionSource() }
-    val style = MaterialTheme.typography.bodyLarge
+    val density = LocalDensity.current
+    // The measured line, not the style's line height: a script such as Arabic can make the line taller.
+    val firstLine = remember { FirstLine() }
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.Top,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -91,14 +95,30 @@ fun InkCheckboxRow(
             )
             .padding(end = 16.dp),
     ) {
-        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled, colors = inkCheckboxColors(ink, enabled), modifier = Modifier.padding(top = boxTop(style.lineHeight)))
+        Checkbox(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = inkCheckboxColors(ink, enabled),
+            // Without its own click the box is only as big as it looks, not 48 dp.
+            modifier = Modifier.alignBy { it.measuredHeight / 2 }.testTag("checkboxRowBox"),
+        )
         Text(
             label,
-            style = style,
+            style = MaterialTheme.typography.bodyLarge,
             color = if (enabled) CheckboxTokens.label(ink) else CheckboxTokens.labelDisabled(ink),
-            modifier = Modifier.weight(1f).padding(top = 12.dp, bottom = 12.dp),
+            onTextLayout = { firstLine.center = (it.getLineTop(0) + it.getLineBottom(0)) / 2 },
+            modifier = Modifier
+                .weight(1f)
+                .alignBy { with(density) { 12.dp.roundToPx() } + firstLine.center.roundToInt() }
+                .padding(top = 12.dp, bottom = 12.dp),
         )
     }
+}
+
+/** Set while the label is measured and read when the row places it, so it needs no second frame. */
+private class FirstLine {
+    var center = 0f
 }
 
 /**

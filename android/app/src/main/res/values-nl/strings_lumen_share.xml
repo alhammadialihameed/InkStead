@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_share">Delen en exporteren</string>
+    <string name="lumen_share_pdf">Een pdf van de geselecteerde pagina’s.</string>
+    <string name="lumen_share_images">Eén PNG-afbeelding per pagina.</string>
+    <string name="lumen_share_ink">Notitieboek</string>
+    <string name="lumen_share_layers">Lagen</string>
+    <string name="lumen_share_original">Origineel</string>
+    <string name="lumen_share_result">%1$s · %2$s</string>
+</resources>

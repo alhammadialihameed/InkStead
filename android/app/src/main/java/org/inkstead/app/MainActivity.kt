@@ -35,6 +35,7 @@ import org.inkstead.app.reader.PendingShare
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.InksteadApp
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.SystemBarIcons
 import org.inkstead.app.ui.ThemeChoice
 import org.inkstead.app.ui.TouchGate
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -126,6 +127,7 @@ class MainActivity : AppCompatActivity() {
                     contrast = settings.effectiveContrast(systemHighContrast),
                     paper = settings.theme == ThemeChoice.Paper,
                 ) {
+                    SystemBarIcons(window)
                     EinkEnvironment(on = display.eink) {
                         InksteadApp()
                         EinkOffer(display)
