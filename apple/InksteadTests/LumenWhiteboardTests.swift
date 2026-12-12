@@ -20,35 +20,107 @@ final class LumenWhiteboardTests: XCTestCase {
         XCTAssertThrowsError(try options.area(in: .zero))
     }
 
+    private func hasMark(_ draw: (CGContext) -> Void) throws -> Bool {
+        let context = try XCTUnwrap(CGContext(data: nil, width: 100, height: 100, bitsPerComponent: 8,
+                                             bytesPerRow: 100, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+        draw(context)
+        let bytes = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        return UnsafeBufferPointer(start: bytes, count: 10_000).contains { $0 != 0 }
+    }
+
+    func testBoardExtentNeverDrawsPagePatternsAndOrdinaryPaperStillDoes() throws {
+        let white = CGColor(gray: 1, alpha: 1)
+        for pattern in ["lined", "grid", "dotted"] {
+            for size in [CGSize(width: 1_000_000, height: 1_000_000), CGSize(width: 1_000_000, height: 100),
+                         CGSize(width: 100, height: 1_000_001)] {
+                XCTAssertFalse(try hasMark { PaperTemplate.draw(pattern, in: $0, size: size, line: white) })
+            }
+            XCTAssertTrue(try hasMark { PaperTemplate.draw(pattern, in: $0, size: Units.a4, line: white) })
+        }
+        XCTAssertFalse(try hasMark { PaperTemplate.draw("blank", in: $0, size: Units.a4, line: white) })
+    }
+
+    @MainActor
+    func testOnlyLumenAddsDotsToBlankBoardViewports() throws {
+        for enabled in [false, true] {
+            let name = InkPageView.boardBackground("blank", lumen: enabled)
+            let marked = try hasMark { ctx in
+                CanvasRenderer.drawWhiteboardBackground(name, in: ctx, rect: CGRect(x: 0, y: 0, width: 100, height: 100),
+                                                        zoom: 1, color: CGColor(gray: 1, alpha: 1))
+            }
+            XCTAssertEqual(marked, enabled)
+            for pattern in ["grid", "lined", "dotted"] {
+                XCTAssertEqual(InkPageView.boardBackground(pattern, lumen: enabled), pattern)
+            }
+        }
+    }
+
+    @MainActor
+    func testDottedBoardThumbnailCompletesAtThumbnailSize() {
+        let board = InkPageInfo(id: "old-board", index: 0, template: "dotted", width: 1_000_000, height: 1_000_000,
+                                bookmarked: false, modifiedMs: 0, kind: "whiteboard")
+        let cache = ThumbnailCache()
+        let size = CGSize(width: 72, height: 72)
+        let done = expectation(description: "Dotted board thumbnail")
+        cache.load(board, size: size, background: .white, line: .black, svg: { nil }) { image in
+            XCTAssertEqual(image.size, size)
+            XCTAssertNotNil(cache.cached(board))
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 3)
+    }
+
     #if canImport(InksteadCore)
     @MainActor
-    func testOnlyNewLumenBoardsGetDotsWithoutAnUndoStep() throws {
+    func testBoardPNGIncludesObjectsAndInkAtNegativeCoordinatesWithBoundedPixels() throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
-        let library: LibraryBackend = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
-                                                            appDataDir: temp.appending(path: "data").path(percentEncoded: false),
-                                                            deviceID: newDeviceId())
-        let boards = try XCTUnwrap(library as? CanvasLibraryBackend)
-        for enabled in [false, true] {
-            let item = try boards.createWhiteboard(in: "", title: enabled ? "Dots" : "Blank")
-            let id = try XCTUnwrap(item.notebookID)
-            LumenBoardPaper.initialize(try library.openNotebook(id: id), enabled: enabled)
-            let book = try library.openNotebook(id: id)
-            let first = try XCTUnwrap(book.pages().first)
-            let pages = try XCTUnwrap(book as? CanvasNotebookBackend)
-            let added = try pages.addWhiteboardPage(at: 1)
-            LumenBoardPaper.initialize(book, added: added, enabled: enabled)
-            let created = try book.pages()
-            XCTAssertEqual(created.map(\.template), Array(repeating: enabled ? "dotted" : "blank", count: 2))
-            for page in created {
-                XCTAssertFalse(try book.openPage(id: page.id).canUndo())
+        let library = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let entry = try library.createWhiteboard(in: "", title: "Board")
+        let model = try NotebookEditorModel(library: library, notebookID: XCTUnwrap(entry.notebookID))
+        let page = try XCTUnwrap(model.currentPage)
+        XCTAssertEqual(page.template, "blank")
+        let options = NotebookExportOptions(format: .images)
+        XCTAssertNil(model.exportNotebook(options: options, pageIDs: [page.id], layerIDs: []))
+        XCTAssertTrue(model.emptyBoardExport)
+        let edit = try model.notebook.openPage(id: page.id)
+        let board = try XCTUnwrap(edit as? CanvasPageBackend)
+        let rect = CGRect(x: -500, y: -300, width: 160, height: 100)
+        _ = try board.addObject(json: InkObject.json(type: "sticky", rect: rect, extra: [
+            "color": StickyNote.colors[0], "folded": false, "children": [Any]()
+        ]))
+        try edit.save()
+        func export() throws -> UIImage {
+            let url = try XCTUnwrap(model.exportNotebook(options: options, pageIDs: [page.id], layerIDs: [])?.first)
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            return try XCTUnwrap(UIImage(data: Data(contentsOf: url)))
+        }
+        let note = try export()
+        XCTAssertFalse(model.emptyBoardExport)
+        XCTAssertEqual(note.size.width, (rect.width + 72) * 2, accuracy: 1)
+        XCTAssertEqual(note.size.height, (rect.height + 72) * 2, accuracy: 1)
+        let points = (0...20).map { i in
+            InkSample(x: 4_000 + Float(i) * 8, y: 240, pressure: 1, altitude: 1, azimuth: 0, tMs: UInt32(i * 5))
+        }
+        _ = try edit.addStroke(style: InkStyle(tool: .ballpoint, color: "#111114FF", width: 12), points: points)
+        try edit.save()
+        let image = try export()
+        XCTAssertEqual(image.size.width, 4096)
+        XCTAssertLessThan(image.size.height, 1024)
+        // The left note and the right pen stroke must both appear in the actual PNG.
+        let cg = try XCTUnwrap(image.cgImage)
+        for x in [0, cg.width - 230] {
+            let strip = try XCTUnwrap(cg.cropping(to: CGRect(x: x, y: 0, width: 230, height: cg.height)))
+            let marked = try hasMark { context in
+                context.setBlendMode(.difference)
+                context.setFillColor(gray: 1, alpha: 1)
+                context.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+                context.draw(strip, in: CGRect(x: 0, y: 0, width: 100, height: 100))
             }
-
-            try book.setTemplate(pageID: first.id, template: "blank")
-            let reopened = try NotebookEditorModel(library: library, notebookID: id)
-            XCTAssertEqual(reopened.pages.first?.template, "blank")
-            XCTAssertFalse(reopened.canUndo)
+            XCTAssertTrue(marked)
         }
     }
 

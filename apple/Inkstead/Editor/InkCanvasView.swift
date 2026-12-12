@@ -2169,13 +2169,19 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
     }
 
+    // The local background must never change the template synced to other devices.
+    static func boardBackground(_ template: String, lumen: Bool) -> String {
+        lumen && template == "blank" ? "dotted" : template
+    }
+
     /// Page, template and everything shown in `rect` (page points).
     private func drawPage(in ctx: CGContext, rect: CGRect, clip: Bool) {
         ctx.setFillColor(appearance.page.cgColor)
         ctx.fill(rect)
         let line = appearance.templateLine.cgColor
         if whiteboard {
-            CanvasRenderer.drawWhiteboardBackground(template, in: ctx, rect: rect, zoom: zoom, color: line)
+            let background = Self.boardBackground(template, lumen: LumenFlags.shared.whiteboard)
+            CanvasRenderer.drawWhiteboardBackground(background, in: ctx, rect: rect, zoom: zoom, color: line)
         } else {
             PaperTemplate.draw(template, in: ctx, size: pageSize, line: line, rtl: rtl)
         }

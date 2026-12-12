@@ -361,6 +361,7 @@ struct ExportSheet: View {
     @State private var options: NotebookExportOptions
     @State private var chosenLayers: Set<String> = []
     @State private var results: [URL]?
+    @State private var emptyBoard = false
     @State private var makingPDF = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
@@ -598,6 +599,8 @@ struct ExportSheet: View {
         .disabled(makingPDF)
         .interactiveDismissDisabled(makingPDF)
         .lumenExportPresentation(lumen)
+        .inkAlert(Text(verbatim: LumenNotebookStrings.tr("There’s nothing on this board to export.")),
+                  isPresented: $emptyBoard, actions: [InkAlertAction(Text("OK"), role: .cancel)])
         .onAppear {
             syncChosenLayers()
         }
@@ -618,6 +621,7 @@ struct ExportSheet: View {
 
     private func export() {
         results = model.exportNotebook(options: options, pageIDs: selectedPageIDs, layerIDs: Array(chosenLayers))
+        if results == nil, model.emptyBoardExport { emptyBoard = true }
     }
 
     private var sizeEstimate: some View {

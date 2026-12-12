@@ -128,7 +128,6 @@ final class LumenCanvasReviewTests: XCTestCase {
         let library = try library()
         let entry = try library.createWhiteboard(in: "", title: "Thesis plan")
         let book = try library.openNotebook(id: XCTUnwrap(entry.notebookID))
-        LumenBoardPaper.initialize(book, enabled: true)
         let info = try XCTUnwrap(book.pages().first)
         let page = try book.openPage(id: info.id)
         let board = try XCTUnwrap(page as? CanvasPageBackend)

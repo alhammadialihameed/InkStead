@@ -1271,6 +1271,29 @@
           }
         }
       }
+    },
+    "There’s nothing on this board to export." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ما يمكن تصديره على هذه اللوحة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s nothing on this board to export."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op dit bord staat niets om te exporteren."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -367,7 +367,7 @@ extension StubNotebookBackend: CanvasNotebookBackend {
     func addWhiteboardPage(at index: Int) throws -> InkPageInfo {
         locked {
             let at = min(max(0, index), order.count)
-            let page = StubPageStore(template: "dotted")
+            let page = StubPageStore(template: "blank")
             page.kind = "whiteboard"
             order.insert(page, at: at)
             return page.info(index: at)
@@ -1549,7 +1549,7 @@ extension StubLibraryBackend: CanvasLibraryBackend {
         if let id = entry.notebookID, let notebook = try openNotebook(id: id) as? StubNotebookBackend {
             locked {
                 notebook.order.first?.kind = "whiteboard"
-                notebook.order.first?.template = "dotted"
+                notebook.order.first?.template = "blank"
             }
         }
         return entry

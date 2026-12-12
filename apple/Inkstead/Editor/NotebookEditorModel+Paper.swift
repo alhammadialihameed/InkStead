@@ -73,8 +73,14 @@ extension NotebookEditorModel {
         }
     }
 
+    func allowsPaperPatterns(for ids: [String]) -> Bool {
+        let selection = Set(ids)
+        return !pages.contains { selection.contains($0.id) && $0.isWhiteboard }
+    }
+
     /// "Change paper": the template and color of a page.
     func setPaper(template: String, color: String, for pageID: String) {
+        let template = allowsPaperPatterns(for: [pageID]) ? template : "blank"
         guard let paperBackend else {
             setTemplate(template, for: pageID)
             return

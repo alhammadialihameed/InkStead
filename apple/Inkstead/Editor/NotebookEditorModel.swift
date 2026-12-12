@@ -196,6 +196,7 @@ final class NotebookEditorModel {
     var videoPlayback: VideoPlayback?
     /// Deleted pages, kept 30 days (PAG-08); the newest first.
     private(set) var deletedPages: [InkDeletedPage] = []
+    var emptyBoardExport = false
     var errorMessage: String?
 
     // M10 state (NotebookEditorModel+InkTools.swift).
@@ -966,7 +967,8 @@ final class NotebookEditorModel {
 
     func setTemplate(_ template: String, for id: String) {
         do {
-            try notebook.setTemplate(pageID: id, template: template)
+            let stored = allowsPaperPatterns(for: [id]) ? template : "blank"
+            try notebook.setTemplate(pageID: id, template: stored)
             try reloadPages()
             if currentPage?.id == id { showCurrentPage() }
         } catch {
