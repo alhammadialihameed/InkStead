@@ -286,6 +286,23 @@ internal fun Context.findActivity(): Activity? = when (this) {
 /** The width of the divider between the panes. */
 private val DIVIDER = 12.dp
 
+@Composable
+internal fun SingleDocumentMenuItems(dismiss: () -> Unit) {
+    val actions = LocalSingleDocumentActions.current ?: return
+    @Composable
+    fun item(label: Int, icon: Int, tag: String, action: () -> Unit) {
+        DropdownMenuItem(
+            text = { Text(stringResource(label)) },
+            leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+            onClick = { dismiss(); action() },
+            modifier = Modifier.testTag(tag),
+        )
+    }
+    item(R.string.ws_library, R.drawable.ic_grid, "wsLibrary", actions.library)
+    item(R.string.ws_new_tab, R.drawable.ic_plus, "wsNewTab", actions.newTab)
+    HorizontalDivider()
+}
+
 /** Reader menus can use the workspace actions without adding a second title bar. */
 class SingleDocumentActions(val library: () -> Unit, val newTab: () -> Unit)
 

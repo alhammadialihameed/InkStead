@@ -97,9 +97,8 @@ fun LumenNotesHome(
             Column(
                 Modifier
                     .weight(1f)
-                    .padding(bottom = if (shell) 80.dp else 0.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(start = margin, end = margin, top = Spacing.s6, bottom = if (shell) Spacing.s2 else 96.dp),
+                    .padding(start = margin, end = margin, top = Spacing.s6, bottom = if (shell) org.inkstead.app.ui.FabClearance else 96.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s4),
             ) {
                 LumenLargeTitle(stringResource(R.string.notes), subtitle = null)
@@ -136,7 +135,7 @@ fun LumenNotesHome(
                 Group(
                     buildList {
                         if (onOpenLibraries != null) add(HomeEntry(R.drawable.ic_book, stringResource(R.string.collab_my_library), null, "home-libraries", onOpenLibraries))
-                        org.inkstead.app.knowledge.knowledgeEntries().forEach { e ->
+                        org.inkstead.app.knowledge.knowledgeEntries(repository).forEach { e ->
                             add(HomeEntry(e.icon, stringResource(e.title), null, "home-${e.view}") { onPlace(Place.Knowledge(e.view)) })
                         }
                         add(HomeEntry(R.drawable.ic_trash, stringResource(R.string.trash), counts.trash.takeIf { it > 0 }, "home-trash") { onPlace(Place.Trash) })

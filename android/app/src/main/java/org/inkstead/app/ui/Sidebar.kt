@@ -203,7 +203,7 @@ fun ColumnScope.Sidebar(
         if (!lumen && extraPlaces) ExtraPlaces(repository, place, onPlace)
         // Today is the Lumen drawer's first row.
         if (!lumen) org.inkstead.app.knowledge.KnowledgeSidebarEntries(place, onPlace)
-        org.inkstead.app.knowledge.knowledgeEntries().forEach { e ->
+        org.inkstead.app.knowledge.knowledgeEntries(repository).forEach { e ->
             DrawerRow(stringResource(e.title), e.icon, place == Place.Knowledge(e.view), { onPlace(Place.Knowledge(e.view)) }, Modifier.testTag("sidebar-${e.view}"))
         }
         // No count on Trash (flow 1, Ali 2026-11-26).

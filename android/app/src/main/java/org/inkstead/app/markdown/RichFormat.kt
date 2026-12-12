@@ -282,6 +282,7 @@ fun NoteMoreMenu(
     Box {
         RichButton(R.drawable.ic_more, stringResource(R.string.more), "noteMore") { open = true }
         InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            org.inkstead.app.workspace.SingleDocumentMenuItems { open = false }
             phoneItems?.invoke { open = false }
             // #184: "Editor: Simple" or "Editor: Advanced" opens the mode sheet.
             if (editorLabel != null) {

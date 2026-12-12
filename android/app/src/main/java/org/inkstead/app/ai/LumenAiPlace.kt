@@ -34,6 +34,13 @@ import org.inkstead.app.study.*
 internal const val LUMEN_AI_ROUTE = "lumen/ai"
 
 @Composable
+internal fun showAssistantPlace(repository: InkRepository): Boolean {
+    if (!lumenAiOn() || LocalAppLocked.current) return false
+    val sheets = rememberAiSheets(repository.library)
+    return remember(sheets, AiSwitchEvents.version, repository.revision) { sheets.available }
+}
+
+@Composable
 internal fun LumenAiPlace(repository: InkRepository, onOpen: (Passage) -> Unit, onUnavailable: () -> Unit) {
     if (LocalAppLocked.current) return
     if (!lumenAiOn()) {

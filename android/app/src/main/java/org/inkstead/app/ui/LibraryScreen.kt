@@ -623,7 +623,7 @@ fun LibraryScreen(
             )
             lumen && view.layout == FolderLayout.Grid -> LazyVerticalGrid(
                 columns = if (compactWidth) GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.3f) 2 else 3) else GridCells.Adaptive(minSize = 140.dp),
-                contentPadding = PaddingValues(start = margin, top = Spacing.s2, end = margin, bottom = if (fabNew || selecting) FabClearance else Spacing.s6),
+                contentPadding = PaddingValues(start = margin, top = Spacing.s2, end = margin, bottom = if (selecting || (fabNew && !compactWidth)) FabClearance else Spacing.s6),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
@@ -643,7 +643,7 @@ fun LibraryScreen(
                     )
                 }
             }
-            lumen -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(top = Spacing.s2, bottom = if (fabNew || selecting) FabClearance else Spacing.s6)) {
+            lumen -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(top = Spacing.s2, bottom = if (selecting || (fabNew && !compactWidth)) FabClearance else Spacing.s6)) {
                 if (lumenTitle != null) item(key = "title") { Box(Modifier.padding(horizontal = margin)) { lumenTitle() } }
                 if (topCard != null) item(key = "readyCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { topCard() } }
                 if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(horizontal = margin)) { recentStrip() } }
