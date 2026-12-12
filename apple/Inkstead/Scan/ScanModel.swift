@@ -3,6 +3,7 @@
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import Foundation
+import ImageIO
 import Observation
 import SwiftUI
 import UIKit
@@ -144,11 +145,42 @@ struct ScanQuad: Equatable, Codable {
     }
 }
 
+/// Keep only compressed camera data between edits. Undo shares the same immutable bytes.
+/// No clear-text pages are written to the library or a temporary folder during review.
+enum ScanSource {
+    case original(UIImage)
+    case encoded(Data, CGSize)
+
+    var size: CGSize {
+        switch self {
+        case .original(let image): image.size
+        case .encoded(_, let size): size
+        }
+    }
+
+    func image(maxSide: CGFloat) -> UIImage? {
+        switch self {
+        case .original(let image): return image
+        case .encoded(let bytes, _):
+            let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
+            guard let source = CGImageSourceCreateWithData(bytes as CFData, options as CFDictionary) else { return nil }
+            let thumbnail: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: max(1, Int(maxSide.rounded(.up))),
+                kCGImageSourceShouldCacheImmediately: true
+            ]
+            guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnail as CFDictionary) else { return nil }
+            return UIImage(cgImage: image)
+        }
+    }
+}
+
 /// One scanned page.
 struct ScanPage: Identifiable, Equatable {
     let id: UUID
     /// The photo as taken, upright.
-    var photo: UIImage
+    let source: ScanSource
     /// The page's corners found on their own, kept for Find edges.
     var found: ScanQuad?
     var quad: ScanQuad
@@ -157,9 +189,13 @@ struct ScanPage: Identifiable, Equatable {
     var turns = 0
     var filter = ScanFilter.original
 
-    init(photo: UIImage, found: ScanQuad?, filter: ScanFilter = .original) {
+    init(photo: UIImage, found: ScanQuad?, filter: ScanFilter = .original, compact: Bool = false) {
         id = UUID()
-        self.photo = photo
+        if compact, let bytes = photo.jpegData(compressionQuality: 0.96) {
+            source = .encoded(bytes, photo.size)
+        } else {
+            source = .original(photo)
+        }
         self.found = found
         quad = found ?? .whole
         crop = found == nil ? .whole : .found
@@ -167,7 +203,7 @@ struct ScanPage: Identifiable, Equatable {
     }
 
     static func == (a: ScanPage, b: ScanPage) -> Bool {
-        a.id == b.id && a.photo === b.photo && a.quad == b.quad && a.crop == b.crop && a.turns == b.turns && a.filter == b.filter
+        a.id == b.id && a.quad == b.quad && a.crop == b.crop && a.turns == b.turns && a.filter == b.filter
     }
 }
 
@@ -385,7 +421,11 @@ enum ScanImaging {
     /// The finished page: straightened, filtered and turned. `maxSide`
     /// limits the long side, in pixels.
     static func render(_ page: ScanPage, maxSide: CGFloat = 2400) -> UIImage? {
-        guard let cg = page.photo.cgImage else { return nil }
+        // Preserve detail when the selected rectangle occupies only a fraction of the photo.
+        let size = page.source.size
+        let crop = page.quad.outputSize(in: size)
+        let ratio = max(size.width, size.height) / max(1, max(crop.width, crop.height))
+        guard let cg = page.source.image(maxSide: maxSide * max(1, ratio))?.cgImage else { return nil }
         var image = CIImage(cgImage: cg)
         let w = image.extent.width, h = image.extent.height
         if !page.quad.isWhole {
@@ -458,4 +498,18 @@ enum ScanImaging {
 
 private extension CIVector {
     var cgPoint: CGPoint { CGPoint(x: x, y: y) }
+}
+
+/// Filtering twenty pages should queue small renders, never decode twenty originals in parallel.
+actor ScanPreviewRenderer {
+    static let shared = ScanPreviewRenderer()
+
+    func render(_ page: ScanPage, maxSide: CGFloat, stage: Bool = false) -> UIImage? {
+        guard !Task.isCancelled else { return nil }
+        return autoreleasepool {
+            var copy = page
+            if stage { copy.quad = .whole }
+            return ScanImaging.render(copy, maxSide: maxSide)
+        }
+    }
 }

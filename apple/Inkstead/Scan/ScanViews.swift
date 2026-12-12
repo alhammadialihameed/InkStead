@@ -2,6 +2,7 @@
 
 import SwiftUI
 import UIKit
+import VisionKit
 
 /// The scan, full screen: the system's document camera, then Review scan,
 /// the save sheet over it, or the screen that says the camera is off
@@ -20,19 +21,26 @@ struct ScanFlowView: View {
             switch session.screen {
             case .starting:
                 colors.surfaceSunken.ignoresSafeArea()
+            case .processing:
+                ProgressView()
             case .camera:
                 ZStack(alignment: .top) {
                     Group {
                         if session.usesManualCamera {
                             ManualDocumentCameraView { photos in
+                                session.screen = .processing
                                 Task { await session.add(photos, findEdges: true); session.screen = .review }
                             } onCancel: {
                                 session.retaking = nil
                                 if session.pages.isEmpty { onFinish(nil) } else { session.screen = .review }
                             }
                         } else {
-                            DocumentScannerView(captureMode: session.captureMode) { photos in
-                                Task { await session.add(photos, findEdges: false); session.screen = .review }
+                            DocumentScannerView(captureMode: session.captureMode) { scan in
+                                session.screen = .processing
+                                Task {
+                                    await session.addCaptures(count: scan.pageCount, findEdges: false) { scan.imageOfPage(at: $0) }
+                                    session.screen = .review
+                                }
                             } onCancel: {
                                 session.retaking = nil
                                 if session.pages.isEmpty { onFinish(nil) } else { session.screen = .review }
@@ -216,8 +224,8 @@ struct ScanReviewView: View {
                 VStack(spacing: Tokens.Spacing.s3) {
                     pill(page)
                     Group {
-                        if let draft = session.cropDraft {
-                            ScanCropStage(photo: page.photo, quad: draft, turns: 0) { corner, point in
+                        if let draft = session.cropDraft, let photo = page.source.image(maxSide: 1600) {
+                            ScanCropStage(photo: photo, quad: draft, turns: 0) { corner, point in
                                 session.moveCorner(corner, to: point)
                             }
                         } else if let preview = session.previews[page.id] {

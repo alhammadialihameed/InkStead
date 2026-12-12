@@ -15,6 +15,7 @@ final class ScanSession {
         /// Start a scan (scan_start, Ali S1): once, before iOS asks for the camera.
         case start
         case camera
+        case processing
         case review
         /// Result A4.
         case denied
@@ -28,6 +29,7 @@ final class ScanSession {
 
     var screen = Screen.starting
     var captureMode: ScanCaptureMode
+    let lumen: Bool
     private(set) var pages: [ScanPage] = []
     var selected = 0
     /// The corners being moved, while Crop is on.
@@ -57,7 +59,8 @@ final class ScanSession {
     private(set) var previews: [UUID: UIImage] = [:]
     @ObservationIgnored private var previewTasks: [UUID: Task<Void, Never>] = [:]
 
-    init(origin: ScanOrigin, library: LibraryBackend, defaults: UserDefaults = .standard) {
+    init(origin: ScanOrigin, library: LibraryBackend, defaults: UserDefaults = .standard, lumen: Bool? = nil) {
+        self.lumen = lumen ?? LumenFlags.shared.scan
         self.origin = origin
         self.library = library
         self.defaults = defaults
@@ -106,12 +109,16 @@ final class ScanSession {
     /// The camera when it may run, the sample pages in the simulator, or the
     /// screen that says why not.
     func begin() async {
+        guard screen == .starting else { return }
+        #if DEBUG
         if ScanSamples.requested {
             if ScanCamera.access == .denied { screen = .denied; return }
+            screen = .processing
             await add(ScanSamples.photos(), findEdges: true)
             screen = .review
             return
         }
+        #endif
         // No scanner here (no camera, the simulator, the iPad app on a Mac): say so, without asking for the camera
         // first and without calling it "Camera access is off" (flow 10, B1).
         guard ScanCamera.isAvailable else {
@@ -136,12 +143,23 @@ final class ScanSession {
 
     /// Pages from the camera, or one page taken again.
     func add(_ photos: [UIImage], findEdges: Bool) async {
-        let found: [ScanPage] = await Task.detached(priority: .userInitiated) {
-            photos.map { photo in
-                // VisionKit's pages come straightened: their edges are the scanner's.
-                ScanPage(photo: photo, found: findEdges ? ScanImaging.findEdges(photo) : .whole)
-            }
-        }.value
+        await addCaptures(count: photos.count, findEdges: findEdges) { photos[$0] }
+    }
+
+    /// Ask VisionKit for the next image only after releasing the previous full-size raster.
+    func addCaptures(count: Int, findEdges: Bool, imageAt: (Int) -> UIImage) async {
+        let compact = lumen
+        var found: [ScanPage] = []
+        for index in 0..<count {
+            let image = autoreleasepool { imageAt(index) }
+            let page = await Task.detached(priority: .userInitiated) {
+                autoreleasepool {
+                    let photo = ScanImaging.upright(image)
+                    return ScanPage(photo: photo, found: findEdges ? ScanImaging.findEdges(photo) : .whole, compact: compact)
+                }
+            }.value
+            found.append(page)
+        }
         if let retaking, pages.indices.contains(retaking), let page = found.first {
             remember()
             var replaced = page
@@ -158,6 +176,7 @@ final class ScanSession {
             pages += found
             if found.count > 0 { selected = pages.count - found.count }
         }
+        prunePreviews()
         found.forEach(renderPreview)
         sizeLine = nil
     }
@@ -206,7 +225,7 @@ final class ScanSession {
         remember()
         let number = selected + 1
         pages.remove(at: selected)
-        // The preview stays until the toast's Undo is gone, so Undo shows the page at once.
+        prunePreviews()
         selected = min(selected, max(0, pages.count - 1))
         cropDraft = nil
         sizeLine = nil
@@ -236,6 +255,7 @@ final class ScanSession {
         sizeLine = nil
         toast = nil
         // Rotation, filter and crop come back too: every page is drawn again.
+        prunePreviews()
         pages.forEach(renderPreview)
     }
 
@@ -269,9 +289,12 @@ final class ScanSession {
             cropDraft = found
             return
         }
-        let photo = page.photo
+        let draft = cropDraft
         Task {
-            let found = await Task.detached(priority: .userInitiated) { ScanImaging.findEdges(photo) }.value
+            let found = await Task.detached(priority: .userInitiated) {
+                page.source.image(maxSide: 1600).flatMap(ScanImaging.findEdges)
+            }.value
+            guard page.id == current?.id, cropDraft == draft else { return }
             if let found {
                 cropDraft = found
             } else {
@@ -306,12 +329,22 @@ final class ScanSession {
         sizeLine = nil
     }
 
+    private func prunePreviews() {
+        let ids = Set(pages.map(\.id))
+        for id in previewTasks.keys where !ids.contains(id) {
+            previewTasks.removeValue(forKey: id)?.cancel()
+        }
+        previews = previews.filter { ids.contains($0.key) }
+    }
+
     private func renderPreview(_ page: ScanPage) {
         previewTasks[page.id]?.cancel()
+        let side: CGFloat = lumen ? 276 : 1600
         previewTasks[page.id] = Task { [weak self] in
-            let image = await Task.detached(priority: .userInitiated) { ScanImaging.render(page, maxSide: 1600) }.value
+            let image = await ScanPreviewRenderer.shared.render(page, maxSide: side)
             guard !Task.isCancelled, let self, self.pages.contains(where: { $0.id == page.id }) else { return }
             self.previews[page.id] = image
+            self.previewTasks[page.id] = nil
         }
     }
 
@@ -324,6 +357,7 @@ final class ScanSession {
         let pages = pages
         Task {
             let bytes = await Task.detached(priority: .userInitiated) { ScanSaver.estimatedBytes(pages) }.value
+            guard self.pages == pages else { return }
             sizeLine = ScanRules.sizeLine(pages: pages.count, bytes: bytes)
         }
     }

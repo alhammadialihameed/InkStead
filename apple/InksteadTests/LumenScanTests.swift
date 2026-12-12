@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import UIKit
 import XCTest
 @testable import Inkstead
 
@@ -7,6 +8,33 @@ import XCTest
 /// Lumen file reaches no scan, camera, VisionKit, OCR or Keychain API.
 @MainActor
 final class LumenScanTests: XCTestCase {
+    func testTwentyPagesKeepCompressedSourcesAndBoundedThumbnails() async throws {
+        let session = ScanSession(origin: .library(folder: ""), library: StubLibraryBackend(), lumen: true)
+        let sample = ScanSamples.photo(title: "Page", lines: ["Test"], tilt: 0)
+        await session.addCaptures(count: 20, findEdges: false) { _ in sample }
+        XCTAssertEqual(session.pages.count, 20)
+        let ids = session.pages.map(\.id)
+        for page in session.pages {
+            guard case .encoded = page.source else { return XCTFail("full raster retained") }
+            let image = await ScanPreviewRenderer.shared.render(page, maxSide: 216)
+            let thumb = try XCTUnwrap(image)
+            XCTAssertLessThanOrEqual(max(thumb.size.width, thumb.size.height), 216)
+        }
+        session.screen = .review
+        session.select(18)
+        session.rotate()
+        session.setFilter(.greyscale)
+        session.filterAll()
+        await session.begin()
+        XCTAssertEqual(session.selected, 18)
+        XCTAssertEqual(session.pages.map(\.id), ids)
+        XCTAssertTrue(session.pages.allSatisfy { $0.filter == .greyscale })
+        session.delete()
+        session.undo()
+        XCTAssertEqual(session.pages.map(\.id), ids)
+        XCTAssertEqual(session.current?.turns, 3)
+    }
+
     func testTheScanFlagIsOffByDefaultAndOnWithAll() {
         let suite = UserDefaults(suiteName: "LumenScanTests")!
         suite.removePersistentDomain(forName: "LumenScanTests")
