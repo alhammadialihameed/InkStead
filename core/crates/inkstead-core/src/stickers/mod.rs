@@ -645,7 +645,14 @@ impl Library {
     }
 
     pub fn import_pack(&self, zip: &Path) -> Result<StickerPack> {
-        self.sticker_store().import_pack(zip)
+        self.track_import("pack", || self.import_pack_inner(zip))
+    }
+
+    fn import_pack_inner(&self, zip: &Path) -> Result<StickerPack> {
+        let store = self.sticker_store();
+        let pack = store.import_pack(zip)?;
+        self.imported_bundle(&store.pack_dir(&pack.id)?, &pack.id, "sticker")?;
+        Ok(pack)
     }
 
     /// Makes a sticker of a lasso selection (an `.inkj` fragment).

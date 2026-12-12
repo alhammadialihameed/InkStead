@@ -420,11 +420,17 @@ impl Library {
     /// a new one), and otherwise reads changes made outside Inkstead.
     fn startup(&self) -> Result<()> {
         let _guard = self.lock_tree();
+        self.recover_imports(true)?;
         if !self.manifest.is_migrated() {
             self.migrate()?;
         } else {
             self.reconcile_locked(true, &HashSet::new())?;
         }
+        self.cache.conn().execute(
+            "UPDATE import_files SET kind='unbound' WHERE kind='staged' AND run IN
+            (SELECT id FROM import_runs WHERE state='interrupted')",
+            [],
+        )?;
         Ok(())
     }
 

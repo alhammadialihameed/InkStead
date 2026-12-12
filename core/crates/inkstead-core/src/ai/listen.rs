@@ -802,6 +802,17 @@ impl Library {
         file: &std::path::Path,
         title: &str,
     ) -> Result<crate::audio::Recording> {
+        self.track_import("spoken_recording", || {
+            self.import_spoken_recording_inner(notebook, file, title)
+        })
+    }
+
+    fn import_spoken_recording_inner(
+        &self,
+        notebook: &NotebookId,
+        file: &std::path::Path,
+        title: &str,
+    ) -> Result<crate::audio::Recording> {
         // Kept as M4A (Q-AUD-1), also when the app made ADTS.
         let m4a = spoken_m4a(file)?;
         let dir = tempfile_dir()?;

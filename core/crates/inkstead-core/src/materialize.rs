@@ -523,6 +523,7 @@ impl Library {
             self.record_files(&rel, e.kind);
             report.documents.push(rel);
         }
+        self.bind_staged_imports(&new_ids, &new_entries)?;
         // Gone from disk: to the trash, unless an item above went too.
         let now = now_ms();
         let mut trashed_paths: Vec<String> = Vec::new();
@@ -1172,7 +1173,9 @@ impl Library {
                         cur.insert(id.clone(), (desired.clone(), false));
                         // The documents may have changed while it was in
                         // the trash (that is often why it came back).
-                        self.rewrite_within(&tree, &desired)?;
+                        if !self.restore_import_edit(&id, &desired, &to)? {
+                            self.rewrite_within(&tree, &desired)?;
+                        }
                         self.record_subtree(&tree, &id, &desired, &mut cur)?;
                         report.documents.push(desired.clone());
                         report.tree = true;

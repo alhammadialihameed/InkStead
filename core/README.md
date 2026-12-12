@@ -566,6 +566,42 @@ Encrypted backups ([backup-encryption.md](../docs/formats/backup-encryption.md))
 | `check_webdav_backup_password(url, user, password, name, backup_password)` | Checks the password for encrypted notes or the recovery code against an encrypted backup without downloading it; `WrongPassword` when it doesn't fit. |
 | `restore_webdav_backup_with_password(url, user, password, name, backup_password, target_dir) -> String` | As `restore_webdav_backup`, for a backup that may be encrypted. `WrongPassword`, or `Sync` "The backup is damaged …" for a changed or cut backup. `restore_webdav_backup` fails with `Locked` for an encrypted one. |
 
+## Import history and undo on Apple and Android
+
+Open with `openLibraryWith` and the app-private data directory for durable history.
+An opening without app data keeps the journal in memory. Imports made on another
+device have no local run. A backup and its nested conversions form one run.
+
+| InkLibrary method | Result |
+| --- | --- |
+| `listImportRuns(offset, limit)` | Newest first, at most 100. Times are Unix milliseconds. An interrupted run may have no known end time. |
+| `importRunReport(id)` | Counts, all issue occurrences grouped by code, and settled undo outcomes. No source path, title, raw error, note body or link target is stored. |
+| `previewImportUndo(id)` | Counts of eligible, changed, missing, used and uncertain files. Show a warning for `otherDevices` because references made offline may arrive later. |
+| `undoImport(id)` | Call after confirmation. Returns the actual counts for this call. `changedInTrash` counts late edits whose original name was taken or could not be restored safely. |
+
+Run these calls off the UI thread. The private library cache retains the newest
+100 settled runs plus work in progress. Pruning history leaves the library and
+the trash alone. States are `running`, `complete`, `interrupted`, `undoing`
+and `undone`. A repeated undo skips settled files, including files restored
+by the user. An unavailable or locked library throws `ImportUndoUnavailable`.
+
+Only newly created single-file items with a matching manifest id, relative
+path digest, filesystem identity, content digest and applicable document
+version can move. A moved library keeps its history by library id. A copy
+with new filesystem identities keeps its files. Folders stay in place.
+Notebook bundles, documents with companions, recordings inside notebooks,
+sticker packs, sealed files and uncertain identities stay in place. The
+manifest includes the individual files of compound items. Issue examples
+in the existing import return values still have their original limit.
+
+The journal records intent before a no-replace rename and records each
+outcome separately. Recovery checks the trash before the ordinary library
+scan. A second digest check catches outside edits during the move. A writer
+holding an open file descriptor can still finish in the trash. A new file
+created at the original name stays there. Restore checks for late note
+writes before regenerating Markdown from the CRDT. Normal ORG-05 edit
+recovery and trash retention apply.
+
 ## API added in M8 (import from other note apps)
 
 ORG-19. Format: [note-app-import.md](../docs/formats/note-app-import.md). The import uses the existing `ImportReport`; `ImportSource` gains `Evernote` and `OneNote` (ArkTS `'evernote'`, `'onenote'`), and `ImportIssueKind` gains `EncryptedText`, `MissingAttachment`, `Unsupported` and `AppLink`.

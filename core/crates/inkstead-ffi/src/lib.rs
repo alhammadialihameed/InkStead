@@ -63,6 +63,7 @@ pub use exchange::*;
 pub use fill::*;
 pub use graph::*;
 pub use history::*;
+pub use import::{ImportRun, ImportRunReport, ImportUndo};
 pub use ink::*;
 pub use inkblock::*;
 pub use library::*;
@@ -117,6 +118,8 @@ pub enum InksteadError {
     /// network (#877): offer "Edit address".
     #[error("{detail}")]
     InsecureTransport { detail: String },
+    #[error("{detail}")]
+    ImportUndoUnavailable { detail: String },
 }
 
 impl From<core::Error> for InksteadError {
@@ -138,6 +141,7 @@ impl From<core::Error> for InksteadError {
             core::Error::SecretsMissing => InksteadError::SecretsMissing { detail },
             core::Error::SecretsUnavailable => InksteadError::SecretsUnavailable { detail },
             core::Error::InsecureTransport => InksteadError::InsecureTransport { detail },
+            core::Error::ImportUndoUnavailable => InksteadError::ImportUndoUnavailable { detail },
         }
     }
 }

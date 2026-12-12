@@ -678,9 +678,14 @@ impl Library {
         };
         let name = unique_name(dir, &safe_file_stem(stem), suffix)?;
         let rel = paths::join(parent, &name);
-        crate::vault::files::write_note(log, &doc, &dir.join(name), content)?;
+        let abs = dir.join(name);
+        crate::vault::files::write_note(log, &doc, &abs, content)?;
+        if self.active_run().is_some() {
+            self.stage_import_file(&rel, &abs, blake3::hash(content).as_bytes())?;
+        }
         self.register_new_with_id(&rel, ItemKind::Note, &id)?;
         self.adopt_note_file(&id, &rel, true)?;
+        self.imported_file(&rel, ItemKind::Note, &id)?;
         Ok(rel)
     }
 
@@ -962,6 +967,10 @@ impl Library {
     /// notes (`.md`); other files are copied as they are. A taken name gets
     /// " (2)", " (3)", ...
     pub fn import_file(&self, source_path: &str, parent: &str) -> Result<LibraryItem> {
+        self.track_import("file", || self.import_file_inner(source_path, parent))
+    }
+
+    fn import_file_inner(&self, source_path: &str, parent: &str) -> Result<LibraryItem> {
         let source = Path::new(source_path);
         let meta = fs::metadata(source).at(source)?;
         if !meta.is_file() {
@@ -1024,9 +1033,11 @@ impl Library {
             let suffix = ext.map(|e| format!(".{e}")).unwrap_or_default();
             let name = unique_name(&dir, &safe_file_stem(stem), &suffix)?;
             let abs = dir.join(&name);
-            fs::rename(tmp, &abs).at(&abs)?;
             let rel = paths::join(&parent, &name);
-            self.register_entry(&rel, ItemKind::File, None)?;
+            self.stage_import_file(&rel, tmp, hash)?;
+            fs::rename(tmp, &abs).at(&abs)?;
+            let id = self.register_entry(&rel, ItemKind::File, None)?;
+            self.imported_file(&rel, ItemKind::File, &id)?;
             let meta = fs::metadata(&abs).at(&abs)?;
             self.cache.set_file(
                 &rel,
@@ -1050,8 +1061,10 @@ impl Library {
             let abs = dir.join(&name);
             crate::util::write_atomic(&abs, &bytes)?;
             let rel = paths::join(&parent, &name);
-            self.register_new(&rel, ItemKind::File, None)?;
+            self.stage_import_file(&rel, &abs, blake3::hash(&bytes).as_bytes())?;
+            let id = self.register_new(&rel, ItemKind::File, None)?;
             self.log().wrote_file(&abs, &bytes);
+            self.imported_file(&rel, ItemKind::File, &id)?;
             rel
         };
         self.index_refresh(&[rel.as_str()]);
