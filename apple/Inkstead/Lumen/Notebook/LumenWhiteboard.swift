@@ -69,7 +69,7 @@ struct LumenWhiteboardZoomPill: View {
         .frame(minHeight: height)
         // The raised surface under the glass: the dark theme keeps the board's page light, and the glass alone took
         // that white, so the label in the dark theme's light text was lost on it.
-        .background(colors.surfaceRaised.opacity(0.9), in: Capsule())
+        .background(colors.surfaceRaised, in: Capsule())
         .lumenGlass(in: Capsule(), interactive: false)
     }
 }
