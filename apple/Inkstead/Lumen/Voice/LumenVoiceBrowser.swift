@@ -115,7 +115,8 @@ struct LumenVoiceBrowser: View {
             .background(selected ? colors.accentContainer : Color.clear, in: RoundedRectangle(cornerRadius: 16))
             .contentShape(Rectangle())
         }
-        .disabled(recording && !selected)
+        // After a native back swipe, the active thread must still offer a way to stop recording.
+        .disabled(recording && row.id != VoiceNoteRecorder.shared.conversation)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("voice.conversation")
     }
