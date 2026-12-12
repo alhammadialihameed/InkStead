@@ -120,7 +120,7 @@ internal fun BoardExportSheet(
     var paper by remember { mutableStateOf(true) }
     val choice = BoardExport(areas[area], paper, png)
     InkSheet(title = stringResource(R.string.lumen_board_export), cancelLabel = stringResource(R.string.cancel),
-        onCancel = onClose, shape = InkSheetShape.Bottom) {
+        onCancel = onClose) {
         Column(Modifier.fillMaxWidth().padding(Spacing.s3),
             verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             InkSegmented(

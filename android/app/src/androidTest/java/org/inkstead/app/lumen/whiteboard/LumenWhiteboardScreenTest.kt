@@ -90,6 +90,7 @@ class LumenWhiteboardScreenTest {
         compose.onNodeWithTag("whiteboard.view").performClick().assertIsSelected()
         compose.onNodeWithTag("whiteboard.paper").performScrollTo().performClick()
         compose.onNodeWithTag("whiteboard.share").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("whiteboard.save").assertIsDisplayed()
         boardShot("$variant-export-view")
     }
 
