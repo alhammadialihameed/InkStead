@@ -22,10 +22,26 @@ final class LumenScanUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         XCTAssertEqual(save.label, "Save 3 pages")
         XCTAssertTrue(app.buttons["scan.rotate"].firstMatch.exists, "no page tools")
+        // On an iPhone the filters and Use for all pages are in the Filter menu (it says the page's filter).
+        let menu = app.buttons["scan.filter.menu"].firstMatch
+        let compact = menu.exists
+        if compact {
+            XCTAssertEqual(menu.value as? String, "Original")
+            menu.tap()
+            XCTAssertTrue(app.buttons["scan.filter.all"].firstMatch.waitForExistence(timeout: 5), "no Use for all pages in the menu")
+        }
         // The bar shows "Gray"; VoiceOver keeps the full name.
-        XCTAssertEqual(app.buttons["scan.filter.greyscale"].firstMatch.label, "Grayscale")
-        app.buttons["scan.filter.greyscale"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["scan.filter.greyscale"].firstMatch.isSelected, "the filter did not change")
+        let gray = app.buttons["scan.filter.greyscale"].firstMatch
+        XCTAssertTrue(gray.waitForExistence(timeout: 5), "no Grayscale")
+        XCTAssertEqual(gray.label, "Grayscale")
+        gray.tap()
+        if compact {
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ AND value == %@", "scan.filter.menu", "Grayscale"))
+                .firstMatch.waitForExistence(timeout: 5), "the filter did not change")
+            XCTAssertTrue(app.buttons["scan.delete"].firstMatch.isHittable, "the bar does not fit: Delete is off screen")
+        } else {
+            XCTAssertTrue(gray.isSelected, "the filter did not change")
+        }
         save.tap()
         for choice in ["pdf", "notebook", "attachment"] {
             XCTAssertTrue(app.buttons["scan.save.\(choice)"].firstMatch.waitForExistence(timeout: 5), "no \(choice) choice")
