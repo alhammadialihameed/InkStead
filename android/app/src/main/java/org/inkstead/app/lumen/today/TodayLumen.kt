@@ -83,6 +83,7 @@ import org.inkstead.app.design.lumenStrike
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.AgendaItem
 import org.inkstead.app.knowledge.KnowledgeSettings
+import org.inkstead.app.knowledge.KnowledgeBridge
 import org.inkstead.app.knowledge.TaskFilter
 import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.app.knowledge.TodayCalendarEvents
@@ -155,12 +156,13 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     val zone = ZoneId.systemDefault()
     val toasts = remember { LumenToastState() }
 
-    var loaded by remember(day) { mutableStateOf(false) }
-    var hero by remember(repository, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf<LibraryItem?>(null) }
-    var tasks by remember(day) { mutableStateOf<List<TaskItem>>(emptyList()) }
-    var struck by remember(day) { mutableStateOf<Set<String>>(emptySet()) }
-    var agenda by remember(day) { mutableStateOf<List<AgendaItem>>(emptyList()) }
-    val summary = repository.overview(day) { dayPreview(day.toString()) }
+    var taskRetry by remember { mutableIntStateOf(0) }
+    var agendaRetry by remember { mutableIntStateOf(0) }
+    var recentRetry by remember { mutableIntStateOf(0) }
+    var noteRetry by remember { mutableIntStateOf(0) }
+    var pending by remember(day) { mutableStateOf(emptyList<TaskItem>()) }
+    val struck = pending.mapTo(mutableSetOf()) { it.id }
+    val summary = repository.overview(day, noteRetry) { dayPreview(day.toString()) }
     val preview = summary?.getOrNull()
     var showSystemCalendar by remember { mutableStateOf(settings.bool(KnowledgeSettings.TODAY_SHOW_CALENDAR)) }
     var systemEvents by remember(day) { mutableStateOf<List<PlannerEvent>>(emptyList()) }
@@ -183,37 +185,32 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             (dates + events).toSet()
         }
     }
-    LaunchedEffect(repository.librarySwitches, repository.revision, repository.recentRevision, repository.encryptionRevision, revision, day) {
-        val read = runCatching {
-            val known = repository.know {
-                val calendar = settings[KnowledgeSettings.CALENDAR_PATH]
-                val entries = agenda(day.toString(), day.toString()).filter { it.source == "calendar" }.toMutableList()
-                if (entries.none { it.path == calendar }) {
-                    val custom = runCatching { calendarDays(calendar, day.toString(), day.toString()).firstOrNull() }.getOrNull()
-                    if (custom != null) {
-                        entries += custom.items.map {
-                            AgendaItem(custom.date, it.start, it.end, it.text, "calendar", calendar, custom.line)
-                        }
-                        entries.sortBy { it.start ?: "24:00" }
-                    }
-                }
-                Pair(
-                    tasks(TaskFilter()).filter { t -> TaskGroups.dateOf(t)?.let { it == day || (day == today && it.isBefore(today)) } == true },
-                    entries,
-                )
-            }
-            known to repository.io { recent(RECENT_LOOKED_AT) }
-        }
-        // The state changes on the main thread, whatever thread the reads resumed on.
-        withContext(Dispatchers.Main) {
-            read.onSuccess { (known, recent) ->
-                tasks = TodayLumenModel.merge(known.first, tasks, struck)
-                agenda = known.second
-                hero = TodayLumenModel.hero(recent)
-            }
-            loaded = true
+    val recentRead = repository.overview(repository.recentRevision, recentRetry) { recent(RECENT_LOOKED_AT) }
+    val hero = recentRead?.getOrNull()?.let(TodayLumenModel::hero)
+    val taskRead = repository.overview(day, revision, taskRetry) {
+        KnowledgeBridge.library(this).tasks(TaskFilter()).filter { task ->
+            TaskGroups.dateOf(task)?.let { it == day || (day == today && it.isBefore(today)) } == true
         }
     }
+    val tasks = taskRead?.getOrNull()?.let { TodayLumenModel.merge(it, pending, struck) }.orEmpty()
+    val calendar = settings[KnowledgeSettings.CALENDAR_PATH]
+    val agendaRead = repository.overview(day, calendar, agendaRetry) {
+        val date = day.toString()
+        with(KnowledgeBridge.library(this)) {
+            val entries = agenda(date, date).filter { it.source == "calendar" }.toMutableList()
+            if (entries.none { it.path == calendar }) {
+                calendarDays(calendar, date, date).firstOrNull()?.let { custom ->
+                    entries += custom.items.map {
+                        AgendaItem(custom.date, it.start, it.end, it.text, "calendar", calendar, custom.line)
+                    }
+                    entries.sortBy { it.start ?: "24:00" }
+                }
+            }
+            entries
+        }
+    }
+    val agenda = agendaRead?.getOrNull().orEmpty()
+    val loaded = todayReady(listOf(recentRead, taskRead, agendaRead, summary))
     LaunchedEffect(showSystemCalendar, day, calendarPermissionTick) {
         if (!showSystemCalendar || !CalendarEvents.hasPermission(context)) {
             systemEvents = emptyList()
@@ -278,19 +275,19 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
 
     // A ticked task strikes through in place; Undo brings it back. The row leaves on the reload after the toast.
     fun tick(task: TaskItem) {
-        struck = struck + task.id
+        pending = pending + task
         val write = TaskWrite(repository.library, task) { Reminders.reschedule(context) }
         scope.launch {
             val ok = runCatching { write.save(true) }.isSuccess
             if (!ok) {
-                struck = struck - task.id
+                pending = pending - task
                 toasts.show(failed)
                 return@launch
             }
             // Other places see the change at once; this list keeps the row struck through its merge.
             repository.changed()
             toasts.show(checkedOff, undo) {
-                struck = struck - task.id
+                pending = pending - task
                 scope.launch {
                     write.undo(reload = {
                         repository.changed()
@@ -299,7 +296,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                 }
             }
             inkToastHold()
-            struck = struck - task.id
+            pending = pending - task
             revision++
         }
     }
@@ -339,21 +336,33 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                         modifier = Modifier.lumenReveal().testTag("todayLumenEmpty"),
                     )
                 } else {
+                    if (recentRead?.isSuccess != true) {
+                        TodayReadStatus(R.string.lumen_today_continue, recentRead == null, "Recent") { recentRetry++ }
+                    } else if (hero == null) {
+                        Text(stringResource(R.string.empty_recent), color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayNoRecent"))
+                    }
                     hero?.let { item ->
                         HeroCard(repository, item, live = TodayLumenModel.live(repository.syncStatus), onOpen = { onOpenPath(item.path, null) })
                     }
                     val note: @Composable ColumnScope.() -> Unit = {
-                        if (summary?.isFailure == true) Text(failed, color = ink.onSurface)
+                        if (summary?.isSuccess != true) {
+                            TodayReadStatus(R.string.kb_daily_note, summary == null, "Note") { noteRetry++ }
+                        }
                         if (preview != null) {
                             DailyNoteCard(preview) {
                                 if (preview.path != null) onOpenPath(preview.path, null) else openDaily(day)
                             }
                             if (!preview.locked) composer()
                         }
-                        TasksSection(tasks, struck, today, locale, onTick = ::tick, onOpen = { onOpenPath(it.path, it.line) })
+                        if (taskRead?.isSuccess != true) {
+                            TodayReadStatus(R.string.lumen_today_tasks, taskRead == null, "Tasks") { taskRetry++ }
+                        } else TasksSection(tasks, struck, today, locale, onTick = ::tick, onOpen = { onOpenPath(it.path, it.line) })
                     }
                     val plan: @Composable ColumnScope.() -> Unit = {
-                        AgendaSection(agenda, systemEvents, zone, onOpen = { onOpenPath(it.path, it.line) })
+                        if (agendaRead?.isSuccess != true) {
+                            TodayReadStatus(R.string.lumen_today_agenda, agendaRead == null, "Agenda") { agendaRetry++ }
+                        }
+                        if (agendaRead?.isSuccess == true || systemEvents.isNotEmpty()) AgendaSection(agenda, systemEvents, zone, onOpen = { onOpenPath(it.path, it.line) })
                     }
                     if (wide) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6), verticalAlignment = Alignment.Top) {
@@ -757,6 +766,21 @@ private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, 
                     Box(Modifier.size(5.dp).background(if (hasEntry) color else Color.Transparent, CircleShape))
                 }
             }
+        }
+    }
+}
+
+internal fun todayReady(sources: List<Result<*>?>): Boolean = sources.all { it?.isSuccess == true }
+
+@Composable
+internal fun TodayReadStatus(title: Int, loading: Boolean, source: String, retry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag("todayRead$source"), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+        SectionTitle(stringResource(title))
+        if (loading) {
+            org.inkstead.inkdesign.InkProgress(stringResource(R.string.round7_reading), null)
+        } else {
+            Text(stringResource(R.string.kb_action_failed), color = LocalInkColors.current.onSurface)
+            InkButton(stringResource(R.string.kb_try_again), retry, modifier = Modifier.testTag("todayRetry$source"))
         }
     }
 }

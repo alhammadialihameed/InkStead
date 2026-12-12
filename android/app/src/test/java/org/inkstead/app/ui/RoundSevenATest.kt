@@ -62,4 +62,11 @@ class RoundSevenATest {
         write.undo({ events.add("reload") }) { events.add("failed") }
         assertEquals(listOf("reload", "failed"), events)
     }
+
+    @Test fun todayCannotBeEmptyUntilEverySourceSucceeds() {
+        val empty = Result.success(emptyList<TaskItem>())
+        assertTrue(org.inkstead.app.lumen.today.todayReady(listOf(empty, empty, empty)))
+        assertFalse(org.inkstead.app.lumen.today.todayReady(listOf(empty, null, empty)))
+        assertFalse(org.inkstead.app.lumen.today.todayReady(listOf(empty, empty, Result.failure<Unit>(Exception()))))
+    }
 }

@@ -73,4 +73,19 @@ class RoundSevenADeviceTest {
             runBlocking { library.repository.know { tasks(org.inkstead.app.knowledge.TaskFilter()).any { it.text == "Read" } } }
         }
     }
+
+    @Test fun failedTodaySourceOffersRetry() {
+        val retrying = androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent {
+            InksteadTheme {
+                org.inkstead.app.lumen.today.TodayReadStatus(R.string.lumen_today_tasks, retrying.value, "Tasks") {
+                    retrying.value = true
+                }
+            }
+        }
+        shot("today-tasks-failed")
+        compose.onNodeWithTag("todayRetryTasks").performClick()
+        compose.onNodeWithText(text(R.string.round7_reading)).assertIsDisplayed()
+        shot("today-tasks-reading")
+    }
 }
