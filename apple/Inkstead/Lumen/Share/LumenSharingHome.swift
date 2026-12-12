@@ -16,7 +16,7 @@ struct LumenSharingHome: View {
     private let tr = LumenShareStrings.tr
 
     private var canShare: Bool {
-        store.syncInfo.isEnabled && !store.syncInfo.secretsMissing &&
+        store.backend != nil && store.syncInfo.isEnabled && !store.syncInfo.secretsMissing && !store.syncInfo.secretsUnavailable &&
             (store.syncInfo.server != nil || LanPreference.isEnabled)
     }
 
@@ -87,11 +87,19 @@ struct LumenSharingHome: View {
                 }
                 if store.isOwnLibraryOpen, !store.sharedLibraries.isEmpty {
                     Section(CLB.tr("Shared with me")) {
+                        let mounted = Set(store.mounts(in: "").filter { $0.kind == .library }.map(\.libraryID))
                         ForEach(store.sharedLibraries) { ref in
-                            InkTapArea(inList: true) { store.mountInOwnLibrary(ref) } label: {
-                                line("folder.badge.person.crop", .teal, ref.name, CLB.tr("Show in My library"))
+                            if mounted.contains(ref.id) {
+                                InkTapArea(inList: true) {
+                                    store.openSharedLibrary(ref)
+                                    dismiss()
+                                } label: { line("folder.badge.person.crop", .teal, ref.name, CLB.tr("Shared library")) }
+                            } else {
+                                InkTapArea(inList: true) { store.mountInOwnLibrary(ref) } label: {
+                                    line("folder.badge.person.crop", .teal, ref.name, CLB.tr("Show in My library"))
+                                }
+                                .accessibilityIdentifier("collab.mountLibrary")
                             }
-                            .accessibilityIdentifier("collab.mountLibrary")
                         }
                     }
                 } else if !store.isOwnLibraryOpen, let role = store.myRole, role != .owner {
@@ -128,9 +136,8 @@ struct LumenSharingHome: View {
         .navigationBarTitleDisplayMode(.large)
         .toolbar { ToolbarItem(placement: .confirmationAction) { InkBarButton("Done") { dismiss() } } }
         .onAppear { store.refreshCollab() }
-        .task(id: access) { await load(access) }
+        .task(id: LumenReadKey(store)) { await load(access) }
         .onChange(of: access) { dismiss() }
-        .onChange(of: store.revision) { dismiss() }
     }
 
     private func line(_ symbol: String, _ hue: LumenTileHue, _ title: String, _ detail: String? = nil) -> some View {

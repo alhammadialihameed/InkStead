@@ -78,11 +78,15 @@ struct ImportSheet: View {
                         .importTitle(inlineSource.map { Text(verbatim: sourceName($0)) } ?? (LumenImport.isOn ? Text(verbatim: "") : Text("Import notes")))
                         .toolbar {
                             closeItem
-                            if inlineSource != nil {
+                            if inlineSource != nil || (LumenImport.isOn && wide && !path.isEmpty) {
                                 ToolbarItem(placement: .navigation) {
-                                    InkBarButton { path = [] } label: {
+                                    InkBarButton {
+                                        if wide { selectionGeneration += 1 }
+                                        path = []
+                                    } label: {
                                         Label("Back", systemImage: "chevron.backward")
                                     }
+                                    .disabled(wide && (signingIn || picking))
                                     .accessibilityIdentifier("import.sources.back")
                                 }
                             } else if LumenImport.isOn {
@@ -237,7 +241,7 @@ struct ImportSheet: View {
     private var inlineSource: ImportApp? { inDetail && !wide ? currentApp : nil }
 
     @ViewBuilder private var sourceLayout: some View {
-        if wide, !path.isEmpty {
+        if wide, !LumenImport.isOn || !path.isEmpty {
             HStack(spacing: 0) {
                 pickStep
                     .frame(width: min(360, sheetWidth * 0.41))
@@ -251,6 +255,9 @@ struct ImportSheet: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("import.detail")
                 }
+            }
+            .onAppear {
+                if !LumenImport.isOn && path.isEmpty { choose(.other, apple: true) }
             }
         } else if let inlineSource {
             sourceStep(inlineSource)
@@ -390,6 +397,7 @@ struct ImportSheet: View {
         if query.isEmpty, let backend = store.backend as? CoreLibraryBackend {
             ImportHistoryView(library: backend.library)
                 .id(ObjectIdentifier(backend))
+                .id(store.revision)
         }
         #endif
     }
@@ -1204,12 +1212,15 @@ struct ImportReportView: View {
                         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
                             let columns = typeSize.isAccessibilitySize ? 1 : (summary.copiedPDFPages ? min(3, summary.tiles.count) : 3)
                             if LumenImport.isOn {
-                                VStack(spacing: 0) {
-                                    ForEach(summary.tiles.filter { $0.value > 0 }) { tile in
-                                        LabeledContent(tile.label, value: L10n.number(tile.value))
-                                            .frame(minHeight: 44)
-                                    }
-                                }.lumenCard(radius: 22)
+                                let counts = summary.tiles.filter { $0.value > 0 }
+                                if !counts.isEmpty {
+                                    VStack(spacing: 0) {
+                                        ForEach(counts) { tile in
+                                            LabeledContent(tile.label, value: L10n.number(tile.value))
+                                                .frame(minHeight: 44)
+                                        }
+                                    }.lumenCard(radius: 22)
+                                }
                             } else {
                                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
                                     ForEach(summary.tiles) { tile in

@@ -61,6 +61,12 @@ final class LumenImportUITests: XCTestCase {
             XCTAssertTrue(source.waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["import.app.appleNotes"].firstMatch.isSelected)
         }
+        let back = app.buttons["import.sources.back"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(app.buttons["import.choose"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertFalse(source.isSelected)
     }
 
     @MainActor
