@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +48,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.LocalInkColors
+
+internal fun segmentShape(index: Int, count: Int, rtl: Boolean): AbsoluteRoundedCornerShape {
+    val position = if (rtl) count - 1 - index else index
+    val left = if (position == 0) 50 else 0
+    val right = if (position == count - 1) 50 else 0
+    return AbsoluteRoundedCornerShape(left, right, right, left)
+}
 
 /** From this font scale on, text is at the accessibility sizes (Android's 150 % and up; the app's own large-text line). */
 const val ACCESSIBILITY_FONT_SCALE = 1.5f
@@ -90,6 +100,9 @@ fun InkSegmented(
         disabledInactiveContentColor = SegmentedControlTokens.labelDisabled(ink),
         disabledInactiveBorderColor = SegmentedControlTokens.edgeDisabled(ink),
     )
+    // A dialog's drawing layer can have a different direction from its Compose row.
+    // Resolve the outer corners once in the direction that places the segments.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     SingleChoiceSegmentedButtonRow(
         modifier = modifier
             .fillMaxWidth()
@@ -101,7 +114,7 @@ fun InkSegmented(
                 selected = i == selected,
                 onClick = { onSelect(i) },
                 enabled = enabled,
-                shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                shape = segmentShape(i, options.size, rtl),
                 colors = colors,
                 interactionSource = interactions,
                 icon = { SegmentedButtonDefaults.Icon(active = i == selected) },
