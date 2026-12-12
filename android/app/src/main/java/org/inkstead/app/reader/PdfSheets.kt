@@ -60,6 +60,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import org.inkstead.app.R
+import org.inkstead.app.lumen.share.pdfTiles
+import org.inkstead.app.lumen.share.LumenExportSheet
+import org.inkstead.app.lumen.share.LumenPageChoice
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
@@ -189,6 +193,172 @@ internal fun ExportSheet(
     val sizeText = PdfExportOptions.formatEstimatedSize(estimatedBytes)
     val canExport = options.canExport(totalPages, chapterRange, pagesWithNotes)
 
+    val lumen = LocalAppSettings.current?.lumen?.share == true
+    val nameField: @Composable () -> Unit = {
+        // File name
+        InkTextField(
+            value = customFileName,
+            onValueChange = { customFileName = it },
+            label = stringResource(R.string.pdf_export_file_name),
+            placeholder = defaultName,
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1).testTag("exportFileName"),
+        )
+    }
+    val fields: @Composable () -> Unit = {
+        // Pages
+        if (type != ExportType.Original) {
+            PanelLabel(stringResource(R.string.pdf_export_pages_section), modifier = Modifier.padding(top = Spacing.s2))
+            val pageModes = buildList {
+                add(PdfExportPages.All to stringResource(R.string.pdf_export_pages_all, totalPages))
+                if (chapterRange != null) {
+                    val label = if (!chapterTitle.isNullOrBlank()) {
+                        stringResource(R.string.pdf_export_pages_chapter_named, chapterTitle)
+                    } else {
+                        stringResource(R.string.pdf_export_pages_chapter)
+                    }
+                    add(PdfExportPages.Chapter to label)
+                }
+                add(PdfExportPages.WithNotes to stringResource(R.string.pdf_export_pages_with_notes, pagesWithNotes.size))
+                add(PdfExportPages.Range to stringResource(R.string.pdf_export_pages_range))
+            }
+            pageModes.forEach { (mode, label) ->
+                val enabled = mode != PdfExportPages.WithNotes || pagesWithNotes.isNotEmpty()
+                if (lumen) {
+                    LumenPageChoice(label, pagesChoice == mode, "exportPages_${mode.name}", enabled) { pagesChoice = mode }
+                } else Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .selectable(selected = pagesChoice == mode, enabled = enabled, role = Role.RadioButton) { pagesChoice = mode }
+                        .testTag("exportPages_${mode.name}"),
+                ) {
+                    InkRadio(selected = pagesChoice == mode, onClick = null, enabled = enabled)
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (enabled) LocalInkColors.current.onSurface else LocalInkColors.current.onSurfaceMuted,
+                        modifier = Modifier.padding(start = Spacing.s2),
+                    )
+                }
+            }
+            if (pagesChoice == PdfExportPages.Range) {
+                InkTextField(
+                    value = rangeText,
+                    onValueChange = { rangeText = it },
+                    label = stringResource(R.string.pdf_export_range_label),
+                    placeholder = stringResource(R.string.pdf_export_range_placeholder),
+                    error = rangeError,
+                    modifier = Modifier.fillMaxWidth().testTag("exportPageRangeField"),
+                )
+            }
+
+            // Include
+            PanelLabel(stringResource(R.string.pdf_export_include_section), modifier = Modifier.padding(top = Spacing.s2))
+            InkCheckboxRow(
+                label = stringResource(R.string.pdf_export_include_highlights),
+                checked = includeHighlights,
+                onCheckedChange = { includeHighlights = it },
+                modifier = Modifier.testTag("exportIncludeHighlights"),
+            )
+            InkCheckboxRow(
+                label = stringResource(R.string.pdf_export_include_ink),
+                checked = includeInk,
+                onCheckedChange = { includeInk = it },
+                modifier = Modifier.testTag("exportIncludeInk"),
+            )
+            InkCheckboxRow(
+                label = stringResource(R.string.pdf_export_include_inserted),
+                checked = includeInserted,
+                onCheckedChange = { includeInserted = it },
+                modifier = Modifier.testTag("exportIncludeInserted"),
+            )
+            InkCheckboxRow(
+                label = stringResource(R.string.pdf_export_include_appendix),
+                checked = includeAppendix,
+                onCheckedChange = { includeAppendix = it },
+                modifier = Modifier.testTag("exportIncludeAppendix"),
+            )
+            InkCheckboxRow(
+                label = stringResource(R.string.pdf_export_searchable_text),
+                checked = addSearchableText,
+                onCheckedChange = { addSearchableText = it },
+                modifier = Modifier.testTag("exportSearchableText"),
+            )
+
+            // Extra margins
+            PanelLabel(stringResource(R.string.pdf_export_extra_margins), modifier = Modifier.padding(top = Spacing.s2))
+            InkSegmented(
+                options = listOf(
+                    stringResource(R.string.pdf_export_margins_keep),
+                    stringResource(R.string.pdf_export_margins_fit),
+                    stringResource(R.string.pdf_export_margins_leave_out),
+                ),
+                selected = extraMargins.ordinal,
+                onSelect = { extraMargins = PdfExportExtraMargins.entries[it] },
+                modifier = Modifier.fillMaxWidth().testTag("exportExtraMargins"),
+            )
+        }
+
+        // Protect with a password
+        InkCheckboxRow(
+            label = stringResource(R.string.pdf_export_protect_password),
+            checked = protectWithPassword,
+            onCheckedChange = { protectWithPassword = it },
+            modifier = Modifier.padding(top = Spacing.s2).testTag("exportProtectPassword"),
+        )
+        if (protectWithPassword) {
+            val showPw = stringResource(R.string.password_show)
+            val hidePw = stringResource(R.string.password_hide)
+            InkPasswordField(
+                value = password,
+                onValueChange = { password = it },
+                label = stringResource(R.string.pdf_export_password_label),
+                showLabel = showPw,
+                hideLabel = hidePw,
+                fieldModifier = Modifier.testTag("exportPasswordField"),
+            )
+            InkPasswordField(
+                value = confirmPassword,
+                onValueChange = { confirmPassword = it },
+                label = stringResource(R.string.pdf_export_password_confirm),
+                showLabel = showPw,
+                hideLabel = hidePw,
+                error = if (passwordMismatch) stringResource(R.string.pdf_export_password_mismatch) else null,
+                isError = passwordMismatch,
+                fieldModifier = Modifier.testTag("exportPasswordConfirmField"),
+            )
+        }
+
+        // Save destination
+        Text(stringResource(R.string.reader_export_save), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
+        InkSegmented(
+            options = listOf(stringResource(R.string.doc_export_save_next), stringResource(R.string.reader_export_share_choice)),
+            selected = if (shareIt) 1 else 0,
+            onSelect = { shareIt = it == 1 },
+            modifier = Modifier.fillMaxWidth().testTag("exportSave"),
+            tags = listOf("exportSaveNext", "exportShare"),
+        )
+    }
+    if (lumen) {
+        LumenExportSheet(
+            tag = "exportSheet",
+            title = stringResource(R.string.doc_export_title),
+            tiles = pdfTiles,
+            selected = type.ordinal,
+            onSelect = { type = ExportType.entries[it] },
+            estimate = sizeText,
+            enabled = canExport,
+            actionTag = "exportButton",
+            onExport = { onExport(options) },
+            onDismiss = onDismiss,
+        ) {
+            nameField()
+            fields()
+        }
+        return
+    }
+
     ReaderSheetOrDialog(onDismiss, "exportSheet") {
         Column(
             Modifier
@@ -200,14 +370,7 @@ internal fun ExportSheet(
             Text(stringResource(R.string.doc_export_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             Text(stringResource(R.string.reader_export_subline, fileName), style = MaterialTheme.typography.bodyMedium, color = LocalInkColors.current.onSurfaceMuted)
 
-            // File name
-            InkTextField(
-                value = customFileName,
-                onValueChange = { customFileName = it },
-                label = stringResource(R.string.pdf_export_file_name),
-                placeholder = defaultName,
-                modifier = Modifier.fillMaxWidth().padding(top = Spacing.s1).testTag("exportFileName"),
-            )
+            nameField()
 
             // Export type
             ExportType.entries.forEach { t ->
@@ -228,138 +391,7 @@ internal fun ExportSheet(
                 }
             }
 
-            // Pages
-            if (type != ExportType.Original) {
-                PanelLabel(stringResource(R.string.pdf_export_pages_section), modifier = Modifier.padding(top = Spacing.s2))
-                val pageModes = buildList {
-                    add(PdfExportPages.All to stringResource(R.string.pdf_export_pages_all, totalPages))
-                    if (chapterRange != null) {
-                        val label = if (!chapterTitle.isNullOrBlank()) {
-                            stringResource(R.string.pdf_export_pages_chapter_named, chapterTitle)
-                        } else {
-                            stringResource(R.string.pdf_export_pages_chapter)
-                        }
-                        add(PdfExportPages.Chapter to label)
-                    }
-                    add(PdfExportPages.WithNotes to stringResource(R.string.pdf_export_pages_with_notes, pagesWithNotes.size))
-                    add(PdfExportPages.Range to stringResource(R.string.pdf_export_pages_range))
-                }
-                pageModes.forEach { (mode, label) ->
-                    val enabled = mode != PdfExportPages.WithNotes || pagesWithNotes.isNotEmpty()
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 44.dp)
-                            .selectable(selected = pagesChoice == mode, enabled = enabled, role = Role.RadioButton) { pagesChoice = mode }
-                            .testTag("exportPages_${mode.name}"),
-                    ) {
-                        InkRadio(selected = pagesChoice == mode, onClick = null, enabled = enabled)
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (enabled) LocalInkColors.current.onSurface else LocalInkColors.current.onSurfaceMuted,
-                            modifier = Modifier.padding(start = Spacing.s2),
-                        )
-                    }
-                }
-                if (pagesChoice == PdfExportPages.Range) {
-                    InkTextField(
-                        value = rangeText,
-                        onValueChange = { rangeText = it },
-                        label = stringResource(R.string.pdf_export_range_label),
-                        placeholder = stringResource(R.string.pdf_export_range_placeholder),
-                        error = rangeError,
-                        modifier = Modifier.fillMaxWidth().testTag("exportPageRangeField"),
-                    )
-                }
-
-                // Include
-                PanelLabel(stringResource(R.string.pdf_export_include_section), modifier = Modifier.padding(top = Spacing.s2))
-                InkCheckboxRow(
-                    label = stringResource(R.string.pdf_export_include_highlights),
-                    checked = includeHighlights,
-                    onCheckedChange = { includeHighlights = it },
-                    modifier = Modifier.testTag("exportIncludeHighlights"),
-                )
-                InkCheckboxRow(
-                    label = stringResource(R.string.pdf_export_include_ink),
-                    checked = includeInk,
-                    onCheckedChange = { includeInk = it },
-                    modifier = Modifier.testTag("exportIncludeInk"),
-                )
-                InkCheckboxRow(
-                    label = stringResource(R.string.pdf_export_include_inserted),
-                    checked = includeInserted,
-                    onCheckedChange = { includeInserted = it },
-                    modifier = Modifier.testTag("exportIncludeInserted"),
-                )
-                InkCheckboxRow(
-                    label = stringResource(R.string.pdf_export_include_appendix),
-                    checked = includeAppendix,
-                    onCheckedChange = { includeAppendix = it },
-                    modifier = Modifier.testTag("exportIncludeAppendix"),
-                )
-                InkCheckboxRow(
-                    label = stringResource(R.string.pdf_export_searchable_text),
-                    checked = addSearchableText,
-                    onCheckedChange = { addSearchableText = it },
-                    modifier = Modifier.testTag("exportSearchableText"),
-                )
-
-                // Extra margins
-                PanelLabel(stringResource(R.string.pdf_export_extra_margins), modifier = Modifier.padding(top = Spacing.s2))
-                InkSegmented(
-                    options = listOf(
-                        stringResource(R.string.pdf_export_margins_keep),
-                        stringResource(R.string.pdf_export_margins_fit),
-                        stringResource(R.string.pdf_export_margins_leave_out),
-                    ),
-                    selected = extraMargins.ordinal,
-                    onSelect = { extraMargins = PdfExportExtraMargins.entries[it] },
-                    modifier = Modifier.fillMaxWidth().testTag("exportExtraMargins"),
-                )
-            }
-
-            // Protect with a password
-            InkCheckboxRow(
-                label = stringResource(R.string.pdf_export_protect_password),
-                checked = protectWithPassword,
-                onCheckedChange = { protectWithPassword = it },
-                modifier = Modifier.padding(top = Spacing.s2).testTag("exportProtectPassword"),
-            )
-            if (protectWithPassword) {
-                val showPw = stringResource(R.string.password_show)
-                val hidePw = stringResource(R.string.password_hide)
-                InkPasswordField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = stringResource(R.string.pdf_export_password_label),
-                    showLabel = showPw,
-                    hideLabel = hidePw,
-                    fieldModifier = Modifier.testTag("exportPasswordField"),
-                )
-                InkPasswordField(
-                    value = confirmPassword,
-                    onValueChange = { confirmPassword = it },
-                    label = stringResource(R.string.pdf_export_password_confirm),
-                    showLabel = showPw,
-                    hideLabel = hidePw,
-                    error = if (passwordMismatch) stringResource(R.string.pdf_export_password_mismatch) else null,
-                    isError = passwordMismatch,
-                    fieldModifier = Modifier.testTag("exportPasswordConfirmField"),
-                )
-            }
-
-            // Save destination
-            Text(stringResource(R.string.reader_export_save), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s2))
-            InkSegmented(
-                options = listOf(stringResource(R.string.doc_export_save_next), stringResource(R.string.reader_export_share_choice)),
-                selected = if (shareIt) 1 else 0,
-                onSelect = { shareIt = it == 1 },
-                modifier = Modifier.fillMaxWidth().testTag("exportSave"),
-                tags = listOf("exportSaveNext", "exportShare"),
-            )
+            fields()
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.End), modifier = Modifier.fillMaxWidth().padding(top = Spacing.s3)) {
                 InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("exportCancel"))
                 InkButton(

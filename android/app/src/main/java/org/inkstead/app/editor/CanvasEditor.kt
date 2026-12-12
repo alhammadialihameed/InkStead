@@ -725,6 +725,7 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val canvas = screen.canvas
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val lumenShare = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.share == true
     when (screen.dialog) {
         CanvasDialog.Crop -> screen.cropId?.let { id ->
             org.inkstead.app.canvas.CropDialog(canvas, id, onDismiss = { screen.dialog = CanvasDialog.None; screen.cropId = null })
@@ -767,7 +768,8 @@ fun CanvasDialogs(screen: CanvasScreenState, onDone: (String) -> Unit) {
                 options = options,
             )
             if (result != null && NotebookExporter.shareResult(context, result)) {
-                onDone(uiResources.getString(R.string.nb_export_ready))
+                val ready = uiResources.getString(R.string.nb_export_ready)
+                onDone(if (lumenShare) org.inkstead.app.lumen.share.resultText(context, ready, result.files.sumOf { it.length() }) else ready)
             } else {
                 onDone(uiResources.getString(R.string.toast_edit_failed))
             }
