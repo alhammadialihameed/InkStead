@@ -134,7 +134,15 @@ struct LumenPhoneRootView: View {
             LumenPlaceStack(navigator: notesNavigator) {
                 NotesHomeView()
                     .lumenLargeTitle(item.title)
-                    .toolbar { settingsItem }
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            InkBarButton { show(.search) } label: {
+                                Label(LibrarySection.search.title, systemImage: LibrarySection.search.systemImage)
+                            }
+                            .accessibilityIdentifier("lumen.notes.search")
+                        }
+                        settingsItem
+                    }
             }
         case .search:
             LumenPlaceStack(navigator: searchNavigator) {

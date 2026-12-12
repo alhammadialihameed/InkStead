@@ -10,6 +10,9 @@ struct WorkspacePaneContext {
     /// More › Open side by side (flow 2 `e2-narrow`): choose what opens beside this tab. Nil when
     /// the window is too narrow for side by side.
     var onOpenBeside: (() -> Void)?
+    /// Readers can keep these commands in their own menu when a single tab hides the strip.
+    var onLibrary: (() -> Void)?
+    var onNewTab: (() -> Void)?
     /// Flow 13 ("Scroll together"): report normalized scroll/page progress (0...1) to the split partner.
     var onScrollFraction: ((Double) -> Void)?
     /// Flow 13 ("Scroll together"): latest scroll progress broadcast by the split partner.
@@ -160,6 +163,11 @@ struct WorkspaceScreen: View {
             tab: tab,
             startPage: workspace.page(of: tab),
             onClose: { close(tab.id) },
+            onLibrary: onLibrary,
+            onNewTab: {
+                switcherBeside = false
+                showsSwitcher = true
+            },
             onOpenBeside: allowsSplit && workspace.split == nil ? {
                 workspace.activate(tab.id)
                 switcherBeside = true
@@ -234,6 +242,8 @@ private struct WorkspaceTabEditor: View {
     /// was in the background.
     let startPage: String?
     let onClose: () -> Void
+    let onLibrary: () -> Void
+    let onNewTab: () -> Void
     var onOpenBeside: (() -> Void)?
     var onScrollFraction: ((Double) -> Void)?
     var syncedScroll: WorkspaceScrollSync?
@@ -261,11 +271,23 @@ private struct WorkspaceTabEditor: View {
     var body: some View {
         let _ = EditorBodies.ran(.tab)
         if isClosed {
-            VStack {
+            if LumenFlags.shared.shell {
+                WorkspaceLockedTab(title: nil) { store.open(path: tab.path) }
+                    .lumenDocumentHeader {
+                        InkIconButton(WSL.tr("Library"), systemImage: "chevron.backward", action: onLibrary)
+                            .accessibilityIdentifier("workspace.library")
+                        Text(verbatim: store.tabTitle(tab))
+                            .font(.headline)
+                            .lineLimit(wrappingAtLargeSizes: 1)
+                            .accessibilityAddTraits(.isHeader)
+                    } actions: {
+                        InkIconButton(WSL.tr("New tab"), systemImage: "plus", action: onNewTab)
+                            .accessibilityIdentifier("workspace.new")
+                        InkIconButton("Close", systemImage: "xmark", action: onClose)
+                            .accessibilityIdentifier("workspace.locked.close")
+                    }
+            } else {
                 WorkspaceLockedTab(title: store.tabTitle(tab)) { store.open(path: tab.path) }
-                if LumenFlags.shared.shell {
-                    InkButton("Close", variant: .secondary, action: onClose)
-                }
             }
         } else {
             content
@@ -303,6 +325,8 @@ private struct WorkspaceTabEditor: View {
             path: tab.path,
             onPage: onPage,
             onOpenBeside: onOpenBeside,
+            onLibrary: onLibrary,
+            onNewTab: onNewTab,
             onScrollFraction: onScrollFraction,
             syncedScroll: syncedScroll,
             tabID: tab.id
@@ -313,7 +337,7 @@ private struct WorkspaceTabEditor: View {
 /// In place of a tab that is locked: no page, no text, just the name and
 /// a way to unlock.
 private struct WorkspaceLockedTab: View {
-    let title: String
+    let title: String?
     let onUnlock: () -> Void
 
     @Environment(\.inkColors) private var colors
@@ -326,9 +350,11 @@ private struct WorkspaceLockedTab: View {
                 .frame(width: 72, height: 72)
                 .background(Circle().fill(colors.accentContainer))
                 .accessibilityHidden(true)
-            Text(verbatim: title)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(colors.onSurface)
+            if let title {
+                Text(verbatim: title)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+            }
             InkButton(EL.tr("Unlock"), action: onUnlock)
                 .accessibilityIdentifier("tab.unlock")
         }

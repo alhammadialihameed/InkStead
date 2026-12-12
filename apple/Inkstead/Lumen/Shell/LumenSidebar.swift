@@ -11,7 +11,7 @@ extension EnvironmentValues {
 /// The iPad sidebar of the Lumen shell (Lumen kit shell.js, design/elements/sidebar.json): the library switcher,
 /// Search, Today, Recent, Pinned and All notes, the folders, Trash under More, and the sync row at the foot. The places
 /// outside the first release (Tags, Voice notes, Study, Tasks, the task views, the knowledge places) only show with
-/// `extraPlaces` on (LumenShellPlaces). Rows are 38 pt with 12 pt corners; the chosen row is tint-soft with its label,
+/// `extraPlaces` on (LumenShellPlaces). Rows are 40 pt with 12 pt corners; the chosen row is tint-soft with its label,
 /// icon and count in the accent, semibold, and the 1.5 pt accent edge (check_selected_edge). The pane is the system's
 /// floating glass sidebar on iOS 26 and the raised surface with its edge otherwise.
 struct LumenSidebar: View {
@@ -27,7 +27,7 @@ struct LumenSidebar: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var aiState = AIState()
-    @State private var showsTags = true
+    @State private var showsTags = false
     @State private var counts: [LibrarySection: Int] = [:]
     @State private var viewCounts: [String: Int] = [:]
 
@@ -95,6 +95,7 @@ struct LumenSidebar: View {
                 if LumenShellPlaces.showsTags(showsExtraPlaces: showsExtraPlaces) {
                     row(tagsGroup)
                 }
+                ForEach(LumenShellPlaces.moreGroup(showsExtraPlaces: showsExtraPlaces)) { row(placeRow($0)) }
                 // Knowledge as one place (LumenFlags.knowledge): the graph, daily notes and database views.
                 if LumenKnowledge.isOn {
                     row(LumenSidebarRow(title: Text(verbatim: LumenKnowledgeStrings.tr("Knowledge")),
@@ -108,7 +109,6 @@ struct LumenSidebar: View {
                     row(LumenSidebarRow(title: Text(verbatim: LumenAIStrings.tr("AI")), systemImage: "sparkles",
                                         identifier: "sidebar.ai", isSelected: false) { store.showsAIHome = true })
                 }
-                ForEach(LumenShellPlaces.moreGroup(showsExtraPlaces: showsExtraPlaces)) { row(placeRow($0)) }
                 if LumenShellPlaces.showsKnowledge(showsExtraPlaces: showsExtraPlaces) {
                     row(SavedTaskViewRows(selection: selection, counts: viewCounts, onSelect: onSelect))
                     row(KnowledgeSidebarBlock(selection: selection, onSelect: onSelect))
@@ -122,7 +122,9 @@ struct LumenSidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .environment(\.defaultMinListRowHeight, 0)
+        .listSectionSpacing(0)
+        .environment(\.defaultMinListHeaderHeight, 0)
+        .environment(\.defaultMinListRowHeight, Tokens.Size.hitTarget)
         .environment(\.lumenSidebarRows, true)
     }
 
@@ -146,7 +148,7 @@ struct LumenSidebar: View {
         content
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 1, leading: Tokens.Spacing.s2, bottom: 1, trailing: Tokens.Spacing.s2))
+            .listRowInsets(EdgeInsets())
     }
 
     /// All notes always shows its count; Pinned and Tasks only when there is something.
@@ -205,13 +207,14 @@ struct LumenSidebar: View {
             }
             return (counts, perView)
         }.value
+        guard !Task.isCancelled else { return }
         counts = found.0
         viewCounts = found.1
     }
 }
 
 /// A place in the Lumen sidebar: a 22 pt icon in the label colour, the name (medium 15) and the count (medium 14,
-/// digits of equal width), 38 pt high with 12 pt corners (board shell.js `sb-row`). The chosen row is tint-soft with icon, name and count
+/// digits of equal width), 40 pt high with 12 pt corners (board shell.js `sb-row`). The chosen row is tint-soft with icon, name and count
 /// in the accent, semibold, and the accent edge; the fill crossfades in `quick`, at once in e-ink mode.
 struct LumenSidebarRow: View {
     let title: Text
@@ -239,7 +242,7 @@ struct LumenSidebarRow: View {
 
     @Environment(\.inkColors) private var colors
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
-    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 38
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 40
     @ScaledMetric(relativeTo: .subheadline) private var textSize: CGFloat = 15
     @ScaledMetric(relativeTo: .subheadline) private var iconSize: CGFloat = 18
 
@@ -249,7 +252,7 @@ struct LumenSidebarRow: View {
             HStack(spacing: Tokens.Spacing.s3) {
                 Image(systemName: systemImage)
                     .font(.system(size: iconSize))
-                    .foregroundStyle(isSelected ? colors.accent : SidebarTokens.row(colors))
+                    .foregroundStyle(isSelected ? colors.accent : SidebarTokens.rowIcon(colors))
                     .frame(width: iconWidth)
                 title
                     .font(.system(size: textSize, weight: isSelected ? .semibold : .medium))
@@ -257,15 +260,14 @@ struct LumenSidebarRow: View {
                     .lineLimit(wrappingAtLargeSizes: 1)
                 Spacer(minLength: 0)
                 if let count {
-                    Text(count, format: .number.locale(AppSettings.shared.locale))
-                        .font(.subheadline.weight(isSelected ? .semibold : .medium).monospacedDigit())
-                        .foregroundStyle(isSelected ? colors.accent : SidebarTokens.subtitle(colors))
+                    LumenSidebarCount(value: count, selected: isSelected)
                 }
             }
             .padding(.leading, Tokens.Spacing.s3)
             .padding(.trailing, 14)
             .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
             .inkSelected(isSelected, in: shape, selectedFill: colors.tintSoft)
+            .frame(minHeight: Tokens.Size.hitTarget)
             .contentShape(shape)
             .inkAnimation(Tokens.Motion.quick.named, value: isSelected)
         }
