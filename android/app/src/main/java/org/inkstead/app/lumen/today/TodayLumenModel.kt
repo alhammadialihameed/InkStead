@@ -17,7 +17,7 @@ object TodayLumenModel {
      * never open from here, and an encrypted item would show its name before the lock asks, so neither is a hero.
      */
     fun hero(recent: List<LibraryItem>): LibraryItem? =
-        recent.firstOrNull { it.kind != org.inkstead.app.library.ItemKind.Folder && !it.encrypted }
+        recent.firstOrNull { it.kind != org.inkstead.app.library.ItemKind.Folder && !it.encrypted && !it.titleHidden }
 
     /**
      * Whether the glow breathes: only while something is live. On Today that is the library syncing: connecting, or
