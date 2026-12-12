@@ -198,8 +198,8 @@ fun AiSettingsSection(service: AiService?) {
         Footer(stringResource(R.string.ai_saved_chats_footer))
     }
 
-    PrivacyFields(current.rules) { next -> saved.write { service.setExcludeRules(next) } }
-    Group(stringResource(R.string.ai_private_local)) {
+    Group(stringResource(R.string.ai_privacy)) {
+        PrivacyFields(current.rules) { next -> saved.write { service.setExcludeRules(next) } }
         Toggle(R.string.ai_private_local, values.privateLocal) { saveValues(values.copy(privateLocal = it)) }
         Footer(stringResource(R.string.ai_never_send_footer))
     }
@@ -253,6 +253,32 @@ internal class VerifiedSettings<T : Any>(private val read: () -> T) {
 
 internal data class Privacy(val config: EngineConfig, val values: AiValues, val rules: ExcludeRules)
 
+// A malformed synced object can make the infallible assistant getters return defaults.
+// Compare only the stored privacy fields with the core's interpretation, without logging values.
+internal fun verifyStoredPrivacy(rawValues: String?, rawRules: String?, values: AiValues, rules: ExcludeRules) {
+    rawValues?.let {
+        val stored = org.json.JSONObject(it)
+        fun matches(key: String, actual: Any) {
+            check(!stored.has(key) || stored.get(key) == actual)
+        }
+        matches("consent", values.consent.name.lowercase())
+        matches("privateLocal", values.privateLocal)
+        matches("saveChats", values.saveChats)
+        matches("logContent", values.logContent)
+        matches("logDays", values.logDays)
+    }
+    rawRules?.let {
+        val stored = org.json.JSONObject(it)
+        fun matches(key: String, actual: List<String>) {
+            if (!stored.has(key)) return
+            val list = stored.getJSONArray(key)
+            check(list.length() == actual.size && actual.indices.all { i -> list.get(i) == actual[i] })
+        }
+        matches("tags", rules.tags)
+        matches("folders", rules.folders)
+    }
+}
+
 internal fun AiService.readPrivacy(): Privacy {
     aiState
     return Privacy(engineConfig(null), settings, excludeRules)
@@ -276,11 +302,11 @@ private fun SaveDraft(save: () -> Unit, cancel: () -> Unit) {
 @Composable
 internal fun PrivacyFields(rules: ExcludeRules, save: (ExcludeRules) -> Unit) {
     val ink = LocalInkColors.current
-    Group(stringResource(R.string.ai_privacy)) {
+    androidx.compose.runtime.key(rules) {
         val savedTags = rules.tags.joinToString(", ") { "#$it" }
         val savedFolders = rules.folders.joinToString(", ")
-        var tags by remember(rules) { mutableStateOf(savedTags) }
-        var folders by remember(rules) { mutableStateOf(savedFolders) }
+        var tags by remember { mutableStateOf(savedTags) }
+        var folders by remember { mutableStateOf(savedFolders) }
         Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Text(stringResource(R.string.ai_never_send), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
             InkTextField(tags, { tags = it }, stringResource(R.string.ai_tags_hint),

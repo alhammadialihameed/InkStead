@@ -275,7 +275,7 @@ private fun HomeSheet(sheets: AiSheets, path: String, onOpen: (Passage) -> Unit)
         )
         HomeAction.Exclusions -> InkBottomSheet(onDismissRequest = close) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s4)) {
-                val rules = remember(service) { VerifiedSettings { service.excludeRules } }
+                val rules = remember(service) { VerifiedSettings { service.readPrivacy().rules } }
                 val current = rules.value
                 if (current == null) PrivacyRetry(rules::retry)
                 else {
@@ -331,6 +331,7 @@ fun AiSheetsHost(sheets: AiSheets, onOpen: (Passage) -> Unit, insertInEditor: ((
 fun aiFailureText(context: Context, e: Throwable): String {
     val f = e as? AiFailure ?: return e.message ?: e.toString()
     return when (f.kind) {
+        AiFailure.Kind.NotAvailable -> f.detail.ifBlank { context.getString(R.string.privacy_unavailable) }
         AiFailure.Kind.NoConsent -> context.getString(R.string.ai_nothing_sent)
         AiFailure.Kind.Http -> context.getString(R.string.ai_http_error, f.status, f.detail)
         AiFailure.Kind.Network -> context.getString(R.string.ai_cant_reach, f.detail)
