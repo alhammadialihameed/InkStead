@@ -61,6 +61,27 @@ final class LumenTodayUITests: XCTestCase {
     }
 
     @MainActor
+    func testAgendaOpensSourceShots() {
+        let app = launchToday()
+        let count = app.descendants(matching: .any)["lumen.today.taskCount"].firstMatch
+        XCTAssertTrue(count.wait(for: \.label, toEqual: "2", timeout: 20))
+        let source = app.buttons.matching(identifier: "today.agenda.source")
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "pendulum")).firstMatch
+        scrollTo(source, in: app)
+        XCTAssertTrue(source.isHittable)
+        let agenda = XCTAttachment(screenshot: app.screenshot())
+        agenda.name = "Today agenda source"
+        agenda.lifetime = .keepAlways
+        add(agenda)
+        source.tap()
+        XCTAssertTrue(app.buttons["markdown.back"].firstMatch.waitForExistence(timeout: 10))
+        let note = XCTAttachment(screenshot: app.screenshot())
+        note.name = "Today agenda opened note"
+        note.lifetime = .keepAlways
+        add(note)
+    }
+
+    @MainActor
     func testTickingATaskOffCountsDownAndUndoBringsItBack() {
         let app = launchToday()
         let count = app.descendants(matching: .any)["lumen.today.taskCount"].firstMatch

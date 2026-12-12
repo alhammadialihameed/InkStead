@@ -172,6 +172,7 @@ final class LibraryStore {
     var presentedPath: String?
     /// A page to open once the notebook editor is up (from "Continue").
     var requestedPageID: String?
+    var requestedTextLine: Int?
     /// Words to box on that page, in page points (from search, AUD-14).
     var requestedSearchBoxes: [CGRect] = []
     /// True while the library is being replaced by a joined or recovered one.
@@ -657,6 +658,7 @@ final class LibraryStore {
             presentedOrigin = origin
             presentedPath = entry.path
             requestedPageID = pageID
+            requestedTextLine = nil
             requestedSearchBoxes = searchBoxes
             notePosition(path: entry.path)
             dismissHandoff()

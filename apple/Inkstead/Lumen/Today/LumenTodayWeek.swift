@@ -3,6 +3,11 @@
 import SwiftUI
 
 enum DayWords {
+    static func addLabel(path: String) -> String {
+        let name = LibraryPath.lastComponent(path)
+        return tr("Add to \(name)")
+    }
+
     static func tr(_ key: String.LocalizationValue) -> String {
         let settings = AppSettings.shared
         return String(localized: key, table: "LumenTodayWeek", bundle: settings.stringsBundle, locale: settings.locale)
@@ -78,8 +83,21 @@ struct LumenTodayWeek: View {
     }
 }
 
+struct TodayReadFailure: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text(verbatim: message)
+            InkButton(DayWords.tr("Retry"), variant: .quiet) { retry() }
+        }
+    }
+}
+
 struct LumenTodayAgenda: View {
     let model: LumenTodayModel
+    let retry: () -> Void
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @State private var adding = false
@@ -91,35 +109,62 @@ struct LumenTodayAgenda: View {
                 .font(.title3.bold())
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                TimelineView(.everyMinute) { context in
-                    let now = String(DayString.reminderValue(context.date).suffix(5))
-                    let slot = LumenTodayModel.marker(in: model.agenda, time: now)
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                        ForEach(0...model.agenda.count, id: \.self) { index in
-                            if model.isToday && slot == index {
-                                HStack {
-                                    Text(verbatim: now).font(.footnote.bold().monospacedDigit())
-                                    Circle().frame(width: 6, height: 6)
-                                    Rectangle().frame(height: 1)
+                if !model.isLoaded {
+                    ProgressView(DayWords.tr("Loading agenda"))
+                } else if let error = model.snapshot.agendaError {
+                    TodayReadFailure(message: error, retry: retry)
+                } else {
+                    TimelineView(.everyMinute) { context in
+                        let now = String(DayString.reminderValue(context.date).suffix(5))
+                        let slot = LumenTodayModel.marker(in: model.agenda, time: now)
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                            ForEach(0...model.agenda.count, id: \.self) { index in
+                                if model.isToday && slot == index {
+                                    HStack {
+                                        Text(verbatim: now).font(.footnote.bold().monospacedDigit())
+                                        Circle().frame(width: 6, height: 6)
+                                        Rectangle().frame(height: 1)
+                                    }
+                                    .foregroundStyle(colors.accent)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel(Text(verbatim: DayWords.tr("Now") + " " + now))
                                 }
-                                .foregroundStyle(colors.accent)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel(Text(verbatim: DayWords.tr("Now") + " " + now))
-                            }
-                            if index < model.agenda.count {
-                                row(model.agenda[index])
-                                Divider()
+                                if index < model.agenda.count {
+                                    let item = model.agenda[index]
+                                    InkTapArea { model.openSource(item, store: store) } label: {
+                                        row(item)
+                                            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .accessibilityIdentifier("today.agenda.source")
+                                    Divider()
+                                }
                             }
                         }
                     }
                 }
+                if let planner = model.snapshot.planner {
+                    InkTapArea {
+                        guard model.access == LumenAccess(store) else { return }
+                        store.open(path: planner.path, pageID: planner.page)
+                    } label: {
+                        Label(DayWords.tr("Weekly planner"), systemImage: "calendar.day.timeline.left")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(colors.accent)
+                            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("today.agenda.planner")
+                }
+                let addLabel = DayWords.addLabel(path: KnowledgeSettings.shared.calendarPath)
                 InkTapArea { adding = true } label: {
-                    Label(DayWords.tr("Add to calendar.txt"), systemImage: "plus")
+                    Label(addLabel, systemImage: "plus")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.accent)
                         .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                         .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(verbatim: addLabel))
                 .accessibilityIdentifier("today.calendar.add")
             }
             .lumenCard()
