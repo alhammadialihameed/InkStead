@@ -40,10 +40,21 @@ fn remove_parent() {
         lib.remove_tag_everywhere("Parent".into(), sub, preview)
             .unwrap()
     };
-    assert_eq!(run(false, true).pending, [path.clone()]);
-    assert_eq!(run(false, false).changed, [path.clone()]);
+    assert_eq!(run(false, true).pending, std::slice::from_ref(&path));
+    assert_eq!(run(false, false).changed, std::slice::from_ref(&path));
     assert_eq!(note.text(), "#parent/child #parents");
     assert_eq!(run(false, false).matched, 0);
-    assert_eq!(run(true, false).changed, [path]);
+    assert_eq!(run(true, false).changed, std::slice::from_ref(&path));
     assert_eq!(note.text(), "#parents");
+    let before = lib
+        .note_versions(path.clone())
+        .unwrap()
+        .into_iter()
+        .find(|v| {
+            lib.version_text(path.clone(), v.id.clone()).unwrap()
+                == "#parent #parent/child #parents"
+        })
+        .unwrap();
+    lib.restore_version(path, before.id).unwrap();
+    assert_eq!(note.text(), "#parent #parent/child #parents");
 }

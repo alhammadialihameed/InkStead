@@ -69,7 +69,8 @@ fn views_and_day() {
     let path = lib.daily_note(date.clone()).unwrap().path;
     let note = lib.open_note(path.clone()).unwrap();
     note.set_text(
-        "Plan\n- [ ] Read 📅 2026-03-01\n```base\nviews: [{type: list, name: Books}]\n```".into(),
+        "Plan\n- [ ] Read [due:: 2026-03-01]\n```base\nviews: [{type: list, name: Books}]\n```"
+            .into(),
     );
     note.save().unwrap();
     lib.new_base("".into(), "All".into(), "".into()).unwrap();

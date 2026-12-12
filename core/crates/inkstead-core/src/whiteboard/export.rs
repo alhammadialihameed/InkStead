@@ -16,6 +16,9 @@ impl Notebook {
         background: bool,
         format: &str,
     ) -> Result<Vec<u8>> {
+        if self.log.vault().book_closed(self.id().as_str()) {
+            return Err(Error::Locked);
+        }
         self.log
             .require_document_write(&crate::doc::notebook::book_doc_id(self.id()))?;
         self.log

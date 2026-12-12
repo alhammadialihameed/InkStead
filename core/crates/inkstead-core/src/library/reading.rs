@@ -31,6 +31,9 @@ impl Library {
             let Some(book) = &entry.notebook else {
                 return Ok(None);
             };
+            if self.log.vault().book_closed(book) {
+                return Err(Error::Locked);
+            }
             self.log.require_document_write(&format!("book:{book}"))?;
             let pos = self
                 .settings
