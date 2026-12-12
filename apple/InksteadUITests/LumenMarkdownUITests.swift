@@ -28,9 +28,16 @@ final class LumenMarkdownUITests: XCTestCase {
             XCTAssertTrue(heading.waitForExistence(timeout: 5))
             XCTAssertLessThanOrEqual(heading.frame.maxY, close.frame.minY)
             XCTAssertTrue(close.isHittable)
+            if title == "Graph" {
+                let centre = element(app, "graph.center")
+                let empty = element(app, "graph.empty")
+                XCTAssertTrue(empty.waitForExistence(timeout: 5))
+                XCTAssertTrue(centre.exists)
+                XCTAssertLessThanOrEqual(centre.frame.maxY, empty.frame.minY)
+            }
             if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] {
                 try app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir)
-                    .appendingPathComponent("ipad-ax5-(title).png"))
+                    .appendingPathComponent("ipad-ax5-\(title).png"))
             }
         }
         close.tap()
