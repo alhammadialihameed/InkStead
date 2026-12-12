@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_tasks_quick">أضف مهمة</string>
+    <string name="lumen_tasks_add">إضافة</string>
+    <string name="lumen_tasks_overdue">متأخرة · %1$s</string>
+    <string name="lumen_tasks_reminder">تذكير في %1$s</string>
+    <string name="lumen_tasks_muted">الإشعارات متوقفة · %1$s</string>
+</resources>
