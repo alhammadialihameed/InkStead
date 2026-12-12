@@ -34,7 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -129,7 +129,6 @@ private fun ColumnScope.InspectorBody(
     onOpenPath: (String, Int?) -> Unit,
 ) {
     val ink = LocalInkColors.current
-    val context = LocalContext.current
     val notebook = task.source == "notebook"
     val todo = task.source == "todotxt"
     val text = TaskDisplay.text(task)
@@ -167,7 +166,7 @@ private fun ColumnScope.InspectorBody(
         HorizontalDivider(color = ink.outline)
         InkSettingsValueRow(
             stringResource(R.string.kb_date),
-            due?.let { TaskDisplay.due(context, it, today) } ?: none,
+            due?.let { TaskDisplay.due(LocalResources.current, it, today) } ?: none,
             onDate,
             modifier = Modifier.testTag("taskInspectorDate"),
         )

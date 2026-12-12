@@ -41,7 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -251,7 +251,7 @@ private fun TaskChips(task: TaskItem, today: LocalDate, notificationsOn: Boolean
     val ink = LocalInkColors.current
     val date = TaskGroups.dateOf(task)
     val overdue = !task.done && date != null && date < today
-    val due = date?.let { TaskDisplay.due(LocalContext.current, it, today) } ?: stringResource(R.string.kb_add_date)
+    val due = date?.let { TaskDisplay.due(LocalResources.current, it, today) } ?: stringResource(R.string.kb_add_date)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         Chip(
             if (overdue) R.drawable.ic_alert else R.drawable.ic_kb_calendar,

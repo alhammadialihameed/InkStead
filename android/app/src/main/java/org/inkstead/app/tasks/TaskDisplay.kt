@@ -3,6 +3,7 @@
 package org.inkstead.app.tasks
 
 import android.content.Context
+import android.content.res.Resources
 import org.inkstead.app.R
 import org.inkstead.app.knowledge.TaskItem
 import java.time.LocalDate
@@ -47,9 +48,9 @@ object TaskDisplay {
 
     private fun locale(): Locale = Locale.getDefault()
 
-    private fun skeleton(date: LocalDate, pattern: String): String {
+    private fun skeleton(date: LocalDate, pattern: String, language: Locale = locale()): String {
         val ms = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        return android.icu.text.DateFormat.getInstanceForSkeleton(pattern, locale()).format(java.util.Date(ms))
+        return android.icu.text.DateFormat.getInstanceForSkeleton(pattern, language).format(java.util.Date(ms))
     }
 
     /** "Fri, Oct 23" in the reader's language. */
@@ -69,7 +70,13 @@ object TaskDisplay {
 
     /** The date of a task as flow 9 writes it: Today, Tomorrow, or "Fri, Oct 23". */
     fun due(context: Context, date: LocalDate, today: LocalDate = LocalDate.now()): String =
-        TaskDates.dueLabel(date, today, context.getString(R.string.kb_today), context.getString(R.string.kb_tomorrow), ::weekdayMonthDay)
+        due(context.resources, date, today)
+
+    // A sheet has its own window context. Resolve dates with the same resources as its labels.
+    fun due(resources: Resources, date: LocalDate, today: LocalDate): String =
+        TaskDates.dueLabel(date, today, resources.getString(R.string.kb_today), resources.getString(R.string.kb_tomorrow)) {
+            skeleton(it, "EEEMMMd", resources.configuration.locales[0])
+        }
 
     /** What a Later choice is called once picked: "16:10", "17:00", "tomorrow, 9:00". */
     fun laterLabel(context: Context, later: TaskDates.Later): String {
