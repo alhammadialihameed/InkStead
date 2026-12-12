@@ -36,11 +36,11 @@ struct LumenPDFTrayLayer: View {
                 if tray.isDragging { dropZones(area) }
                 Group {
                     if tray.folded {
-                        LumenPDFTrayMini {
+                        LumenPDFTrayMini(model: model, dock: visibleDock, compact: isCompact) {
                             withAnimation(InkMotion.lumen(Tokens.Motion.quick)) { tray.folded = false }
                         }
                     } else {
-                        LumenPDFTray(model: model, tray: tray, isCompact: isCompact, area: area, margin: margin)
+                        LumenPDFTray(model: model, tray: tray, dock: visibleDock, isCompact: isCompact, area: area, margin: margin)
                             .frame(maxWidth: tray.dock.isVertical ? nil : limit)
                     }
                 }
@@ -104,6 +104,7 @@ struct LumenPDFTrayLayer: View {
 struct LumenPDFTray: View {
     @Bindable var model: PDFReaderModel
     let tray: LumenTrayState
+    let dock: LumenTrayDock
     let isCompact: Bool
     let area: CGSize
     let margin: CGFloat
@@ -117,7 +118,7 @@ struct LumenPDFTray: View {
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         layout {
             LumenTrayGrip(tray: tray, vertical: vertical, isCompact: isCompact, area: area, margin: margin)
-            PDFPenTray(model: model, lumen: true, vertical: vertical, tipsRight: tray.dock != .right)
+            PDFPenTray(model: model, lumen: true, vertical: vertical, dock: dock, compact: isCompact)
         }
         .padding(vertical ? .vertical : .horizontal, isCompact ? 4 : 8)
         .clipShape(shape)
@@ -134,18 +135,34 @@ struct LumenPDFTray: View {
 
 /// The folded PDF tray: the pen on glass at the same dock; a tap brings the tray back.
 struct LumenPDFTrayMini: View {
+    let model: PDFReaderModel
+    let dock: LumenTrayDock
+    let compact: Bool
+
+    private var glyph: TrayGlyph {
+        switch model.tool {
+        case .lasso: .lasso
+        case .eraser: .eraser
+        case .excerpt: .excerpt
+        default: TrayGlyph(InkIcon.forTool(model.tool.penTool ?? model.lastPen)) ?? .ballpoint
+        }
+    }
+
     let action: () -> Void
 
     @Environment(\.inkEInk) private var eink
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 56
-
     var body: some View {
+        let length: CGFloat = compact ? 58 : 64
+        let shape = RoundedRectangle(cornerRadius: compact ? 28 : 30)
+        let style = model.style(for: model.tool.penTool ?? model.lastPen)
         InkTapArea(action: action) {
-            InkIconView(icon: .pen, size: 26)
-                .frame(width: side, height: side)
-                .contentShape(Circle())
+            LumenDockTool(glyph: glyph, ink: InkColor(hex: InkColor.opaque(style.color))?.color ?? .black,
+                          dock: dock, compact: compact, selected: true)
+                .frame(width: dock.isVertical ? nil : length, height: dock.isVertical ? length : nil)
+                .contentShape(shape)
         }
-        .lumenGlass(in: Circle())
+        .clipShape(shape)
+        .lumenGlass(in: shape)
         .shadow(color: .black.opacity(eink ? 0 : 0.12), radius: 14, y: 8)
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Show the pen tray")))
         .accessibilityIdentifier("lumen.tray.mini")

@@ -44,11 +44,11 @@ struct LumenTrayLayer: View {
                 if tray.isDragging { dropZones(area) }
                 Group {
                     if tray.folded {
-                        LumenTrayMini(model: model) {
+                        LumenTrayMini(model: model, dock: visibleDock, compact: isCompact) {
                             withAnimation(InkMotion.lumen(Tokens.Motion.quick)) { tray.folded = false }
                         }
                     } else {
-                        LumenPenTray(model: model, tray: tray, isCompact: isCompact, area: area, margin: margin)
+                        LumenPenTray(model: model, tray: tray, dock: visibleDock, isCompact: isCompact, area: area, margin: margin)
                             .frame(maxWidth: tray.dock.isVertical ? nil : limit)
                     }
                 }
@@ -68,10 +68,10 @@ struct LumenTrayLayer: View {
         // The screen's left and right (UI-06): the positions don't mirror; the tray's own contents do.
         .environment(\.layoutDirection, .leftToRight)
         .inkAnimation(Self.card, value: model.showsPenBox)
-        .sheet(isPresented: Binding(get: { isCompact && tray.dock.isVertical && model.showsPenBox },
+        .onChange(of: tray.folded) { _, folded in if folded { model.showsPenBox = false } }
+        .sheet(isPresented: Binding(get: { isCompact && model.showsPenBox },
                                     set: { if !$0 { model.showsPenBox = false } })) {
-            // The phone's side rail has no pen button sheet of its own: the pen card as the phone's sheet.
-            PenBoxView(model: model)
+            PenBoxView(model: model, lumen: true)
                 .inkThemed()
                 .presentationDetents([.medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
@@ -145,8 +145,8 @@ struct LumenTrayLayer: View {
         // Whole on the page area.
         let clampedX = min(max(x, margin + card.width / 2), max(margin + card.width / 2, area.width - margin - card.width / 2))
         let clampedY = min(max(y, margin + card.height / 2), max(margin + card.height / 2, area.height - margin - card.height / 2))
-        return PenBoxView(model: model, asPanel: true)
-            .frame(maxWidth: tray.dock.isVertical ? 380 : 620)
+        return PenBoxView(model: model, asPanel: true, lumen: true)
+            .frame(maxWidth: min(360, area.width - 2 * margin), maxHeight: max(44, area.height - traySize.height - gap - margin * 2))
             .environment(\.layoutDirection, appDirection)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
             .position(x: clampedX, y: clampedY)
@@ -159,6 +159,7 @@ struct LumenTrayLayer: View {
 struct LumenPenTray: View {
     @Bindable var model: NotebookEditorModel
     let tray: LumenTrayState
+    let dock: LumenTrayDock
     let isCompact: Bool
     let area: CGSize
     let margin: CGFloat
@@ -176,10 +177,8 @@ struct LumenPenTray: View {
             LumenTrayGrip(tray: tray, vertical: vertical, isCompact: isCompact, area: area, margin: margin)
             content
         }
-        .padding(vertical ? .vertical : .horizontal, isCompact ? 4 : 8)
+        .padding(vertical ? .vertical : .horizontal, vertical ? (isCompact ? 10 : 12) : (isCompact ? 4 : 8))
         .clipShape(shape)
-        // Paper stays light in dark mode. Keep the idle tools on their own surface.
-        .background(colors.surfaceRaised, in: shape)
         .lumenGlass(in: shape, interactive: false)
         .shadow(color: .black.opacity(eink ? 0 : (tray.isDragging ? 0.28 : 0.12)), radius: tray.isDragging ? 30 : 18,
                 y: tray.isDragging ? 16 : 10)
@@ -192,12 +191,8 @@ struct LumenPenTray: View {
     }
 
     @ViewBuilder private var content: some View {
-        if isCompact && !vertical {
-            PhoneToolBar(model: model, lumen: true, fanBelow: tray.dock == .top)
-        } else {
-            ToolTray(model: model, placement: vertical ? (tray.dock == .left ? .left : .right) : .floating, lumen: true)
-                .tipAnchor(InkTip.penSettings.anchorID)
-        }
+        LumenToolRow(model: model, tray: tray, compact: isCompact, dock: dock)
+            .tipAnchor(InkTip.penSettings.anchorID)
     }
 }
 
@@ -220,7 +215,7 @@ struct LumenTrayGrip: View {
 
     var body: some View {
         let long: CGFloat = 22, thin: CGFloat = 5
-        let size: CGFloat = isCompact ? 22 : 26
+        let size = Tokens.Size.hitTarget
         Capsule()
             .fill(contrast == .increased ? colors.onSurface : TrayDockTokens.grip(colors))
             .frame(width: vertical ? long : thin, height: vertical ? thin : long)
@@ -308,18 +303,28 @@ struct LumenTrayGrip: View {
 /// back.
 struct LumenTrayMini: View {
     let model: NotebookEditorModel
+    let dock: LumenTrayDock
+    let compact: Bool
     let action: () -> Void
 
     @Environment(\.inkEInk) private var eink
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 56
-
     var body: some View {
+        let length: CGFloat = compact ? 58 : 64
+        let shape = RoundedRectangle(cornerRadius: compact ? 28 : 30)
         InkTapArea(action: action) {
-            InkIconView(icon: Self.icon(model.tool), size: 26)
-                .frame(width: side, height: side)
-                .contentShape(Circle())
+            Group {
+                if let glyph = TrayGlyph(Self.icon(model.tool)) {
+                    LumenDockTool(glyph: glyph, ink: InkColor(hex: InkColor.opaque(model.activeStyleValue.color))?.color ?? .black,
+                                  dock: dock, compact: compact, selected: true)
+                } else {
+                    InkIconView(icon: Self.icon(model.tool), size: 26).frame(width: 44, height: 44)
+                }
+            }
+            .frame(width: dock.isVertical ? nil : length, height: dock.isVertical ? length : nil)
+            .contentShape(shape)
         }
-        .lumenGlass(in: Circle())
+        .clipShape(shape)
+        .lumenGlass(in: shape)
         .shadow(color: .black.opacity(eink ? 0 : 0.12), radius: 14, y: 8)
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Show the pen tray")))
         .accessibilityIdentifier("lumen.tray.mini")

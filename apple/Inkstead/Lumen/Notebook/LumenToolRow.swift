@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+struct LumenDockTool: View {
+    let glyph: TrayGlyph
+    let ink: Color
+    let dock: LumenTrayDock
+    let compact: Bool
+    let selected: Bool
+
+    static func angle(_ dock: LumenTrayDock) -> Double {
+        switch dock {
+        case .left: 90
+        case .right: -90
+        case .top: 180
+        default: 0
+        }
+    }
+
+    var body: some View {
+        let thickness: CGFloat = compact ? 62 : 68
+        let travel: CGFloat = selected ? 1 : (compact ? 10 : 11)
+        LumenToolArt(glyph: glyph, ink: ink)
+            .frame(width: compact ? 26 : 28, height: compact ? 58 : 64)
+            .offset(y: travel)
+            .rotationEffect(.degrees(Self.angle(dock)))
+            .frame(width: dock.isVertical ? thickness : 44, height: dock.isVertical ? 44 : thickness)
+            .clipped()
+            .contentShape(Rectangle())
+            .inkAnimation(LumenTrayLayer.card, value: selected)
+    }
+}
+
+struct LumenToolRow: View {
+    @Bindable var model: NotebookEditorModel
+    let tray: LumenTrayState
+    let compact: Bool
+    let dock: LumenTrayDock
+    @Environment(\.inkColors) private var colors
+    @Environment(\.colorScheme) private var scheme
+    @State private var recent: [String] = []
+    @State private var highlights: [String] = []
+
+    private var vertical: Bool { dock.isVertical }
+    private var pen: InkTool { model.tool.pen ?? model.lastPen }
+    private var current: String { InkColor.opaque(model.styles[pen]?.color ?? "#1B2547") }
+    private var highlighter: Bool { pen == .highlighter }
+
+    static func defaults(compact: Bool) -> [String] {
+        compact ? ["fountain", "ballpoint", "highlighter", "eraser", "lasso"]
+                : ["fountain", "ballpoint", "pencil", "highlighter", "eraser", "lasso", "ruler"]
+    }
+
+    private var tools: [String] {
+        let setup = DisplaySettings.shared.toolbar.tools
+        let ids = setup == DisplaySettings.toolbarChoices.defaults ? Self.defaults(compact: compact) : setup
+        return ids.filter { id in
+            id != "more" && (compact || id != "shapes") && (model.hasCanvas || (id != "ruler" && !ToolbarTool(id: id).needsCanvas))
+        }
+    }
+
+    static func swatches(current: String, recent: [String], highlighter: Bool) -> [String] {
+        let base = highlighter ? ["#FFE24D", "#68D391", "#FF9CCB", "#8CCBFF"]
+                               : ["#C8372D", "#2457C5", "#0E7C74", "#111114", "#2F7A3B"]
+        var seen = Set([InkColor.opaque(current)])
+        return (recent + base).map(InkColor.opaque).filter { seen.insert($0).inserted }
+    }
+
+    private func ink(_ hex: String) -> Color {
+        InkColor(hex: InkColor.opaque(hex))?.uiColor(scheme: scheme, colors: colors) ?? colors.onSurface
+    }
+
+    var body: some View {
+        let thickness: CGFloat = compact ? 62 : 68
+        let length: CGFloat = compact ? (vertical ? 388 : 376) : (vertical ? 668 : 762)
+        let inset: CGFloat = vertical ? (compact ? 20 : 24) : (compact ? 8 : 16)
+        ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
+            let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
+                ForEach(tools, id: \.self) { id in
+                    if id == "ruler" {
+                        tool(.measure, color: colors.accent, selected: model.ruler?.kind == "ruler",
+                             title: CanvasL10n.tr("Ruler"), id: "aid.ruler") { model.toggleRuler() }
+                    } else {
+                        toolButton(ToolbarTool(id: id))
+                    }
+                }
+                separator
+                if !compact && model.hasCanvas { shapes }
+                more
+                separator
+                palette
+                if !compact { fold }
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
+        .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
+        .frame(maxWidth: vertical ? nil : length - inset - 44, maxHeight: vertical ? length - inset - 44 : nil)
+        .accessibilityIdentifier(compact ? "phoneTray" : "lumen.tools")
+    }
+
+    private func toolButton(_ item: ToolbarTool) -> some View {
+        let color = item.editorTool?.pen.flatMap { model.styles[$0]?.color }.map(ink) ?? colors.accent
+        return Group {
+            if let glyph = TrayGlyph(item.icon) {
+                tool(glyph, color: color, selected: model.tool == item.editorTool, title: item.title, id: item.accessibilityID) {
+                    model.pickToolbarTool(item)
+                }
+            } else {
+                InkTapArea { model.pickToolbarTool(item) } label: {
+                    InkIconView(icon: item.icon, size: 22).frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(item.title)
+                .accessibilityIdentifier(item.accessibilityID)
+            }
+        }
+        .accessibilityValue(Text(verbatim: model.toolValue(item) ?? ""))
+    }
+
+    private func tool(_ glyph: TrayGlyph, color: Color, selected: Bool, title: String, id: String,
+                      action: @escaping () -> Void) -> some View {
+        InkTapArea(action: action) {
+            LumenDockTool(glyph: glyph, ink: color, dock: dock, compact: compact, selected: selected)
+        }
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var separator: some View {
+        Rectangle().fill(colors.outlineStrong)
+            .frame(width: vertical ? 26 : 1, height: vertical ? 1 : 26)
+            .padding(vertical ? .vertical : .horizontal, compact ? 4 : 6)
+            .accessibilityHidden(true)
+    }
+
+    private var shapes: some View {
+        InkTapArea { model.pickToolbarTool(ToolbarTool(id: "shapes")) } label: {
+            Image(systemName: "square.on.circle").font(.system(size: 20))
+                .foregroundStyle(model.tool == .shape ? colors.accent : colors.onSurface)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(canvas: "Shapes"))
+        .accessibilityIdentifier("tool.shape")
+        .accessibilityAddTraits(model.tool == .shape ? .isSelected : [])
+    }
+
+    private var more: some View {
+        InkTapArea { model.showsMoreTools.toggle() } label: {
+            Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(colors.onSurface)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(canvas: "More tools"))
+        .accessibilityIdentifier("tool.more")
+        .popover(isPresented: $model.showsMoreTools) {
+            MoreToolsView(model: model, lumen: true) { model.showsMoreTools = false }
+                .inkThemed()
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    @ViewBuilder private var palette: some View {
+        InkTapArea { model.showsPenBox.toggle() } label: {
+            Circle().fill(ink(current)).frame(width: 24, height: 24)
+                .background(Circle().fill(colors.surfaceRaised).padding(-2.5))
+                .background(Circle().fill(ink(current)).padding(-5))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("Pen box"))
+        .accessibilityValue(L10n.color(InkPalette.name(for: current)))
+        .accessibilityIdentifier("tool.penBox")
+        let entries = Self.swatches(current: current, recent: highlighter ? highlights : recent, highlighter: highlighter)
+        ForEach(entries.prefix(compact || vertical ? 2 : 4), id: \.self) { hex in
+            InkTapArea {
+                if highlighter { highlights = [current] + highlights.filter { $0 != current } }
+                else { recent = [current] + recent.filter { $0 != current } }
+                if model.tool == .shape { model.setShapeColor(hex) } else { model.setColor(hex) }
+            } label: {
+                Circle().fill(ink(hex)).frame(width: 21, height: 21)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(L10n.color(InkPalette.name(for: hex)))
+        }
+        if !vertical && !compact {
+            InkTapArea { model.showsPenBox.toggle() } label: {
+                Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))
+                    .frame(width: 21, height: 21).frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text("Colors"))
+        }
+    }
+
+    private var fold: some View {
+        InkTapArea {
+            withAnimation(InkMotion.lumen(Tokens.Motion.quick)) { tray.folded = true }
+        } label: {
+            Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(colors.onSurface)
+                .rotationEffect(.degrees(LumenDockTool.angle(dock)))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(LumenNotebookStrings.tr("Pen tray handle"))
+        .accessibilityIdentifier("lumen.tray.fold")
+    }
+}

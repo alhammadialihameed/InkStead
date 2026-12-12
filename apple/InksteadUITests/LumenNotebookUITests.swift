@@ -133,7 +133,8 @@ final class LumenNotebookUITests: XCTestCase {
     @MainActor
     func testPenCardAndInspectorOpen() {
         let (app, _) = LumenNotebook.open()
-        if UIDevice.current.userInterfaceIdiom != .pad { app.buttons["tool.fan"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["tool.fountain"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons["tool.lasso"].firstMatch.isHittable)
         app.buttons["tool.penBox"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["penBox"].firstMatch.waitForExistence(timeout: 5), "no pen card")
         // Close it, then open the inspector.
@@ -276,7 +277,6 @@ final class LumenNotebookShotsUITests: XCTestCase {
         LumenNotebook.at(app, area, 0.15, 0.32).press(forDuration: 0.1, thenDragTo: LumenNotebook.at(app, area, 0.45, 0.33))
         try capture("bottom", app)
 
-        if !pad { app.buttons["tool.fan"].firstMatch.tap() }
         app.buttons["tool.penBox"].firstMatch.tap()
         _ = app.descendants(matching: .any)["penBox"].firstMatch.waitForExistence(timeout: 5)
         Thread.sleep(forTimeInterval: 0.8)
