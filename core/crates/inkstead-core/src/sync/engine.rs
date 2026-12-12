@@ -1095,7 +1095,7 @@ impl Engine {
                     self.send_presence(ws).await?;
                     self.set_state(SyncState::Online, None);
                     self.synced();
-                    let _ = self.live.send(true);
+                    self.mark_live();
                     if let Err(e) = self.refresh_devices().await {
                         self.set_state(SyncState::Online, Some(short(&e.to_string())));
                     }
@@ -1438,10 +1438,11 @@ impl Engine {
         Arc::clone(&self.outbox)
     }
 
-    /// A LAN peer or cloud folder caught up: like the server's first
-    /// catch-up for `wait_live`.
+    /// Record the first catch-up on any transport for `wait_live`.
     pub(crate) fn mark_live(&self) {
-        let _ = self.live.send(true);
+        // A join can subscribe after catch-up. send would discard the
+        // value while there are no receivers.
+        self.live.send_replace(true);
     }
 
     pub(crate) fn mark_synced(&self) {
@@ -1639,7 +1640,7 @@ mod tests {
 
     const TIMEOUT: Duration = Duration::from_secs(3);
 
-    fn blob_engine() -> (tempfile::TempDir, Arc<Library>, Arc<Engine>) {
+    fn test_engine() -> (tempfile::TempDir, Arc<Library>, Arc<Engine>) {
         let dir = tempfile::tempdir().unwrap();
         let lib = Library::open_shared(
             dir.path().join("library"),
@@ -1679,8 +1680,16 @@ mod tests {
     }
 
     #[test]
+    fn first_catch_up_is_visible_to_late_waiters() {
+        let (_dir, _lib, engine) = test_engine();
+        // Engine::start can finish catch-up before the joiner subscribes.
+        engine.mark_live();
+        assert!(crate::sync::runtime().block_on(engine.wait_live(Duration::ZERO)));
+    }
+
+    #[test]
     fn a_blob_pass_requested_as_the_worker_goes_idle_runs_promptly() {
-        let (_dir, lib, engine) = blob_engine();
+        let (_dir, lib, engine) = test_engine();
         install_engine(&lib, &engine);
 
         let (reached, idle_window) = oneshot::channel();
@@ -1707,7 +1716,7 @@ mod tests {
 
     #[test]
     fn a_blob_pass_can_run_after_a_worker_panics() {
-        let (_dir, lib, engine) = blob_engine();
+        let (_dir, lib, engine) = test_engine();
         install_engine(&lib, &engine);
         engine.panic_on_blob_pass.store(true, Ordering::SeqCst);
 
@@ -1730,7 +1739,7 @@ mod tests {
 
     #[test]
     fn a_blob_pass_can_run_after_a_worker_is_cancelled() {
-        let (_dir, lib, engine) = blob_engine();
+        let (_dir, lib, engine) = test_engine();
         install_engine(&lib, &engine);
         let (reached, idle_window) = oneshot::channel();
         let (_release, resume) = oneshot::channel();
@@ -1762,7 +1771,7 @@ mod tests {
 
     #[test]
     fn a_blob_pass_requested_before_install_does_not_block_the_first_pass() {
-        let (_dir, lib, engine) = blob_engine();
+        let (_dir, lib, engine) = test_engine();
         let (reached, lookup_done) = std::sync::mpsc::channel();
         let (release, resume) = std::sync::mpsc::channel();
         *engine.after_blob_engine_lookup.lock().unwrap() = Some(Box::new(move || {
@@ -1790,7 +1799,7 @@ mod tests {
 
     #[test]
     fn a_replaced_engine_cannot_start_the_installed_engines_blob_worker() {
-        let (dir, lib, engine) = blob_engine();
+        let (dir, lib, engine) = test_engine();
         let old_dir = dir.path().join("old");
         std::fs::create_dir(&old_dir).unwrap();
         let old = Arc::new(Engine::new(&lib, old_dir, engine.config()).unwrap());
