@@ -161,6 +161,7 @@ class LumenWhiteboardScreenTest {
         val controller = compose.runOnIdle { repo.openEditor(id).also { editor = it } }
         val page = controller.state.currentPage
         check(page.isWhiteboard && page.template == "dotted")
+        val saved = java.util.concurrent.atomic.AtomicReference<Boolean>()
         compose.runOnIdle {
             controller.selectTool(EditorTool.Fountain)
             controller.setColor("#C8372DFF")
@@ -169,13 +170,14 @@ class LumenWhiteboardScreenTest {
                 InkPoint(20f + i * 40f, 30f + i * 35f, .8f, 1.2f, 0f, i * 8)
             }))
             check(controller.scene.strokes().isNotEmpty())
-            controller.saveAll()
+            controller.savePageNow(pageId) { saved.set(it) }
         }
-        val svg = controller.pageSvg(pageId)
+        compose.waitUntil(10_000) { saved.get() != null }
+        check(saved.get() == true)
         compose.setContent {
             InksteadTheme {
                 org.inkstead.app.editor.PageThumbnail(
-                    page, 1, { svg }, Modifier.size(192.dp).testTag("boardThumbnail"),
+                    page, 1, controller::pageSvg, Modifier.size(192.dp).testTag("boardThumbnail"),
                 )
             }
         }
