@@ -2424,6 +2424,21 @@ fn template_folder_changes_apply_to_cached_tasks_and_id_lookups() {
 }
 
 #[test]
+fn the_library_root_as_templates_folder_hides_no_tasks() {
+    let (_d, _a, lib) = lib();
+    write(&lib, "", "Plan", "- [ ] Read\n");
+    for root in [r#""""#, r#""/""#] {
+        lib.set_setting("templates.folder", root).unwrap();
+        assert_eq!(lib.template_settings().folder, "", "{root}");
+        assert_eq!(
+            lib.tasks(&TaskFilter::default()).unwrap().len(),
+            1,
+            "{root}"
+        );
+    }
+}
+
+#[test]
 fn quiz_tag_changes_invalidate_cached_choices() {
     let (dir, _a, lib) = lib();
     let text = "---\ntags: [work]\n---\n## Plan\n- [x] Read\n- [ ] Write\n";

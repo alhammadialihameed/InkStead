@@ -655,7 +655,11 @@ impl Library {
         let stamp = TaskStamp {
             modified: crate::util::mtime_ms(&meta),
             size: meta.len(),
-            template: kind == ItemKind::Note && paths::is_within(rel, template_folder),
+            // With the library root as the templates folder every note would count as a template and the
+            // task list would be empty, so the root hides nothing.
+            template: kind == ItemKind::Note
+                && !template_folder.is_empty()
+                && paths::is_within(rel, template_folder),
         };
         if use_cache
             && matches!(kind, ItemKind::Note | ItemKind::Text)
