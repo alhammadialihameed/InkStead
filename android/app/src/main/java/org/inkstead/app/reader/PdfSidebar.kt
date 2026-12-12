@@ -28,8 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -54,6 +52,7 @@ import org.inkstead.app.document.ReaderPages
 import androidx.compose.foundation.verticalScroll
 import org.inkstead.app.library.LibraryPaths
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -124,9 +123,10 @@ internal fun PdfSidebar(
     onMessage: (String) -> Unit = {},
 ) {
     val ink = LocalInkColors.current
-    Surface(color = ink.surface, modifier = modifier.fillMaxHeight().testTag("pdfSidebar")) {
+    val lumen = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true
+    Surface(color = if (lumen) ink.surfaceGrouped else ink.surface, modifier = modifier.fillMaxHeight().testTag("pdfSidebar")) {
         Column {
-            if (org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true) {
+            if (lumen) {
                 PdfPanelTabs(tab, onTab)
             } else UnderlineTabs(
                 tabs = PdfPanel.entries,
@@ -154,33 +154,14 @@ internal fun PdfSidebar(
     }
 }
 
-/** Give longer labels their natural width. Large text can scroll without splitting a word. */
+/** Bookmarks still has a dedicated list in More. The Pages filter opens the thumbnail view. */
 @Composable
 private fun PdfPanelTabs(selected: PdfPanel, onSelect: (PdfPanel) -> Unit) {
-    val ink = LocalInkColors.current
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-    ) {
-        for (panel in PdfPanel.entries) {
-            val active = panel == selected
-            Box(
-                Modifier.testTag("tab-$panel").sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .selectable(active, role = Role.Tab) { onSelect(panel) }
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(panel.label()), Modifier.testTag("pdfLabel-$panel"),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (active) ink.accent else ink.onSurfaceMuted,
-                    maxLines = 1,
-                )
-                if (active) Box(Modifier.align(Alignment.BottomCenter).size(28.dp, 3.dp).background(ink.accent, RoundedCornerShape(2.dp)))
-            }
-        }
-    }
-    HorizontalDivider(color = ink.outline)
+    val panels = PdfPanel.entries.filter { it != PdfPanel.Bookmarks || selected == it }
+    UnderlineTabs(
+        tabs = panels, selected = selected, label = { stringResource(it.label()) }, onSelect = onSelect,
+        modifier = Modifier.background(LocalInkColors.current.surface),
+    )
 }
 
 /** What the page menu of the page grid does (Nav A2). */
@@ -386,7 +367,27 @@ private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, P
     }
     var menuFor by remember { mutableStateOf<Int?>(null) }
     Column {
-        Row(
+        if (lumen) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    PageFilter.All to R.string.reader_filter_all,
+                    PageFilter.Annotated to R.string.reader_filter_annotated,
+                    PageFilter.Bookmarked to R.string.reader_filter_bookmarked,
+                ).forEach { (option, label) ->
+                    org.inkstead.inkdesign.InkFilterChip(
+                        stringResource(label), filter == option, { filter = option },
+                        modifier = Modifier.testTag("pdf.filter.$option"),
+                    )
+                }
+                if (chapter != null) org.inkstead.inkdesign.InkFilterChip(
+                    chapter.title, filter == PageFilter.Chapter,
+                    { filter = if (it) PageFilter.Chapter else PageFilter.All },
+                )
+            }
+        } else Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3).padding(bottom = Spacing.s2),
         ) {
@@ -414,10 +415,23 @@ private fun PageGrid(session: PdfSession, item: LibraryItem, onPageMenu: (Int, P
         message?.let {
             Text(stringResource(it), Modifier.padding(Spacing.s3).testTag("pdf.filterMessage"), color = ink.onSurfaceMuted)
         }
+        val grid = rememberLazyGridState()
+        if (lumen) {
+            // Include inserted sheets when locating the current thumbnail in reading order.
+            LaunchedEffect(session, filter, session.currentPage, session.insertedShown, pages) {
+                val index = if (filter == PageFilter.All) {
+                    session.pageEntries.indexOfFirst { entry ->
+                        session.insertedShown?.let { entry.inserted == it } ?: (entry.pdfPage == session.currentPage)
+                    }
+                } else pages.indexOf(session.currentPage)
+                if (grid.layoutInfo.visibleItemsInfo.none { it.index == index }) grid.scrollToItem(index.coerceAtLeast(0))
+            }
+        }
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 84.dp),
-            contentPadding = PaddingValues(Spacing.s3),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+            state = grid,
+            columns = if (lumen) GridCells.Fixed(2) else GridCells.Adaptive(minSize = 84.dp),
+            contentPadding = if (lumen) PaddingValues(horizontal = 30.dp, vertical = 6.dp) else PaddingValues(Spacing.s3),
+            horizontalArrangement = Arrangement.spacedBy(if (lumen) 36.dp else Spacing.s3),
             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
             modifier = Modifier.fillMaxSize().testTag("pageGrid"),
         ) {

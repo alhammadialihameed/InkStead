@@ -107,7 +107,9 @@ fun styleMarkdown(
             MdSpanKind.TaskOpen -> null
             MdSpanKind.TaskDone -> SpanStyle(color = colors.muted, textDecoration = TextDecoration.LineThrough)
             MdSpanKind.Link, MdSpanKind.Url -> SpanStyle(color = colors.accent, textDecoration = TextDecoration.Underline)
-            MdSpanKind.Wikilink, MdSpanKind.Embed -> SpanStyle(color = colors.accent)
+            MdSpanKind.Wikilink, MdSpanKind.Embed -> if (lumen && live) {
+                SpanStyle(color = colors.tagText, background = colors.tagBackground, fontWeight = FontWeight.Medium)
+            } else SpanStyle(color = colors.accent)
             MdSpanKind.Tag -> SpanStyle(color = colors.tagText, background = colors.tagBackground)
             MdSpanKind.FrontMatter -> if (hideMarks) {
                 // Simple (#184): the properties stay in Note info; their lines fold away.

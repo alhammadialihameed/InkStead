@@ -20,50 +20,53 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
 import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.ReadingFont
+import org.inkstead.app.lumen.reader.LumenReaderTitle
 import org.inkstead.app.reader.ReaderButton
-import org.inkstead.inkdesign.TrayDockTokens
 
 internal fun bookSubtitle(chapter: String?, author: String?): String =
     listOfNotNull(chapter, author).filter(String::isNotBlank).joinToString(" · ")
 
 @Composable
 internal fun LumenBookTitle(title: String, chapter: String?, author: String?, modifier: Modifier) {
-    val ink = LocalInkColors.current
-    Column(modifier.testTag("lumen.epubTitle").semantics(mergeDescendants = true) {}) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val subtitle = bookSubtitle(chapter, author)
-        if (subtitle.isNotBlank()) {
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
+    LumenReaderTitle(
+        title, bookSubtitle(chapter, author),
+        modifier.testTag("lumen.epubTitle").semantics(mergeDescendants = true) {},
+        subtitleTag = "lumen.epubSubtitle",
+    )
 }
 
 @Composable
 internal fun LumenBookProgress(percent: Int, line: String, rtl: Boolean, modifier: Modifier) {
     val ink = LocalInkColors.current
+    val fraction = percent.coerceIn(0, 100) / 100f
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("epubProgress").semantics(mergeDescendants = true) {},
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("epubProgress").semantics(mergeDescendants = true) {
+            progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Only the track follows the book. The description stays in the app language.
         CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
             Box(Modifier.fillMaxWidth(0.8f), contentAlignment = Alignment.Center) {
-                Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(ink.outline)) {
-                    Box(Modifier.fillMaxWidth(percent / 100f).fillMaxHeight().background(ink.accent))
+                Box(Modifier.widthIn(max = 520.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (LocalEink.current) ink.outlineStrong else ink.outline)) {
+                    Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(ink.accentFill))
                 }
             }
         }
-        Text(line, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
+        Text(line, style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp), color = ink.onSurfaceMuted, textAlign = TextAlign.Center)
     }
 }
 
@@ -76,8 +79,8 @@ internal fun LumenBookTools(
     modifier: Modifier,
 ) {
     Row(
-        modifier.padding(bottom = 12.dp).bookTray().padding(horizontal = 8.dp, vertical = 2.dp).testTag("lumen.epubTools"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.padding(bottom = 6.dp).bookTray().padding(horizontal = 12.dp, vertical = 2.dp).testTag("lumen.epubTools"),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         ReaderButton(R.drawable.ic_list, R.string.doc_tab_contents, tag = "epubContents", onClick = onContents)
         ReaderButton(
@@ -93,7 +96,7 @@ internal fun LumenBookTools(
 internal fun Modifier.bookTray(): Modifier {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(28.dp)
-    return clip(shape).background(TrayDockTokens.fill(ink))
+    return clip(shape).background(ink.surfaceSunken)
         .then(if (LocalEink.current) Modifier.border(2.dp, ink.onSurface, shape) else Modifier)
         .horizontalScroll(rememberScrollState())
 }

@@ -217,11 +217,12 @@ fun InsertMenuButton(
 fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, role: Role = Role.Button, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(11.dp)
+    val target = if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) 48.dp else 44.dp
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .heightIn(min = 44.dp)
-            .widthIn(min = 44.dp)
+            .heightIn(min = target)
+            .widthIn(min = target)
             .clip(shape)
             .background(if (pressed) ink.accentContainer else Color.Transparent, shape)
             .clickable(role = role, onClickLabel = label, onClick = onClick)

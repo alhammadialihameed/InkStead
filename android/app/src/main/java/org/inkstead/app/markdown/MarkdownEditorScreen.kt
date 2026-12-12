@@ -1065,6 +1065,16 @@ private fun NoteEditor(
                         onTrash = ::trashNote,
                         // M2: on a phone the views and the outline are here.
                         phoneItems = if (phoneBar) { close ->
+                            if (lumen) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.undo)) }, enabled = canUndo,
+                                    onClick = { close(); undo() }, modifier = Modifier.testTag("noteUndo"),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.redo)) }, enabled = canRedo,
+                                    onClick = { close(); redo() }, modifier = Modifier.testTag("noteRedo"),
+                                )
+                            }
                             if (editorMode == EditorMode.Advanced) {
                                 listOf(NoteView.Live to R.string.view_live, NoteView.Source to R.string.view_source, NoteView.Reading to R.string.view_reading)
                                     .forEach { (mode, label) ->
@@ -1344,7 +1354,7 @@ private fun NoteEditor(
                             linking = queryText != null,
                             modifier = Modifier.imePadding(),
                             // M3: on a phone Insert (+) ends the format bar.
-                            insert = if (phoneBar && view != NoteView.Reading) {
+                            insert = if (!lumen && phoneBar && view != NoteView.Reading) {
                                 {
                                     InsertMenuButton(
                                         env = blockEnv,
@@ -2203,7 +2213,6 @@ private fun FormattingBar(
             onList = onList,
             onTask = onTask,
             linking = linking,
-            insert = insert,
             context = context,
             extra = extra,
         )
@@ -2276,17 +2285,19 @@ private fun FormattingBar(
             onAction { MarkdownEditing.toggleLinePrefix(it, "> ") }
         }
         context()
-        extra(false) {}
+        if (lumen == null) extra(false) {}
         Box {
             RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore") { more = true }
-            InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+            if (lumen != null) {
+                if (more) LumenFormatSheet(onAction, extra, compact = false) { more = false }
+            } else InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 listOf<Pair<Int, (TextEdit) -> TextEdit>>(
                     R.string.format_strike to { e: TextEdit -> MarkdownEditing.wrap(e, "~~") },
                     R.string.format_highlight to { e: TextEdit -> MarkdownEditing.wrap(e, "==") },
                     R.string.format_code to { e: TextEdit -> MarkdownEditing.wrap(e, "`") },
                     R.string.format_link to { e: TextEdit -> MarkdownEditing.insertLink(e) },
                     R.string.format_numbers to { e: TextEdit -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
-                ).drop(if (lumen != null) 3 else 0).forEach { (label, action) ->
+                ).forEach { (label, action) ->
                     DropdownMenuItem(
                         text = { Text(stringResource(label)) },
                         onClick = {
@@ -2302,9 +2313,9 @@ private fun FormattingBar(
 }
 
 /**
- * The Lumen phone's formatting bar (board `mk-fbar`, phone): the actions used most, in the board's order and without
- * scrolling: Heading, Bold, Italic; List and Checklist; Link to a note, Insert and More; Hide keyboard at the end. Each
- * gets an equal share of the width, so the row fits a narrow phone too. What the caret is on (a link, a tag, a date)
+ * The Lumen phone's formatting bar (board `mk-fbar`, phone): the actions used most, in the board's order with 48 dp targets:
+ * Heading, Bold, Italic; List and Checklist; Link to a note and More; Hide keyboard at the end. Each
+ * keeps its width on narrow phones by scrolling. Insert lives in the title bar. What the caret is on (a link, a tag, a date)
  * shows in a strip above it. More opens a sheet with the rest: strikethrough, highlight, code, quote, web link,
  * numbered list and the blocks, each named, which closes once one is used.
  */
@@ -2323,11 +2334,9 @@ private fun LumenPhoneFormatBar(
     onList: Boolean,
     onTask: Boolean,
     linking: Boolean,
-    insert: (@Composable () -> Unit)?,
     context: @Composable () -> Unit,
     extra: @Composable (tiles: Boolean, done: () -> Unit) -> Unit,
 ) {
-    val ink = LocalInkColors.current
     var sheet by remember { mutableStateOf(false) }
     Column(modifier.fillMaxWidth()) {
         // What the caret is on: nothing (no height) most of the time.
@@ -2344,80 +2353,92 @@ private fun LumenPhoneFormatBar(
             context()
         }
         org.inkstead.app.lumen.markdown.LumenFormatBarFrame(testTag = "formattingBar") {
-            val slot = Modifier.weight(1f)
-            Box(slot, contentAlignment = Alignment.Center) { headingButton() }
-            Box(slot, contentAlignment = Alignment.Center) {
-                FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
-            }
-            Box(slot, contentAlignment = Alignment.Center) {
-                FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
-            }
-            BarDivider()
-            Row(Modifier.weight(2f).selectableGroup()) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets", pressed = onList, role = Role.RadioButton) {
-                        onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                val slot = Modifier.widthIn(min = 48.dp)
+                Box(slot, contentAlignment = Alignment.Center) { headingButton() }
+                Box(slot, contentAlignment = Alignment.Center) {
+                    FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
+                }
+                Box(slot, contentAlignment = Alignment.Center) {
+                    FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
+                }
+                Row(Modifier.selectableGroup()) {
+                    Box(slot, contentAlignment = Alignment.Center) {
+                        RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets", pressed = onList, role = Role.RadioButton) {
+                            onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
+                        }
                     }
-                }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask, role = Role.RadioButton) {
-                        onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
-                    }
-                }
-            }
-            BarDivider()
-            Box(slot, contentAlignment = Alignment.Center) {
-                RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
-                    onAction(MarkdownEditing::insertWikilink)
-                }
-            }
-            if (insert != null) Box(slot, contentAlignment = Alignment.Center) { insert() }
-            Box(slot, contentAlignment = Alignment.Center) {
-                RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore", pressed = sheet) { sheet = true }
-            }
-            Box(slot, contentAlignment = Alignment.Center) { org.inkstead.app.lumen.markdown.LumenHideKeyboardButton() }
-        }
-    }
-    if (sheet) {
-        val done = { sheet = false }
-        InkBottomSheet(
-            onDismissRequest = done,
-            modifier = Modifier.testTag("fmtMoreSheet"),
-            // Open in full: half open, the last row would sit under the edge of the screen.
-            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            // Large text makes the tiles taller than the screen, so they scroll.
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    stringResource(R.string.format_more),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = ink.onSurface,
-                    modifier = Modifier.padding(horizontal = Spacing.s5, vertical = Spacing.s2).semantics { heading() },
-                )
-                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3)) {
-                    listOf<Triple<Int, Int, (TextEdit) -> TextEdit>>(
-                        Triple(R.drawable.ic_strikethrough, R.string.format_strike) { e -> MarkdownEditing.wrap(e, "~~") },
-                        Triple(R.drawable.ic_highlighter, R.string.format_highlight) { e -> MarkdownEditing.wrap(e, "==") },
-                        Triple(R.drawable.ic_code, R.string.format_code) { e -> MarkdownEditing.wrap(e, "`") },
-                        Triple(R.drawable.ic_callout_quote, R.string.format_quote) { e -> MarkdownEditing.toggleLinePrefix(e, "> ") },
-                        Triple(R.drawable.ic_globe, R.string.format_link) { e -> MarkdownEditing.insertLink(e) },
-                        Triple(R.drawable.ic_list, R.string.format_numbers) { e -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
-                    ).zip(listOf("fmtStrike", "fmtHighlight", "fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers")).forEach { (item, testTag) ->
-                        val (icon, label, action) = item
-                        org.inkstead.app.lumen.markdown.LumenSheetAction(icon, stringResource(label), testTag) {
-                            onAction(action)
-                            done()
+                    Box(slot, contentAlignment = Alignment.Center) {
+                        RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask, role = Role.RadioButton) {
+                            onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
                         }
                     }
                 }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.s3)
-                        .padding(bottom = Spacing.s5)
-                        .windowInsetsPadding(WindowInsets.navigationBars),
-                ) { extra(true, done) }
+                Box(slot, contentAlignment = Alignment.Center) {
+                    RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
+                        onAction(MarkdownEditing::insertWikilink)
+                    }
+                }
+                Box(slot, contentAlignment = Alignment.Center) {
+                    RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore", pressed = sheet) { sheet = true }
+                }
+                Box(slot, contentAlignment = Alignment.Center) { org.inkstead.app.lumen.markdown.LumenHideKeyboardButton() }
             }
+        }
+    }
+    if (sheet) LumenFormatSheet(onAction, extra, compact = true) { sheet = false }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun LumenFormatSheet(
+    onAction: ((TextEdit) -> TextEdit) -> Unit,
+    extra: @Composable (tiles: Boolean, done: () -> Unit) -> Unit,
+    compact: Boolean,
+    done: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    InkBottomSheet(
+        onDismissRequest = done,
+        modifier = Modifier.testTag("fmtMoreSheet"),
+        // Open in full: half open, the last row would sit under the edge of the screen.
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        // Large text makes the tiles taller than the screen, so they scroll.
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(
+                stringResource(R.string.format_more),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = ink.onSurface,
+                modifier = Modifier.padding(horizontal = Spacing.s5, vertical = Spacing.s2).semantics { heading() },
+            )
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3)) {
+                listOf<Triple<Int, Int, (TextEdit) -> TextEdit>>(
+                    Triple(R.drawable.ic_strikethrough, R.string.format_strike) { e -> MarkdownEditing.wrap(e, "~~") },
+                    Triple(R.drawable.ic_highlighter, R.string.format_highlight) { e -> MarkdownEditing.wrap(e, "==") },
+                    Triple(R.drawable.ic_code, R.string.format_code) { e -> MarkdownEditing.wrap(e, "`") },
+                    Triple(R.drawable.ic_callout_quote, R.string.format_quote) { e -> MarkdownEditing.toggleLinePrefix(e, "> ") },
+                    Triple(R.drawable.ic_globe, R.string.format_link) { e -> MarkdownEditing.insertLink(e) },
+                    Triple(R.drawable.ic_list, R.string.format_numbers) { e -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
+                ).zip(listOf("fmtStrike", "fmtHighlight", "fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers")).drop(if (compact) 0 else 4).forEach { (item, testTag) ->
+                    val (icon, label, action) = item
+                    org.inkstead.app.lumen.markdown.LumenSheetAction(icon, stringResource(label), testTag) {
+                        onAction(action)
+                        done()
+                    }
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.s3)
+                    .padding(bottom = Spacing.s5)
+                    .windowInsetsPadding(WindowInsets.navigationBars),
+            ) { extra(true, done) }
         }
     }
 }
@@ -2435,12 +2456,13 @@ private fun FormatButton(
 ) {
     val ink = LocalInkColors.current
     val description = stringResource(label)
+    val target = if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) 48.dp else 44.dp
     val shape = RoundedCornerShape(11.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .heightIn(min = 44.dp)
-            .widthIn(min = 44.dp)
+            .heightIn(min = target)
+            .widthIn(min = target)
             .clip(shape)
             .background(if (pressed) ink.accentContainer else Color.Transparent, shape)
             .clickable(role = Role.Button, onClick = onClick)
