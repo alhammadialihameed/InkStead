@@ -186,11 +186,14 @@ struct FolderScreen: View {
     }
 
     var body: some View {
-        Group {
+        // Keep the loading task mounted while the previous library's results are hidden.
+        ZStack {
             if protectedFolder {
                 unlock
             } else if !isLumen || (loadedAccess == LumenAccess(store) && loadedAccess?.locked == false) {
                 content
+            } else {
+                Color.clear.accessibilityHidden(true)
             }
         }
             .background(colors.surface)
@@ -229,7 +232,7 @@ struct FolderScreen: View {
                     store.show(L10n.tr("\(saved) web pages saved as notes."))
                 }
             }
-            .task(id: "\(store.accessRevision)|\(LumenAccess(store).locked)|\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)|\(isCovered)") {
+            .task(id: "\(store.backend == nil)|\(store.accessRevision)|\(LumenAccess(store).locked)|\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)|\(isCovered)") {
                 // Not while the open items cover the library: an edit there asks for a reload (Recent, the index), and
                 // All notes walks every folder, which then landed under the editor while it brought up a sheet
                 // (batch 3, iPhone: lasso, More, Math). Closing the cover reloads (its id changes, and the cover's
