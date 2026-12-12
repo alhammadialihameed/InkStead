@@ -18,6 +18,18 @@ final class LumenExtrasUITests: XCTestCase {
     }
 
     @MainActor
+    func testRestoreAllCountsAnUnprotectedNote() {
+        let app = LumenExtras.launch(extra: ["-demo.seed"])
+        _ = LumenExtras.trashANote(app)
+        LumenExtras.openTrash(app)
+        let all = app.buttons["trash.restoreAll"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        all.tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'To restore 1 · To skip 0'"))
+            .firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testRestoreAllRequiresConfirmationAndReportsTheNote() {
         let app = LumenExtras.launch(extra: ["-demo.seed"])
         let name = LumenExtras.trashANote(app)
@@ -254,6 +266,20 @@ final class LumenExtrasShotsUITests: XCTestCase {
 
         app.terminate()
         try captureUnlock()
+    }
+
+    @MainActor
+    func testCaptureRestoreCounts() throws {
+        let app = LumenExtras.launch(language: language, theme: theme, extra: ["-demo.seed"])
+        _ = LumenExtras.trashANote(app)
+        _ = LumenExtras.trashANote(app)
+        LumenExtras.openTrash(app)
+        let all = app.buttons["trash.restoreAll"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        all.tap()
+        XCTAssertTrue(app.buttons[language == "ar" ? "استعادة" : language == "nl" ? "Zet terug" : "Restore"]
+            .firstMatch.waitForExistence(timeout: 5))
+        try capture("restore-skip-counts", app)
     }
 
     @MainActor

@@ -23,10 +23,11 @@ struct LumenRestoreResult: Identifiable {
     let failure: String?
     var id: String { item.id }
 
-    // TrashEntry lacks a lock bit. While the vault is closed we cannot safely
-    // distinguish protected notes, notebooks or folders from ordinary ones.
-    static func canRestore(_ item: TrashItem, encryption: EncryptionInfo) -> Bool {
-        item.kind == .file || !encryption.isSetUp || encryption.isUnlocked
+    static func confirmation(_ items: [TrashItem]) -> String {
+        let skipped = items.filter(\.locked).count
+        let counts = LumenExtrasStrings.tr("To restore \(items.count - skipped) · To skip \(skipped)")
+        guard skipped > 0 else { return counts }
+        return counts + "\n" + LumenExtrasStrings.tr("Locked items and folders containing locked items stay in Trash. Unlock the library to restore them.")
     }
 }
 
@@ -54,7 +55,7 @@ private struct TrashContent: View {
                     .inkAlert(
                         Text(verbatim: LumenExtrasStrings.tr("Restore all items?")),
                         isPresented: $confirmingRestore,
-                        message: Text(verbatim: LumenExtrasStrings.tr("Items return to their original folder if it still exists. Locked items stay in Trash.")),
+                        message: Text(verbatim: LumenRestoreResult.confirmation(items)),
                         actions: [
                             InkAlertAction(Text("Cancel"), role: .cancel),
                             InkAlertAction(Text("Restore")) {
@@ -175,7 +176,7 @@ private struct TrashContent: View {
         for item in batch {
             guard !Task.isCancelled, access == LumenAccess(store) else { return }
             let failure: String?
-            if LumenRestoreResult.canRestore(item, encryption: store.encryption) {
+            if !item.locked {
                 do {
                     _ = try await Task.detached(priority: .userInitiated) { try backend.restoreTrash(id: item.id) }.value
                     failure = nil
@@ -183,7 +184,7 @@ private struct TrashContent: View {
                     failure = error.userMessage
                 }
             } else {
-                failure = LumenExtrasStrings.tr("Unlock the library first. Trash cannot distinguish locked items.")
+                failure = LumenExtrasStrings.tr("Skipped because this item or its contents are locked.")
             }
             report.append(LumenRestoreResult(item: item, failure: failure))
         }

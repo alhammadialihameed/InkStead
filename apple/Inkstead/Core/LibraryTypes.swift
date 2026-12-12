@@ -91,6 +91,7 @@ struct TrashItem: Identifiable, Hashable {
     var originalParent: String
     var trashedMs: Int64
     var daysLeft: Int
+    var locked = false
 
     var trashed: Date { Date(timeIntervalSince1970: Double(trashedMs) / 1000) }
 }

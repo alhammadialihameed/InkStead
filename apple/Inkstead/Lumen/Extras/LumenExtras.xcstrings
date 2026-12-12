@@ -24,29 +24,6 @@
         }
       }
     },
-    "Unlock the library first. Trash cannot distinguish locked items." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "افتح قفل المكتبة أولاً. لا يمكن لسلة المهملات تمييز العناصر المقفلة."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unlock the library first. Trash cannot distinguish locked items."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ontgrendel eerst de bibliotheek. De prullenmand kan vergrendelde onderdelen niet herkennen."
-          }
-        }
-      }
-    },
     "Not restored" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -89,29 +66,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Teruggezet"
-          }
-        }
-      }
-    },
-    "Items return to their original folder if it still exists. Locked items stay in Trash." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعود العناصر إلى مجلداتها الأصلية إن كانت لا تزال موجودة. تبقى العناصر المقفلة في سلة المهملات."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Items return to their original folder if it still exists. Locked items stay in Trash."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Onderdelen gaan terug naar hun oorspronkelijke map als die nog bestaat. Vergrendelde onderdelen blijven in de prullenmand."
           }
         }
       }
@@ -181,6 +135,98 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extra's"
+          }
+        }
+      }
+    },
+    "Locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مقفل"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendeld"
+          }
+        }
+      }
+    },
+    "To restore %lld · To skip %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للاستعادة %lld · للتخطي %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To restore %lld · To skip %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terugzetten %lld · Overslaan %lld"
+          }
+        }
+      }
+    },
+    "Locked items and folders containing locked items stay in Trash. Unlock the library to restore them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تبقى العناصر المقفلة والمجلدات التي تحتوي عليها في سلة المهملات. افتح قفل المكتبة لاستعادتها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked items and folders containing locked items stay in Trash. Unlock the library to restore them."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vergrendelde onderdelen en mappen met vergrendelde onderdelen blijven in de prullenmand. Ontgrendel de bibliotheek om ze terug te zetten."
+          }
+        }
+      }
+    },
+    "Skipped because this item or its contents are locked." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تخطي هذا العنصر لأنه مقفل أو يحتوي على عناصر مقفلة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skipped because this item or its contents are locked."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overgeslagen omdat dit onderdeel of de inhoud ervan vergrendeld is."
           }
         }
       }
