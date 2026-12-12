@@ -1601,6 +1601,20 @@ private struct EditorTitleBar: View {
 
     private var moreGroups: [[MoreRow]] {
         var page: [MoreRow] = []
+        // A single Lumen document has no tab strip. Library keeps this tab open.
+        if lumen || LumenFlags.shared.shell {
+            if let library = pane?.onLibrary {
+                page.append(MoreRow(id: "editor.library", title: Text(verbatim: WSL.tr("Library")),
+                                    symbol: "square.grid.2x2", kind: .action {
+                    model.flushSaves()
+                    library()
+                }))
+            }
+            if let newTab = pane?.onNewTab {
+                page.append(MoreRow(id: "editor.newTab", title: Text(verbatim: WSL.tr("New tab")),
+                                    symbol: "plus", kind: .action(newTab)))
+            }
+        }
         if lumen, !showsHistoryButtons, !model.readMode {
             page.append(MoreRow(id: "editor.undo", title: Text("Undo"), symbol: "arrow.uturn.backward",
                                 enabled: model.canUndo, kind: .action(model.undo)))

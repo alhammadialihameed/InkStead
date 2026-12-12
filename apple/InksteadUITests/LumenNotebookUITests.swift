@@ -109,11 +109,9 @@ final class LumenNotebookUITests: XCTestCase {
         LumenNotebook.drag(app, to: LumenNotebook.edge(app, canvas, CGVector(dx: 1, dy: 0.5)))
         XCTAssertEqual(tray.value as? String, "Pen tray docked on the right")
         // The dock value changes before the first measurement of the upright tray.
-        // Choosing the left hand in Welcome puts the strip and its divider to the right of the desk.
-        let strip = app.descendants(matching: .any)["pageStrip"].firstMatch
-        XCTAssertTrue(strip.waitForExistence(timeout: 5))
-        let deskRight = strip.frame.midX > canvas.frame.midX ? strip.frame.minX - 1 : app.windows.firstMatch.frame.maxX
-        let right = deskRight - 16
+        // Only the classic editor reserves a strip when the page panel is closed.
+        XCTAssertFalse(app.descendants(matching: .any)["pageStrip"].firstMatch.exists)
+        let right = app.windows.firstMatch.frame.maxX - 16
         let deadline = Date().addingTimeInterval(4)
         while abs(tray.frame.maxX - right) > 1, Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
         let docked = tray.frame

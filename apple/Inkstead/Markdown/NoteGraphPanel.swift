@@ -344,14 +344,11 @@ struct NoteGraphPanel: View {
             // Only nodes in the panel: one outside would still take taps.
             let visible = CGRect(origin: .zero, size: size).insetBy(dx: -8, dy: -8)
             if graph.nodes.count <= 1 {
-                // Both labels can span several lines at accessibility sizes.
-                VStack(spacing: Tokens.Spacing.s4) {
-                    if let node = graph.nodes.first { nodeButton(node, showLabel: true) }
-                    Text("No links yet")
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .accessibilityIdentifier("graph.empty")
+                // A lone node has no edges to align to. Give its title the panel width
+                // and let the whole stack scroll if large type needs more height.
+                ViewThatFits(in: .vertical) {
+                    emptyGraph(graph).fixedSize(horizontal: false, vertical: true)
+                    ScrollView { emptyGraph(graph) }
                 }
             } else {
                 ForEach(graph.nodes.filter { visible.contains(view.point($0.position)) }) { node in
@@ -418,12 +415,25 @@ struct NoteGraphPanel: View {
         if both { head(at: start, dirX: -ux, dirY: -uy) }
     }
 
-    private func nodeButton(_ node: NoteGraphNode, showLabel: Bool) -> some View {
+    private func emptyGraph(_ graph: NoteGraph) -> some View {
+        VStack(spacing: Tokens.Spacing.s4) {
+            if let node = graph.nodes.first { nodeButton(node, showLabel: true, isolated: typeSize.isAccessibilitySize) }
+            Text("No links yet")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityIdentifier("graph.empty")
+        }
+        .multilineTextAlignment(.center)
+        .padding(Tokens.Spacing.s3)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func nodeButton(_ node: NoteGraphNode, showLabel: Bool, isolated: Bool = false) -> some View {
         let r = radius(node)
         return InkTapArea {
             onOpen(node)
         } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: isolated ? Tokens.Spacing.s3 : 2) {
                 if lumen {
                     LumenGraphMark(kind: node.kind, isCentre: node.depth == 0, encrypted: node.encrypted)
                         .frame(width: max(2 * r, Tokens.Size.hitTarget * 0.7), height: max(2 * r, Tokens.Size.hitTarget * 0.7))
@@ -431,7 +441,12 @@ struct NoteGraphPanel: View {
                     nodeShape(node, radius: r)
                         .frame(width: max(2 * r, Tokens.Size.hitTarget * 0.7), height: max(2 * r, Tokens.Size.hitTarget * 0.7))
                 }
-                if showLabel, lumen {
+                if showLabel, isolated {
+                    Text(verbatim: node.shownTitle)
+                        .font(lumen ? .footnote.bold() : .caption.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if showLabel, lumen {
                     // Lumen: 12 medium on a card-coloured tag, the centre 13 bold, a note not made yet in italics.
                     Text(verbatim: node.shownTitle)
                         .font(node.depth == 0 ? .footnote.weight(.bold) : .caption.weight(.medium))
@@ -454,7 +469,7 @@ struct NoteGraphPanel: View {
                 }
             }
             // Keep the circle on the node's point; the label hangs below.
-            .offset(y: showLabel ? 8 : 0)
+            .offset(y: showLabel && !isolated ? 8 : 0)
         }
         .contextMenu {
             Text(verbatim: node.shownTitle)
