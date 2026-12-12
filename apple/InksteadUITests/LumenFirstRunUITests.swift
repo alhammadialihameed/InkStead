@@ -18,6 +18,32 @@ final class LumenFirstRunUITests: XCTestCase {
     }
 
     @MainActor
+    func testWelcomeLanguageAndReturningRoute() throws {
+        let app = XCUIApplication()
+        let environment = ProcessInfo.processInfo.environment
+        let language = environment["SCREENSHOT_LANGUAGE"] ?? "ar"
+        let theme = environment["SCREENSHOT_THEME"] ?? "dark"
+        app.launchArguments += UITestLaunch.fresh(language: language, firstRunDone: false)
+            + ["-ui.onboarding.completed", "NO", "-pen.writingHand", "", "-lumen.all", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let chooser = app.descendants(matching: .any)["onboarding.language"].firstMatch
+        XCTAssertTrue(chooser.waitForExistence(timeout: 15))
+        let returning = app.buttons["onboarding.returning"].firstMatch
+        XCTAssertTrue(returning.waitForExistence(timeout: 5))
+        shot(app, "welcome-" + language + "-" + theme)
+        chooser.tap()
+        let target = language == "en" ? "Nederlands" : "English"
+        let option = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", target)).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 5))
+        shot(app, "language-" + language + "-" + theme)
+        option.tap()
+        XCTAssertTrue(app.buttons["onboarding.start"].firstMatch.waitForExistence(timeout: 5))
+        returning.tap()
+        XCTAssertTrue(app.buttons["onboarding.skip"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testTheLumenFirstRunTakesFiveTapsToTheLibrary() throws {
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(firstRunDone: false)

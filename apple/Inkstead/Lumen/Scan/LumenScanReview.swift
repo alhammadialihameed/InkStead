@@ -281,6 +281,7 @@ private struct LumenScanStage: View {
     @Environment(\.displayScale) private var scale
     @State private var image: UIImage?
     @State private var failed = false
+    @State private var rendered: RenderKey?
     @State private var draft: ScanQuad?
 
     private struct RenderKey: Equatable {
@@ -301,6 +302,9 @@ private struct LumenScanStage: View {
                         let moved = (draft ?? page.quad.turned(page.turns)).moving(corner, to: point)
                         if moved.isConvex { draft = moved }
                     }
+                    .allowsHitTesting(rendered == key)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier(rendered == key ? "scan.page." + page.filter.rawValue : "scan.rendering")
                 } else if failed {
                     Text(verbatim: LumenScanStrings.tr("Could not show this page."))
                 } else {
@@ -308,12 +312,14 @@ private struct LumenScanStage: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
+            .onChange(of: key) { draft = nil }
             .task(id: key) {
                 guard key.pixels > 0 else { return }
                 let next = await ScanPreviewRenderer.shared.render(page, maxSide: key.pixels, stage: true)
                 guard !Task.isCancelled else { return }
                 failed = next == nil
                 image = next
+                rendered = key
             }
         }
         .padding(24)

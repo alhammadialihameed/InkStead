@@ -40,6 +40,10 @@ final class LumenScanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["scan.delete"].firstMatch.isHittable)
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        XCTAssertTrue(second.waitForExistence(timeout: 10))
         XCTAssertTrue(second.isSelected)
         XCTAssertTrue(gray.isSelected)
         save.tap()
@@ -129,6 +133,7 @@ final class LumenScanShotsUITests: XCTestCase {
         }
         try capture("review", app)
         app.buttons["scan.filter.blackAndWhite"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["scan.page.blackAndWhite"].firstMatch.waitForExistence(timeout: 10))
         try capture("filtered", app)
         save.tap()
         XCTAssertTrue(app.buttons["scan.save.pdf"].firstMatch.waitForExistence(timeout: 5))

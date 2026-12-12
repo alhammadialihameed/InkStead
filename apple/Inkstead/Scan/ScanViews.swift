@@ -28,7 +28,7 @@ struct ScanFlowView: View {
                     Group {
                         if session.usesManualCamera {
                             ManualDocumentCameraView { photos in
-                                session.screen = .processing
+                                if session.lumen { session.screen = .processing }
                                 Task { await session.add(photos, findEdges: true); session.screen = .review }
                             } onCancel: {
                                 session.retaking = nil
@@ -36,7 +36,7 @@ struct ScanFlowView: View {
                             }
                         } else {
                             DocumentScannerView(captureMode: session.captureMode) { scan in
-                                session.screen = .processing
+                                if session.lumen { session.screen = .processing }
                                 Task {
                                     await session.addCaptures(count: scan.pageCount, findEdges: false) { scan.imageOfPage(at: $0) }
                                     session.screen = .review
@@ -89,8 +89,8 @@ struct ScanReviewView: View {
     @Bindable var session: ScanSession
     let onClose: () -> Void
 
-    /// The Lumen look of Scan (`LumenFlags.scan`, off by default): capsule buttons, the page tools on glass.
-    private var lumen: Bool { LumenFlags.shared.scan }
+    /// The Lumen stage and the classic review share one session and Undo toast.
+    private var lumen: Bool { session.lumen }
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -109,7 +109,7 @@ struct ScanReviewView: View {
                 ToastBar(toast: LibraryToast(message: toast,
                                              actionTitle: session.undoPages == nil ? nil : ScanL10n.tr("Undo"),
                                              action: session.undoPages == nil ? nil : { session.undo() })) { session.toast = nil }
-                    .padding(.bottom, lumen ? 150 : 120)
+                    .padding(.bottom, lumen ? 268 : 120)
                     .padding(.horizontal, Tokens.Spacing.s4)
                     .transition(.inkSlide(.bottom))
             }
