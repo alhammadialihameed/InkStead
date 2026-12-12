@@ -52,7 +52,7 @@ fn negative_area() {
         height: 20.,
     };
     let export = |r, b, f: &str| book.export_whiteboard(id.clone(), r, b, f.into()).unwrap();
-    let ink = export(Some(area.clone()), false, "png");
+    let ink = export(Some(area), false, "png");
     assert_eq!(&ink[16..24], &[0, 0, 0, 20, 0, 0, 0, 20]);
     assert_ne!(
         ink,
@@ -60,13 +60,13 @@ fn negative_area() {
             Some(Rect {
                 x: 0.,
                 y: 0.,
-                ..area.clone()
+                ..area
             }),
             false,
             "png"
         )
     );
-    assert_ne!(ink, export(Some(area.clone()), true, "png"));
+    assert_ne!(ink, export(Some(area), true, "png"));
     assert!(export(None, false, "pdf").starts_with(b"%PDF"));
     assert!(String::from_utf8_lossy(&export(Some(area), true, "pdf")).contains("0 0 20 20"));
 }

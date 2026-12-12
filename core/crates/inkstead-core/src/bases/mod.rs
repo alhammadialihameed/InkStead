@@ -458,12 +458,23 @@ impl Library {
 
     fn base_text(&self, source: &str) -> Result<(String, String)> {
         match source.rsplit_once('#') {
-            Some((note, index)) if note.ends_with(".md") => {
+            Some((note, index))
+                if note.ends_with(".md") || crate::vault::is_encrypted_path(note) =>
+            {
                 let rel = paths::normalize(note)?;
                 let i: usize = index.parse().map_err(|_| {
                     Error::InvalidArgument(format!("{source:?} is not a base source"))
                 })?;
-                let text = self.read_text(&rel)?;
+                let text = if crate::vault::is_encrypted_path(&rel) {
+                    let _guard = self.lock_tree();
+                    let tree = self.tree();
+                    let id = tree
+                        .id_at(&rel)
+                        .ok_or_else(|| Error::NotFound("note".into()))?;
+                    self.note_snapshot(id, &rel)?
+                } else {
+                    self.read_text(&rel)?
+                };
                 let block = base_block(&text, i)
                     .ok_or_else(|| Error::NotFound(format!("base block {i} in {rel}")))?;
                 Ok((rel, block))

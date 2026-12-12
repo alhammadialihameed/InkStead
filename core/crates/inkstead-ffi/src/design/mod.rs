@@ -1,5 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+mod annotated;
+mod board;
+mod marks;
+mod overview;
+mod pdf_pages;
+mod reading;
 mod tags;
+
+pub use marks::*;
+pub use overview::*;
+pub use pdf_pages::*;
+pub use reading::*;
 pub use tags::*;
 
 #[cfg(test)]
@@ -8,16 +19,6 @@ fn library() -> (tempfile::TempDir, std::sync::Arc<crate::InkLibrary>) {
     let lib = crate::open_library(dir.path().to_string_lossy().into_owned()).unwrap();
     (dir, lib)
 }
-mod annotated;
-mod board;
-mod pdf_pages;
-pub use pdf_pages::*;
-mod reading;
-pub use reading::*;
-mod overview;
-pub use overview::*;
-mod marks;
-pub use marks::*;
 
 #[cfg(test)]
 mod tests {

@@ -81,8 +81,12 @@ fn views_and_day() {
             .iter()
             .any(|s| s.source == format!("{path}#0") && s.views[0].name == "Books")
     );
+    lib.calendar_add("calendar.txt".into(), date.clone(), "09:00 Seminar".into())
+        .unwrap();
     let preview = lib.day_preview(date).unwrap();
     assert_eq!(preview.note_path, Some(path));
     assert_eq!(preview.tasks, 1);
+    assert_eq!(preview.events, 1);
+    assert_eq!(preview.agenda.len(), 2);
     assert!(preview.excerpt.starts_with("Plan"));
 }
