@@ -22,6 +22,9 @@ import org.inkstead.app.perf.PerfDemo
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /** Run in a fresh instrumentation process with interactionTheme=classic or lumen. */
@@ -37,21 +40,26 @@ class LibraryInteractionTest {
         val handler = Handler(Looper.getMainLooper())
         val longest = AtomicLong()
         val start = SystemClock.uptimeMillis()
-        val probe = object : Runnable {
-            var due = start
-            override fun run() {
-                val now = SystemClock.uptimeMillis()
-                longest.set(maxOf(longest.get(), now - due))
-                due = now + 8
-                handler.postAtTime(this, due)
+        // A self-reposting timer on the main looper prevents Espresso from reaching idle.
+        // Keep at most one sample in flight, even if a frame takes several intervals.
+        val outstanding = AtomicBoolean()
+        val sampler = Executors.newSingleThreadScheduledExecutor()
+        sampler.scheduleWithFixedDelay({
+            if (outstanding.compareAndSet(false, true)) {
+                val sent = SystemClock.uptimeMillis()
+                handler.post {
+                    longest.set(maxOf(longest.get(), SystemClock.uptimeMillis() - sent))
+                    outstanding.set(false)
+                }
             }
-        }
-        handler.post(probe)
+        }, 0, 16, TimeUnit.MILLISECONDS)
         try {
             block()
             compose.waitForIdle()
         } finally {
-            compose.runOnUiThread { handler.removeCallbacks(probe) }
+            sampler.shutdownNow()
+            sampler.awaitTermination(1, TimeUnit.SECONDS)
+            compose.runOnUiThread { handler.removeCallbacksAndMessages(null) }
         }
         val elapsed = SystemClock.uptimeMillis() - start
         InstrumentationRegistry.getInstrumentation().sendStatus(2, Bundle().apply {

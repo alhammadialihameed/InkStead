@@ -42,6 +42,8 @@ class LaunchAppearanceTest {
                     if (cold != null) {
                         compose.waitForTag("onboarding", 20_000)
                         val elapsed = SystemClock.elapsedRealtime() - start
+                        val process = SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
+                        runner.sendStatus(2, Bundle().apply { putString("coldProcessMs", process.toString()) })
                         runner.sendStatus(2, Bundle().apply { putString("coldActivityMs", elapsed.toString()) })
                     }
                     if (args.getString("lumenShots") == "true") {
