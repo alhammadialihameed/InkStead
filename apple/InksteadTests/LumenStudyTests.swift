@@ -38,12 +38,38 @@ final class LumenStudyTests: XCTestCase {
         let catalog = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let strings = try XCTUnwrap(catalog["strings"] as? [String: [String: Any]])
         for (key, entry) in strings {
-            let localizations = try XCTUnwrap(entry["localizations"] as? [String: [String: [String: String]]], key)
+            let localizations = try XCTUnwrap(entry["localizations"] as? [String: [String: Any]], key)
             XCTAssertEqual(Set(localizations.keys), ["en", "nl", "ar"], key)
-            for (language, unit) in localizations {
-                let value = try XCTUnwrap(unit["stringUnit"]?["value"], "\(key) \(language)")
-                XCTAssertEqual(value.components(separatedBy: "%lld").count, key.components(separatedBy: "%lld").count, "\(key) \(language)")
+            for (language, localization) in localizations {
+                if let plural = (localization["variations"] as? [String: Any])?["plural"] as? [String: [String: [String: String]]] {
+                    // A count's words: every language has "other" with the number in it; Arabic's zero, one and two
+                    // may say the number in words.
+                    XCTAssertTrue(language != "ar" || Set(plural.keys) == ["zero", "one", "two", "few", "many", "other"], "\(key) \(language)")
+                    let other = try XCTUnwrap(plural["other"]?["stringUnit"]?["value"], "\(key) \(language)")
+                    XCTAssertEqual(other.components(separatedBy: "%lld").count, key.components(separatedBy: "%lld").count, "\(key) \(language)")
+                } else {
+                    let unit = try XCTUnwrap(localization["stringUnit"] as? [String: String], "\(key) \(language)")
+                    let value = try XCTUnwrap(unit["value"], "\(key) \(language)")
+                    XCTAssertEqual(value.components(separatedBy: "%lld").count, key.components(separatedBy: "%lld").count, "\(key) \(language)")
+                }
             }
         }
+    }
+
+    /// Review 3: a deck's counts in words, the zeros left out, then its size, with the plural each language needs.
+    func testADecksCountsAreWords() {
+        let settings = AppSettings.shared
+        let saved = settings.language
+        defer { settings.setLanguage(saved) }
+        settings.setLanguage(.en)
+        let deck = DeckEntry(deck: "biology", name: "biology", depth: 0, new: 4, learning: 0, due: 0, total: 5, preset: "")
+        XCTAssertEqual(LumenDeckRow.counts(deck), "4 new · 5 cards")
+        var one = deck
+        one.new = 0; one.due = 1; one.total = 1
+        XCTAssertEqual(LumenDeckRow.counts(one), "1 to review · 1 card")
+        settings.setLanguage(.nl)
+        XCTAssertEqual(LumenDeckRow.counts(one), "1 te herhalen · 1 kaart")
+        settings.setLanguage(.ar)
+        XCTAssertTrue(LumenDeckRow.counts(one).hasSuffix("بطاقة واحدة"), LumenDeckRow.counts(one))
     }
 }
