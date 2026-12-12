@@ -4,4 +4,7 @@
     <string name="privacy_unavailable">تعذّرت قراءة إعدادات الخصوصية.</string>
     <string name="privacy_failed">تعذّر حفظ التغيير.</string>
     <string name="privacy_draft">تغييرات غير محفوظة</string>
+    <string name="log_read_failed">تعذّرت قراءة السجل.</string>
+    <string name="log_clear_failed">تعذّر مسح السجل.</string>
+    <string name="log_reading">جارٍ قراءة السجل…</string>
 </resources>

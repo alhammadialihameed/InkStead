@@ -377,32 +377,65 @@ private fun ConnectionGroup(
     }
 }
 
+internal data class LogState(
+    val rows: List<LogEntry>? = null,
+    val failure: Int? = null,
+) {
+    fun refresh(read: () -> List<LogEntry>, clear: (() -> Unit)? = null): LogState {
+        if (clear != null && runCatching(clear).isFailure) return copy(failure = R.string.log_clear_failed)
+        return runCatching { LogState(read().sortedByDescending { it.timeMs }) }
+            .getOrElse { LogState(failure = R.string.log_read_failed) }
+    }
+}
+
+@Composable
+internal fun LogRows(state: LogState, busy: Boolean, retry: () -> Unit) {
+    val ink = LocalInkColors.current
+    Column {
+        if (busy) {
+            Text(stringResource(R.string.log_reading), modifier = Modifier.testTag("logReading"))
+        } else if (state.failure != null) {
+            AiBanner(BannerTone.Danger, stringResource(state.failure))
+            InkButton(stringResource(R.string.library_retry), retry, modifier = Modifier.testTag("logRetry"))
+        }
+        if (state.rows?.isEmpty() == true && !busy && state.failure == null) {
+            Text(stringResource(R.string.ai_log_empty), color = ink.onSurfaceMuted)
+        } else if (!state.rows.isNullOrEmpty()) {
+            LazyColumn(Modifier.heightIn(max = 480.dp).testTag("aiLog")) {
+                items(state.rows) { e -> LogRow(e) }
+            }
+        }
+    }
+}
+
 /** The AI log (AUD-20): every request to an external engine on this device, newest first. */
 @Composable
 fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
-    val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
-    var entries by remember { mutableStateOf<List<LogEntry>?>(null) }
-    var confirmClear by remember { mutableStateOf(false) }
-    LaunchedEffect(service) {
-        entries = withContext(Dispatchers.IO) { runCatching { service.logEntries().sortedByDescending { it.timeMs } }.getOrDefault(emptyList()) }
+    var state by remember(service) { mutableStateOf(LogState()) }
+    var busy by remember(service) { mutableStateOf(true) }
+    var confirmClear by remember(service) { mutableStateOf(false) }
+    suspend fun refresh(clear: Boolean = false) {
+        busy = true
+        val previous = state
+        state = withContext(Dispatchers.IO) {
+            previous.refresh(service::logEntries, if (clear) service::clearLog else null)
+        }
+        busy = false
     }
+    LaunchedEffect(service) { refresh() }
     InkAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.ai_log)) },
         text = {
-            val list = entries.orEmpty()
-            if (list.isEmpty()) {
-                Text(stringResource(R.string.ai_log_empty), color = ink.onSurfaceMuted)
-            } else {
-                LazyColumn(Modifier.heightIn(max = 480.dp).testTag("aiLog")) {
-                    items(list) { e -> LogRow(e) }
-                }
+            LogRows(state, busy) {
+                if (state.failure == R.string.log_clear_failed) confirmClear = true
+                else scope.launch { refresh() }
             }
         },
         confirmButton = { InkButton(stringResource(R.string.ai_close), onDismiss, style = InkButtonStyle.Quiet) },
         dismissButton = {
-            InkButton(stringResource(R.string.ai_clear_log), { confirmClear = true }, style = InkButtonStyle.QuietDanger, enabled = !entries.isNullOrEmpty())
+            InkButton(stringResource(R.string.ai_clear_log), { confirmClear = true }, style = InkButtonStyle.QuietDanger, enabled = !busy && !state.rows.isNullOrEmpty())
         },
     )
     if (confirmClear) {
@@ -412,10 +445,7 @@ fun AiLogDialog(service: AiService, onDismiss: () -> Unit) {
             confirmButton = {
                 InkButton(stringResource(R.string.ai_clear_log), {
                     confirmClear = false
-                    scope.launch {
-                        withContext(Dispatchers.IO) { runCatching { service.clearLog() } }
-                        entries = emptyList()
-                    }
+                    scope.launch { refresh(clear = true) }
                 }, style = InkButtonStyle.QuietDanger)
             },
             dismissButton = { InkButton(stringResource(R.string.ai_cancel), { confirmClear = false }, style = InkButtonStyle.Quiet) },

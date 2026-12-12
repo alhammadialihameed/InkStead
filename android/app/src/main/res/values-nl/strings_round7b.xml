@@ -4,4 +4,7 @@
     <string name="privacy_unavailable">Privacyinstellingen kunnen niet worden gelezen.</string>
     <string name="privacy_failed">Wijziging opslaan mislukt.</string>
     <string name="privacy_draft">Niet-opgeslagen wijzigingen</string>
+    <string name="log_read_failed">Kan het logboek niet lezen.</string>
+    <string name="log_clear_failed">Logboek wissen mislukt.</string>
+    <string name="log_reading">Logboek lezen…</string>
 </resources>

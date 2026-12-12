@@ -4,4 +4,7 @@
     <string name="privacy_unavailable">Cannot read privacy settings.</string>
     <string name="privacy_failed">Could not save this change.</string>
     <string name="privacy_draft">Unsaved changes</string>
+    <string name="log_read_failed">Cannot read the log.</string>
+    <string name="log_clear_failed">Could not clear the log.</string>
+    <string name="log_reading">Reading the log…</string>
 </resources>
