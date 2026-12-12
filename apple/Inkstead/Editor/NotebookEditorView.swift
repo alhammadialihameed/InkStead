@@ -623,12 +623,16 @@ struct NotebookEditorView: View {
         return LumenTrayLayout.inspectorRoom(width: deskWidth, pageInsets: lumenPageInsets)
     }
 
+    private var floatingInspector: Bool {
+        lumen && showsInspector && !isCompact && !focused && lumenInspectorRoom == 0
+    }
+
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
             InkCanvas(model: model, inspectorInset: LumenTrayLayout.inspectorScrollRoom(
-                floating: lumen && showsInspector && !isCompact && !focused && lumenInspectorRoom == 0,
+                floating: floatingInspector,
                 direction: direction))
-                .padding(lumenPageInsets)
+                .padding(LumenTrayLayout.visibleInsets(lumenPageInsets, floatingInspector: floatingInspector))
                 .ignoresSafeArea(edges: .bottom)
 
             if isFirstNotebook, !model.hasEdits, !model.isReadOnly {
@@ -782,7 +786,7 @@ struct NotebookEditorView: View {
             }
             if showsLumenTray, let tray = lumenTray {
                 LumenTrayLayer(model: model, tray: tray, isCompact: isCompact,
-                               inspector: showsInspector && !isCompact ? inspectorFrame : nil)
+                               inspector: showsInspector && !isCompact ? inspectorFrame : nil, floatingInspector: floatingInspector)
                     .transition(.inkFade)
             }
         }
@@ -1010,18 +1014,30 @@ private struct EditorTitleBar: View {
     /// Lumen on an iPad: the title's least width in the bar.
     static let lumenTitleWidth: CGFloat = 240
 
-    /// The bar's height: 60 classic; Lumen 52 on an iPad and 48 on an iPhone (board `ipadToolbar`, `iphoneNavBar`).
+    private var recordingOnPhone: Bool {
+        isCompact && LumenVoice.isOn && model.hasAudio && recorder.isRecording(in: model.notebookID)
+    }
+
+    /// The controls keep their height. While recording the title gets its own line below them.
     private var barHeight: CGFloat { lumen ? (isCompact ? 48 : 52) : 60 }
 
     var body: some View {
-        // The width the bar is offered, not the width its buttons would like.
-        GeometryReader { geo in
-            content
-                .frame(width: geo.size.width)
-                .onAppear { width = geo.size.width }
-                .onChange(of: geo.size.width) { _, next in width = next }
+        VStack(spacing: 0) {
+            GeometryReader { geo in
+                content
+                    .frame(width: geo.size.width)
+                    .onAppear { width = geo.size.width }
+                    .onChange(of: geo.size.width) { _, next in width = next }
+            }
+            .frame(height: barHeight)
+            if recordingOnPhone {
+                EditorTitleLines(model: model, compact: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .padding(.bottom, Tokens.Spacing.s2)
+                    .background(lumen ? colors.surfaceSunken : colors.surface)
+            }
         }
-        .frame(height: barHeight)
     }
 
     private var content: some View {
@@ -1032,7 +1048,11 @@ private struct EditorTitleBar: View {
                 // Points the way back, so to the right in Arabic (UI-08).
                 Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
-            if lumen && isCompact {
+            if recordingOnPhone {
+                BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
+                    InkIconView(icon: .sidebar, size: 20)
+                }
+            } else if lumen && isCompact {
                 // The title opens Pages so the sidebar icon does not take another tap target.
                 InkTapArea(action: onPanel) {
                     HStack(spacing: Tokens.Spacing.s1) {

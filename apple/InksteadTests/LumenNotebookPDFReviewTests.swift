@@ -73,6 +73,18 @@ final class LumenNotebookPDFReviewTests: XCTestCase {
         }
     }
 
+    func testFloatingInspectorLeavesTheRailAndPageOnTheSameFreeEdge() {
+        let insets = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
+        let visible = LumenTrayLayout.visibleInsets(insets, floatingInspector: true)
+        XCTAssertEqual(visible.leading, 84)
+        XCTAssertEqual(visible.trailing, 0)
+        XCTAssertEqual(LumenTrayLayout.visibleInsets(insets, floatingInspector: false), insets)
+        XCTAssertEqual(LumenTrayLayout.visibleDock(.right, floatingInspector: true, direction: .leftToRight), .left)
+        XCTAssertEqual(LumenTrayLayout.visibleDock(.left, floatingInspector: true, direction: .rightToLeft), .right)
+        XCTAssertEqual(LumenTrayLayout.visibleDock(.right, floatingInspector: false, direction: .leftToRight), .right)
+        XCTAssertEqual(LumenTrayLayout.visibleDock(.top, floatingInspector: true, direction: .leftToRight), .top)
+    }
+
     func testADockedTrayKeepsItsEdge() {
         let tray = CGSize(width: 520, height: 64)
         let margin: CGFloat = 16

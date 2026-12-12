@@ -26,7 +26,10 @@ final class LumenVoiceUITests: XCTestCase {
             buttons.element(boundBy: buttons.count - 1).tap()
             return true
         }
-        app.launchArguments += UITestLaunch.fresh() + ["-lumen.voice"]
+        let env = ProcessInfo.processInfo.environment
+        let theme = env["SCREENSHOT_THEME"] ?? "light"
+        let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-lumen.voice", "-ui.theme", theme]
         UITestLaunch.silenceLogs(app)
         app.launch()
 
@@ -48,6 +51,17 @@ final class LumenVoiceUITests: XCTestCase {
         let capsule = app.buttons["audio.capsule"].firstMatch
         if !capsule.waitForExistence(timeout: 3) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(capsule.waitForExistence(timeout: 10), "recording did not start")
+
+        if !isPad {
+            let title = app.staticTexts["editor.title"].firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            XCTAssertGreaterThan(title.frame.minY, capsule.frame.midY)
+        }
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let device = isPad ? "ipad" : "iphone"
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-voice.png")
+            try app.screenshot().pngRepresentation.write(to: file)
+        }
 
         if isPad {
             capsule.tap()
