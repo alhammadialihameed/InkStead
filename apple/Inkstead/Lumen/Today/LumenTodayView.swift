@@ -235,9 +235,12 @@ struct LumenTodayView: View {
             if let fraction = model.snapshot.position?.fraction, model.snapshot.page == nil {
                 ProgressView(value: fraction).frame(maxWidth: 240)
             }
-            HStack(spacing: Tokens.Spacing.s1) {
+            let metadata = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(spacing: 4))
+            metadata {
                 Text(entry.kind.title)
-                Text(verbatim: "·")
+                if !typeSize.isAccessibilitySize { Text(verbatim: "·") }
                 EntryMeta(entry: entry)
             }
             .font(.subheadline.weight(.medium))

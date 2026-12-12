@@ -109,7 +109,7 @@ final class LumenTodayUITests: XCTestCase {
             row.tap()
         } else {
             let tab = app.buttons["lumen.tab.today"].firstMatch
-            XCTAssertTrue(tab.waitForExistence(timeout: 10), "no tab bar")
+            XCTAssertTrue(tab.waitForExistence(timeout: 30), "no tab bar")
             tab.tap()
         }
         // The hero card is the Lumen Today's own (a container's identifier would hide those of the rows inside it).

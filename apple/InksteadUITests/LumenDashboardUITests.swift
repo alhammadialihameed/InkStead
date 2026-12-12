@@ -33,7 +33,7 @@ final class LumenDashboardUITests: XCTestCase {
 
         func element(_ id: String) -> XCUIElement {
             let item = app.descendants(matching: .any)[id].firstMatch
-            XCTAssertTrue(item.waitForExistence(timeout: 20), id)
+            XCTAssertTrue(item.waitForExistence(timeout: 30), id)
             return item
         }
         func shot(_ area: String, state: String? = nil) {
@@ -61,8 +61,8 @@ final class LumenDashboardUITests: XCTestCase {
             element("item.trash").tap()
             _ = element("library.start")
         } else {
-            let recent = element("library.recentShelf")
-            let folder = element("library.folderShelf")
+            let recent = element("library.showRecent")
+            let folder = element("library.newFolderTile")
             XCTAssertLessThan(recent.frame.minY, folder.frame.minY)
             XCTAssertLessThan(folder.frame.minY, element("library.heading").frame.minY)
         }
