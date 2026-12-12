@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import org.inkstead.app.R
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.lumen.ai.lumenAiOn
 import org.inkstead.inkdesign.InkAskCard
 import org.inkstead.inkdesign.InkAssistAction
 
@@ -60,7 +61,9 @@ fun AskSelectionCard(state: AskState, onClose: () -> Unit, onPutOnPage: (String)
     val card = @Composable { modifier: Modifier ->
         InkAskCard(
             title = entry?.question ?: stringResource(R.string.ai_ask_sel_title),
-            reads = reads,
+            reads = if (lumenAiOn() && entry != null && entry.error == null) {
+                stringResource(R.string.lumen_ai_made) + " · " + reads
+            } else reads,
             question = state.question,
             onQuestion = { state.question = it },
             fieldLabel = stringResource(R.string.ai_ask_sel_field),

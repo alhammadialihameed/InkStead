@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,11 +79,20 @@ import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.lumen.ai.AiOutput
+import org.inkstead.app.lumen.ai.LumenAiBadge
+import org.inkstead.app.lumen.ai.LumenQuestion
+import org.inkstead.app.lumen.ai.LumenReference
+import org.inkstead.app.lumen.ai.isolatedReference
+import org.inkstead.app.lumen.ai.lumenAiOn
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
 import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.LumenMotionMode
+import org.inkstead.inkdesign.lumenCard
+import org.inkstead.inkdesign.lumenMotionMode
 
 // The AI panel, the consent sheet and the answer (AUD-16, AUD-17, AUD-20), built from the design
 // system's Sheet, Banner, ListRow, SegmentedControl, Checkbox and Button with the tokens.
@@ -206,12 +216,15 @@ fun aiFailureText(context: Context, e: Throwable): String {
 }
 
 /** "Biology › Cells", "Lab, page 2", "Lecture, 12:34". */
-fun passageLabel(context: Context, p: Passage): String {
+fun passageLabel(context: Context, p: Passage, isolateTime: Boolean = false): String {
     val name = AiLogic.stem(p.path)
     return when (p.anchor.kind) {
         AnchorKind.Line -> p.anchor.heading?.takeIf { it != name }?.let { "$name › $it" } ?: name
         AnchorKind.Page, AnchorKind.DocPage -> context.getString(R.string.ai_page_of_name, name, p.anchor.page + 1)
-        AnchorKind.Time -> "$name, ${AiLogic.clock(p.anchor.atMs)}"
+        AnchorKind.Time -> {
+            val time = AiLogic.clock(p.anchor.atMs)
+            if (isolateTime) "$name, \u2066$time\u2069" else "$name, $time"
+        }
         AnchorKind.Selection -> name
     }
 }
@@ -262,6 +275,13 @@ fun AiEngineChip(engine: EngineInfo?, config: EngineConfig) {
     val ink = LocalInkColors.current
     val external = engine?.external ?: config.engine.isExternal
     val name = engine?.name?.takeIf { it.isNotEmpty() } ?: config.name.takeIf { it.isNotEmpty() } ?: engineTitle(config.engine)
+    if (lumenAiOn()) {
+        Column(Modifier.testTag("aiEngine"), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
+            LumenAiBadge(name)
+            if (external) Text(stringResource(R.string.ai_leaves_device), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -344,20 +364,28 @@ fun AiAnswer(outcome: Outcome, showRefs: Boolean, onOpen: (Passage) -> Unit) {
                             color = ink.onSurface,
                         )
                         if (showRefs && part.refs.isNotEmpty()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1), modifier = Modifier.padding(top = 2.dp)) {
-                                part.refs.forEach { n ->
-                                    val label = stringResource(R.string.ai_source_n, n)
-                                    Text(
-                                        n.toString(),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ink.onAccentContainer,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(Radius.full))
-                                            .background(ink.accentContainer)
-                                            .clickable(role = Role.Button) { outcome.source(n)?.let(onOpen) }
-                                            .semantics { contentDescription = label }
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
+                            if (lumenAiOn()) {
+                                FlowRow {
+                                    part.refs.forEach { n ->
+                                        LumenReference(n, stringResource(R.string.ai_source_n, n)) { outcome.source(n)?.let(onOpen) }
+                                    }
+                                }
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s1), modifier = Modifier.padding(top = 2.dp)) {
+                                    part.refs.forEach { n ->
+                                        val label = stringResource(R.string.ai_source_n, n)
+                                        Text(
+                                            n.toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ink.onAccentContainer,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(Radius.full))
+                                                .background(ink.accentContainer)
+                                                .clickable(role = Role.Button) { outcome.source(n)?.let(onOpen) }
+                                                .semantics { contentDescription = label }
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -382,9 +410,11 @@ fun AiAnswer(outcome: Outcome, showRefs: Boolean, onOpen: (Passage) -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(Radius.m))
-                            .background(ink.surfaceRaised)
-                            .border(1.dp, ink.outline, RoundedCornerShape(Radius.m))
+                            .then(
+                                if (lumenAiOn()) Modifier.clip(RoundedCornerShape(Radius.l)).background(ink.surfaceGrouped)
+                                else Modifier.clip(RoundedCornerShape(Radius.m)).background(ink.surfaceRaised)
+                                    .border(1.dp, ink.outline, RoundedCornerShape(Radius.m)),
+                            )
                             .clickable(role = Role.Button) { onOpen(p) }
                             .padding(Spacing.s3),
                     ) {
@@ -392,10 +422,10 @@ fun AiAnswer(outcome: Outcome, showRefs: Boolean, onOpen: (Passage) -> Unit) {
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.size(24.dp).clip(CircleShape).background(ink.accentContainer),
                         ) {
-                            Text(p.n.toString(), style = MaterialTheme.typography.labelSmall, color = ink.onAccentContainer)
+                            Text(if (lumenAiOn()) isolatedReference(p.n) else p.n.toString(), style = MaterialTheme.typography.labelSmall, color = ink.onAccentContainer)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(passageLabel(context, p), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(passageLabel(context, p, isolateTime = lumenAiOn()), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(p.text, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
@@ -415,6 +445,7 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val lumen = lumenAiOn()
     val passages = remember(plan) { plan.passages }
     val included = remember(plan) { mutableStateMapOf<String, Boolean>().apply { passages.forEach { put(it.id, it.included) } } }
     var tokens by remember(plan) { mutableIntStateOf(plan.tokensToSend) }
@@ -433,7 +464,8 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.l)).background(ink.surface).padding(Spacing.s3),
+                modifier = (if (lumen) Modifier.fillMaxWidth().lumenCard() else Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.l)).background(ink.surface))
+                    .padding(Spacing.s3),
             ) {
                 Icon(painterResource(R.drawable.ic_cloud), contentDescription = null, tint = ink.accent)
                 Column {
@@ -448,7 +480,7 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
             plan.excluded.forEach { AiBanner(BannerTone.Info, stringResource(R.string.ai_pct_stays, AiLogic.stem(it.path))) }
             if (passages.size > 1) {
                 Text(stringResource(R.string.ai_passages), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
-                Column(Modifier.clip(RoundedCornerShape(Radius.l)).background(ink.surface)) {
+                Column(if (lumen) Modifier.lumenCard() else Modifier.clip(RoundedCornerShape(Radius.l)).background(ink.surface)) {
                     passages.forEachIndexed { i, p ->
                         val on = included[p.id] ?: true
                         Row(
@@ -465,7 +497,7 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
                         ) {
                             InkCheckbox(checked = on, onCheckedChange = null)
                             Column(Modifier.weight(1f)) {
-                                Text(passageLabel(context, p), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(passageLabel(context, p, isolateTime = lumenAiOn()), style = MaterialTheme.typography.titleSmall, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(p.text, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Text(stringResource(R.string.ai_tokens, p.tokens), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
@@ -487,13 +519,13 @@ fun AiConsentSheet(plan: AiPlan, localAvailable: Boolean, onSend: () -> Unit, on
                 Text(stringResource(R.string.ai_no_local), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.CenterVertically) {
-                InkButton(stringResource(R.string.ai_cancel), onCancel, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("aiConsentCancel"))
-                Spacer(Modifier.weight(1f))
+                InkButton(stringResource(R.string.ai_cancel), onCancel, style = InkButtonStyle.Secondary, modifier = (if (lumen) Modifier.weight(1f) else Modifier).testTag("aiConsentCancel"))
+                if (!lumen) Spacer(Modifier.weight(1f))
                 // R12 (Ali 2026-11-27): hidden until the core can run a plan on the local engine instead.
                 if (AiLocalOverride.supported) {
                     InkButton(stringResource(R.string.ai_do_locally), onLocal, style = InkButtonStyle.Secondary, enabled = localAvailable)
                 }
-                InkButton(stringResource(R.string.ai_send), onSend, enabled = included.isEmpty() || included.values.any { it }, modifier = Modifier.testTag("aiConsentSend"))
+                InkButton(stringResource(R.string.ai_send), onSend, enabled = included.isEmpty() || included.values.any { it }, modifier = (if (lumen) Modifier.weight(1f) else Modifier).testTag("aiConsentSend"))
             }
         }
     }
@@ -560,7 +592,9 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
                             color = ink.onSurface,
                         )
                     }
-                    if (state.streamed.isNotEmpty()) Text(state.streamed, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface)
+                    if (state.streamed.isNotEmpty()) {
+                        AiOutput { Text(state.streamed, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface) }
+                    }
                 }
                 SummaryStage.Done -> state.outcome?.let { outcome ->
                     if (outcome.notFound || outcome.parts.isEmpty()) {
@@ -569,7 +603,7 @@ fun AiSummarySheet(state: SummaryState, onDismiss: () -> Unit, insertInEditor: (
                             color = ink.onSurfaceMuted,
                         )
                     } else {
-                        AiAnswer(outcome, showRefs, onOpen)
+                        AiOutput { AiAnswer(outcome, showRefs, onOpen) }
                     }
                 }
                 is SummaryStage.Failed -> {
@@ -646,8 +680,12 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     val showRefs = remember { runCatching { state.service.settings.showSourceRefs }.getOrDefault(true) }
+    val lumen = lumenAiOn()
+    val instant = lumen && lumenMotionMode() != LumenMotionMode.Full
     LaunchedEffect(state.entries.size) {
-        if (state.entries.isNotEmpty()) list.animateScrollToItem(state.entries.lastIndex)
+        if (state.entries.isNotEmpty()) {
+            if (instant) list.scrollToItem(state.entries.lastIndex) else list.animateScrollToItem(state.entries.lastIndex)
+        }
     }
     InkBottomSheet(
         onDismissRequest = onDismiss,
@@ -677,8 +715,8 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
             if (state.config.engine.isExternal) AiEngineChip(null, state.config)
             LazyColumn(
                 state = list,
-                verticalArrangement = Arrangement.spacedBy(Spacing.s6),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 520.dp).padding(vertical = Spacing.s3),
+                verticalArrangement = Arrangement.spacedBy(if (lumen) Spacing.s3 else Spacing.s6),
+                modifier = Modifier.fillMaxWidth().then(if (lumen) Modifier.weight(1f, fill = false) else Modifier).heightIn(min = 120.dp, max = 520.dp).padding(vertical = Spacing.s3),
             ) {
                 if (state.config.engine == EngineKind.Off) {
                     item { AiBanner(BannerTone.Info, stringResource(R.string.ai_is_off)) }
@@ -687,37 +725,7 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
                 }
                 items(state.notices) { n -> noticeText(n, false)?.let { t -> AiBanner(BannerTone.Info, t) } }
                 itemsIndexed(state.entries) { _, entry ->
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            Text(
-                                entry.question,
-                                color = ink.onAccentContainer,
-                                modifier = Modifier
-                                    .widthIn(max = 480.dp)
-                                    .clip(RoundedCornerShape(Radius.l))
-                                    .background(ink.accentContainer)
-                                    .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.Top) {
-                            Icon(
-                                painterResource(if (entry.external) R.drawable.ic_cloud else R.drawable.ic_device),
-                                contentDescription = stringResource(if (entry.external) R.string.ai_answered_external else R.string.ai_answered_local),
-                                tint = if (entry.external) ink.accent else ink.onSurfaceMuted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Column(Modifier.weight(1f)) {
-                                val outcome = entry.outcome
-                                when {
-                                    entry.error != null -> AiBanner(BannerTone.Danger, aiFailureText(context, entry.error))
-                                    outcome != null && outcome.notFound -> Text(stringResource(R.string.ai_not_in_notes), color = ink.onSurfaceMuted)
-                                    outcome != null -> AiAnswer(outcome, showRefs, onOpen)
-                                    entry.streamed.isNotEmpty() -> Text(entry.streamed, color = ink.onSurface)
-                                    entry.running -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = ink.accent)
-                                }
-                            }
-                        }
-                    }
+                    AiAskTurn(entry, showRefs, onOpen)
                 }
                 state.savedPath?.let { saved -> item { AiBanner(BannerTone.Info, stringResource(R.string.ai_saved_as, AiLogic.stem(saved))) } }
                 state.error?.let { e -> item { AiBanner(BannerTone.Danger, aiFailureText(context, e)) } }
@@ -755,4 +763,54 @@ fun AiAskSheet(state: AskState, onDismiss: () -> Unit, onOpen: (Passage) -> Unit
  */
 object AiLocalOverride {
     const val supported = false
+}
+
+@Composable
+internal fun AiAskTurn(entry: AskEntry, showRefs: Boolean, onOpen: (Passage) -> Unit) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    val location = stringResource(if (entry.external) R.string.ai_answered_external else R.string.ai_answered_local)
+    val answer: @Composable () -> Unit = {
+        val outcome = entry.outcome
+        when {
+            entry.error != null -> AiBanner(BannerTone.Danger, aiFailureText(context, entry.error))
+            outcome != null && outcome.notFound -> Text(stringResource(R.string.ai_not_in_notes), color = ink.onSurfaceMuted)
+            outcome != null -> AiAnswer(outcome, showRefs, onOpen)
+            entry.streamed.isNotEmpty() -> Text(entry.streamed, color = ink.onSurface)
+            entry.running -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = ink.accent)
+        }
+    }
+    if (lumenAiOn()) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+            LumenQuestion(entry.question)
+            if (entry.error != null || (entry.outcome == null && entry.streamed.isEmpty())) {
+                answer()
+            } else {
+                Box(Modifier.fillMaxWidth(0.92f)) { AiOutput(location, answer) }
+            }
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Text(
+                entry.question,
+                color = ink.onAccentContainer,
+                modifier = Modifier
+                    .widthIn(max = 480.dp)
+                    .clip(RoundedCornerShape(Radius.l))
+                    .background(ink.accentContainer)
+                    .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalAlignment = Alignment.Top) {
+            Icon(
+                painterResource(if (entry.external) R.drawable.ic_cloud else R.drawable.ic_device),
+                contentDescription = location,
+                tint = if (entry.external) ink.accent else ink.onSurfaceMuted,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(Modifier.weight(1f)) { answer() }
+        }
+    }
 }

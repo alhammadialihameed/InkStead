@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_ai">AI</string>
+    <string name="lumen_ai_made">Gemaakt met AI</string>
+</resources>

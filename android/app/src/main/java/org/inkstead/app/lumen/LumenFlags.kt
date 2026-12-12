@@ -30,6 +30,8 @@ enum class LumenArea(val key: String) {
     Scan("lumen.scan"),
     Knowledge("lumen.knowledge"),
     Extras("lumen.extras"),
+    Math("lumen.math"),
+    Ai("lumen.ai"),
 
     /**
      * The places outside the first Lumen release (study, voice, graph and the rest). With the Lumen shell on they are
@@ -87,6 +89,8 @@ class LumenFlags(
     val scan: Boolean get() = isOn(LumenArea.Scan)
     val knowledge: Boolean get() = isOn(LumenArea.Knowledge)
     val extrasEnabled: Boolean get() = isOn(LumenArea.Extras)
+    val math: Boolean get() = isOn(LumenArea.Math)
+    val ai: Boolean get() = isOn(LumenArea.Ai)
 
     /**
      * Whether the places outside the first Lumen release show: always without the Lumen shell, as today; with it,

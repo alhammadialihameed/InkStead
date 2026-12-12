@@ -104,6 +104,8 @@ object LumenDeveloper {
         LumenArea.Scan -> R.string.lumen_area_scan
         LumenArea.Knowledge -> R.string.lumen_area_knowledge
         LumenArea.Extras -> R.string.lumen_area_extras
+        LumenArea.Math -> R.string.lumen_area_math
+        LumenArea.Ai -> R.string.lumen_area_ai
         LumenArea.ExtraPlaces -> R.string.lumen_area_extra_places
     }
 }
