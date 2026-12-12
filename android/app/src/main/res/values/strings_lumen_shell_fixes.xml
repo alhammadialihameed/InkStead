@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="shell_versions">Versions</string>
+    <string name="shell_check">Daily sync check</string>
+    <string name="shell_scheduled">Scheduled</string>
+    <string name="shell_unscheduled">Not scheduled</string>
+    <string name="shell_battery">Battery optimisation</string>
+    <string name="shell_exempt">Exempt</string>
+    <string name="shell_optimized">Active</string>
+    <string name="shell_finger_auto">Automatic finger drawing</string>
+    <string name="shell_finger_always">Draw with finger</string>
+    <string name="shell_finger_never">Pen only</string>
+    <string name="shell_queued">Waiting to transcribe</string>
+    <string name="shell_transcribed">Transcribed</string>
+    <plurals name="shell_devices">
+        <item quantity="one">%d device</item>
+        <item quantity="other">%d devices</item>
+    </plurals>
+</resources>

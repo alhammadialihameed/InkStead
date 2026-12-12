@@ -36,12 +36,11 @@ object LumenPenNames {
 }
 
 /**
- * The name a pen shows: in the Lumen notebook (LumenArea.Notebook) a default pen reads in the app's language;
+ * The name a pen shows: in a Lumen pen box a default pen reads in the app's language;
  * otherwise, and for every pen the user named, the name as stored.
  */
 @Composable
-fun shownPenName(preset: PenPreset): String {
-    val lumen = LocalAppSettings.current?.lumen?.notebook == true
+fun shownPenName(preset: PenPreset, lumen: Boolean = LocalAppSettings.current?.lumen?.notebook == true): String {
     val label = if (lumen) LumenPenNames.label(preset.id, preset.name) else null
     return if (label != null) stringResource(label) else preset.name
 }

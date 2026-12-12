@@ -2,6 +2,8 @@
 
 package org.inkstead.app.crash
 
+import org.inkstead.app.lumen.extras.CrashMark
+import org.inkstead.app.lumen.extras.extrasOn
 import org.inkstead.inkdesign.InkTextField
 import android.content.Context
 import android.content.Intent
@@ -85,6 +87,7 @@ fun CrashPromptGate() {
     InkAlertDialog(
         onDismissRequest = close,
         modifier = Modifier.testTag("crashPrompt"),
+        icon = if (extrasOn) { { CrashMark() } } else null,
         title = { Text(stringResource(R.string.crash_prompt_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -173,6 +176,7 @@ private fun ReportText(text: String, onClose: () -> Unit) {
         onDismissRequest = onClose,
         modifier = Modifier.testTag("crashReportText"),
         title = { Text(stringResource(R.string.crash_view_title)) },
+        icon = if (extrasOn) { { CrashMark() } } else null,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 Text(stringResource(R.string.crash_view_note), style = MaterialTheme.typography.bodySmall)

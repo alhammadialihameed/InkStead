@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_math">الرياضيات</string>
+    <string name="lumen_math_result">النتيجة</string>
+    <string name="lumen_math_symbols">الرموز</string>
+    <string-array name="lumen_math_key_names">
+        <item>باي</item>
+        <item>الجذر التربيعي</item>
+        <item>تربيع</item>
+        <item>كسر</item>
+        <item>ضرب</item>
+        <item>زائد أو ناقص</item>
+        <item>ثيتا</item>
+        <item>دلتا</item>
+        <item>يساوي تقريبًا</item>
+        <item>أصغر من أو يساوي</item>
+    </string-array>
+</resources>

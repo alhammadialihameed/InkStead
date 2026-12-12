@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_extras">إضافات</string>
+    <string name="lumen_extras_empty_tags">لا توجد وسوم بعد</string>
+    <string name="lumen_extras_empty_trash">سلة المهملات فارغة</string>
+</resources>

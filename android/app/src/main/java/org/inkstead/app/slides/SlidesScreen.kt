@@ -7,6 +7,12 @@ import android.app.Activity
 import android.app.Presentation
 import android.content.Context
 import android.hardware.display.DisplayManager
+import android.os.SystemClock
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
+import org.inkstead.app.design.InkDialog
+import org.inkstead.app.lumen.slides.DeckOverview
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -88,6 +94,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.design.LocalEink
+import org.inkstead.app.lumen.library.LumenEmptyBlock
+import org.inkstead.app.lumen.slides.LumenPresenter
+import org.inkstead.app.lumen.slides.LumenSlideBar
+import org.inkstead.app.lumen.slides.LumenSplitSheet
+import org.inkstead.app.reader.ReaderButton
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.canvas.LaserTrail
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkAlertDialog
@@ -112,6 +125,10 @@ import kotlin.math.abs
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.PresenterBarTokens
+import org.inkstead.inkdesign.LumenMotionMode
+import org.inkstead.inkdesign.lumenMotionMode
+import org.inkstead.inkdesign.lumenToastRiseIn
+import org.inkstead.inkdesign.lumenToastSinkOut
 
 /** The deck of a note, with formulas and diagrams drawn from the render cache. */
 internal suspend fun loadDeck(
@@ -120,6 +137,7 @@ internal suspend fun loadDeck(
     path: String,
     text: String?,
     split: PresentationSplit = PresentationSplit.Manual,
+    protectNotes: Boolean = false,
 ): SlideDeck? {
     val body = text ?: runCatching { repository.io { openNote(path).text() } }.getOrNull() ?: return null
     val deck = runCatching {
@@ -129,7 +147,9 @@ internal suspend fun loadDeck(
             } else {
                 emptyList()
             }
-            split.apply(slides(path, body), body, headings) { slides(path, it) }
+            val original = slides(path, body)
+            val candidate = split.apply(original, body, headings) { slides(path, it) }
+            if (protectNotes) original.safeSplit(candidate) else candidate
         }
     }.getOrNull() ?: return null
     val settings = KnowledgeSettings.forApp(context)
@@ -177,7 +197,7 @@ internal fun WebView.showSlide(deck: SlideDeck, index: Int, scrolling: Boolean =
 }
 
 @Composable
-private fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier, scrolling: Boolean = false) {
+internal fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier, scrolling: Boolean = false) {
     AndroidView(
         factory = { slideWebView(it) },
         update = { it.showSlide(deck, index, scrolling) },
@@ -226,6 +246,10 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
     var split by remember(path) { mutableStateOf<PresentationSplit?>(null) }
     val selected = split
     if (selected == null) {
+        if (LocalAppSettings.current?.lumen?.slides == true) {
+            LumenSplitSheet({ split = it }, onClose)
+            return
+        }
         InkAlertDialog(
             onDismissRequest = onClose,
             title = { Text(stringResource(R.string.md_present_split)) },
@@ -268,6 +292,8 @@ private fun PresentationStage(
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.slides == true
+    val stage = if (lumen && LocalEink.current) ink else SlidesDark
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
     var deck by remember(path) { mutableStateOf<SlideDeck?>(null) }
@@ -277,6 +303,7 @@ private fun PresentationStage(
     var penOn by remember { mutableStateOf(false) }
     var laserOn by remember { mutableStateOf(false) }
     val laser = remember { LaserTrail() }
+    var fadingLaser by remember { mutableStateOf(false) }
     var laserFrame by remember { mutableLongStateOf(0L) }
     var showNotes by remember { mutableStateOf(true) }
     var recorded by remember { mutableStateOf(false) }
@@ -289,8 +316,17 @@ private fun PresentationStage(
     val fade = settings.int(KnowledgeSettings.SLIDES_INK_FADE).coerceAtLeast(1) * 1000L
     val scrolling = split == PresentationSplit.Scrolling
 
+    var overview by remember { mutableStateOf(lumen) }
+    var startedTalk by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf(false) }
+    var route by remember { mutableStateOf(SlideRoute()) }
+    var screens by remember { mutableStateOf(emptyMap<Int, String>()) }
+    var clock by remember { mutableStateOf(TalkClock()) }
+    var exporting by remember { mutableStateOf<Int?>(null) }
+    val local = LocalView.current.display?.displayId == Display.DEFAULT_DISPLAY
+
     LaunchedEffect(path, split) {
-        val d = loadDeck(context, repository, path, null, split)
+        val d = loadDeck(context, repository, path, null, split, protectNotes = lumen)
         if (d == null || d.slides.isEmpty()) failed = true else deck = d
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -303,43 +339,77 @@ private fun PresentationStage(
         }
     }
     LaunchedEffect(index) { strokes.clear() }
-    // The laser trail fades smoothly, so it redraws every frame while it is on.
-    LaunchedEffect(laserOn) {
+    // An idle pointer has no trail to fade and should not request frames.
+    LaunchedEffect(laserOn, fadingLaser) {
         if (!laserOn) {
             laser.clear()
-            return@LaunchedEffect
+            fadingLaser = false
+        } else if (fadingLaser) {
+            do {
+                withFrameMillis { laserFrame = System.currentTimeMillis() }
+            } while (!laser.isEmpty(laserFrame))
+            fadingLaser = false
         }
-        while (true) withFrameMillis { laserFrame = System.currentTimeMillis() }
     }
 
-    // External display: a Presentation on the first presentation display.
+    // Lumen routes only to the selected display. Classic keeps automatic attachment.
     // Follows the app lock (UI-26): dismissed while locked and never attached until unlocked.
     val presentation = remember { mutableStateOf<SlidePresentation?>(null) }
-    val external = settings[KnowledgeSettings.PRESENT_ON_EXTERNAL] != "never"
+    val preference = settings[KnowledgeSettings.PRESENT_ON_EXTERNAL]
+    val external = preference != "never"
+    var automatic by remember { mutableStateOf(preference == "always") }
     val appLock = remember(context) { org.inkstead.app.encryption.AppLockController.of(context) }
     val appLocked = org.inkstead.app.design.LocalAppLocked.current
     val showExternal = org.inkstead.app.encryption.AppLockGuards.canShowExternalDisplay(external, appLocked)
     val secureExternal = appLock.hidesInAppSwitcher
-    DisposableEffect(showExternal, secureExternal) {
+    LaunchedEffect(automatic, screens, startedTalk, showExternal) {
+        if (lumen && automatic && startedTalk && showExternal && screens.size == 1) {
+            automatic = false
+            route = SlideRoute(screens.keys.single(), presenter = local)
+        }
+    }
+    DisposableEffect(showExternal, secureExternal, route.audience, lumen) {
         val displays = context.getSystemService(DisplayManager::class.java)
         fun attach() {
+            val available = displays?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).orEmpty()
+            if (lumen) {
+                screens = available.associate { it.displayId to it.name }
+                if (route.audience != null) route = route.refreshed(screens.keys)
+            }
             if (!showExternal || presentation.value != null) return
-            val display = displays?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)?.firstOrNull() ?: return
+            val display = available.firstOrNull { !lumen || it.displayId == route.audience } ?: return
             val p = runCatching { SlidePresentation(context, display, scrolling = scrolling, secure = secureExternal).also { it.show() } }.getOrNull()
+            if (lumen && p == null) {
+                route = SlideRoute()
+                Toast.makeText(context, R.string.deck_unavailable, Toast.LENGTH_SHORT).show()
+            }
+            if (lumen) p?.setOnDismissListener {
+                if (presentation.value === p) {
+                    presentation.value = null
+                    route = SlideRoute()
+                }
+            }
             presentation.value = p
         }
         val listener = object : DisplayManager.DisplayListener {
-            override fun onDisplayAdded(displayId: Int) = attach()
+            override fun onDisplayAdded(displayId: Int) {
+                if (lumen) route = route.copy(presenter = false)
+                attach()
+            }
             override fun onDisplayRemoved(displayId: Int) {
+                if (lumen) {
+                    screens = screens - displayId
+                    route = route.refreshed(screens.keys)
+                }
                 val p = presentation.value ?: return
                 if (p.display.displayId == displayId) {
                     runCatching { p.dismiss() }
                     presentation.value = null
                 }
             }
-            override fun onDisplayChanged(displayId: Int) = Unit
+            override fun onDisplayChanged(displayId: Int) { if (lumen) attach() }
         }
-        if (showExternal) {
+        if (showExternal || lumen) {
             attach()
             displays?.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
         }
@@ -349,8 +419,9 @@ private fun PresentationStage(
             presentation.value = null
         }
     }
-    LaunchedEffect(deck, index, presentation.value) {
-        val d = deck ?: return@LaunchedEffect
+    val audience = remember(deck) { deck?.audienceDeck() }
+    LaunchedEffect(audience, index, presentation.value) {
+        val d = audience ?: return@LaunchedEffect
         presentation.value?.show(d, index)
     }
     // Screen recording (Android 15 and later): the notes stay private.
@@ -383,37 +454,91 @@ private fun PresentationStage(
     // In a right-to-left deck, "next" is to the left.
     val deckRtl = d?.rtl ?: rtl
 
-    BackHandler(onBack = onClose)
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(SlidesDark.surfaceSunken)
-            .focusRequester(focus)
-            .focusable()
-            .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                if (scrolling && e.key != Key.Escape) return@onPreviewKeyEvent false
-                when (e.key) {
-                    Key.DirectionRight -> { go(if (deckRtl) -1 else 1); true }
-                    Key.DirectionLeft -> { go(if (deckRtl) 1 else -1); true }
-                    Key.PageDown, Key.Spacebar, Key.DirectionDown, Key.Enter -> { go(1); true }
-                    Key.PageUp, Key.DirectionUp, Key.Backspace -> { go(-1); true }
-                    Key.MoveHome -> { index = 0; true }
-                    Key.MoveEnd -> { index = (count - 1).coerceAtLeast(0); true }
-                    Key.Escape -> { onClose(); true }
-                    else -> false
-                }
+    // Read the same tick as ink, while measuring elapsed time independently.
+    val elapsed = remember(now, clock) { clock.elapsed(SystemClock.elapsedRealtime()) }
+    val privateScreen = local && screens.keys.all { it == route.audience }
+    val presenter = lumen && route.privateView(privateScreen, presentation.value?.display?.displayId, appLocked)
+    val controls: @Composable () -> Unit = {
+        ReaderButton(R.drawable.ic_kb_present, R.string.deck_screen, tag = "slideScreen") { picker = true }
+        ReaderButton(R.drawable.ic_grid, R.string.deck_overview, tag = "slideGrid") { overview = true }
+        if (clock.since == null) {
+            ReaderButton(R.drawable.ic_play, R.string.deck_resume) { clock = clock.toggle(SystemClock.elapsedRealtime()) }
+        } else {
+            ReaderButton(R.drawable.ic_pause, R.string.deck_pause) { clock = clock.toggle(SystemClock.elapsedRealtime()) }
+        }
+        InkButton(stringResource(R.string.deck_reset), { clock = clock.reset(SystemClock.elapsedRealtime()) }, style = InkButtonStyle.Quiet)
+        ReaderButton(R.drawable.ic_kb_export, R.string.kb_export_slides, enabled = exporting == null && d != null) {
+            if (d != null && exporting == null) scope.launch {
+                exporting = 0
+                try { SlidesPdf.share(context, path, d, scrolling) { exporting = it } }
+                finally { exporting = null }
             }
-            .testTag("slides"),
+        }
+    }
+    BackHandler(onBack = onClose)
+    val keys = Modifier.onPreviewKeyEvent { e ->
+        if (overview) return@onPreviewKeyEvent false
+        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (scrolling && e.key != Key.Escape) return@onPreviewKeyEvent false
+        when (e.key) {
+            Key.DirectionRight -> { go(if (deckRtl) -1 else 1); true }
+            Key.DirectionLeft -> { go(if (deckRtl) 1 else -1); true }
+            Key.PageDown, Key.Spacebar, Key.DirectionDown, Key.Enter -> { go(1); true }
+            Key.PageUp, Key.DirectionUp, Key.Backspace -> { go(-1); true }
+            Key.MoveHome -> { index = 0; true }
+            Key.MoveEnd -> { index = (count - 1).coerceAtLeast(0); true }
+            Key.Escape -> { onClose(); true }
+            else -> false
+        }
+    }
+    Box(
+        modifier.fillMaxSize().background(stage.surfaceSunken)
+            .focusRequester(focus).focusable().then(keys).testTag("slides"),
     ) {
         when {
+            failed && lumen -> LumenEmptyBlock(
+                stringResource(R.string.kb_no_slides),
+                modifier = Modifier.background(ink.surface).safeDrawingPadding(),
+                icon = R.drawable.ic_kb_present,
+                body = stringResource(R.string.kb_no_slides_body),
+                primary = stringResource(R.string.lumen_slides_back) to onClose,
+                primaryIcon = null,
+            )
             failed -> Column(Modifier.align(Alignment.Center).padding(Spacing.s6), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.kb_no_slides), color = SlidesDark.onSurface, style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.kb_no_slides_body), color = SlidesDark.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)
                 KbChip(stringResource(R.string.close), selected = true, onClick = onClose)
             }
             d == null -> Unit
-            presentation.value != null -> PresenterView(
+            overview -> DeckOverview(count, { at ->
+                index = at
+                if (!startedTalk) clock = TalkClock(SystemClock.elapsedRealtime())
+                startedTalk = true
+                overview = false
+                chrome = true
+            }) { at -> SlideBox(d, at, Modifier.fillMaxWidth(), scrolling) }
+            presenter -> InkDialog(onClose, DialogProperties(
+                securePolicy = SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false,
+            )) {
+                CompositionLocalProvider(LocalInkColors provides stage) {
+                    val presenterFocus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { presenterFocus.requestFocus() }
+                    Box(Modifier.focusRequester(presenterFocus).focusable().then(keys)) {
+                        LumenPresenter(
+                            index, count, deckRtl, elapsed,
+                            controls = { controls() },
+                            notes = when {
+                                recorded -> stringResource(R.string.kb_notes_hidden_recording)
+                                !showNotes -> ""
+                                else -> d.slides[index].notes.ifBlank { stringResource(R.string.kb_no_notes) }
+                            },
+                            onStep = ::go,
+                            onClose = onClose,
+                        ) { at, size -> SlideBox(d, at, size, scrolling) }
+                    }
+                }
+            }
+            !lumen && presentation.value != null -> PresenterView(
                 deck = d,
                 index = index,
                 elapsedMs = now - started,
@@ -448,8 +573,8 @@ private fun PresentationStage(
                             .pointerInput(penOn, laserOn, deckRtl, count) {
                                 if (laserOn) {
                                     detectDragGestures(
-                                        onDragStart = { laser.add(it.x, it.y, System.currentTimeMillis()) },
-                                        onDrag = { change, _ -> laser.add(change.position.x, change.position.y, System.currentTimeMillis()) },
+                                        onDragStart = { laser.add(it.x, it.y, System.currentTimeMillis()); fadingLaser = true },
+                                        onDrag = { change, _ -> laser.add(change.position.x, change.position.y, System.currentTimeMillis()); fadingLaser = true },
                                         onDragEnd = { laser.lift(System.currentTimeMillis()) },
                                         onDragCancel = { laser.lift(System.currentTimeMillis()) },
                                     )
@@ -518,9 +643,28 @@ private fun PresentationStage(
                         }
                     }
                 }
-                AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.BottomCenter), enter = inkSlideIn(InkEdge.Bottom), exit = inkSlideOut(InkEdge.Bottom)) {
-                    // The presenter bar (presenter-bar.json) over the dark stage, in the dark set.
-                    CompositionLocalProvider(LocalInkColors provides SlidesDark) {
+                val reduced = lumen && lumenMotionMode() != LumenMotionMode.Full
+                AnimatedVisibility(
+                    chrome, modifier = Modifier.align(Alignment.BottomCenter),
+                    enter = if (reduced) lumenToastRiseIn() else inkSlideIn(InkEdge.Bottom),
+                    exit = if (reduced) lumenToastSinkOut() else inkSlideOut(InkEdge.Bottom),
+                ) {
+                    if (lumen) {
+                        CompositionLocalProvider(LocalInkColors provides stage) {
+                            LumenSlideBar(index, count, deckRtl, ::go, onClose) {
+                                ReaderButton(R.drawable.ic_laser, R.string.cv_tool_laser, pressed = laserOn, tag = "slidesLaser") {
+                                    laserOn = !laserOn
+                                    if (laserOn) penOn = false
+                                }
+                                ReaderButton(R.drawable.ic_kb_pen, R.string.kb_slides_pen, pressed = penOn, tag = "slidesPen") {
+                                    penOn = !penOn
+                                    if (penOn) laserOn = false
+                                }
+                                controls()
+                                Text(org.inkstead.app.lumen.slides.slideTime(elapsed), color = stage.onSurface)
+                            }
+                        }
+                    } else CompositionLocalProvider(LocalInkColors provides SlidesDark) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -552,6 +696,38 @@ private fun PresentationStage(
             }
         }
     }
+    if (picker) InkAlertDialog(
+        onDismissRequest = { picker = false },
+        title = { Text(stringResource(R.string.deck_screen)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                InkButton(stringResource(R.string.deck_here), {
+                    automatic = false
+                    route = SlideRoute()
+                    picker = false
+                }, style = InkButtonStyle.Secondary)
+                if (privateScreen) InkButton(stringResource(if (presenter) R.string.deck_slide else R.string.deck_presenter), {
+                    automatic = false
+                    route = route.copy(presenter = !presenter)
+                    picker = false
+                }, Modifier.testTag("togglePresenter"), style = InkButtonStyle.Secondary)
+                if (showExternal) screens.forEach { (id, name) ->
+                    InkButton(name, {
+                        automatic = false
+                        route = SlideRoute(id, presenter = local)
+                        picker = false
+                    }, style = if (route.audience == id) InkButtonStyle.Primary else InkButtonStyle.Secondary)
+                }
+            }
+        },
+        confirmButton = { InkButton(stringResource(R.string.close), { picker = false }) },
+    )
+    exporting?.let { page ->
+        InkAlertDialog({}, confirmButton = {}, text = {
+            Text(stringResource(if (page < count) R.string.deck_pages else R.string.deck_writing, page, count))
+        })
+    }
+
 }
 
 /** On the device while the slide shows on the external display: next slide, notes, timer. */
@@ -626,10 +802,10 @@ object SlidesPdf {
         share(context, path, deck)
     }
 
-    internal suspend fun share(context: Context, path: String, deck: SlideDeck, scrolling: Boolean = false) {
+    internal suspend fun share(context: Context, path: String, deck: SlideDeck, scrolling: Boolean = false, progress: ((Int) -> Unit)? = null) {
         val name = path.substringAfterLast('/').removeSuffix(".md") + ".pdf"
         val out = org.inkstead.app.markdown.exportFile(context, name)
-        val ok = withContext(Dispatchers.Main) { SlidesPrinter.print(context, deck, out, scrolling) }
+        val ok = withContext(Dispatchers.Main) { SlidesPrinter.print(context, deck, out, scrolling, progress) }
         if (!ok) {
             Toast.makeText(context, R.string.kb_export_failed, Toast.LENGTH_SHORT).show()
             return

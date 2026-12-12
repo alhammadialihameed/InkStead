@@ -241,7 +241,7 @@ fun LiveMathMenuItem(controller: EditorController, close: () -> Unit) {
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (on) ink.surfaceRaised else Color.Transparent)
                             .clickable {
-                                controller.setLiveMathMode(m)
+                                controller.setLiveMathMode(m, reportMissingReader = false)
                                 mode = controller.liveMathMode()
                             }
                             .semantics { role = Role.RadioButton; selected = on }
@@ -252,7 +252,14 @@ fun LiveMathMenuItem(controller: EditorController, close: () -> Unit) {
                     }
                 }
         }
-        Text(stringResource(R.string.live_math_scope), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        // The compact pages panel replaces the canvas, including its toast host.
+        val needsReader = org.inkstead.app.inktools.liveMathNeedsReader(mode, controller.canReadLiveMath)
+        Text(
+            stringResource(if (needsReader) R.string.live_math_no_reader else R.string.live_math_scope),
+            style = MaterialTheme.typography.bodySmall,
+            color = ink.onSurfaceMuted,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 

@@ -67,6 +67,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.audio.AudioBridge
+import org.inkstead.app.library.TagCount
+import org.inkstead.app.library.CrossLibrarySearcher
+import org.inkstead.app.ui.SearchFilters
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalAppLocked
@@ -138,7 +142,14 @@ fun LumenSearchScreen(
     val everywhere = SearchMathBridge.search != null
     val appLocked = LocalAppLocked.current
     val ownLibraryLabel = stringResource(R.string.search_own_library)
-    var query by state::query
+    // Speech stays out of SearchState.Saver, including subsequent filter changes.
+    var spoken by remember(repository, appLocked) { mutableStateOf<SearchState?>(null) }
+    val active = spoken ?: state
+    var query by active::query
+    var metadata by remember(repository, appLocked, active.libraryScope) { mutableStateOf(SearchMetadata()) }
+    LaunchedEffect(repository, repository.revision, appLocked, active.libraryScope) {
+        if (!appLocked) metadata = loadMetadata(repository, ownLibraryLabel, active.libraryScope)
+    }
     LaunchedEffect(Unit) { SearchRequest.take()?.let { query = it } }
 
     var recent by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
@@ -146,7 +157,7 @@ fun LumenSearchScreen(
     var recentLoaded by remember { mutableStateOf(false) }
     // Whether the library holds anything at all: an empty one has nothing to search yet.
     var libraryEmpty by remember { mutableStateOf(false) }
-    var savingDialog by remember { mutableStateOf(false) }
+    var savingDialog by remember(active) { mutableStateOf(false) }
     var editingSaved by remember { mutableStateOf<SavedSearch?>(null) }
     var savedMenuId by remember { mutableStateOf<String?>(null) }
     // The kind chip is this screen's own: it narrows what is shown, the query stays as typed.
@@ -158,16 +169,16 @@ fun LumenSearchScreen(
         savedSearches = runCatching { repository.io { savedSearches() } }.getOrDefault(emptyList())
     }
     val focus = remember { FocusRequester() }
-    var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    var field by remember(active) { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
     LaunchedEffect(query) {
         if (field.text != query) field = TextFieldValue(query, TextRange(query.length))
     }
 
-    var searched by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(query, state.libraryScope, appLocked, repository.revision, repository.recentRevision) {
+    var searched by remember(active) { mutableStateOf<String?>(null) }
+    LaunchedEffect(active, query, active.libraryScope, appLocked, repository.revision, repository.recentRevision) {
         if (query.isBlank()) {
-            state.results = null
-            state.scopedOutcome = null
+            active.results = null
+            active.scopedOutcome = null
             searched = null
             recent = runCatching { repository.io { recent(20) } }.getOrDefault(emptyList())
             libraryEmpty = recent.isEmpty() &&
@@ -176,9 +187,9 @@ fun LumenSearchScreen(
             return@LaunchedEffect
         }
         delay(DEBOUNCE_MS)
-        val outcome = searchLibraries(repository, state.libraryScope, query, ownLibraryLabel, appLocked)
-        state.scopedOutcome = outcome
-        state.results = SourceResults(hits = outcome.hits.map { it.hit }, pendingPages = outcome.pendingPages)
+        val outcome = searchLibraries(repository, active.libraryScope, query, ownLibraryLabel, appLocked)
+        active.scopedOutcome = outcome
+        active.results = SourceResults(hits = outcome.hits.map { it.hit }, pendingPages = outcome.pendingPages)
         searched = query
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -187,18 +198,35 @@ fun LumenSearchScreen(
         BoxWithConstraints(Modifier.fillMaxSize().testTag("lumenSearch")) {
             val side = if (maxWidth >= 600.dp) 28.dp else Spacing.s4
             Column(Modifier.fillMaxSize()) {
-                InkSearchField(
-                    field,
-                    {
-                        field = it
-                        query = it.text
-                    },
-                    stringResource(if (everywhere) R.string.search_placeholder_everywhere else R.string.search_placeholder),
-                    stringResource(R.string.clear_search),
-                    modifier = Modifier.padding(start = side, end = side, top = Spacing.s3, bottom = Spacing.s2),
-                    fieldModifier = Modifier.focusRequester(focus).testTag("searchField"),
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    InkSearchField(
+                        field,
+                        {
+                            field = it
+                            query = it.text
+                        },
+                        stringResource(if (everywhere) R.string.search_placeholder_everywhere else R.string.search_placeholder),
+                        stringResource(R.string.clear_search),
+                        modifier = Modifier.weight(1f).padding(start = side, end = side, top = Spacing.s3, bottom = Spacing.s2),
+                        fieldModifier = Modifier.focusRequester(focus).testTag("searchField"),
+                    )
+                    if (!appLocked) VoiceSearch(repository, onLeave = { spoken = null }) { words ->
+                        spoken = SearchState(listOf(query.trim(), words).filter { it.isNotBlank() }.joinToString(" ")).also {
+                            it.libraryScope = active.libraryScope
+                        }
+                    }
+                }
+                if (spoken != null && query.isEmpty()) {
+                    LaunchedEffect(active) {
+                        state.query = ""
+                        spoken = null
+                    }
+                }
+                SearchFilters(
+                    query, { query = it }, active.results?.hits, false, active.tab, { active.tab = it },
+                    metadata.tags, active.results?.hits?.size ?: 0, inlineMenus = true, knownFolders = metadata.folders,
                 )
-                val outcome = state.scopedOutcome
+                val outcome = active.scopedOutcome
                 when {
                     query.isBlank() -> Home(
                         everywhere = everywhere,
@@ -229,10 +257,11 @@ fun LumenSearchScreen(
                         searched = searched,
                         kind = kind,
                         onKind = { kindName = it?.name },
-                        state = state,
+                        state = active,
+                        audioPaths = metadata.audioPaths,
                         side = side,
                         indexing = repository.indexStatus?.takeIf { !it.ready }?.percent,
-                        onSave = { savingDialog = true },
+                        onSave = if (spoken == null) ({ savingDialog = true }) else null,
                         onClearFilters = { query = SearchSyntax.withoutFilters(query) },
                         onOpenHit = { scoped ->
                             if (onOpenScopedHit != null) {
@@ -276,6 +305,41 @@ fun LumenSearchScreen(
             },
         )
     }
+}
+
+private data class SearchMetadata(
+    val tags: List<TagCount> = emptyList(),
+    val folders: Set<String> = emptySet(),
+    val audioPaths: Map<String, Set<String>> = emptyMap(),
+)
+
+// Paths are relative to one library. A recording in one Physics.ink says nothing
+// about a notebook of the same name in another library.
+private suspend fun loadMetadata(
+    repository: InkRepository, label: String, scope: SearchLibraryScope,
+): SearchMetadata = repository.io {
+    val targets = runCatching { CrossLibrarySearcher.registeredTargets(repository, label, unlocked = true) }
+        .getOrDefault(emptyList())
+    val counts = mutableListOf<TagCount>()
+    val folders = mutableSetOf<String>()
+    val audio = mutableMapOf<String, Set<String>>()
+    for (target in targets) {
+        if (target.isLocked || (!target.isCurrent && scope == SearchLibraryScope.ThisLibrary)) continue
+        val handle = if (target.isCurrent) this else {
+            runCatching { repository.core.openLibrary(target.path, null) }.getOrNull() ?: continue
+        }
+        counts += runCatching { handle.tags() }.getOrDefault(emptyList())
+        val items = runCatching { handle.quickSwitch("", 500) }.getOrDefault(emptyList())
+        items.filterNot { it.encrypted || it.titleHidden }.forEach {
+            if (it.kind == ItemKind.Folder) folders.add(it.path)
+            if (it.parent.isNotEmpty()) folders.add(it.parent)
+        }
+        audio[target.path] = runCatching {
+            AudioBridge.support?.library(handle)?.audioUsage().orEmpty().filter { it.recordings > 0 }.map { it.path }.toSet()
+        }.getOrDefault(emptySet())
+    }
+    val tags = counts.groupBy { it.tag }.map { (tag, grouped) -> TagCount(tag, grouped.sumOf { it.count }) }
+    SearchMetadata(tags, folders, audio)
 }
 
 /** The empty field: what search finds, the saved searches and the recent items; an empty library shows the empty state. */
@@ -364,6 +428,7 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun Results(
     outcome: CrossLibrarySearchOutcome,
+    audioPaths: Map<String, Set<String>>,
     query: String,
     searched: String?,
     kind: ItemKind?,
@@ -371,12 +436,15 @@ private fun Results(
     state: SearchState,
     side: androidx.compose.ui.unit.Dp,
     indexing: Int?,
-    onSave: () -> Unit,
+    onSave: (() -> Unit)?,
     onClearFilters: () -> Unit,
     onOpenHit: (ScopedSearchHit) -> Unit,
 ) {
     val ink = LocalInkColors.current
-    val all = outcome.hits
+    var media by remember(query, state.libraryScope) { mutableStateOf<MediaFilter?>(null) }
+    val available = MediaFilter.entries.filter { option -> outcome.hits.any { option.matches(it, audioPaths) } }
+    val selected = media?.takeIf { it in available }
+    val all = if (selected == null) outcome.hits else outcome.hits.filter { selected.matches(it, audioPaths) }
     val kinds = LumenSearchModel.kinds(all)
     val sources = LumenSearchModel.sources(all)
     val kindShown = LumenSearchModel.kindInUse(kind, all)
@@ -401,6 +469,18 @@ private fun Results(
                 fill = false,
                 tags = options.map { "lumenSearchKind-${it?.name ?: "All"}" },
             )
+        }
+        available.forEach { option ->
+            val label = when (option) {
+                MediaFilter.Pdf -> R.string.lumen_lib_kind_pdfs
+                MediaFilter.Recording -> R.string.info_recordings
+                MediaFilter.HasAudio -> R.string.daily_has_audio
+            }
+            InkFilterChip(stringResource(label), selected == option, { enabled ->
+                media = if (enabled) option else null
+                onKind(null)
+                state.tab = SearchTab.All
+            }, modifier = Modifier.testTag("media-${option.name}"))
         }
         InkFilterChip(
             label = stringResource(R.string.search_scope_all_libraries),
@@ -459,7 +539,7 @@ private fun Results(
                             modifier = Modifier.semantics { heading() }.testTag("lumenSearchCount"),
                         )
                     }
-                    InkButton(
+                    if (onSave != null) InkButton(
                         text = stringResource(R.string.search_save_action),
                         onClick = onSave,
                         style = InkButtonStyle.Quiet,

@@ -98,6 +98,7 @@ fun LumenSettingsGroupList(
                         if (i > 0) HorizontalDivider(color = SettingsRowsTokens.divider(LocalInkColors.current), modifier = Modifier.padding(start = DividerInset))
                         LumenGroupRow(
                             title = stringResource(group.title),
+                            detail = groupDetail(group),
                             icon = group.icon,
                             hue = group.lumenHue,
                             split = split,
@@ -124,9 +125,37 @@ fun LumenSettingsGroupList(
     }
 }
 
-/** A group's row: its tile and name; on a tablet the open one in the selection pill, on a phone a chevron. */
+/** Read the choices directly so split screens update while the detail pane stays open. */
 @Composable
-private fun LumenGroupRow(title: String, icon: Int, hue: LumenTileHue, split: Boolean, on: Boolean, tag: String, onClick: () -> Unit) {
+private fun groupDetail(group: SettingsGroup): String? {
+    val settings = org.inkstead.app.ui.LocalAppSettings.current ?: return null
+    return when (group) {
+        SettingsGroup.Appearance -> stringResource(when (settings.theme) {
+            ThemeChoice.Light -> R.string.theme_light
+            ThemeChoice.Dark -> R.string.theme_dark
+            ThemeChoice.Paper -> R.string.theme_paper
+            ThemeChoice.System -> R.string.theme_system
+        })
+        SettingsGroup.Pen -> {
+            val hand = when (settings.writingHand) {
+                org.inkstead.app.ui.WritingHand.Left -> stringResource(R.string.hand_left)
+                org.inkstead.app.ui.WritingHand.Right -> stringResource(R.string.hand_right)
+                null -> null
+            }
+            val finger = stringResource(when (settings.fingerDrawing) {
+                org.inkstead.app.ui.FingerDrawing.Automatic -> R.string.shell_finger_auto
+                org.inkstead.app.ui.FingerDrawing.Always -> R.string.shell_finger_always
+                org.inkstead.app.ui.FingerDrawing.Never -> R.string.shell_finger_never
+            })
+            listOfNotNull(hand, finger).joinToString(" · ")
+        }
+        SettingsGroup.Sync -> org.inkstead.app.editor.LocalInkRepository.current?.let { org.inkstead.app.ui.sync.syncTitle(it.syncStatus) }
+        else -> null
+    }
+}
+
+@Composable
+private fun LumenGroupRow(title: String, detail: String? = null, icon: Int, hue: LumenTileHue, split: Boolean, on: Boolean, tag: String, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -143,14 +172,14 @@ private fun LumenGroupRow(title: String, icon: Int, hue: LumenTileHue, split: Bo
             .testTag(tag),
     ) {
         LumenSettingsTile(painterResource(icon), hue)
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-            color = SettingsRowsTokens.title(ink),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
+                color = SettingsRowsTokens.title(ink),
+            )
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+        }
         if (!split) {
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = SettingsRowsTokens.chevron(ink), modifier = Modifier.size(18.dp))
         }

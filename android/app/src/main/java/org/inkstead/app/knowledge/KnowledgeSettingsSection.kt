@@ -2,6 +2,8 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.inkdesign.lumenCard
+import org.inkstead.app.lumen.knowledge.knowledgeOn
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -153,7 +155,11 @@ fun KnowledgeSettingsSection() {
 private fun SettingsGroup(settings: KnowledgeSettings, group: Group, onEdit: (Row.Field) -> Unit) {
     val ink = LocalInkColors.current
     org.inkstead.app.ui.SettingsSectionHeader(stringResource(group.title), org.inkstead.app.ui.SettingScope.FollowsYou)
-    Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        color = ink.surfaceRaised,
+        shape = if (knowledgeOn) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
+        modifier = if (knowledgeOn) Modifier.fillMaxWidth().lumenCard() else Modifier.fillMaxWidth(),
+    ) {
         Column {
             group.rows.forEachIndexed { i, row ->
                 if (i > 0) HorizontalDivider(color = ink.outline)

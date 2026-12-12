@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="deck_smaller">تصغير</string>
+    <string name="deck_larger">تكبير</string>
+    <string name="deck_screen">اختيار الشاشة والعرض</string>
+    <string name="deck_here">هذا الجهاز فقط</string>
+    <string name="deck_slide">عرض الشريحة فقط</string>
+    <string name="deck_presenter">عرض المقدّم على هذا الجهاز</string>
+    <string name="deck_unavailable">هذه الشاشة غير متاحة.</string>
+    <string name="deck_overview">كل الشرائح</string>
+    <string name="deck_pause">إيقاف المؤقّت مؤقتًا</string>
+    <string name="deck_resume">استئناف المؤقّت</string>
+    <string name="deck_reset">إعادة ضبط المؤقّت</string>
+    <string name="deck_pages">تحضير صفحات PDF · %1$d من %2$d</string>
+    <string name="deck_writing">كتابة PDF · تم تحضير %1$d من %2$d</string>
+    <string name="book_circle">أحط الحبر بدائرة لتحديده.</string>
+    <string name="book_drag">المحدّد · %1$d. اسحب للنقل.</string>
+    <string name="book_another">فتح كتاب آخر</string>
+    <string name="book_missing">لم يعد الكتاب في هذا المجلد.</string>
+    <string name="book_read_failed">تعذّرت قراءة الكتاب. تحقّق من الملف وحاول مجددًا.</string>
+    <string name="book_format">صيغة الكتاب غير مدعومة.</string>
+    <string name="book_protected">هذا الكتاب محمي. افتحه في تطبيق معتمد من الناشر.</string>
+    <string name="book_empty">لا يوجد نص قابل للقراءة هنا.</string>
+    <string name="book_speech_failed">تعذّر التشغيل الصوتي.</string>
+    <string name="book_focus">الصوت مشغول. حاول لاحقًا.</string>
+</resources>

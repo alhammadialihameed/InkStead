@@ -3,7 +3,6 @@
 package org.inkstead.app.ui
 
 import android.content.Context
-import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -394,10 +393,13 @@ fun LibraryScreen(
     }
     val ink = LocalInkColors.current
     val list = items
-    val kinds = if (lumen && list != null) org.inkstead.app.lumen.library.LumenKind.present(list) else emptyList()
+    val recorded = if (lumen && list?.any { it.kind == ItemKind.Notebook } == true) {
+        org.inkstead.app.lumen.library.rememberAudioUsage(repository).mapTo(mutableSetOf()) { it.path }
+    } else emptySet()
+    val kinds = if (lumen && list != null) org.inkstead.app.lumen.library.LumenKind.present(list, recorded) else emptyList()
     val kind = kindFilter?.takeIf { it in kinds }
     // What the grid or list shows: the listing, or its kind in Lumen.
-    val shown = if (list != null) org.inkstead.app.lumen.library.LumenKind.filter(list, kind) else null
+    val shown = if (list != null) org.inkstead.app.lumen.library.LumenKind.filter(list, kind, recorded) else null
     BoxWithConstraints(modifier.fillMaxSize().then(if (lumen) Modifier.background(ink.surfaceGrouped) else Modifier)) {
     val compactWidth = WidthClass.of(maxWidth).isCompact
     val margin = org.inkstead.app.lumen.library.LumenLibraryLook.margin()
@@ -442,7 +444,13 @@ fun LibraryScreen(
         // Flow 11 / flow 1 `f1_ready`: after the first run, a banner at the top of All notes (Ali, 2026-11-26).
         val readyCard: (@Composable () -> Unit)? = if (folder.isEmpty() && settings.readyCard && list != null && !selecting) {
             if (lumen) {
-                { org.inkstead.app.lumen.library.LumenReadyCard(onHide = { settings.updateReadyCard(false) }) }
+                {
+                    org.inkstead.app.lumen.library.LumenReadyCard(
+                        onHide = { settings.updateReadyCard(false) },
+                        onImport = startImport,
+                        onAddDevice = { SettingsRequests.openPage("add") },
+                    )
+                }
             } else {
                 { LibraryReadyBanner(onHide = { settings.updateReadyCard(false) }) }
             }
@@ -483,7 +491,10 @@ fun LibraryScreen(
         // Lumen: the large title is always the list's first item. Recent and the AI card load later; a title that came
         // with them went in above what the list already showed, so the library opened scrolled past its own title.
         val lumenTitle: (@Composable () -> Unit)? = if (largeTitle) {
-            { org.inkstead.app.lumen.library.LumenLargeTitle(folderLabel(context, folder), pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0)) }
+            { org.inkstead.app.lumen.library.LumenLargeTitle(
+                if (folder.isEmpty()) stringResource(R.string.all_notes) else folderLabel(context, folder),
+                pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0),
+            ) }
         } else {
             null
         }
@@ -1129,7 +1140,7 @@ private fun RecentStrip(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit,
                 val name = shownName(item)
                 val now = System.currentTimeMillis()
                 val whenText = if (item.modifiedMs > 0) {
-                    DateUtils.getRelativeTimeSpanString(item.modifiedMs, now, DateUtils.MINUTE_IN_MILLIS).toString()
+                    org.inkstead.app.ui.sync.relativeTime(item.modifiedMs, now)
                 } else {
                     ""
                 }

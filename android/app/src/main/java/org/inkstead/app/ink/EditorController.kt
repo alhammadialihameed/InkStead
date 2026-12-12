@@ -1241,10 +1241,10 @@ class EditorController(
     fun liveMathMode(): org.inkstead.app.inktools.LiveMathMode =
         runCatching { inkTools.liveMathMode(notebook, state.currentPage.id) }.getOrDefault(org.inkstead.app.inktools.LiveMathMode.Off)
 
-    fun setLiveMathMode(mode: org.inkstead.app.inktools.LiveMathMode) {
+    fun setLiveMathMode(mode: org.inkstead.app.inktools.LiveMathMode, reportMissingReader: Boolean = true) {
         runCatching { inkTools.setLiveMathMode(notebook, state.currentPage.id, mode) }
         // Turned on with nothing to read the handwriting: say so instead of doing nothing (T1).
-        if (org.inkstead.app.inktools.liveMathNeedsReader(mode, canReadLiveMath)) onMessage(EditorMessage.LiveMathNoReader)
+        if (reportMissingReader && org.inkstead.app.inktools.liveMathNeedsReader(mode, canReadLiveMath)) onMessage(EditorMessage.LiveMathNoReader)
         refreshLiveMath(recognize = true)
     }
 

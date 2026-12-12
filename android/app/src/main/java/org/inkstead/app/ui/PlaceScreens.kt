@@ -2,6 +2,13 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.app.lumen.extras.LumenTrash
+import org.inkstead.app.lumen.extras.extrasOn
+import org.inkstead.app.lumen.library.LumenEmptyBlock
+import org.inkstead.app.lumen.library.lumenSegment
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -238,8 +245,13 @@ fun TagsScreen(
     snackbar: SnackbarHostState? = null,
 ) {
     val tags = rememberLoaded<TagCount>(repository) { repository.io { tags() } } ?: return
+    val lumenTags = LocalAppSettings.current?.lumen?.knowledge == true || extrasOn
+    val canRemove = org.inkstead.app.lumen.knowledge.knowledgeOn
+    var removing by remember(repository) { mutableStateOf<String?>(null) }
+    removing?.let { TagRemoval(repository, it) { removing = null } }
     if (tags.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_tags), modifier, icon = R.drawable.ic_tag)
+        if (lumenTags) LumenEmptyBlock(stringResource(if (extrasOn) R.string.lumen_extras_empty_tags else R.string.tags), modifier, R.drawable.ic_tag, stringResource(R.string.tags_intro))
+        else EmptyState(stringResource(R.string.empty_tags), modifier, icon = R.drawable.ic_tag)
         return
     }
     val ink = LocalInkColors.current
@@ -250,9 +262,13 @@ fun TagsScreen(
     var mergingTag by remember { mutableStateOf<String?>(null) }
     var menuTag by remember { mutableStateOf<String?>(null) }
 
-    LazyColumn(modifier.fillMaxSize().testTag("tagList")) {
+    LazyColumn(
+        modifier.fillMaxSize().then(if (lumenTags) Modifier.background(ink.surfaceGrouped) else Modifier).testTag("tagList"),
+        contentPadding = if (lumenTags) PaddingValues(16.dp) else PaddingValues(0.dp),
+        verticalArrangement = Arrangement.spacedBy(if (lumenTags) 2.dp else 0.dp),
+    ) {
         item(key = "intro") { PlaceIntro(stringResource(R.string.tags_intro)) }
-        items(tags, key = { it.tag }) { t ->
+        itemsIndexed(tags, key = { _, tag -> tag.tag }) { index, t ->
             val depth = t.tag.count { it == '/' }
             val canMerge = remember(t.tag, tags) { TagActions.mergeTargets(t.tag, tags).isNotEmpty() }
             Row(
@@ -260,15 +276,16 @@ fun TagsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
+                    .then(if (lumenTags) Modifier.lumenSegment(index, tags.size) else Modifier)
                     .clickable(role = Role.Button) { onTag(t.tag) }
-                    .padding(start = (16 + depth * 20).dp, end = Spacing.s2),
+                    .padding(start = (16 + (if (lumenTags) depth.coerceAtMost(4) else depth) * 20).dp, end = Spacing.s2),
             ) {
-                Icon(painterResource(R.drawable.ic_tag), contentDescription = null, tint = ink.onSurfaceMuted)
+                Icon(painterResource(R.drawable.ic_tag), contentDescription = null, tint = if (lumenTags && depth == 0) ink.accent else ink.onSurfaceMuted)
                 Text(
                     // The whole tag ("#physics/lab"), indented under its parent (flow 1, `f1_tags`).
                     isolate("#" + t.tag),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = ink.onSurface,
+                    style = if (lumenTags && depth == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+                    color = if (lumenTags && depth > 0) ink.onSurfaceMuted else ink.onSurface,
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = Spacing.s3),
@@ -302,6 +319,13 @@ fun TagsScreen(
                                     },
                                 ),
                             )
+                            if (canRemove && exactTagCountAvailable(t.tag, tags)) {
+                                add(InkMenuItem.Action(
+                                    label = stringResource(R.string.lk_remove),
+                                    icon = painterResource(R.drawable.ic_trash),
+                                    onClick = { menuTag = null; removing = t.tag },
+                                ))
+                            }
                             if (canMerge) {
                                 add(
                                     InkMenuItem.Action(
@@ -375,6 +399,9 @@ fun TagItemsScreen(
 ) {
     val items = rememberLoaded(repository, tag) { repository.io { itemsWithTag(tag) } } ?: return
     val allTags = rememberLoaded<TagCount>(repository) { repository.io { tags() } }.orEmpty()
+    val canRemove = org.inkstead.app.lumen.knowledge.knowledgeOn
+    var removing by remember(repository) { mutableStateOf<String?>(null) }
+    removing?.let { TagRemoval(repository, it) { removing = null } }
     val ink = LocalInkColors.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
@@ -432,6 +459,13 @@ fun TagItemsScreen(
                                 },
                             ),
                         )
+                        if (canRemove && exactTagCountAvailable(tag, allTags)) {
+                            add(InkMenuItem.Action(
+                                label = stringResource(R.string.lk_remove),
+                                icon = painterResource(R.drawable.ic_trash),
+                                onClick = { menuOpen = false; removing = tag },
+                            ))
+                        }
                         if (canMerge) {
                             add(
                                 InkMenuItem.Action(
@@ -565,11 +599,25 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
         }
     }
 
+    fun restore(entry: TrashEntry) {
+        perform {
+            val item = repository.io { restoreTrash(entry.id) }
+            uiResources.getString(R.string.toast_restored, isolate(item.name), isolate(folderLabel(context, item.parent)))
+        }
+    }
+
     if (entries.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_trash), modifier, icon = R.drawable.ic_trash)
+        if (extrasOn) {
+            LumenEmptyBlock(
+                stringResource(R.string.lumen_extras_empty_trash), modifier.background(ink.surfaceGrouped),
+                R.drawable.ic_trash, stringResource(R.string.trash_hint),
+            )
+        } else EmptyState(stringResource(R.string.empty_trash), modifier, icon = R.drawable.ic_trash)
         return
     }
-    Column(modifier.fillMaxSize().testTag("trash")) {
+    if (extrasOn) {
+        LumenTrash(entries, modifier, ::restore, onRequestDelete = { confirmDelete = it }, onRequestEmpty = { confirmEmpty = true })
+    } else Column(modifier.fillMaxSize().testTag("trash")) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -589,12 +637,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
             items(entries, key = { it.id }) { e ->
                 TrashRow(
                     entry = e,
-                    onRestore = {
-                        perform {
-                            val item = repository.io { restoreTrash(e.id) }
-                            uiResources.getString(R.string.toast_restored, isolate(item.name), isolate(folderLabel(context, item.parent)))
-                        }
-                    },
+                    onRestore = { restore(e) },
                     onDelete = { confirmDelete = e },
                 )
                 HorizontalDivider(color = ink.outline, modifier = Modifier.padding(start = 56.dp))

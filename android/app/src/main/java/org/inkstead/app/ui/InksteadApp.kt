@@ -1344,7 +1344,13 @@ private fun AppFrameBody(
     }
     val layoutDirection = LocalLayoutDirection.current
     // Flow 10: scanning paper covers the app until the pages are saved or thrown away.
-    androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.lumen.shell.LocalLumenShell provides lumenShell) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        org.inkstead.app.lumen.shell.LocalLumenShell provides lumenShell,
+        org.inkstead.app.lumen.voice.LocalOpenRecording provides { link ->
+            org.inkstead.app.audio.PendingPlayback.link = link
+            openPath(link.notebook)
+        },
+    ) {
     org.inkstead.app.scan.ScanHost(
         repository = repository,
         currentFolder = { currentFolder },

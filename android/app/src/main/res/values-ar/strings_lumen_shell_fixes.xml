@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="shell_versions">الإصدارات</string>
+    <string name="shell_check">فحص المزامنة اليومي</string>
+    <string name="shell_scheduled">مجدول</string>
+    <string name="shell_unscheduled">غير مجدول</string>
+    <string name="shell_battery">تحسين البطارية</string>
+    <string name="shell_exempt">مستثنى</string>
+    <string name="shell_optimized">مفعّل</string>
+    <string name="shell_finger_auto">الرسم بالإصبع تلقائيًا</string>
+    <string name="shell_finger_always">الرسم بالإصبع</string>
+    <string name="shell_finger_never">القلم فقط</string>
+    <string name="shell_queued">بانتظار النسخ</string>
+    <string name="shell_transcribed">تم النسخ</string>
+    <plurals name="shell_devices">
+        <item quantity="zero">لا أجهزة</item>
+        <item quantity="one">جهاز واحد</item>
+        <item quantity="two">جهازان</item>
+        <item quantity="few">%d أجهزة</item>
+        <item quantity="many">%d جهازًا</item>
+        <item quantity="other">%d جهاز</item>
+    </plurals>
+</resources>

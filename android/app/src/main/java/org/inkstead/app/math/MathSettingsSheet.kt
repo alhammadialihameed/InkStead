@@ -28,6 +28,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.lumen.math.mathOptions
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSegmented
@@ -50,7 +51,7 @@ fun MathSettingsSheet(onDone: () -> Unit) {
     InkBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
-            modifier = Modifier.navigationBarsPadding().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s4).testTag("mathSettingsSheet"),
+            modifier = Modifier.navigationBarsPadding().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s4).testTag("mathSettingsSheet").mathOptions(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

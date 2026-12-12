@@ -3,6 +3,7 @@
 package org.inkstead.app.scan
 
 import org.inkstead.app.library.LibraryPaths
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -11,8 +12,9 @@ import kotlin.math.roundToInt
  * plan for saving them. No Android imports, so all of it is tested on the JVM.
  */
 
-/** The look of a scanned page (Review A1): as the camera saw it, grey, or sharp black and white. */
-enum class ScanFilter { Original, Greyscale, BlackAndWhite }
+enum class ScanMode { Document, Whiteboard, Book }
+
+enum class ScanFilter { Original, Colour, Greyscale, BlackAndWhite }
 
 /** A point in a photo, as a fraction of its width and height (0 to 1). */
 data class ScanPoint(val x: Float, val y: Float)
@@ -51,6 +53,7 @@ data class ScanPage(
     val quad: ScanQuad = ScanQuad.WHOLE,
     val rotation: Int = 0,
     val filter: ScanFilter = ScanFilter.Original,
+    val whiteboard: Boolean = false,
 ) {
     /** Turned a quarter to the left, as Rotate does (Main: one press is 270° clockwise). */
     fun rotatedLeft(): ScanPage = copy(rotation = (rotation + 270) % 360)
@@ -263,4 +266,67 @@ object ScanBarRule {
         dismissed: Boolean,
         enabled: Boolean = true,
     ): Boolean = enabled && !dismissed && sampledPages > 0 && pagesWithText == 0 && ocrDone == 0
+}
+
+/** One shutter latch per scan, including trips to review. A missed detection is
+ * not evidence of movement. Compare to the first frame to catch slow drift. */
+internal class ScanStability {
+    private var anchor: ScanQuad? = null
+    private var taken: ScanQuad? = null
+    private var awaitingReference = false
+    private var since = 0L
+    private var previous = 0L
+    private var moved = 0
+
+    private fun distance(a: ScanQuad, b: ScanQuad) = a.corners.zip(b.corners).maxOf { (p, q) ->
+        maxOf(abs(p.x - q.x), abs(p.y - q.y))
+    }
+
+    fun captured(quad: ScanQuad?) {
+        taken = quad
+        // A manual shot may precede the first usable analysis frame.
+        awaitingReference = quad == null
+        reset()
+    }
+
+    fun reset() {
+        anchor = null
+        moved = 0
+    }
+
+    fun ready(quad: ScanQuad?, sharp: Boolean, now: Long): Boolean {
+        if (now - previous > 400) reset()
+        previous = now
+        if (quad == null) {
+            reset()
+            return false
+        }
+        if (awaitingReference) captured(quad)
+        taken?.let {
+            moved = if (distance(it, quad) > 0.065f) moved + 1 else 0
+            if (moved < 2) return false
+            taken = null
+        }
+        if (!sharp) {
+            reset()
+            return false
+        }
+        val start = anchor
+        if (start == null || distance(start, quad) > 0.015f) {
+            anchor = quad
+            since = now
+            return false
+        }
+        return now - since >= 900
+    }
+
+    val waitingForMovement get() = awaitingReference || taken != null
+}
+
+internal fun ScanQuad.splitAt(t: Float): List<ScanQuad> {
+    val (a, b, c, d) = corners
+    fun between(p: ScanPoint, q: ScanPoint) = ScanPoint(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t)
+    val top = between(a, b)
+    val bottom = between(d, c)
+    return listOf(ScanQuad(listOf(a, top, bottom, d)), ScanQuad(listOf(top, b, c, bottom)))
 }

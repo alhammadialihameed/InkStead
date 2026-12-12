@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="daily_check_date">Controleer de datums en tijden voor je deze taak toevoegt.</string>
+    <string name="daily_marked">Notitie of afspraak</string>
+    <string name="daily_line">Regel aan de dagnotitie toevoegen</string>
+    <string name="daily_append">Regel toevoegen</string>
+    <string name="daily_has_audio">Met audio</string>
+    <string name="daily_mic_denied">Geef toegang tot de microfoon om met je stem te zoeken.</string>
+    <string name="daily_speech_failed">Geen zoekopdracht verstaan. Probeer het opnieuw.</string>
+    <string name="daily_speak">Op dit apparaat zoeken met je stem</string>
+    <string name="daily_finish">Stoppen met luisteren en zoeken</string>
+</resources>

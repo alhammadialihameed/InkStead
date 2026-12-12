@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="daily_check_date">تحقق من التواريخ والأوقات قبل إضافة المهمة.</string>
+    <string name="daily_marked">ملاحظة أو حدث</string>
+    <string name="daily_line">أضف سطرًا إلى الملاحظة اليومية</string>
+    <string name="daily_append">إضافة السطر</string>
+    <string name="daily_has_audio">يتضمن صوتًا</string>
+    <string name="daily_mic_denied">اسمح باستخدام الميكروفون للبحث بالصوت.</string>
+    <string name="daily_speech_failed">تعذر فهم البحث الصوتي. حاول مجددًا.</string>
+    <string name="daily_speak">البحث بالصوت على هذا الجهاز</string>
+    <string name="daily_finish">إيقاف الاستماع والبحث</string>
+</resources>

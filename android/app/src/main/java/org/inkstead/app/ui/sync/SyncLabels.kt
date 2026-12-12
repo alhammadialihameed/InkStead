@@ -2,7 +2,13 @@
 
 package org.inkstead.app.ui.sync
 
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.text.RelativeDateTimeFormatter.Direction
+import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
 import android.text.format.DateUtils
+import androidx.compose.ui.platform.LocalConfiguration
+import java.text.DateFormat
+import java.util.Date
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,7 +91,18 @@ fun syncStateName(state: SyncState): String = stringResource(
 fun relativeTime(ms: Long, nowMs: Long): String = when {
     ms <= 0 -> stringResource(R.string.sync_never)
     nowMs - ms < DateUtils.MINUTE_IN_MILLIS -> stringResource(R.string.sync_just_now)
-    else -> DateUtils.getRelativeTimeSpanString(ms, nowMs, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+    else -> {
+        // DateUtils uses the process locale, which can differ from the activity's language.
+        val locale = LocalConfiguration.current.locales[0]
+        val formatter = remember(locale) { RelativeDateTimeFormatter.getInstance(locale) }
+        val age = nowMs - ms
+        when {
+            age < DateUtils.HOUR_IN_MILLIS -> formatter.format((age / DateUtils.MINUTE_IN_MILLIS).toDouble(), Direction.LAST, RelativeUnit.MINUTES)
+            age < DateUtils.DAY_IN_MILLIS -> formatter.format((age / DateUtils.HOUR_IN_MILLIS).toDouble(), Direction.LAST, RelativeUnit.HOURS)
+            age < DateUtils.WEEK_IN_MILLIS -> formatter.format((age / DateUtils.DAY_IN_MILLIS).toDouble(), Direction.LAST, RelativeUnit.DAYS)
+            else -> DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(ms))
+        }
+    }
 }
 
 /** Platform names are product names and stay as they are in every language. */

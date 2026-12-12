@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import org.inkstead.app.R
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.lumen.ai.LumenTurnOnCard
+import org.inkstead.app.lumen.ai.lumenAiOn
 import org.inkstead.inkdesign.InkBanner
 import org.inkstead.inkdesign.InkBannerKind
 
@@ -72,15 +74,20 @@ fun rememberAiTurnOn(library: InkLibraryHandle?): AiTurnOn =
  */
 @Composable
 fun AiTurnOnCard(turnOn: AiTurnOn, modifier: Modifier = Modifier) {
+    val onTurnOn: () -> Unit = {
+        turnOn.turnOn()
+        org.inkstead.app.ui.SettingsRequests.open()
+    }
+    if (lumenAiOn()) {
+        LumenTurnOnCard(stringResource(R.string.ai_turn_on_card, thisDevice()), onTurnOn, turnOn::notNow, modifier)
+        return
+    }
     InkBanner(
         title = stringResource(R.string.ai_turn_on_title),
         kind = InkBannerKind.Quiet,
         message = stringResource(R.string.ai_turn_on_card, thisDevice()),
         actionLabel = stringResource(R.string.ai_turn_on),
-        onAction = {
-            turnOn.turnOn()
-            org.inkstead.app.ui.SettingsRequests.open()
-        },
+        onAction = onTurnOn,
         closeLabel = stringResource(R.string.ai_not_now),
         onClose = { turnOn.notNow() },
         modifier = modifier.fillMaxWidth().testTag("libraryAiCard"),

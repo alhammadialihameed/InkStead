@@ -2,6 +2,10 @@
 
 package org.inkstead.app.backup
 
+import org.inkstead.inkdesign.lumenCard
+import org.inkstead.inkdesign.LumenCard
+import org.inkstead.app.lumen.extras.ExtrasNotice
+import org.inkstead.app.lumen.extras.extrasOn
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
@@ -141,7 +145,7 @@ fun BackupScreen(repository: InkRepository, onBack: () -> Unit, onLibraryChanged
                 ),
             )
         },
-        containerColor = ink.surface,
+        containerColor = if (extrasOn) ink.surfaceGrouped else ink.surface,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -508,7 +512,7 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
 
     val backups = model.backups
     when {
-        model.listing -> Row(Modifier.padding(Spacing.s4), verticalAlignment = Alignment.CenterVertically) {
+        model.listing -> Row(Modifier.then(if (extrasOn) Modifier.lumenCard() else Modifier).padding(Spacing.s4), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
             Text(
                 stringResource(R.string.backup_restore_loading),
@@ -518,7 +522,8 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
             )
         }
         model.listProblem != null -> Column(Modifier.padding(Spacing.s4)) {
-            Text(problemText(model.listProblem!!), style = MaterialTheme.typography.bodyMedium, color = ink.danger, modifier = Modifier.testTag("backupListError"))
+            if (extrasOn) ExtrasNotice(problemText(model.listProblem!!), Modifier.testTag("backupListError"))
+            else Text(problemText(model.listProblem!!), style = MaterialTheme.typography.bodyMedium, color = ink.danger, modifier = Modifier.testTag("backupListError"))
             Spacer(Modifier.height(Spacing.s3))
             InkButton(stringResource(R.string.backup_retry), { scope.launch { model.loadBackups() } }, style = InkButtonStyle.Secondary)
         }
@@ -526,7 +531,7 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
             stringResource(R.string.backup_restore_empty),
             style = MaterialTheme.typography.bodyMedium,
             color = ink.onSurfaceMuted,
-            modifier = Modifier.padding(Spacing.s4).testTag("backupListEmpty"),
+            modifier = Modifier.then(if (extrasOn) Modifier.fillMaxWidth().lumenCard() else Modifier).padding(Spacing.s4).testTag("backupListEmpty"),
         )
         else -> Card {
             val dates = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
@@ -563,7 +568,8 @@ private fun RestorePage(repository: InkRepository, model: BackupModel, onLibrary
         }
     }
     model.restoreProblem?.let { problem ->
-        Text(
+        if (extrasOn) ExtrasNotice(problemText(problem), Modifier.padding(top = Spacing.s3).testTag("backupRestoreError"))
+        else Text(
             problemText(problem),
             style = MaterialTheme.typography.bodySmall,
             color = ink.danger,
@@ -680,7 +686,7 @@ private fun Busy(label: String) {
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    if (extrasOn) LumenCard(Modifier.fillMaxWidth()) { content() } else Surface(color = LocalInkColors.current.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
         Column { content() }
     }
 }
@@ -689,7 +695,7 @@ private fun Card(content: @Composable () -> Unit) {
 private fun SectionTitle(text: String, top: Boolean = true) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelMedium,
+        style = if (extrasOn) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium,
         color = LocalInkColors.current.onSurfaceMuted,
         modifier = Modifier.padding(start = Spacing.s4, top = if (top) Spacing.s6 else 0.dp, bottom = Spacing.s2),
     )

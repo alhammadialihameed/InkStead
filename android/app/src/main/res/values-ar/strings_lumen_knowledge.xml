@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_knowledge">المعرفة</string>
+    <string name="lumen_graph_note">ملاحظة</string>
+    <string name="lumen_graph_file">ملف</string>
+    <string name="lumen_graph_book">دفتر</string>
+    <string name="lumen_graph_missing">غير موجود</string>
+</resources>

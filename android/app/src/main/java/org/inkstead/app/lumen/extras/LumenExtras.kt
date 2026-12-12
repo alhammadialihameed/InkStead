@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.extras
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.library.TrashEntry
+import org.inkstead.app.lumen.library.lumenSegment
+import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.folderLabel
+import org.inkstead.app.ui.formatDate
+import org.inkstead.app.ui.iconFor
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.LumenCanvas
+import org.inkstead.inkdesign.lumenCard
+
+internal val extrasOn: Boolean
+    @Composable get() = LocalAppSettings.current?.lumen?.extrasEnabled == true
+
+internal fun trashDetail(folder: String, date: String, remaining: String): String =
+    listOf(folder, date, remaining).joinToString(" · ") { "\u2068$it\u2069" }
+
+@Composable
+internal fun LumenTrash(
+    entries: List<TrashEntry>,
+    modifier: Modifier,
+    onRestore: (TrashEntry) -> Unit,
+    onRequestDelete: (TrashEntry) -> Unit,
+    onRequestEmpty: () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val context = LocalContext.current
+    LumenCanvas(modifier.fillMaxSize().testTag("trash")) {
+        LazyColumn(
+            Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth().testTag("lumenTrash"),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
+                Row(
+                    Modifier.fillMaxWidth().lumenSegment(index, entries.size).heightIn(min = 72.dp)
+                        .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("trash-${entry.name}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(iconFor(entry.kind, entry.name)), contentDescription = null, tint = ink.onSurfaceMuted)
+                    Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
+                        Text(entry.name, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            trashDetail(
+                                folderLabel(context, entry.originalParent),
+                                stringResource(R.string.trashed_on, formatDate(context, entry.trashedMs)),
+                                pluralStringResource(R.plurals.days_left, entry.daysLeft, entry.daysLeft),
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ink.onSurfaceMuted,
+                        )
+                    }
+                    val name = "\u2068${entry.name}\u2069"
+                    InkIconButton(
+                        painterResource(R.drawable.ic_undo), stringResource(R.string.restore) + ", " + name,
+                        { onRestore(entry) }, modifier = Modifier.testTag("restore"), tint = ink.accent,
+                    )
+                    InkIconButton(
+                        painterResource(R.drawable.ic_trash), stringResource(R.string.delete_permanently) + ", " + name,
+                        { onRequestDelete(entry) }, modifier = Modifier.testTag("deletePermanently"), tint = ink.danger,
+                    )
+                }
+            }
+            item {
+                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.trash_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                    InkButton(
+                        stringResource(R.string.empty_trash_action), onRequestEmpty, style = InkButtonStyle.QuietDanger,
+                        icon = painterResource(R.drawable.ic_trash), modifier = Modifier.testTag("emptyTrash"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ExtrasNotice(message: String, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    Row(
+        modifier.fillMaxWidth().lumenCard().padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_alert), contentDescription = null, tint = ink.danger)
+        Text(message, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+    }
+}
+
+@Composable
+internal fun CrashMark() {
+    Icon(painterResource(R.drawable.ic_callout_bug), contentDescription = null, tint = LocalInkColors.current.danger)
+}
+
+@Composable
+internal fun RecoveryTitle() {
+    val ink = LocalInkColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(painterResource(R.drawable.ic_lock), contentDescription = null, tint = ink.accent)
+        Text(stringResource(R.string.enc_forgot), style = MaterialTheme.typography.titleLarge, color = ink.onSurface,
+            modifier = Modifier.semantics { heading() })
+    }
+}
+
+@Composable
+internal fun OfflineGuide(news: Boolean) {
+    val ink = LocalInkColors.current
+    val knowledge = org.inkstead.app.lumen.knowledge.knowledgeOn
+    val sections = if (news) buildList {
+        add(R.string.lk_help to R.string.lk_new_help)
+        add(R.string.trash to R.string.lk_new_trash)
+        if (knowledge) {
+            add(R.string.lumen_area_knowledge to R.string.lk_new_home)
+            add(R.string.graph to R.string.lk_new_graph)
+            add(R.string.lk_csv to R.string.lk_new_csv)
+        }
+    } else listOf(
+        R.string.backlinks to R.string.lk_tip_link,
+        R.string.tags to R.string.lk_tip_tag,
+        R.string.search to R.string.lk_tip_search,
+        R.string.trash to R.string.lk_tip_trash,
+    )
+    LumenCanvas(Modifier.fillMaxSize().testTag(if (news) "knowledgeNews" else "knowledgeHelp")) {
+        LazyColumn(
+            Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (news) item {
+                Text("Inkstead \u2068${org.inkstead.app.BuildConfig.VERSION_NAME}\u2069",
+                    style = MaterialTheme.typography.titleLarge, color = ink.accent, modifier = Modifier.semantics { heading() })
+            }
+            itemsIndexed(sections) { _, (title, body) ->
+                Column(Modifier.fillMaxWidth().lumenCard().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface,
+                        modifier = Modifier.semantics { heading() })
+                    Text(stringResource(body), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+                }
+            }
+        }
+    }
+}

@@ -164,10 +164,11 @@ fun ScanHost(
     }
 
     val docSettings = org.inkstead.app.ui.LocalAppSettings.current?.documents
-    val launcher = remember(docSettings) {
+    val smartScan = org.inkstead.app.lumen.scan.lumenScan()
+    val launcher = remember(docSettings, smartScan) {
         ScanLauncher { origin, notebook ->
             val dir = File(context.cacheDir, "scan/${System.currentTimeMillis()}")
-            val f = ScanFlow(origin, dir, notebook)
+            val f = ScanFlow(origin, dir, notebook, smartScan)
             form = SaveForm(
                 destination = if (origin is ScanOrigin.Notebook) ScanDestination.NotebookPages else ScanDestination.Pdf,
                 name = defaultName,
@@ -192,7 +193,7 @@ fun ScanHost(
     // Debug builds and UI tests: start in Review with sample pictures.
     LaunchedEffect(Unit) {
         val samples = ScanSamples.take() ?: return@LaunchedEffect
-        val f = ScanFlow(ScanOrigin.Library(folderNow()), File(context.cacheDir, "scan/samples-${System.currentTimeMillis()}"), null)
+        val f = ScanFlow(ScanOrigin.Library(folderNow()), File(context.cacheDir, "scan/samples-${System.currentTimeMillis()}"), null, smartScan)
         form = SaveForm(ScanDestination.Pdf, defaultName, folderNow(), recognize = OcrBridge.available)
         val pages = withContext(Dispatchers.IO) { f.importPhotos(context, samples.map { Uri.fromFile(it) }) }
         f.add(pages)
@@ -380,7 +381,17 @@ fun ScanHost(
                 )
             }
             // C7 (Ali 2026-11-27): a sheet on phones with Discard first, a dialog on tablets.
-            if (f.discardOpen && org.inkstead.app.ui.currentWidthClass().isCompact) {
+            if (f.discardOpen && org.inkstead.app.lumen.scan.lumenScan()) {
+                org.inkstead.app.lumen.scan.DiscardScan(
+                    count = count,
+                    onKeep = { f.discardOpen = false },
+                    onDiscard = {
+                        f.discardOpen = false
+                        forgetShots(f)
+                        end()
+                    },
+                )
+            } else if (f.discardOpen && org.inkstead.app.ui.currentWidthClass().isCompact) {
                 org.inkstead.app.design.InkBottomSheet(onDismissRequest = { f.discardOpen = false }, modifier = Modifier.testTag("scanDiscardDialog")) {
                     androidx.compose.foundation.layout.Column(
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(org.inkstead.app.design.InkTokens.Spacing.s3),

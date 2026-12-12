@@ -146,11 +146,11 @@ fun SyncSettingsScreen(
     var page by rememberSaveable { mutableStateOf(startPage) }
     var recovery by remember { mutableStateOf<String?>(null) }
     var addDevice by remember { mutableStateOf(openAddDevice) }
-    var diagnostics by remember { mutableStateOf(false) }
+    var diagnostics by rememberSaveable { mutableStateOf(false) }
     val status = repository.syncStatus
 
     fun back() {
-        if (page != SyncPage.Main) page = SyncPage.Main else onBack()
+        if (lumen && diagnostics) diagnostics = false else if (page != SyncPage.Main) page = SyncPage.Main else onBack()
     }
     BackHandler { back() }
 
@@ -169,7 +169,7 @@ fun SyncSettingsScreen(
                 title = {
                     Text(
                         stringResource(
-                            when (page) {
+                            if (lumen && diagnostics) R.string.diag_title else when (page) {
                                 SyncPage.Main -> R.string.settings_sync_and_devices
                                 SyncPage.Join -> R.string.sync_join_title
                                 SyncPage.Recover -> R.string.recover_title
@@ -192,7 +192,13 @@ fun SyncSettingsScreen(
         containerColor = canvas,
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(
+            if (lumen && diagnostics) {
+                LumenCard(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(Spacing.s4).testTag("lumenDiagnostics")) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s4)) {
+                        DiagnosticsContent(repository, coreVersion, onDismiss = ::back, lumen = true)
+                    }
+                }
+            } else Column(
                 Modifier
                     .widthIn(max = if ((page == SyncPage.Main && status.isOn) || page == SyncPage.Join) 960.dp else 640.dp)
                     .fillMaxWidth()
@@ -253,7 +259,7 @@ fun SyncSettingsScreen(
     }
     recovery?.let { RecoveryCodeDialog(it, onSaved = { recovery = null }) }
     if (addDevice && status.isOn) AddDeviceDialog(repository, onDismiss = { addDevice = false })
-    if (diagnostics) DiagnosticsDialog(repository, coreVersion, onDismiss = { diagnostics = false })
+    if (!lumen && diagnostics) DiagnosticsDialog(repository, coreVersion, onDismiss = { diagnostics = false })
 }
 
 @Composable

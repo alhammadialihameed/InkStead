@@ -44,6 +44,7 @@ import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.lumen.ai.AiOutput
 import org.inkstead.inkdesign.InkAssistAction
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
@@ -273,8 +274,10 @@ fun NoteViewsPanel(
             when {
                 view == null && state.making == null -> ViewsEmpty { state.adding = true }
                 text != null -> {
-                    ViewBody(text, state, onOpenSource)
-                    ViewLegend(state.sources, onOpenSource)
+                    AiOutput {
+                        ViewBody(text, state, onOpenSource)
+                        ViewLegend(state.sources, onOpenSource)
+                    }
                 }
             }
         }

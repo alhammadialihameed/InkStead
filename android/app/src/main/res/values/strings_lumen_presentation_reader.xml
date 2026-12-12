@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="deck_smaller">Smaller</string>
+    <string name="deck_larger">Larger</string>
+    <string name="deck_screen">Choose screen and view</string>
+    <string name="deck_here">This device only</string>
+    <string name="deck_slide">Show slide only</string>
+    <string name="deck_presenter">Presenter view on this device</string>
+    <string name="deck_unavailable">This screen is unavailable.</string>
+    <string name="deck_overview">All slides</string>
+    <string name="deck_pause">Pause timer</string>
+    <string name="deck_resume">Resume timer</string>
+    <string name="deck_reset">Reset timer</string>
+    <string name="deck_pages">Preparing PDF pages · %1$d of %2$d</string>
+    <string name="deck_writing">Writing PDF · %1$d of %2$d prepared</string>
+    <string name="book_circle">Circle the ink to select it.</string>
+    <string name="book_drag">Selected · %1$d. Drag to move.</string>
+    <string name="book_another">Open another book</string>
+    <string name="book_missing">The book is no longer in this folder.</string>
+    <string name="book_read_failed">The book could not be read. Check the file and try again.</string>
+    <string name="book_format">This book format is unsupported.</string>
+    <string name="book_protected">This book is protected. Open it in an app authorized by the publisher.</string>
+    <string name="book_empty">There is no readable text here.</string>
+    <string name="book_speech_failed">Speech playback failed.</string>
+    <string name="book_focus">Audio is busy. Try again later.</string>
+</resources>

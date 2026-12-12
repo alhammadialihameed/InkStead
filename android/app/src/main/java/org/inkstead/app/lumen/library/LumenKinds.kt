@@ -19,6 +19,7 @@ enum class LumenKind(@StringRes val label: Int) {
     Note(R.string.lumen_lib_kind_notes),
     Pdf(R.string.lumen_lib_kind_pdfs),
     Book(R.string.lumen_lib_kind_books),
+    Recordings(R.string.info_recordings),
     Image(R.string.lumen_lib_kind_images),
     Folder(R.string.lumen_lib_kind_folders),
     File(R.string.lumen_lib_kind_files),
@@ -37,16 +38,20 @@ enum class LumenKind(@StringRes val label: Int) {
             }
         }
 
+        private fun LibraryItem.hasRecording(recorded: Set<String>) =
+            kind == ItemKind.Notebook && !titleHidden && path in recorded
+
         /** The kinds of [items] in the chips' order; empty when there is only one kind, so no row shows. */
-        fun present(items: List<LibraryItem>): List<LumenKind> {
+        fun present(items: List<LibraryItem>, recorded: Set<String> = emptySet()): List<LumenKind> {
             val found = items.mapTo(HashSet()) { of(it) }
+            if (items.any { it.hasRecording(recorded) }) found += Recordings
             return if (found.size < 2) emptyList() else entries.filter { it in found }
         }
 
         /** [items] of [kind]; all of them for null (the All chip), or when the kind is gone from the listing. */
-        fun filter(items: List<LibraryItem>, kind: LumenKind?): List<LibraryItem> {
+        fun filter(items: List<LibraryItem>, kind: LumenKind?, recorded: Set<String> = emptySet()): List<LibraryItem> {
             if (kind == null) return items
-            val shown = items.filter { of(it) == kind }
+            val shown = items.filter { if (kind == Recordings) it.hasRecording(recorded) else of(it) == kind }
             return shown.ifEmpty { items }
         }
     }

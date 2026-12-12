@@ -142,8 +142,11 @@ private fun TodayCard(home: StudyHome, summary: StudySummary, showStreak: Boolea
                     val next = StudyFormat.whenDue(LocalContext.current, it)
                     Detail(stringResource(R.string.study_next_back, "\u2066$next\u2069"))
                 }
-                InkButton(stringResource(R.string.study_practice_more), onPractice, Modifier.testTag("studyPractice"))
             }
+            InkButton(
+                stringResource(R.string.study_practice_more), onPractice, Modifier.testTag("studyPractice"),
+                if (waiting > 0) InkButtonStyle.Quiet else InkButtonStyle.Primary,
+            )
             if (o.dailyGoal > 0) GoalCard(o.studiedToday, o.dailyGoal)
             if (showStreak && o.streak > 0) {
                 StreakChip(o.streak)

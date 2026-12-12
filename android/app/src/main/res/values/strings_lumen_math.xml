@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_math">Math</string>
+    <string name="lumen_math_result">Result</string>
+    <string name="lumen_math_symbols">Symbols</string>
+    <string-array name="lumen_math_key_names">
+        <item>Pi</item>
+        <item>Square root</item>
+        <item>Squared</item>
+        <item>Fraction</item>
+        <item>Multiply</item>
+        <item>Plus or minus</item>
+        <item>Theta</item>
+        <item>Delta</item>
+        <item>Approximately equal</item>
+        <item>Less than or equal</item>
+    </string-array>
+</resources>

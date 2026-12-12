@@ -61,6 +61,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.IntSize
@@ -81,6 +83,13 @@ import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.Json
 import org.inkstead.app.ink.ObjectKind
 import org.inkstead.app.ink.Selection
+import org.inkstead.app.lumen.math.FormulaSymbols
+import org.inkstead.app.lumen.math.insertSymbol
+import org.inkstead.app.lumen.math.LumenFormula
+import org.inkstead.app.lumen.math.LumenResult
+import org.inkstead.app.lumen.math.isolatedFormula
+import org.inkstead.app.lumen.math.lumenMathOn
+import org.inkstead.app.lumen.math.mathPlot
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import org.inkstead.inkdesign.InkButton
@@ -209,11 +218,12 @@ private fun LeftToRight(content: @Composable () -> Unit) {
 @Composable
 private fun SheetFrame(tag: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val ink = LocalInkColors.current
+    val lumen = lumenMathOn()
     InkDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            color = ink.surfaceRaised,
-            shape = MaterialTheme.shapes.large,
-            shadowElevation = 8.dp,
+            color = if (lumen) ink.surfaceGrouped else ink.surfaceRaised,
+            shape = if (lumen) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
+            shadowElevation = if (lumen) 0.dp else 8.dp,
             modifier = Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
@@ -290,15 +300,38 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         if (noReader) Text(stringResource(R.string.math_no_reader), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         if (recognition?.fromText == true) Text(stringResource(R.string.math_from_text), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         if (readFailed) Text(stringResource(R.string.math_not_read), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-        LeftToRight {
+        if (lumenMathOn()) {
+            var field by remember(request) { mutableStateOf(TextFieldValue(formula, TextRange(formula.length))) }
+            val current = if (field.text == formula) field else TextFieldValue(formula, TextRange(formula.length))
+            fun edit(value: TextFieldValue) {
+                field = value
+                if (formula != value.text) {
+                    formula = value.text
+                    outcome = null
+                }
+            }
+            LeftToRight {
+                InkTextField(
+                    current, ::edit, stringResource(R.string.math_type_formula),
+                    modifier = Modifier.fillMaxWidth().testTag("mathFormula"),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
+                )
+            }
+            if (!reading) FormulaSymbols { edit(current.insertSymbol(it)) }
+        } else LeftToRight {
             InkTextField(formula, { formula = it; outcome = null }, stringResource(R.string.math_type_formula), modifier = Modifier.fillMaxWidth().testTag("mathFormula"), lines = 2, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None))
         }
         LeftToRight {
             Column(Modifier.fillMaxWidth()) {
                 if (latex != null) {
                     val display = runCatching { math.displayText(trimmed, settings) }.getOrDefault(latex)
-                    Text(display, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif), color = ink.onSurface)
-                    Text(latex, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = ink.onSurfaceMuted)
+                    if (lumenMathOn()) {
+                        LumenFormula(display, latex)
+                    } else {
+                        Text(display, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif), color = ink.onSurface)
+                        Text(latex, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = ink.onSurfaceMuted)
+                    }
                 } else if (parseFailure != null) {
                     Text(failureText(parseFailure.code, parseFailure.detail), style = MaterialTheme.typography.bodySmall, color = ink.danger)
                 }
@@ -343,7 +376,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
             }
             val unknown = can.unknowns.firstOrNull()
             if (can.solve && unknown != null) {
-                InkButton(stringResource(R.string.math_solve_for, unknown), {
+                InkButton(stringResource(R.string.math_solve_for, if (lumenMathOn()) isolatedFormula(unknown) else unknown), {
                     compute {
                         val s = math.solve(trimmed, settings, SOLVE_FROM, SOLVE_TO)
                         MathOutcome.Solutions(s.variable, s.texts, s.exact)
@@ -415,6 +448,17 @@ private fun OutcomeView(
     onInsertResult: (variable: String, texts: List<String>) -> Unit = { _, _ -> },
 ) {
     val ink = LocalInkColors.current
+    if (lumenMathOn()) {
+        when (outcome) {
+            is MathOutcome.Answer -> return LumenResult(listOf("= ${outcome.text}")) {}
+            is MathOutcome.Solutions -> if (outcome.texts.isNotEmpty()) {
+                return LumenResult(outcome.texts.map { "${outcome.variable} = $it" }) {
+                    SolutionActions(outcome, settings, onInsertResult)
+                }
+            }
+            is MathOutcome.Failed -> Unit
+        }
+    }
     LeftToRight {
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -425,25 +469,34 @@ private fun OutcomeView(
                 is MathOutcome.Solutions -> {
                     if (outcome.texts.isEmpty()) Text(stringResource(R.string.math_no_solution), color = ink.onSurface)
                     outcome.texts.forEach { Text("${outcome.variable} = $it", style = MaterialTheme.typography.titleMedium, color = ink.onSurface) }
-                    if (outcome.texts.isNotEmpty()) {
-                        InkButton(
-                            stringResource(R.string.math_insert_result),
-                            { onInsertResult(outcome.variable, outcome.texts) },
-                            style = InkButtonStyle.Primary,
-                            modifier = Modifier.testTag("mathInsertResult"),
-                        )
-                    }
-                    if (!outcome.exact && outcome.texts.isNotEmpty()) {
-                        Text(
-                            stringResource(R.string.math_found_between, tickText(SOLVE_FROM, settings.separator), tickText(SOLVE_TO, settings.separator)),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ink.onSurfaceMuted,
-                        )
-                    }
+                    if (outcome.texts.isNotEmpty()) SolutionActions(outcome, settings, onInsertResult)
                 }
                 is MathOutcome.Failed -> Text(failureText(outcome.code, outcome.detail), color = ink.danger)
             }
         }
+    }
+}
+
+@Composable
+private fun SolutionActions(
+    outcome: MathOutcome.Solutions,
+    settings: MathSettings,
+    onInsertResult: (String, List<String>) -> Unit,
+) {
+    InkButton(
+        stringResource(R.string.math_insert_result),
+        { onInsertResult(outcome.variable, outcome.texts) },
+        style = InkButtonStyle.Primary,
+        modifier = Modifier.testTag("mathInsertResult"),
+    )
+    if (!outcome.exact) {
+        val lumen = lumenMathOn()
+        fun bound(value: Double) = tickText(value, settings.separator).let { if (lumen) isolatedFormula(it) else it }
+        Text(
+            stringResource(R.string.math_found_between, bound(SOLVE_FROM), bound(SOLVE_TO)),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (lumen) LocalInkColors.current.onAccentContainer else LocalInkColors.current.onSurfaceMuted,
+        )
     }
 }
 
@@ -589,7 +642,7 @@ private fun GraphCanvas(
             Modifier
                 .fillMaxWidth()
                 .height(300.dp)
-                .background(ink.surfaceRaised, MaterialTheme.shapes.medium)
+                .mathPlot()
                 .onSizeChanged { size = it }
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->

@@ -31,11 +31,15 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 
 /**
- * "Your library is ready." in Lumen: a card on the canvas instead of the banner, with the same words and the same Got
- * it, which hides it for good. The check sits in the success disc; e-ink leaves the disc out.
+ * The shortcuts can be used in either order. Only Got it dismisses the card for good.
  */
 @Composable
-fun LumenReadyCard(onHide: () -> Unit, modifier: Modifier = Modifier) {
+fun LumenReadyCard(
+    onHide: () -> Unit,
+    modifier: Modifier = Modifier,
+    onImport: (() -> Unit)? = null,
+    onAddDevice: (() -> Unit)? = null,
+) {
     val ink = LocalInkColors.current
     val phone = LocalConfiguration.current.smallestScreenWidthDp < 600
     LumenPlaceCard(modifier.testTag("libraryReady")) {
@@ -58,6 +62,12 @@ fun LumenReadyCard(onHide: () -> Unit, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink.onSurfaceMuted,
                 )
+                onImport?.let {
+                    InkButton(stringResource(R.string.import_action), it, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("readyImport"))
+                }
+                onAddDevice?.let {
+                    InkButton(stringResource(R.string.sync_add_device), it, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("readyAddDevice"))
+                }
                 Row(Modifier.align(Alignment.End)) {
                     InkButton(stringResource(R.string.tip_got_it), onHide, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("libraryReadyHide"))
                 }

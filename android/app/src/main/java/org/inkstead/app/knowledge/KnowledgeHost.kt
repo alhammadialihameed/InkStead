@@ -2,6 +2,9 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.app.lumen.extras.extrasOn
+import org.inkstead.app.lumen.extras.OfflineGuide
+import org.inkstead.app.lumen.knowledge.knowledgeOn
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -272,7 +275,7 @@ fun KnowledgeDocHost(repository: InkRepository, doc: OpenDoc.Knowledge, onClose:
     androidx.compose.foundation.layout.Box(
         androidx.compose.ui.Modifier
             .fillMaxSize()
-            .background(org.inkstead.app.design.LocalInkColors.current.surface)
+            .background(org.inkstead.app.design.LocalInkColors.current.run { if (doc.kind == KnowledgeRoutes.BASE && knowledgeOn) surfaceGrouped else surface })
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing),
     ) {
         when (doc.kind) {
@@ -290,6 +293,11 @@ fun KnowledgePlaceContent(repository: InkRepository, place: Place, onOpenPath: (
     val context = LocalContext.current
     val settings = remember { KnowledgeSettings.forApp(context) }
     when {
+        place == Place.Knowledge("knowledge") && knowledgeOn -> KnowledgeHome(repository, onOpenPath)
+        place == Place.Knowledge("help") && extrasOn ->
+            OfflineGuide(news = false)
+        place == Place.Knowledge("news") && extrasOn ->
+            OfflineGuide(news = true)
         place == Place.Tasks -> TasksScreen(repository, onOpenPath)
         place is Place.Knowledge && place.view == KnowledgeRoutes.TODAY -> org.inkstead.app.lumen.today.TodayPlace(repository, onOpenPath)
         place is Place.Knowledge && place.view == KnowledgeRoutes.TODO ->
@@ -304,7 +312,7 @@ fun KnowledgePlaceContent(repository: InkRepository, place: Place, onOpenPath: (
 fun knowledgePlaceTitle(place: Place.Knowledge): String = when (place.view) {
     KnowledgeRoutes.TODO -> "todo.txt"
     KnowledgeRoutes.CALENDAR -> "calendar.txt"
-    else -> stringResource(R.string.kb_today)
+    else -> stringResource(knowledgeEntries().firstOrNull { it.view == place.view }?.title ?: R.string.kb_today)
 }
 
 /** Sidebar entries: Today (Tasks is already there). todo.txt and calendar.txt are in the Tasks Views menu (T4). */
@@ -360,5 +368,16 @@ private fun linkQuestion(context: Context, link: KnowledgeRoutes.Link): Pair<Str
         is KnowledgeRoutes.Link.AddTask -> context.getString(R.string.kb_link_ask_task, short(link.text)) to
             context.getString(R.string.kb_link_add)
         else -> context.getString(R.string.kb_link_ask_record) to context.getString(R.string.kb_link_record)
+    }
+}
+
+internal data class KnowledgeEntry(val view: String, val title: Int, val icon: Int)
+
+@Composable
+internal fun knowledgeEntries(): List<KnowledgeEntry> = buildList {
+    if (knowledgeOn) add(KnowledgeEntry("knowledge", R.string.lumen_area_knowledge, R.drawable.ic_graph))
+    if (extrasOn) {
+        add(KnowledgeEntry("news", R.string.lk_news, R.drawable.ic_star))
+        add(KnowledgeEntry("help", R.string.lk_help, R.drawable.ic_help_circle))
     }
 }

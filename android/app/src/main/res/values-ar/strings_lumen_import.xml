@@ -4,4 +4,16 @@
     <string name="lumen_area_import">الاستيراد</string>
     <string name="lumen_import_hint">اختر مكان ملاحظاتك الآن. ينسخها Inkstead ويترك النسخ الأصلية في مكانها.</string>
     <string name="lumen_import_stopped">توقّف الاستيراد.</string>
+    <string name="lumen_import_into">وضع في %1$s</string>
+    <string name="lumen_import_here">استخدام هذا المجلد</string>
+    <string name="lumen_import_up">المجلد الأعلى</string>
+    <string name="lumen_import_folder_error">تعذّر فتح هذا المجلد.</string>
+    <string name="lumen_import_offline">أنت غير متصل. يمكنك استيراد الملفات على هذا الجهاز. قد تحتاج ملفات السحابة إلى اتصال.</string>
+    <string name="lumen_import_download">لا يزال أحد الملفات قيد التنزيل. اختره مجددًا بعد اكتمال التنزيل.</string>
+    <string name="lumen_import_more">استيراد المزيد</string>
+    <string name="lumen_import_stopping">سيتوقف الاستيراد بعد هذا العنصر…</string>
+    <string name="lumen_import_notify">عرض التقدّم في الإشعارات</string>
+    <string name="lumen_import_pdf_hint">احتفظ بملف PDF كما هو أو اجعل الكتابة اليدوية على صفحاته قابلة للتعديل.</string>
+    <string name="lumen_import_read">القراءة كملف PDF</string>
+    <string name="lumen_import_recover">استعادة الحبر القابل للتعديل</string>
 </resources>

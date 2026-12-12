@@ -2,6 +2,18 @@
 
 package org.inkstead.app.graph
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.foundation.layout.absoluteOffset
+import org.inkstead.app.lumen.knowledge.label
+import org.inkstead.app.lumen.knowledge.graphRadius
+import org.inkstead.app.lumen.knowledge.GraphMark
+import org.inkstead.app.lumen.knowledge.GraphGrid
+import org.inkstead.app.lumen.knowledge.GraphLegend
+import org.inkstead.app.lumen.knowledge.knowledgeCard
+import org.inkstead.app.lumen.knowledge.knowledgeCanvas
+import org.inkstead.app.lumen.knowledge.knowledgeOn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -91,8 +103,11 @@ fun GraphPanel(
     onOpen: (GraphNode) -> Unit,
     modifier: Modifier = Modifier,
     onExpand: (() -> Unit)? = null,
+    onCentre: ((String) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
+    val lumen = knowledgeOn
+    var centre by remember(path, lumen) { mutableStateOf(path) }
     val api = remember(repository.library) { GraphBridge.of(repository.library) }
     var options by remember { mutableStateOf<GraphOptions?>(null) }
     var graph by remember { mutableStateOf<NoteGraph?>(null) }
@@ -103,9 +118,9 @@ fun GraphPanel(
         options = GraphOptions.fromJson(runCatching { repository.io { setting(GraphOptions.SETTING_KEY) } }.getOrNull())
     }
     val current = options
-    LaunchedEffect(path, repository.revision, current) {
+    LaunchedEffect(centre, repository.revision, current) {
         if (current == null) return@LaunchedEffect
-        val next = runCatching { repository.io { api.localGraph(path, current) } }.getOrDefault(NoteGraph())
+        val next = runCatching { repository.io { api.localGraph(centre, current) } }.getOrDefault(NoteGraph())
             .let { g -> g.copy(nodes = g.nodes.map { if (it.titleHidden) it.copy(title = lockedNotebook) else it }) }
         if (next.nodes.map { it.path } != graph?.nodes?.map { it.path }) view = ViewState()
         graph = next
@@ -115,7 +130,7 @@ fun GraphPanel(
         if (synced) scope.launch { runCatching { repository.io { setSetting(GraphOptions.SETTING_KEY, next.toJson()) } } }
     }
 
-    Column(modifier.testTag("graphPanel")) {
+    Column(modifier.knowledgeCanvas().testTag("graphPanel")) {
         if (current != null) {
             GraphControls(
                 options = current,
@@ -125,14 +140,15 @@ fun GraphPanel(
                 onExpand = onExpand,
             )
         }
-        HorizontalDivider(color = ink.outline)
+        if (!lumen) HorizontalDivider(color = ink.outline)
         BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(ink.surfaceSunken)
+                .then(if (lumen) Modifier.knowledgeCard().testTag("lumenGraph") else Modifier.background(ink.surfaceSunken))
                 .clipToBounds(),
         ) {
+            if (lumen) GraphGrid()
             val g = graph
             if (g == null) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -145,6 +161,13 @@ fun GraphPanel(
                     graph = g,
                     viewport = viewport,
                     onOpen = onOpen,
+                    onTap = { node ->
+                        if (lumen && node.depth > 0 && node.kind != GraphNodeKind.Missing && !node.locked && !node.titleHidden) {
+                            view = ViewState()
+                            centre = node.path
+                            onCentre?.invoke(node.path)
+                        } else onOpen(node)
+                    },
                     onTransform = { centroid, pan, zoom ->
                         val next = viewport.zoomed(zoom, centroid.x, centroid.y)
                         view = ViewState(next.zoom, next.panX + pan.x, next.panY + pan.y)
@@ -161,6 +184,7 @@ fun GraphPanel(
                 }
             }
         }
+        if (lumen) graph?.let { GraphLegend(it.nodes.map { node -> node.kind }.toSet()) }
         val hidden = graph?.hidden ?: 0
         if (hidden > 0) {
             Text(
@@ -189,7 +213,8 @@ private fun GraphControls(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s1),
+        modifier = Modifier.fillMaxWidth().then(if (knowledgeOn) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+            .padding(horizontal = Spacing.s3, vertical = Spacing.s1),
     ) {
         Text(stringResource(R.string.graph_depth), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
         InkSegmented(
@@ -274,7 +299,7 @@ private fun CheckItem(text: String, checked: Boolean, tag: String, onChange: (Bo
 
 private const val LABEL_WIDTH = 140f
 
-private fun radiusDp(node: GraphNode): Float = if (node.depth == 0) 14f else 6f + minOf(node.links, 12) * 0.6f
+private fun radiusDp(node: GraphNode, lumen: Boolean): Float = if (lumen) graphRadius(node.depth == 0) else if (node.depth == 0) 14f else 6f + minOf(node.links, 12) * 0.6f
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -282,11 +307,13 @@ private fun GraphCanvas(
     graph: NoteGraph,
     viewport: GraphViewport,
     onOpen: (GraphNode) -> Unit,
+    onTap: (GraphNode) -> Unit,
     onTransform: (Offset, Offset, Float) -> Unit,
     onFit: () -> Unit,
 ) {
     val ink = LocalInkColors.current
     val density = LocalDensity.current
+    val lumen = knowledgeOn
     val showLabels = graph.nodes.size <= 40 || viewport.scale >= 0.9f * density.density
     val transform by rememberUpdatedState(onTransform)
     val fit by rememberUpdatedState(onFit)
@@ -297,6 +324,8 @@ private fun GraphCanvas(
                 detectTransformGestures { centroid, pan, zoom, _ -> transform(centroid, pan, zoom) }
             }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { fit() }) },
+        // Edge coordinates are physical. Only the surrounding controls and label text follow RTL.
+        contentAlignment = if (lumen) AbsoluteAlignment.TopLeft else Alignment.TopStart,
     ) {
         Canvas(Modifier.fillMaxSize()) {
             for (edge in graph.edges) {
@@ -306,8 +335,8 @@ private fun GraphCanvas(
                 drawEdge(
                     Offset(viewport.x(a.x), viewport.y(a.y)),
                     Offset(viewport.x(b.x), viewport.y(b.y)),
-                    radiusDp(a) * density.density,
-                    radiusDp(b) * density.density,
+                    radiusDp(a, lumen) * density.density,
+                    radiusDp(b, lumen) * density.density,
                     edge.both,
                     if (central) ink.accent else ink.outlineStrong,
                 )
@@ -320,6 +349,7 @@ private fun GraphCanvas(
                     showLabel = showLabels || node.depth <= 1,
                     x = viewport.x(node.x),
                     y = viewport.y(node.y),
+                    onTap = { onTap(node) },
                     onOpen = { onOpen(node) },
                 )
             }
@@ -356,12 +386,13 @@ private fun DrawScope.drawEdge(p: Offset, q: Offset, r0: Float, r1: Float, both:
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, onOpen: () -> Unit) {
+private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, onTap: () -> Unit, onOpen: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
-    val r = radiusDp(node)
-    val hit = maxOf(2 * r, 32f)
+    val lumen = knowledgeOn
+    val r = radiusDp(node, lumen)
+    val hit = if (lumen) 48f else maxOf(2 * r, 32f)
     var details by remember { mutableStateOf(false) }
     val density = LocalDensity.current.density
     // The column is LABEL_WIDTH wide with the circle at its top centre, on the node's point.
@@ -371,10 +402,11 @@ private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, on
         node.locked -> uiResources.getString(R.string.graph_locked) + ", " + links
         else -> links
     }
+    val description = if (lumen) stringResource(node.kind.label()) + ", " + state else state
+    val point = IntOffset((x - LABEL_WIDTH * density / 2).roundToInt(), (y - hit * density / 2).roundToInt())
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .offset { IntOffset((x - LABEL_WIDTH * density / 2).roundToInt(), (y - hit * density / 2).roundToInt()) }
+        modifier = (if (lumen) Modifier.absoluteOffset { point } else Modifier.offset { point })
             .width(LABEL_WIDTH.dp),
     ) {
         Box(
@@ -382,21 +414,21 @@ private fun NodeView(node: GraphNode, showLabel: Boolean, x: Float, y: Float, on
             modifier = Modifier
                 .size(hit.dp)
                 .clip(CircleShape)
-                .combinedClickable(role = Role.Button, onLongClick = { details = true }, onClick = onOpen)
+                .combinedClickable(role = Role.Button, onLongClick = { details = true }, onClick = onTap)
                 .semantics {
                     contentDescription = node.title
-                    stateDescription = state
+                    stateDescription = description
                 }
                 .testTag(if (node.depth == 0) "graphCenter" else "graphNode-${node.title}"),
         ) {
-            Canvas(Modifier.size((2 * r).dp)) { drawNode(node, ink.accent, ink.outlineStrong, ink.onSurfaceMuted, ink.surface, ink.surfaceRaised) }
+            if (lumen) GraphMark(node.kind, node.depth == 0) else Canvas(Modifier.size((2 * r).dp)) { drawNode(node, ink.accent, ink.outlineStrong, ink.onSurfaceMuted, ink.surface, ink.surfaceRaised) }
             val icon = when {
                 node.kind == GraphNodeKind.Notebook -> R.drawable.ic_notebook
                 node.kind == GraphNodeKind.File -> R.drawable.ic_file
                 node.encrypted -> R.drawable.ic_lock
                 else -> null
             }
-            if (icon != null) {
+            if (icon != null && (!lumen || node.encrypted)) {
                 Icon(
                     painterResource(icon),
                     contentDescription = null,
@@ -454,6 +486,7 @@ object GraphFollow {
 @Composable
 fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: (GraphNode) -> Unit, onClose: () -> Unit) {
     val ink = LocalInkColors.current
+    var centreTitle by remember(path, title) { mutableStateOf(title) }
     InkDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(color = ink.surface, modifier = Modifier.fillMaxSize().testTag("graphDialog")) {
             Column {
@@ -462,7 +495,7 @@ fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: 
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s3, vertical = Spacing.s1),
                 ) {
                     Text(
-                        title,
+                        centreTitle,
                         style = MaterialTheme.typography.titleMedium,
                         color = ink.onSurface,
                         maxLines = 1,
@@ -471,7 +504,7 @@ fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: 
                     )
                     InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("graphClose"), tint = ink.onSurface)
                 }
-                GraphPanel(repository, path, onOpen = onOpen, modifier = Modifier.weight(1f))
+                GraphPanel(repository, path, onOpen = onOpen, modifier = Modifier.weight(1f), onCentre = { centreTitle = it })
             }
         }
     }

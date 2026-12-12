@@ -49,6 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.R
+import org.inkstead.app.lumen.scan.ScanChoice
+import org.inkstead.app.lumen.scan.lumenScan
+import org.inkstead.app.lumen.scan.scanPath
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkDropdownMenu
@@ -91,6 +94,7 @@ internal fun ScanSaveSheet(
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val ink = LocalInkColors.current
+    val lumen = lumenScan()
     val docSettings = LocalAppSettings.current?.documents
     val count = flow.pages.size
     val origin = flow.origin
@@ -102,8 +106,8 @@ internal fun ScanSaveSheet(
     InkDialog(onDismissRequest = { if (!flow.saving) onCancel() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = ink.surfaceRaised,
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.padding(Spacing.s6).widthIn(max = 600.dp).testTag("scanSaveSheet"),
+            shape = RoundedCornerShape(if (lumen) 28.dp else 24.dp),
+            modifier = Modifier.padding(if (lumen) Spacing.s3 else Spacing.s6).widthIn(max = 600.dp).testTag("scanSaveSheet"),
         ) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(Spacing.s6), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -117,10 +121,19 @@ internal fun ScanSaveSheet(
                     }
                     InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onCancel, enabled = !flow.saving, tint = ink.onSurface)
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                    modifier = Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = uiResources.getString(R.string.scan_save_as) },
-                ) {
+                val group = Modifier.fillMaxWidth().selectableGroup().semantics { contentDescription = uiResources.getString(R.string.scan_save_as) }
+                if (lumen) {
+                    Column(group, verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                        ScanDestination.entries.forEach { destination ->
+                            val (icon, title, sub) = when (destination) {
+                                ScanDestination.Pdf -> Triple(R.drawable.ic_pdf, R.string.scan_dest_pdf, R.string.scan_dest_pdf_sub)
+                                ScanDestination.NotebookPages -> Triple(R.drawable.ic_notebook, R.string.scan_dest_notebook, R.string.scan_dest_notebook_sub)
+                                ScanDestination.NoteAttachment -> Triple(R.drawable.ic_link, R.string.scan_dest_note, R.string.scan_dest_note_sub)
+                            }
+                            ScanChoice(destination, destination == form.destination, icon, title, sub) { onForm(form.copy(destination = destination)) }
+                        }
+                    }
+                } else Row(group, horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
                     Destination(ScanDestination.Pdf, form.destination, R.drawable.ic_pdf, R.string.scan_dest_pdf, R.string.scan_dest_pdf_sub, Modifier.weight(1f)) { onForm(form.copy(destination = it)) }
                     Destination(ScanDestination.NotebookPages, form.destination, R.drawable.ic_notebook, R.string.scan_dest_notebook, R.string.scan_dest_notebook_sub, Modifier.weight(1f)) { onForm(form.copy(destination = it)) }
                     Destination(ScanDestination.NoteAttachment, form.destination, R.drawable.ic_link, R.string.scan_dest_note, R.string.scan_dest_note_sub, Modifier.weight(1f)) { onForm(form.copy(destination = it)) }
@@ -130,7 +143,14 @@ internal fun ScanSaveSheet(
                         val nb = origin as ScanOrigin.Notebook
                         val pagesNow = flow.notebook?.state?.pages?.size ?: nb.pageCount
                         Label(R.string.scan_insert)
-                        Row(Modifier.clip(RoundedCornerShape(12.dp)).background(ink.surfaceSunken).padding(3.dp).selectableGroup()) {
+                        if (lumen) {
+                            org.inkstead.inkdesign.LumenSelectionPillRow(
+                                options = listOf(stringResource(R.string.scan_at_end), stringResource(R.string.scan_at_start)),
+                                selected = InsertAt.entries.indexOf(form.insertAt),
+                                onSelect = { onForm(form.copy(insertAt = InsertAt.entries[it])) },
+                                tags = InsertAt.entries.map { "scanInsert-${it.name}" },
+                            )
+                        } else Row(Modifier.clip(RoundedCornerShape(12.dp)).background(ink.surfaceSunken).padding(3.dp).selectableGroup()) {
                             listOf(InsertAt.End to R.string.scan_at_end, InsertAt.Start to R.string.scan_at_start).forEach { (at, label) ->
                                 val on = form.insertAt == at
                                 Text(
@@ -173,7 +193,7 @@ internal fun ScanSaveSheet(
                         NameField(R.string.scan_name, form.name) { onForm(form.copy(name = it)) }
                         FolderPicker(repository, form.folder) { onForm(form.copy(folder = it)) }
                         Text(
-                            if (form.destination == ScanDestination.NotebookPages) stringResource(R.string.scan_new_notebook_hint) else ScanSave.pathLine(form),
+                            if (form.destination == ScanDestination.NotebookPages) stringResource(R.string.scan_new_notebook_hint) else if (lumen) scanPath(ScanSave.pathLine(form)) else ScanSave.pathLine(form),
                             style = MaterialTheme.typography.bodySmall,
                             color = ink.onSurfaceMuted,
                             modifier = Modifier.testTag("scanPathLine"),

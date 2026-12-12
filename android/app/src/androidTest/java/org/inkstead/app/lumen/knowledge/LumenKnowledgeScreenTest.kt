@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.lumen.knowledge
+
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import org.inkstead.app.ui.Place
+import org.inkstead.app.knowledge.KnowledgePlaceContent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.Locale
+import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.editor.InkRepository
+import org.inkstead.app.ink.StubCore
+import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.ui.AppSettings
+import org.inkstead.app.ui.LocalAppSettings
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class LumenKnowledgeScreenTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val folder = File(context.filesDir, "knowledge-${System.nanoTime()}").apply { mkdirs() }
+
+    @After
+    fun cleanUp() {
+        folder.deleteRecursively()
+    }
+
+    private val destination = mutableStateOf("graph")
+
+    private fun show(enabled: Boolean, language: String = "en", dark: Boolean = false) {
+        val handler = Handler(Looper.getMainLooper())
+        val repository = InkRepository(StubCore(), folder.path, null, { null }, { handler.post(it) })
+        // The graph fixture has fixed coordinates. Calendar queries need the matching core handle.
+        val places = InkRepository(CoreBridge.core, File(folder, "places").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
+        val library = repository.library
+        fun note(name: String, text: String) {
+            library.openNote(library.createNote("", name).path).apply { setText(text); save() }
+        }
+        note("Waves", "[[Frequency]] [[Amplitude]] [[Phase]] [[Oscillations]]")
+        note("Frequency", "[[Waves]] [[Period]]")
+        note("Period", "")
+        note("Amplitude", "")
+        note("Phase", "")
+        note("Lecture 9", "[[Waves]] #reading")
+        note("Book", "#reading")
+        library.markOpened("Waves.md")
+        val waves = places.library.createNote("", "Waves")
+        places.library.createNote("", "Frequency")
+        places.library.openNote(waves.path).apply { setText("[[Frequency]]"); save() }
+        places.library.markOpened(waves.path)
+        val settings = AppSettings.inMemory().apply {
+            lumen.set(LumenArea.Knowledge, enabled)
+            lumen.set(LumenArea.Extras, enabled)
+        }
+        val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+        val localized = context.createConfigurationContext(config)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalAppSettings provides settings,
+                LocalConfiguration provides config,
+                LocalResources provides localized.resources,
+                LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
+                InksteadTheme(darkTheme = dark) {
+                    if (destination.value == "graph") {
+                        org.inkstead.app.graph.GraphPanel(repository, "Waves.md", onOpen = {}, modifier = Modifier.fillMaxSize())
+                    } else if (destination.value == "tags") {
+                        org.inkstead.app.ui.TagsScreen(repository, onTag = {})
+                    } else {
+                        KnowledgePlaceContent(places, Place.Knowledge(destination.value)) { _, _ -> }
+                    }
+                }
+            }
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphCenter").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun classic() {
+        show(false)
+        compose.onNodeWithTag("graphCenter").assertIsDisplayed()
+        compose.onNodeWithTag("lumenGraph").assertDoesNotExist()
+    }
+
+    @Test
+    fun theDepthControlStillOpensTheSecondRing() {
+        show(true)
+        compose.onNodeWithTag("graphDepth2").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphNode-Period").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("graphCenter").assertIsDisplayed()
+    }
+
+    @Test fun tapRecentresWithoutLeavingGraph() {
+        show(true)
+        compose.onNodeWithTag("graphNode-Frequency").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphNode-Waves").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("graphNode-Period").assertIsDisplayed()
+    }
+
+    @Test fun removeTagShowsCountBeforeWriting() {
+        show(true)
+        compose.runOnIdle { destination.value = "tags" }
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("tagActions-reading").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tagActions-reading").performClick()
+        compose.onNodeWithText("Remove tag from all notes").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("tagRemoveConfirm").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Notes to check: 2", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("tagRemoveConfirm").performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Notes changed: 2. Could not update: 0.").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithTag("tagActions-reading").assertDoesNotExist()
+    }
+
+    @Test fun lightEnglish() = review("en", false)
+    @Test fun darkEnglish() = review("en", true)
+    @Test fun lightArabic() = review("ar", false)
+
+    private fun review(language: String, dark: Boolean) {
+        show(true, language, dark)
+        compose.onNodeWithTag("lumenGraph").assertIsDisplayed()
+        // The stub places the first link east of the centre even in Arabic.
+        val centre = compose.onNodeWithTag("graphCenter").fetchSemanticsNode().boundsInRoot
+        val link = compose.onNodeWithTag("graphNode-Frequency").fetchSemanticsNode().boundsInRoot
+        assertTrue(link.center.x > centre.center.x)
+        capture("", language, dark)
+        for ((view, tag) in listOf("knowledge" to "knowledgeHome", "help" to "knowledgeHelp", "news" to "knowledgeNews")) {
+            compose.runOnIdle { destination.value = view }
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(tag).assertIsDisplayed()
+            if (view == "knowledge" && compose.onAllNodesWithTag("lumenGraph").fetchSemanticsNodes().isNotEmpty()) {
+                compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphCenter").fetchSemanticsNodes().isNotEmpty() }
+            }
+            capture("$view-", language, dark)
+            if (view == "knowledge") {
+                compose.onNodeWithTag("knowledgeDaily").performScrollTo().performClick()
+                compose.onNodeWithTag("knowledgeMonth").assertIsDisplayed()
+                compose.onNodeWithText(localizedError(language)).assertDoesNotExist()
+                capture("daily-", language, dark)
+            }
+        }
+    }
+
+    private fun localizedError(language: String): String {
+        val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
+        return context.createConfigurationContext(config).getString(org.inkstead.app.R.string.kb_action_failed)
+    }
+
+    private fun capture(prefix: String, language: String, dark: Boolean) {
+        if (InstrumentationRegistry.getArguments().getString("lumenShots") == "true") {
+            val mode = if (dark) "dark" else "light"
+            val output = File(context.filesDir, "lumen-review/knowledge").apply { mkdirs() }
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            File(output, "$prefix$mode-$language.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        }
+    }
+}

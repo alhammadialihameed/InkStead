@@ -45,6 +45,8 @@ import org.inkstead.app.audio.AudioRecorder
 import org.inkstead.app.audio.AudioTime
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.lumen.ai.AiOutput
+import org.inkstead.app.lumen.ai.lumenAiOn
 import org.inkstead.app.reader.ReaderSheetOrDialog
 import org.inkstead.app.speech.SpeechPrefs
 import org.inkstead.inkdesign.InkButton
@@ -214,10 +216,13 @@ fun AskRecordingPanel(model: AskRecordingModel, onClose: () -> Unit, onPlay: ((L
                         if (entry.answer.isEmpty()) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = ink.accent)
                         } else {
-                            SelectionContainer { Text(entry.answer, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface) }
+                            AiOutput {
+                                SelectionContainer { Text(entry.answer, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface) }
+                            }
                         }
                         entry.atMs?.let { ms ->
-                            val at = stringResource(R.string.askrec_at, AskRecordingText.clock(ms))
+                            val time = AskRecordingText.clock(ms)
+                            val at = stringResource(R.string.askrec_at, if (lumenAiOn()) "\u2066$time\u2069" else time)
                             // While recording, a label; after Stop, a link that plays from there.
                             if (onPlay != null && !AudioRecorder.isRecording) {
                                 Text(

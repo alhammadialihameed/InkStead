@@ -2,6 +2,8 @@
 
 package org.inkstead.app.encryption
 
+import org.inkstead.app.lumen.extras.extrasOn
+import org.inkstead.app.lumen.extras.RecoveryTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -215,11 +217,11 @@ fun EncryptionDialogs(actions: EncryptionActions) {
 
 /** A sheet as a centered card, as on the tablets; scrolls when the keyboard leaves little room. */
 @Composable
-fun EncryptionSheet(onDismiss: () -> Unit, tag: String, content: @Composable () -> Unit) {
+fun EncryptionSheet(onDismiss: () -> Unit, tag: String, lumen: Boolean = false, content: @Composable () -> Unit) {
     InkDialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             color = LocalInkColors.current.surfaceRaised,
-            shape = MaterialTheme.shapes.large,
+            shape = if (lumen) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
             modifier = Modifier
                 .padding(Spacing.s6)
                 .widthIn(max = 480.dp)
@@ -536,7 +538,7 @@ private fun UnlockSheet(actions: EncryptionActions) {
     var newPassword by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
 
-    EncryptionSheet(onDismiss = model::dismiss, tag = "encryptionUnlock") {
+    EncryptionSheet(onDismiss = model::dismiss, tag = "encryptionUnlock", lumen = extrasOn) {
         if (!recovering) {
             val wrong = (model.problem as? EncryptionProblem.Failure)?.failure == EncryptionFailure.WrongPassword
             // A wrong password is cleared, so the next try starts empty.
@@ -587,7 +589,7 @@ private fun UnlockSheet(actions: EncryptionActions) {
                 }
             }
         } else {
-            SheetTitle(stringResource(R.string.enc_forgot))
+            if (extrasOn) RecoveryTitle() else SheetTitle(stringResource(R.string.enc_forgot))
             Spacer(Modifier.height(Spacing.s4))
             SecureField(
                 code,

@@ -4,7 +4,6 @@ package org.inkstead.app.study
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
-import android.text.format.DateUtils
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
@@ -725,7 +724,7 @@ fun FlashcardView(
             }
             val last = state?.lastMs
             if (state != null && state.ratings > 0 && last != null) {
-                val ago = DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+                val ago = org.inkstead.app.ui.sync.relativeTime(last, System.currentTimeMillis())
                 Text(pluralStringResource(R.plurals.study_seen, state.ratings, state.ratings, ago), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }
             Spacer(Modifier.weight(1f))

@@ -4,6 +4,7 @@ package org.inkstead.app.reader
 
 import android.content.Context
 import androidx.compose.foundation.Canvas
+import org.inkstead.app.ink.Affine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.lumen.epub.bookTray
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.ink.InkColor
@@ -62,7 +65,7 @@ import org.inkstead.inkdesign.InkSwatchColor
 import org.json.JSONObject
 
 /** Tools in the ePub ink margin (Flow 4, `epub-more`). */
-enum class EpubInkMarginTool { Pen, Highlighter, Eraser }
+enum class EpubInkMarginTool { Pen, Highlighter, Eraser, Lasso }
 
 /**
  * Persistence for the per-book mapping from ePub chapter href to companion notebook page id.
@@ -142,6 +145,11 @@ class EpubInkMarginController(
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
+    private var selected by mutableStateOf<List<String>>(emptyList())
+    val selectionCount get() = selected.size
+
+    fun clearSelection() { selected = emptyList() }
+
     var activeTool by mutableStateOf(EpubInkMarginTool.Pen)
     var activeColorHex by mutableStateOf(PEN_SWATCHES.first().hex)
 
@@ -150,6 +158,7 @@ class EpubInkMarginController(
         val key = chapterKey(href)
         currentChapterTitle = title
         if (key == currentChapterKey && currentPage != null) return
+        clearSelection()
         saveNow()
         runCatching {
             val nb = ensureNotebook()
@@ -208,7 +217,7 @@ class EpubInkMarginController(
     fun currentStyle(): StrokeStyle = when (activeTool) {
         EpubInkMarginTool.Pen -> StrokeStyle(PenTool.Ballpoint, activeColorHex, width = 2.0f)
         EpubInkMarginTool.Highlighter -> StrokeStyle(PenTool.Highlighter, HIGHLIGHTER_HEX, width = 14.0f)
-        EpubInkMarginTool.Eraser -> StrokeStyle(PenTool.Ballpoint, activeColorHex, width = 2.0f)
+        EpubInkMarginTool.Lasso, EpubInkMarginTool.Eraser -> StrokeStyle(PenTool.Ballpoint, activeColorHex, width = 2.0f)
     }
 
     /** Commits a drawn stroke or eraser swipe to the current chapter page and saves. */
@@ -216,7 +225,18 @@ class EpubInkMarginController(
         val page = currentPage ?: return
         if (points.size < 2) return
         runCatching {
-            if (activeTool == EpubInkMarginTool.Eraser) {
+            if (activeTool == EpubInkMarginTool.Lasso) {
+                if (selected.isEmpty()) {
+                    if (points.size >= 3) selected = page.selectLasso(FloatArray(points.size * 2) { i ->
+                        if (i % 2 == 0) points[i / 2].x else points[i / 2].y
+                    })
+                    return
+                }
+                applyChange(page.transform(selected, Affine(
+                    tx = points.last().x - points.first().x,
+                    ty = points.last().y - points.first().y,
+                )))
+            } else if (activeTool == EpubInkMarginTool.Eraser) {
                 val change = page.eraseStrokesAt(points, radius = 14f)
                 applyChange(change)
             } else {
@@ -278,6 +298,7 @@ class EpubInkMarginController(
     }
 
     private fun applyChange(change: PageChange) {
+        clearSelection()
         var next = strokes
         if (change.removed.isNotEmpty()) {
             val removed = change.removed.toSet()
@@ -322,6 +343,7 @@ internal fun EpubInkMarginPanel(
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.epub == true
     val livePoints = remember { mutableStateListOf<Offset>() }
     val swatches = EpubInkMarginController.PEN_SWATCHES
     val selectedSwatch = swatches.indexOfFirst { it.hex.equals(controller.activeColorHex, ignoreCase = true) }.coerceAtLeast(0)
@@ -365,14 +387,15 @@ internal fun EpubInkMarginPanel(
                 modifier = Modifier.testTag("epubInkMarginClose"),
             )
         }
-        HorizontalDivider(color = ink.outline)
+        if (!lumen) HorizontalDivider(color = ink.outline)
         // Toolbar: Pen, Highlighter, Eraser, Undo, Redo, Clear
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.s2, vertical = Spacing.s1),
+            modifier = if (lumen) {
+                Modifier.align(Alignment.CenterHorizontally).padding(horizontal = Spacing.s2)
+                    .bookTray().padding(horizontal = Spacing.s1, vertical = Spacing.s1)
+            } else Modifier.fillMaxWidth().padding(horizontal = Spacing.s2, vertical = Spacing.s1),
         ) {
             ReaderButton(
                 icon = R.drawable.ic_kb_pen,
@@ -392,7 +415,15 @@ internal fun EpubInkMarginPanel(
                 pressed = controller.activeTool == EpubInkMarginTool.Eraser,
                 tag = "epubInkMarginEraser",
             ) { controller.activeTool = EpubInkMarginTool.Eraser }
-            Spacer(Modifier.weight(1f))
+            if (lumen) ReaderButton(
+                R.drawable.ic_lasso, R.string.tool_lasso,
+                pressed = controller.activeTool == EpubInkMarginTool.Lasso,
+                tag = "epubInkMarginLasso",
+            ) {
+                controller.clearSelection()
+                controller.activeTool = EpubInkMarginTool.Lasso
+            }
+            if (!lumen) Spacer(Modifier.weight(1f))
             InkIconButton(
                 painter = painterResource(R.drawable.ic_undo),
                 label = stringResource(R.string.undo),
@@ -414,6 +445,16 @@ internal fun EpubInkMarginPanel(
                 enabled = controller.strokes.isNotEmpty(),
                 modifier = Modifier.testTag("epubInkMarginClear"),
             )
+        }
+        if (lumen && controller.activeTool == EpubInkMarginTool.Lasso) {
+            val count = controller.selectionCount
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = Spacing.s3)) {
+                Text(
+                    if (count == 0) stringResource(R.string.book_circle) else stringResource(R.string.book_drag, count),
+                    Modifier.weight(1f), color = ink.onSurface, style = MaterialTheme.typography.bodySmall,
+                )
+                if (count > 0) InkButton(stringResource(R.string.cancel), controller::clearSelection, style = InkButtonStyle.Quiet)
+            }
         }
         // Pen color swatches when Pen is selected
         if (controller.activeTool == EpubInkMarginTool.Pen) {

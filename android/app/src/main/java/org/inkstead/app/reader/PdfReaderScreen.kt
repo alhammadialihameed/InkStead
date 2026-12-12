@@ -322,6 +322,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     var showPageStrip by rememberSaveable(item.path) { mutableStateOf(docSettings.showPageStrip) }
     LaunchedEffect(docSettings.showPageStrip) { showPageStrip = docSettings.showPageStrip }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var inspectorOpen by remember(session) { mutableStateOf(false) }
     var marginOpen by remember { mutableStateOf(false) }
     // Margin A3 and A4: how the excerpt pen catches, and the collection beside the page.
     var excerptShape by rememberSaveable { mutableStateOf(ExcerptShape.Loop) }
@@ -456,6 +457,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
 
     BackHandler {
         when {
+            inspectorOpen -> inspectorOpen = false
             chromeHidden -> chromeHidden = false
             penBoxOpen -> penBoxOpen = false
             marginOpen -> marginOpen = false
@@ -653,9 +655,26 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
         // A place set in a notebook or on another device arrives with the synced settings.
         if (lumenTray != null) LaunchedEffect(lumenTray, session.repository.settingsRevision) { lumenTray.refresh() }
         val showsLumenTray = lumenTray != null && annotating && (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Excerpt)
+        val margins: @Composable (Modifier) -> Unit = { modifier ->
+            MarginPanel(
+                current = session.notebook.margin(pageNumber) / session.notebook.pageSize(pageNumber).width,
+                onApply = { fraction, all ->
+                    val pages = if (all) 0 until session.pageCount else pageNumber..pageNumber
+                    if (fraction == 0f && marginHasInk(session, pageNumber)) {
+                        pendingMargin = fraction to all
+                        sheet = Sheet.HideMarginInk
+                    } else {
+                        session.setMargin(pages, fraction) { view?.fitToWidth() }
+                    }
+                },
+                modifier = modifier,
+            )
+        }
         val readerPenBox: @Composable () -> Unit = {
             PenBox(
                 state = state,
+                inPanel = inspectorOpen,
+                localizeDefaults = lumenPdf || org.inkstead.app.ui.LocalAppSettings.current?.lumen?.notebook == true,
                 actions = PenBoxActions(
                     onPreset = { controller.applyPreset(it) },
                     onSavePreset = { name ->
@@ -667,7 +686,9 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     onColor = { controller.setColor(it) },
                     onEraserMode = { if (it != state.eraserMode) controller.toggleEraserMode() },
                     onEraserSize = { controller.setEraserSize(it) },
-                    onClose = { penBoxOpen = false },
+                    onClose = { penBoxOpen = false; inspectorOpen = false },
+                    onRenamePreset = { id, name -> if (lumenPdf) controller.renamePreset(id, name) },
+                    onMovePreset = { from, to -> if (lumenPdf) controller.movePreset(from, to) },
                 ),
             )
         }
@@ -720,6 +741,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 // "Contents and pages" after the title (`f4_pdf_reader`).
                 // Lumen: on a phone the page bar at the bottom has it.
                 if (!(lumenPdf && compact)) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
+                if (lumenPdf && session.pageCount > 0) {
+                    ReaderButton(R.drawable.ic_sliders, R.string.lumen_nb_inspector, pressed = inspectorOpen, tag = "pdfInspector") {
+                        inspectorOpen = !inspectorOpen
+                        penBoxOpen = false
+                        marginOpen = false
+                    }
+                }
                 val moreItems = buildList {
                     if (compact) {
                         // P2: Undo and Redo lead the phone's More while annotating.
@@ -1033,7 +1061,10 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                             sidebarTab = PdfPanel.Contents
                                             sidebar = true
                                         },
-                                        onAnnotate = toggleAnnotate,
+                                        onAnnotate = {
+                                            toggleAnnotate()
+                                            show(uiResources.getString(if (session.reading) R.string.canvas_read else R.string.canvas_writing))
+                                        },
                                         onSidebar = { sidebar = !sidebar },
                                         onBookmark = toggleBookmark,
                                     )
@@ -1082,19 +1113,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 }
                             }
                             if (marginOpen) {
-                                MarginPanel(
-                                    current = session.notebook.margin(pageNumber) / session.notebook.pageSize(pageNumber).width,
-                                    onApply = { fraction, all ->
-                                        val pages = if (all) 0 until session.pageCount else pageNumber..pageNumber
-                                        if (fraction == 0f && marginHasInk(session, pageNumber)) {
-                                            pendingMargin = fraction to all
-                                            sheet = Sheet.HideMarginInk
-                                        } else {
-                                            session.setMargin(pages, fraction) { view?.fitToWidth() }
-                                        }
-                                    },
-                                    modifier = Modifier.align(cardAlignment).padding(Spacing.s4),
-                                )
+                                margins(Modifier.align(cardAlignment).padding(Spacing.s4))
                             }
                         }
                         if (lumenTray != null && showsLumenTray) {
@@ -1106,6 +1125,25 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 tray = { side, grip, shadow -> readerTray(side, grip, shadow) },
                                 penCardOpen = penBoxOpen && session.tool == ReaderTool.Ink,
                                 penCard = readerPenBox,
+                            )
+                        }
+                        if (lumenPdf && inspectorOpen && session.pageCount > 0) {
+                            org.inkstead.app.lumen.pdf.PdfInspector(
+                                session = session,
+                                page = pageNumber,
+                                compact = pageArea.width < 720f,
+                                onClose = { inspectorOpen = false },
+                                onToggle = toggleAnnotate,
+                                onInsert = { paper ->
+                                    inspectorOpen = false
+                                    if (session.reading) toggleAnnotate()
+                                    session.insertPageAfter(pageNumber, paper) { ok ->
+                                        show(uiResources.getString(if (ok) R.string.reader_inserted_toast else R.string.toast_action_failed, pageNumber + 1))
+                                    }
+                                },
+                                pen = readerPenBox,
+                                margins = { margins(Modifier) },
+                                modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.s3),
                             )
                         }
                     }

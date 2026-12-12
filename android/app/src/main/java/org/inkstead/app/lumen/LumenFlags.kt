@@ -26,6 +26,14 @@ enum class LumenArea(val key: String) {
     Study("lumen.study"),
     Import("lumen.import"),
     Voice("lumen.voice"),
+    Whiteboard("lumen.whiteboard"),
+    Scan("lumen.scan"),
+    Knowledge("lumen.knowledge"),
+    Extras("lumen.extras"),
+    Math("lumen.math"),
+    Ai("lumen.ai"),
+    Slides("lumen.slides"),
+    Epub("lumen.epub"),
 
     /**
      * The places outside the first Lumen release (study, voice, graph and the rest). With the Lumen shell on they are
@@ -79,6 +87,14 @@ class LumenFlags(
     val study: Boolean get() = isOn(LumenArea.Study)
     val importer: Boolean get() = isOn(LumenArea.Import)
     val voice: Boolean get() = isOn(LumenArea.Voice)
+    val whiteboard: Boolean get() = isOn(LumenArea.Whiteboard)
+    val scan: Boolean get() = isOn(LumenArea.Scan)
+    val knowledge: Boolean get() = isOn(LumenArea.Knowledge)
+    val extrasEnabled: Boolean get() = isOn(LumenArea.Extras)
+    val math: Boolean get() = isOn(LumenArea.Math)
+    val ai: Boolean get() = isOn(LumenArea.Ai)
+    val slides: Boolean get() = isOn(LumenArea.Slides)
+    val epub: Boolean get() = isOn(LumenArea.Epub)
 
     /**
      * Whether the places outside the first Lumen release show: always without the Lumen shell, as today; with it,

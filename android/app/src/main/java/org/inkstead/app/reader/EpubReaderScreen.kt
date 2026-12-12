@@ -3,6 +3,12 @@
 package org.inkstead.app.reader
 
 import android.content.Context
+import org.inkstead.app.ai.AiSheetsHost
+import org.inkstead.app.ai.rememberAiSheets
+import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.inkdesign.InkButton
+import org.readium.r2.shared.publication.services.isRestricted
+import org.readium.r2.shared.publication.services.isProtected
 import android.content.Intent
 import android.net.Uri
 import android.view.View
@@ -89,6 +95,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.epub.LumenBookCover
+import org.inkstead.app.lumen.epub.LumenBookProgress
+import org.inkstead.app.lumen.epub.LumenBookTitle
+import org.inkstead.app.lumen.epub.LumenBookTools
+import org.readium.r2.shared.publication.ReadingProgression
 import org.inkstead.app.core.DocumentBridge
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
@@ -145,18 +156,19 @@ import java.io.File
 fun EpubReaderScreen(repository: InkRepository, item: LibraryItem, onBack: () -> Unit) {
     val context = LocalContext.current
     var opened by remember(item.path) { mutableStateOf<OpenedBook?>(null) }
-    var failed by remember(item.path) { mutableStateOf(false) }
+    val lumen = LocalAppSettings.current?.lumen?.epub == true
+    var failure by remember(item.path) { mutableStateOf<Int?>(null) }
     var attempt by remember(item.path) { mutableStateOf(0) }
     LaunchedEffect(item.path, attempt) {
-        failed = false
+        failure = null
         val file = repository.fileOf(item.path)
         if (file == null || !file.isFile) {
-            failed = true
+            failure = R.string.book_missing
             return@LaunchedEffect
         }
-        runCatching { openBook(context, repository, item, file) }
+        runCatching { openBook(context, repository, item, file, lumen) }
             .onSuccess { opened = it }
-            .onFailure { failed = true }
+            .onFailure { failure = (it as? BookOpenFailure)?.reason ?: R.string.doc_open_failed }
     }
     DisposableEffect(item.path) {
         onDispose {
@@ -170,7 +182,14 @@ fun EpubReaderScreen(repository: InkRepository, item: LibraryItem, onBack: () ->
     val book = opened
     when {
         book != null -> EpubReader(repository, book, onBack)
-        failed -> ReaderOpenFailed(item.path, onBack) { attempt++ }
+        failure != null && lumen -> InkAlertDialog(
+            onDismissRequest = onBack,
+            title = { Text(stringResource(R.string.reader_cant_open_title, item.name)) },
+            text = { Text(stringResource(failure ?: R.string.doc_open_failed), Modifier.testTag("readerOpenFailed")) },
+            confirmButton = { InkButton(stringResource(R.string.book_another), onBack, Modifier.testTag("readerClose")) },
+            dismissButton = { InkButton(stringResource(R.string.reader_try_again), { attempt++ }, Modifier.testTag("readerRetry")) },
+        )
+        failure != null -> ReaderOpenFailed(item.path, onBack) { attempt++ }
         else -> ReaderOpening(item.path, onBack)
     }
 }
@@ -185,6 +204,7 @@ internal class OpenedBook(
     val chapterPositions: Map<String, Int> = emptyMap(),
     val cover: android.graphics.Bitmap? = null,
 ) {
+    val rtl: Boolean get() = publication.metadata.readingProgression == ReadingProgression.RTL
     val author: String? get() = publication.metadata.authors.firstOrNull()?.name
 
     /** The first position of each reading order item, by href. */
@@ -202,14 +222,37 @@ internal class OpenedBook(
 /** An href without its fragment, to match TOC entries with reading order items. */
 internal fun hrefKey(href: String): String = href.substringBefore('#')
 
-private suspend fun openBook(context: Context, repository: InkRepository, item: LibraryItem, file: File): OpenedBook = withContext(Dispatchers.IO) {
+private class BookOpenFailure(val reason: Int) : Exception()
+
+internal fun restrictedBookMessage(protected: Boolean) =
+    if (protected) R.string.book_protected else R.string.doc_open_failed
+
+private suspend fun openBook(context: Context, repository: InkRepository, item: LibraryItem, file: File, lumen: Boolean): OpenedBook = withContext(Dispatchers.IO) {
     val http = DefaultHttpClient()
     val assets = AssetRetriever(context.contentResolver, http)
     val parser = DefaultPublicationParser(context, http, assets, pdfFactory = null)
-    val asset = assets.retrieve(file).getOrNull() ?: throw IllegalStateException("Not an EPUB")
-    val publication = PublicationOpener(parser).open(asset, allowUserInteraction = false).getOrNull()
-        ?: throw IllegalStateException("Cannot open the EPUB")
-    val doc = DocumentBridge.documents.openDocument(repository.library, item.path)
+    val retrieved = assets.retrieve(file)
+    val asset = retrieved.getOrNull() ?: throw BookOpenFailure(
+        if (retrieved.failureOrNull() is AssetRetriever.RetrieveError.FormatNotSupported) R.string.book_format
+        else R.string.book_read_failed,
+    )
+    val result = PublicationOpener(parser).open(asset, allowUserInteraction = false)
+    val publication = result.getOrNull() ?: run {
+        asset.close()
+        throw BookOpenFailure(if (result.failureOrNull() is PublicationOpener.OpenError.FormatNotSupported)
+            R.string.book_format else R.string.book_read_failed)
+    }
+    if (lumen && publication.isRestricted) {
+        val message = restrictedBookMessage(publication.isProtected)
+        publication.close()
+        throw BookOpenFailure(message)
+    }
+    val doc = try {
+        DocumentBridge.documents.openDocument(repository.library, item.path)
+    } catch (error: Exception) {
+        publication.close()
+        throw error
+    }
     val position = runCatching { doc.epubPosition() }.getOrNull()
     val start = position?.let { locatorOf(publication, it) }
     val byChapter = runCatching { publication.positionsByReadingOrder() }.getOrDefault(emptyList())
@@ -265,6 +308,7 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     val activity = context as? FragmentActivity
+    val lumen = LocalAppSettings.current?.lumen?.epub == true
     val dark = ink.surface.luminance() < 0.5f
     val darkPages = LocalAppSettings.current?.darkPages ?: DarkPages.Paper
     val prefs = remember { context.getSharedPreferences("inkstead-reader", Context.MODE_PRIVATE) }
@@ -370,7 +414,9 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
         }
     }
 
-    suspend fun highlightSelection(color: HighlightColor) {
+    val sheets = if (lumen) rememberAiSheets(repository.library) else null
+    var listening by remember(book) { mutableStateOf(false) }
+    suspend fun highlightSelection(color: HighlightColor, note: Boolean = false) {
         val nav = navigator ?: return
         val selection = nav.currentSelection() ?: return
         val loc = selection.locator
@@ -380,9 +426,33 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
             runCatching { book.doc.addHighlight(null, emptyList(), location.cfi, quote, color.hex, "").also { book.doc.save() } }.getOrNull()
         }
         nav.clearSelection()
-        if (h != null) highlights = highlights + h
+        if (h != null) {
+            highlights = highlights + h
+            if (note) editing = h
+        } else if (lumen) android.widget.Toast.makeText(context, R.string.toast_action_failed, android.widget.Toast.LENGTH_SHORT).show()
     }
 
+    val selection = if (sheets == null || book.publication.isProtected) null else BookSelection({ sheets.asksAboutSelections }) { action, mode ->
+        scope.launch {
+            val nav = navigator ?: return@launch
+            when (action) {
+                R.string.reader_mark_highlight, R.string.doc_note ->
+                    highlightSelection(HighlightColor.Default, note = action == R.string.doc_note)
+                else -> {
+                    val text = nav.currentSelection()?.locator?.text?.highlight ?: return@launch
+                    when (action) {
+                        R.string.doc_copy -> copyText(context, text)
+                        R.string.reader_look_up -> lookUpWords = text
+                        R.string.ai_ask -> if (sheets.asksAboutSelections) {
+                            sheets.askAboutSelection(book.item.path, text)?.let(sheets::continueAsk)
+                        }
+                    }
+                    nav.clearSelection()
+                }
+            }
+            mode.finish()
+        }
+    }
     val toc = remember(book) { flatten(book.publication.tableOfContents, 0) }
     val loc = locator
     val chapterKey = loc?.href?.toString()?.let(::hrefKey)
@@ -427,6 +497,7 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
             .testTag("epubReader"),
     ) {
         val compact = WidthClass.of(maxWidth).isCompact
+        val phoneTools = lumen && compact
         Column(Modifier.fillMaxSize()) {
             // ePub A1: Library, the chapter over the book's title, then Contents, Search, Text and
             // display, Bookmark and More. ePub A2: the running head in its place while hidden.
@@ -443,12 +514,15 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s2),
             ) {
                 ReaderButton(R.drawable.ic_back, R.string.ws_library, tag = "epubBack", onClick = onBack)
-                ReaderTitleBlock(
+                if (lumen) LumenBookTitle(
+                    book.publication.metadata.title ?: book.item.name, chapterTitle, book.author,
+                    Modifier.weight(1f).padding(horizontal = Spacing.s2),
+                ) else ReaderTitleBlock(
                     context = chapterTitle,
                     title = book.publication.metadata.title ?: book.item.name,
                     modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
                 )
-                ReaderButton(R.drawable.ic_list, R.string.doc_tab_contents, pressed = panel != null && !searchFirst, tag = "epubContents") {
+                if (!phoneTools) ReaderButton(R.drawable.ic_list, R.string.doc_tab_contents, pressed = panel != null && !searchFirst, tag = "epubContents") {
                     searchFirst = false
                     panel = if (panel == null) EpubPanel.Contents else null
                 }
@@ -457,7 +531,7 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                     panel = EpubPanel.Contents
                 }
                 ReaderButton(R.drawable.ic_text_size, R.string.doc_typography, pressed = showType, tag = "epubType") { showType = !showType }
-                ReaderButton(
+                if (!phoneTools) ReaderButton(
                     if (bookmarkHere != null) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
                     if (bookmarkHere != null) R.string.reader_remove_bookmark else R.string.reader_bookmark,
                     pressed = bookmarkHere != null,
@@ -468,7 +542,11 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                     ReaderOverflowMenu(
                         expanded = overflow,
                         onDismiss = { overflow = false },
-                        items = listOf(
+                        items = listOfNotNull(
+                            if (sheets?.service != null && !book.publication.isProtected) OverflowItem(
+                                R.drawable.ic_play, R.string.listen_title, enabled = loc != null,
+                                checked = listening, tag = "epubListen",
+                            ) { listening = !listening } else null,
                             OverflowItem(R.drawable.ic_kb_pen, R.string.epub_ink_notes_beside_text, checked = inkMarginOpen, tag = "epubInkMargin") {
                                 inkMarginOpen = !inkMarginOpen
                             },
@@ -495,6 +573,11 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                     )
                 }
             }
+            if (listening && sheets?.service != null && loc != null) {
+                androidx.compose.runtime.key(book, chapterKey) {
+                    ChapterPlayer(book.publication, loc, sheets.service) { listening = false }
+                }
+            }
             val readerContent: @Composable (Modifier) -> Unit = { contentModifier ->
             Box(contentModifier) {
                 if (activity == null) {
@@ -513,7 +596,7 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                         val factory = EpubNavigatorFactory(book.publication).createFragmentFactory(
                             initialLocator = locator ?: book.start,
                             initialPreferences = settings.toReadium(page),
-                            configuration = navigatorConfiguration(page),
+                            configuration = navigatorConfiguration(page, selection),
                             listener = object : EpubNavigatorFragment.Listener {
                                 override fun onExternalLinkActivated(url: AbsoluteUrl) {
                                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString()))) }
@@ -565,7 +648,9 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                         p != null -> stringResource(R.string.doc_epub_progress, p, book.totalPositions, percent)
                         else -> stringResource(R.string.reader_percent, percent)
                     }
-                    Column(
+                    if (lumen) LumenBookProgress(
+                        percent, line, book.rtl, Modifier.align(Alignment.BottomCenter),
+                    ) else Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -648,6 +733,15 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                 }
             } else {
                 readerContent(Modifier.weight(1f).fillMaxWidth())
+            }
+            if (phoneTools && !chromeHidden) {
+                LumenBookTools(
+                    bookmarked = bookmarkHere != null,
+                    onContents = { searchFirst = false; panel = EpubPanel.Contents },
+                    onBookmark = ::toggleBookmark,
+                    onHighlights = { searchFirst = false; panel = EpubPanel.Highlights },
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
             }
         }
         // ePub A3: the contents drawer over the page, from the leading side.
@@ -765,6 +859,12 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
         }
     }
 
+    if (sheets != null) AiSheetsHost(sheets, onOpen = { passage ->
+        if (passage.path == book.item.path) {
+            searchFirst = true
+            panel = EpubPanel.Contents
+        }
+    })
     editing?.let { h ->
         HighlightDialog(
             highlight = h,
@@ -888,14 +988,18 @@ internal const val EPUB_TAG = "inkstead-epub"
  * adds every template stylesheet to each chapter it loads, so the CSS rides along with the
  * highlight template.
  */
-private fun navigatorConfiguration(page: EpubPage): EpubNavigatorFragment.Configuration {
+@OptIn(org.readium.r2.shared.ExperimentalReadiumApi::class)
+private fun navigatorConfiguration(page: EpubPage, selection: BookSelection?): EpubNavigatorFragment.Configuration {
     val alpha = EpubPage.highlightAlpha(page)
     val templates = HtmlDecorationTemplates.defaultTemplates(alpha = alpha)
     val highlight = templates[Decoration.Style.Highlight::class]
     if (highlight != null) {
         templates[Decoration.Style.Highlight::class] = highlight.copy(stylesheet = listOfNotNull(highlight.stylesheet, EpubBidi.css).joinToString("\n"))
     }
-    return EpubNavigatorFragment.Configuration { decorationTemplates = templates }
+    return EpubNavigatorFragment.Configuration {
+        decorationTemplates = templates
+        if (selection != null) selectionActionModeCallback = selection
+    }
 }
 
 private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
@@ -973,7 +1077,9 @@ private fun EpubDrawer(
     ) {
         Column {
             Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp, bottom = 14.dp)) {
-                Box(
+                if (LocalAppSettings.current?.lumen?.epub == true) {
+                    LumenBookCover(book.cover?.asImageBitmap(), book.publication.metadata.title ?: book.item.name, book.rtl)
+                } else Box(
                     Modifier
                         .size(width = 76.dp, height = 108.dp)
                         .clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 8.dp, bottomEnd = 8.dp))
@@ -1161,14 +1267,19 @@ private fun flatten(links: List<Link>, level: Int): List<Pair<Link, Int>> =
 @Composable
 private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.epub == true
     Surface(
         color = ink.surfaceRaised,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(if (lumen) 28.dp else 16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
-        shadowElevation = 8.dp,
+        shadowElevation = if (lumen && org.inkstead.app.design.LocalEink.current) 0.dp else 8.dp,
         modifier = modifier.width(360.dp).testTag("typographySheet"),
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+            if (lumen) Text(
+                stringResource(R.string.doc_typography), style = MaterialTheme.typography.titleLarge,
+                color = ink.onSurface, modifier = Modifier.padding(bottom = 16.dp),
+            )
             // Text size on InkSlider, with its percent (epub-reader-settings).
             org.inkstead.inkdesign.InkSlider(
                 label = stringResource(R.string.doc_font_size),
@@ -1281,14 +1392,13 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
                             .semantics(mergeDescendants = true) { role = Role.RadioButton; selected = on; contentDescription = name }
                             .testTag("theme-$t"),
                     ) {
+                        val swatch = if (lumen) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(12.dp)
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                            modifier = (if (lumen) Modifier.size(48.dp) else Modifier.fillMaxWidth().height(44.dp))
+                                .clip(swatch)
                                 .background(bg)
-                                .border(if (on) 2.dp else 1.dp, if (on) ink.accent else ink.outline, RoundedCornerShape(12.dp)),
+                                .border(if (on) 2.dp else 1.dp, if (on) ink.accent else ink.outline, swatch),
                         ) {
                             Text("Aa", style = MaterialTheme.typography.titleMedium.copy(fontFamily = org.inkstead.app.design.ReadingFont), color = fg)
                         }

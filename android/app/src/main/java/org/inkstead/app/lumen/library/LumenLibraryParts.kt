@@ -178,7 +178,9 @@ fun LumenKindChips(kinds: List<LumenKind>, selected: LumenKind?, onSelect: (Lume
     if (kinds.isEmpty()) return
     Row(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("lumenKindChips"),
+        modifier = modifier.fillMaxWidth()
+            .padding(end = if (org.inkstead.app.ui.LocalNewAsFab.current) org.inkstead.app.ui.FabClearance else 0.dp)
+            .horizontalScroll(rememberScrollState()).testTag("lumenKindChips"),
     ) {
         InkFilterChip(stringResource(R.string.lumen_lib_kind_all), selected == null, { onSelect(null) }, Modifier.testTag("kind-All"))
         kinds.forEach { kind ->
