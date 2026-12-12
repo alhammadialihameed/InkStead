@@ -63,6 +63,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -1220,6 +1221,7 @@ private fun MicButton(
             .clip(if (voiceEnabled()) RoundedCornerShape(18.dp) else CircleShape)
             .background(ink.accent)
             .semantics {
+                role = Role.Button
                 contentDescription = label
                 onClick { if (recording) onFinish() else onStart(true); true }
             }

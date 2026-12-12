@@ -65,6 +65,9 @@ class LumenSlidesScreenTest {
                     assertTrue(card[0, card.height / 2] != card[card.width / 2, card.height / 2])
                 }
             }
+            val control = compose.onNodeWithTag("slidePick0").fetchSemanticsNode().config
+            org.junit.Assert.assertEquals(androidx.compose.ui.semantics.Role.Button, control[androidx.compose.ui.semantics.SemanticsProperties.Role])
+            org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
             compose.onNodeWithTag("slidePick0").performClick()
         }
         compose.waitForTag("slideCounter")

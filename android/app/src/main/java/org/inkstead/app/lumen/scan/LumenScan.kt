@@ -138,7 +138,7 @@ internal fun ScanStrip(
                     Box(
                         Modifier.longPressDraggableHandle().size(56.dp, 76.dp).clip(shape).background(ink.page)
                             .border(if (on || dragging) 2.dp else 1.dp, if (on || dragging) ink.accent else ink.outline, shape)
-                            .clickable { onSelect(index) }
+                            .clickable(role = Role.Tab) { onSelect(index) }
                             .semantics(mergeDescendants = true) {
                                 contentDescription = label
                                 selected = on

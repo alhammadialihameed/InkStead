@@ -62,6 +62,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
@@ -593,7 +594,7 @@ private fun TabChip(
                 .clip(shape)
                 .background(if (active) ink.accentContainer else ink.surface)
                 .then(if (beside || floating || active) Modifier.border(1.dp, ink.accent, shape) else Modifier)
-                .combinedClickable(onClick = onClick, onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.ws_tab_menu))
+                .combinedClickable(role = Role.Tab, onClick = onClick, onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.ws_tab_menu))
                 // The tab menu as TalkBack actions (UI-20 item 4).
                 .semantics {
                     selected = active

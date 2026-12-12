@@ -87,6 +87,9 @@ class LumenVoiceScreenTest {
         checkNotNull(speech.finishVoiceNote())
         show(enabled) { VoiceNotesScreen(repository) {} }
         compose.waitForTag("voicePlay")
+        val control = compose.onNodeWithTag("voiceMic").fetchSemanticsNode().config
+        org.junit.Assert.assertEquals(androidx.compose.ui.semantics.Role.Button, control[androidx.compose.ui.semantics.SemanticsProperties.Role])
+        org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
         compose.onNodeWithTag("voiceMic").assertIsDisplayed()
         compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
     }
