@@ -193,10 +193,13 @@ class LumenImportSheetTest {
     fun plainPdfDoesNotOfferNotebookConversion() {
         show(true)
         node("importApp-Other").performScrollTo().performClick()
-        android.graphics.pdf.PdfDocument().use { pdf ->
+        val pdf = android.graphics.pdf.PdfDocument()
+        try {
             val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(300, 400, 1).create())
             pdf.finishPage(page)
             File(dir, "Plain.pdf").outputStream().use { pdf.writeTo(it) }
+        } finally {
+            pdf.close()
         }
         pick("Plain.pdf")
         node("importStart").performScrollTo().performClick()
