@@ -214,10 +214,9 @@ impl Library {
         self.edit_note_tag(id, path, &edit)
     }
 
-    fn check_note_access(&self, id: &ItemId, path: &str) -> Result<()> {
+    fn check_note_access(&self, protection: Protection, path: &str) -> Result<()> {
         let encrypted = vault::is_encrypted_path(path);
         let log = self.log();
-        let protection = log.protection(&note_doc_id(id), true)?;
         if protection == Protection::Pending
             || (encrypted && !log.vault().is_unlocked())
             || (!encrypted && (protection == Protection::Sealed || self.in_encrypted_folder(path)))
@@ -227,7 +226,7 @@ impl Library {
         Ok(())
     }
     fn edit_note_tag(&self, id: &ItemId, path: &str, edit: &TagEdit) -> Result<bool> {
-        self.check_note_access(id, path)?;
+        self.check_note_access(self.log().protection(&note_doc_id(id), true)?, path)?;
         let encrypted = vault::is_encrypted_path(path);
         let log = self.log();
         let note = self.open_note(path)?;

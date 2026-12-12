@@ -21,7 +21,6 @@ fn library() -> (tempfile::TempDir, std::sync::Arc<crate::InkLibrary>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::InksteadError;
     use std::{
         collections::BTreeMap,
         path::{Path, PathBuf},
@@ -55,6 +54,10 @@ mod tests {
         let path = lib.encrypt_item(daily.path).unwrap().path;
         lib.calendar_add("calendar.txt".into(), date.clone(), "09:00 Seminar".into())
             .unwrap();
+        let visible = lib
+            .new_base(String::new(), "Public".into(), String::new())
+            .unwrap();
+        std::fs::write(dir.path().join("broken.md"), [0xff]).unwrap();
         let before = snapshot(dir.path());
         let preview = || {
             lib.remove_tag_everywhere("parent".into(), false, true)
@@ -62,7 +65,8 @@ mod tests {
         };
         assert_eq!(preview().matched, 1);
         assert_eq!(lib.day_preview(date.clone()).unwrap().excerpt, "#parent");
-        lib.base_sources().unwrap();
+        let all = lib.base_sources().unwrap();
+        assert_eq!((all.skipped_locked, all.skipped_unreadable), (0, 1));
         assert_eq!(before, snapshot(dir.path()));
         lib.lock_encryption().unwrap();
         let locked = snapshot(dir.path());
@@ -70,10 +74,10 @@ mod tests {
         let day = lib.day_preview(date).unwrap();
         assert!(day.locked && day.note_path.is_none() && day.excerpt.is_empty());
         assert_eq!((day.events, day.agenda.len()), (1, 1));
-        assert!(matches!(
-            lib.base_sources(),
-            Err(InksteadError::Locked { .. })
-        ));
+        let all = lib.base_sources().unwrap();
+        assert_eq!((all.skipped_locked, all.skipped_unreadable), (1, 1));
+        assert_eq!(all.sources.len(), 1);
+        assert_eq!(all.sources[0].source, visible.path);
         assert_eq!(locked, snapshot(dir.path()));
     }
 }

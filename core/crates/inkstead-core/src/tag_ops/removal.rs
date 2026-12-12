@@ -66,7 +66,15 @@ impl Library {
     }
 
     pub(crate) fn note_snapshot(&self, id: &ItemId, path: &str) -> Result<String> {
-        self.check_note_access(id, path)?;
+        self.classified_note_snapshot(self.log().protection(&note_doc_id(id), true)?, path)
+    }
+
+    pub(crate) fn classified_note_snapshot(
+        &self,
+        protection: Protection,
+        path: &str,
+    ) -> Result<String> {
+        self.check_note_access(protection, path)?;
         if let Some(note) = self.open_note_if_live(path) {
             return Ok(note.text());
         }
