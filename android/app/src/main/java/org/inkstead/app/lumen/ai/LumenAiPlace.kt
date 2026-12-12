@@ -40,102 +40,107 @@ internal fun LumenAiPlace(repository: InkRepository, onOpen: (Passage) -> Unit, 
         return
     }
     key(repository, repository.librarySwitches, repository.encryptionRevision) {
-        val sheets = rememberAiSheets(repository.library)
-        val service = sheets.service
-        val sessions = remember { AudioRecorder.live.distinctUntilChangedBy { it?.id } }
-        val recording = sessions.collectAsState(initial = AudioRecorder.live.value).value
-        var owner by remember(recording?.id) { mutableStateOf<LibraryItem?>(null) }
-        LaunchedEffect(recording?.id) {
-            if (recording != null && sheets.available) {
-                owner = runCatching { repository.io { notebookItem(recording.notebookId) } }
-                    .getOrNull()?.takeUnless { it.encrypted || it.titleHidden }
+        AssistantContent(repository, onOpen, onUnavailable)
+    }
+}
+
+@Composable
+private fun AssistantContent(repository: InkRepository, onOpen: (Passage) -> Unit, onUnavailable: () -> Unit) {
+    val sheets = rememberAiSheets(repository.library)
+    val service = sheets.service
+    val sessions = remember { AudioRecorder.live.distinctUntilChangedBy { it?.id } }
+    val recording = sessions.collectAsState(initial = AudioRecorder.live.value).value
+    var owner by remember(recording?.id) { mutableStateOf<LibraryItem?>(null) }
+    LaunchedEffect(recording?.id) {
+        if (recording != null && sheets.available) {
+            owner = runCatching { repository.io { notebookItem(recording.notebookId) } }
+                .getOrNull()?.takeUnless { it.encrypted || it.titleHidden }
+        }
+    }
+    val book = owner?.let { if (org.inkstead.app.ui.isLockedNotebook(it)) null else it }
+    val home = remember(service, book, AiSwitchEvents.version, repository.revision) {
+        service?.dashboard(place = true, recording = book != null)
+    }
+    if (service == null || home == null || home.actions.isEmpty()) {
+        LaunchedEffect(Unit) { onUnavailable() }
+        return
+    }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var review by remember { mutableStateOf<StudySessionRequest?>(null) }
+    var action by remember { mutableStateOf<HomeAction?>(null) }
+    LaunchedEffect(home.actions) {
+        if (action != null && action !in home.actions) action = null
+    }
+    var note by remember(action) { mutableStateOf<LibraryItem?>(null) }
+    val close = { action = null }
+    AssistantDashboard(home, place = true) {
+        if (it == HomeAction.Ask) sheets.ask(null, "", AskScope.Library) else action = it
+    }
+    DisposableEffect(sheets, HomeAction.Ask in home.actions, HomeAction.Summary in home.actions) {
+        onDispose {
+            sheets.ask?.stop()
+            sheets.summary?.stop()
+            sheets.ask = null
+            sheets.summary = null
+        }
+    }
+    AiSheetsHost(sheets, onOpen)
+    review?.let { request ->
+        ReviewSessionDialog(repository, request, onDismiss = { review = null }) { path, line ->
+            review = null
+            onOpen(Passage(path, 1, path, SourceKind.Note, Anchor(AnchorKind.Line, line), path, "", 0, true))
+        }
+    }
+    val selected = action?.takeIf { it in home.actions } ?: return
+    val item = note
+    when (selected) {
+        HomeAction.Exclusions, HomeAction.Log -> HomeSheet(sheets, "", onOpen, selected, close)
+        HomeAction.Summary, HomeAction.Views, HomeAction.Listen -> if (item == null) {
+            AssistantNotePicker(repository, selected.label, close) {
+                if (selected == HomeAction.Summary) {
+                    close()
+                    sheets.summarize(it.path)
+                } else note = it
             }
-        }
-        val book = owner?.let { if (org.inkstead.app.ui.isLockedNotebook(it)) null else it }
-        val home = remember(service, book, AiSwitchEvents.version, repository.revision) {
-            service?.dashboard(place = true, recording = book != null)
-        }
-        if (service == null || home == null || home.actions.isEmpty()) {
-            LaunchedEffect(Unit) { onUnavailable() }
-            return@key
-        }
-        val context = LocalContext.current
-        val scope = rememberCoroutineScope()
-        var review by remember { mutableStateOf<StudySessionRequest?>(null) }
-        var action by remember { mutableStateOf<HomeAction?>(null) }
-        LaunchedEffect(home.actions) {
-            if (action != null && action !in home.actions) action = null
-        }
-        var note by remember(action) { mutableStateOf<LibraryItem?>(null) }
-        val close = { action = null }
-        AssistantDashboard(home, place = true) {
-            if (it == HomeAction.Ask) sheets.ask(null, "", AskScope.Library) else action = it
-        }
-        DisposableEffect(sheets, HomeAction.Ask in home.actions, HomeAction.Summary in home.actions) {
-            onDispose {
-                sheets.ask?.stop()
-                sheets.summary?.stop()
-                sheets.ask = null
-                sheets.summary = null
+        } else if (selected == HomeAction.Views) {
+            HomeSheet(sheets, item.path, onOpen, selected, close)
+        } else {
+            val model = remember(item) {
+                ListenModel(context, service, runCatching { AudioBridge.support?.library(repository.library) }.getOrNull(),
+                    item.path, item.name, null, conversationOn = true, key = { sheets.keyFor(AiFeature.Summarize) })
             }
+            ListenPanel(model, close)
         }
-        AiSheetsHost(sheets, onOpen)
-        review?.let { request ->
-            ReviewSessionDialog(repository, request, onDismiss = { review = null }) { path, line ->
-                review = null
-                onOpen(Passage(path, 1, path, SourceKind.Note, Anchor(AnchorKind.Line, line), path, "", 0, true))
+        HomeAction.Cards -> {
+            var model by remember { mutableStateOf<CardsFromNoteModel?>(null) }
+            LaunchedEffect(Unit) {
+                model = CardsFromNoteModel(service, repository, cardDecks(repository), sheets.keyFor(AiFeature.Quiz))
             }
-        }
-        val selected = action?.takeIf { it in home.actions } ?: return@key
-        val item = note
-        when (selected) {
-            HomeAction.Exclusions, HomeAction.Log -> HomeSheet(sheets, "", onOpen, selected, close)
-            HomeAction.Summary, HomeAction.Views, HomeAction.Listen -> if (item == null) {
-                AssistantNotePicker(repository, selected.label, close) {
-                    if (selected == HomeAction.Summary) {
-                        close()
-                        sheets.summarize(it.path)
-                    } else note = it
-                }
-            } else if (selected == HomeAction.Views) {
-                HomeSheet(sheets, item.path, onOpen, selected, close)
-            } else {
-                val model = remember(item) {
-                    ListenModel(context, service, runCatching { AudioBridge.support?.library(repository.library) }.getOrNull(),
-                        item.path, item.name, null, conversationOn = true, key = { sheets.keyFor(AiFeature.Summarize) })
-                }
-                ListenPanel(model, close)
-            }
-            HomeAction.Cards -> {
-                var model by remember { mutableStateOf<CardsFromNoteModel?>(null) }
-                LaunchedEffect(Unit) {
-                    model = CardsFromNoteModel(service, repository, cardDecks(repository), sheets.keyFor(AiFeature.Quiz))
-                }
-                model?.let { cards ->
-                    DisposableEffect(cards) { onDispose { cards.stop() } }
-                    val allDecks = stringResource(R.string.study_all_decks)
-                    CardsFromNoteSheet(cards, onStudy = { name ->
-                        close()
-                        scope.launch {
-                            val deck = runCatching {
-                                repository.studying { overview(System.currentTimeMillis()).decks.firstOrNull { it.name == name } }
-                            }.getOrNull()
-                            review = StudySessionRequest(deck?.deck.orEmpty(), deck?.name ?: allDecks)
-                        }
-                    }, onClose = close)
-                }
-            }
-            HomeAction.Recording -> if (recording != null && book != null) {
-                val model = remember(recording.id, book) {
-                    AskRecordingModel(service, context, book.path, recording.id, recording.id, book.encrypted) {
-                        sheets.keyFor(AiFeature.Ask)
+            model?.let { cards ->
+                DisposableEffect(cards) { onDispose { cards.stop() } }
+                val allDecks = stringResource(R.string.study_all_decks)
+                CardsFromNoteSheet(cards, onStudy = { name ->
+                    close()
+                    scope.launch {
+                        val deck = runCatching {
+                            repository.studying { overview(System.currentTimeMillis()).decks.firstOrNull { it.name == name } }
+                        }.getOrNull()
+                        review = StudySessionRequest(deck?.deck.orEmpty(), deck?.name ?: allDecks)
                     }
-                }
-                DisposableEffect(model) { onDispose { model.stop() } }
-                AskRecordingPanel(model, close)
+                }, onClose = close)
             }
-            HomeAction.Ask -> Unit // Opens directly in AiSheetsHost.
         }
+        HomeAction.Recording -> if (recording != null && book != null) {
+            val model = remember(recording.id, book) {
+                AskRecordingModel(service, context, book.path, recording.id, recording.id, book.encrypted) {
+                    sheets.keyFor(AiFeature.Ask)
+                }
+            }
+            DisposableEffect(model) { onDispose { model.stop() } }
+            AskRecordingPanel(model, close)
+        }
+        HomeAction.Ask -> Unit // Opens directly in AiSheetsHost.
     }
 }
 
