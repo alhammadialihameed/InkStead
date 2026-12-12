@@ -1646,6 +1646,7 @@ private fun NoteEditor(
             InkBottomSheet(
                 onDismissRequest = { infoOpen = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = if (lumen) ink.surfaceGrouped else null,
             ) {
                 // The modal lives outside the editor's composition local.
                 CompositionLocalProvider(org.inkstead.app.lumen.markdown.LocalLumenMarkdown provides lumenLook) {

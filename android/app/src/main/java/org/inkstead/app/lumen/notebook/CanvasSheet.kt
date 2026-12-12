@@ -53,7 +53,10 @@ internal fun CanvasSheet(
     }
     val config = LocalConfiguration.current
     if (config.screenWidthDp < 600) {
-        InkBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        InkBottomSheet(
+            onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = ink.surfaceGrouped,
+        ) {
             Box(Modifier.heightIn(max = config.screenHeightDp.dp * .80f)) { body() }
         }
     } else {
