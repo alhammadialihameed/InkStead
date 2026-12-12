@@ -20,7 +20,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -47,14 +46,17 @@ import kotlinx.coroutines.withContext
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CvChip
 import org.inkstead.app.design.InkAlertDialog
+import org.inkstead.app.design.InkTokens.Size
+import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.lumen.ai.AiSettingsCard
+import org.inkstead.app.lumen.ai.lumenAiOn
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkPasswordField
 import org.inkstead.inkdesign.InkSwitchRow
-import org.inkstead.app.design.InkTokens.Size
-import org.inkstead.app.design.InkTokens.Spacing
-import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkTextField
+import org.inkstead.inkdesign.lumenCard
 
 /**
  * Settings › Speech and AI (AUD-15, AUD-16, AUD-17, AUD-20): the engine, the connection with its
@@ -360,6 +362,7 @@ private fun LogRow(e: LogEntry) {
     Column(
         Modifier
             .fillMaxWidth()
+            .then(if (lumenAiOn()) Modifier.lumenCard().padding(horizontal = Spacing.s3) else Modifier)
             .toggleable(value = open, role = Role.Button, onValueChange = { open = it })
             .padding(vertical = Spacing.s2),
     ) {
@@ -398,10 +401,9 @@ private fun LogRow(e: LogEntry) {
 
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) {
-    val ink = LocalInkColors.current
     // Flow 8: where these settings live.
     org.inkstead.app.ui.SettingsSectionHeader(title, org.inkstead.app.ui.SettingScope.FollowsYou)
-    Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    AiSettingsCard(Modifier.fillMaxWidth()) {
         Column { content() }
     }
 }

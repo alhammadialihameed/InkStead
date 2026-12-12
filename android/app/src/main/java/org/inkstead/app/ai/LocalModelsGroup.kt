@@ -13,7 +13,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.lumen.ai.AiSettingsCard
 import org.inkstead.app.speech.ModelDownload
 import org.inkstead.app.speech.ModelDownloadState
 import org.inkstead.app.speech.SpeechPrefs
@@ -110,7 +110,7 @@ fun LocalModelsGroup(service: AiService, chosen: String, onUse: (String) -> Unit
         color = ink.onSurfaceMuted,
         modifier = Modifier.padding(start = Spacing.s4, top = Spacing.s6, bottom = Spacing.s2),
     )
-    Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+    AiSettingsCard(Modifier.fillMaxWidth()) {
         Column {
             if (models.isEmpty()) {
                 Note(stringResource(R.string.ai_local_no_list))

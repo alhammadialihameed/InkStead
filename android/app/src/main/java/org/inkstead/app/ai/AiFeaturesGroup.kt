@@ -3,20 +3,19 @@
 package org.inkstead.app.ai
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -28,6 +27,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.lumen.ai.AiSettingsCard
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckbox
@@ -57,7 +57,7 @@ internal fun AiFeaturesGroup(service: AiService, engine: EngineKind) {
     }
 
     org.inkstead.app.ui.SettingsSectionHeader(stringResource(R.string.ai_features), org.inkstead.app.ui.SettingScope.FollowsYou)
-    Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().testTag("aiFeatures")) {
+    AiSettingsCard(Modifier.fillMaxWidth().testTag("aiFeatures")) {
         Column {
             InkSwitchRow(
                 title = stringResource(R.string.ai_features),
@@ -98,7 +98,7 @@ internal fun AiFeaturesGroup(service: AiService, engine: EngineKind) {
     } else {
         // "What it does": one switch per feature; off means gone from menus and panels.
         org.inkstead.app.ui.SettingsSectionHeader(stringResource(R.string.ai_features_what), org.inkstead.app.ui.SettingScope.FollowsYou)
-        Surface(color = ink.surfaceRaised, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        AiSettingsCard(Modifier.fillMaxWidth()) {
             Column {
                 val features = listOf(
                     Triple(AiSwitch.Summaries, R.string.ai_feature_summaries, R.string.ai_feature_summaries_hint),
