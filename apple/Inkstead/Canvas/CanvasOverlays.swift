@@ -12,6 +12,9 @@ import SwiftUI
 /// a right-to-left layout.
 struct MinimapView: View {
     let model: NotebookEditorModel
+    /// Lumen (LumenFlags.whiteboard): the map on glass with its own padding and the view's box filled in the tint;
+    /// Fit moves to the zoom pill.
+    var lumen = false
 
     @State private var image: UIImage?
     @State private var box: CGRect = .zero
@@ -38,8 +41,10 @@ struct MinimapView: View {
                         .offset(x: content.minX, y: content.minY)
                 }
                 let view = viewportRect
-                Rectangle()
-                    .strokeBorder(colors.accent, lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: lumen ? 3 : 0, style: .continuous)
+                    .fill(lumen ? colors.tintSoft : .clear)
+                    .overlay(RoundedRectangle(cornerRadius: lumen ? 3 : 0, style: .continuous)
+                        .strokeBorder(lumen ? colors.tint : colors.accent, lineWidth: 1.5))
                     .frame(width: max(6, view.width), height: max(6, view.height))
                     .offset(x: view.minX, y: view.minY)
             }
@@ -48,6 +53,9 @@ struct MinimapView: View {
             .frame(width: size.width, height: size.height)
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: the minimap's frame, a picture
+            // Lumen: on its own glass card, 8 from its edge (board `wb-map`).
+            .padding(lumen ? 8 : 0)
+            .modifier(LumenMinimapCard(isOn: lumen))
             .contentShape(Rectangle())
             // Tap to go somewhere, or drag the outlined view along (#187).
             .gesture(DragGesture(minimumDistance: 0)
@@ -63,17 +71,19 @@ struct MinimapView: View {
             .accessibilityLabel(CanvasL10n.tr("Minimap"))
             .accessibilityIdentifier("canvas.minimap")
 
-            InkTapArea {
-                model.fitContent()
-            } label: {
-                Label { Text(canvas: "Fit content") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, Tokens.Spacing.s3)
-                    .frame(minHeight: 32)
-                    .background(Capsule().fill(colors.surfaceRaised))
-                    .overlay(Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1))
+            if !lumen {
+                InkTapArea {
+                    model.fitContent()
+                } label: {
+                    Label { Text(canvas: "Fit content") } icon: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, Tokens.Spacing.s3)
+                        .frame(minHeight: 32)
+                        .background(Capsule().fill(colors.surfaceRaised))
+                        .overlay(Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1))
+                }
+                .accessibilityIdentifier("canvas.fitContent")
             }
-            .accessibilityIdentifier("canvas.fitContent")
         }
         .task(id: model.strokeCount) { refresh() }
     }
@@ -118,6 +128,19 @@ struct MinimapView: View {
         // Rendered with the content's own aspect, so it is not stretched when placed.
         let fit = min(size.width / max(svg.viewBox.width, 1), size.height / max(svg.viewBox.height, 1))
         image = svg.image(size: CGSize(width: max(1, svg.viewBox.width * fit), height: max(1, svg.viewBox.height * fit)), background: .clear)
+    }
+}
+
+/// The Lumen minimap's glass card; without the flag nothing changes.
+private struct LumenMinimapCard: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.lumenGlass(in: RoundedRectangle(cornerRadius: 16, style: .continuous), interactive: false)
+        } else {
+            content
+        }
     }
 }
 
