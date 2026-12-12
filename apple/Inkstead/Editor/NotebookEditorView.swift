@@ -148,102 +148,60 @@ struct NotebookEditorView: View {
 
     var body: some View {
         let _ = EditorBodies.ran(.editor)
-        VStack(spacing: 0) {
-            if !focused {
-            EditorTitleBar(
-                model: model, isCompact: isCompact, backTitle: backTitle, showsPanel: showsPanel,
-                onBack: onClose,
-                onPanel: { withInkAnimation(Tokens.Motion.panel) { showsPanel.toggle() } },
-                onAddPage: { paperSheet = .add },
-                onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change([id]) } },
-                onOverview: openOverview,
-                aiService: aiService,
-                onSummarize: { openAI(ask: false) },
-                onAsk: { openAI(ask: true) },
-                onTurnOnAI: { showsAISettings = true },
-                viewsOpen: showsViews,
-                onViews: { withInkAnimation(Tokens.Motion.panel) { showsViews.toggle() } },
-                onHistory: {
-                    model.flushSaves()
-                    showsHistory = true
-                },
-                onListen: { service in
-                    model.flushSaves()
-                    notePanel = .listen(ListenModel(service: service, library: model.library, path: model.notebookPath,
-                                                    title: model.title, notebookID: model.notebookID))
-                },
-                onCardsFromNote: { service in
-                    model.flushSaves()
-                    guard let entry = try? model.library.item(model.notebookPath) else { return }
-                    Task { @MainActor in
-                        notePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
-                    }
-                },
-                onAskRecording: { service in
-                    guard let status = RecordingController.shared.status else { return }
-                    askRecording = AskRecordingModel(service: service, notePath: model.notebookPath,
-                                                     recording: status.chunkPath.isEmpty ? status.id : status.chunkPath,
-                                                     recordingID: status.id,
-                                                     isPrivate: (try? model.library.item(model.notebookPath)).map { $0.encrypted || $0.locked } ?? true)
-                },
-                onLockNow: lockNow,
-                onShare: shareNotebook,
-                onFind: { withInkAnimation(Tokens.Motion.bar) { model.toggleFind() } },
-                onNotebookSettings: { showsNotebookSettings = true },
-                lumen: lumen,
-                pagePillVisible: showsPageNavigation,
-                inspectorOpen: showsInspector,
-                onInspector: { withInkAnimation(Tokens.Motion.panel) { showsInspector.toggle() } }
-            )
-            .zIndex(lumen ? 1 : 0)
-            }
-            // Flow 5: search inside this notebook, under the title bar (Search A3).
-            if model.find.isOpen, !focused {
-                NotebookFindBar(model: model, isCompact: isCompact)
-                    .inFoldHalf()
-                    .transition(.inkSlide(.top))
-            }
-            // Flow 9, Notify A4: opened from the reminder of a handwritten task.
-            if !focused, let arrival = ReminderArrival.shared.current, arrival.pageID != nil,
-               arrival.path == model.notebookPath {
-                NotebookReminderBar(model: model, arrival: arrival) {
-                    ReminderArrival.shared.current = nil
-                    onClose()
-                    KnowledgeActions.shared.tasksRevision += 1
-                }
-                .padding(.top, Tokens.Spacing.s2)
-                .padding(.horizontal, Tokens.Spacing.s4)
-                .inFoldHalf()
-                .transition(.inkSlide(.top))
-            }
-            HStack(spacing: 0) {
-                // UI-06: the panel goes to the side away from the writing hand.
-                if !panelTrails { sidePanel }
-                pageArea
-                    .environment(showsLumenTray ? lumenTray : nil)
-                    .padding(.trailing, lumenInspectorRoom)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { deskWidth = $0 }
-                if panelTrails { sidePanel }
-            }
-            // Flow 14 (A14-2): on the open Duo the views fill one half, the page stays whole on the other.
-            .overlay(alignment: Alignment(horizontal: FoldLayout.viewsPanelHalf(hand: hand.hand), vertical: .center)) {
-                if showsViews, let width = FoldLayout.viewsPanelWidth(fold: foldOffset), let viewsModel {
-                    NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
-                        .frame(width: width)
-                        .frame(maxHeight: .infinity)
-                        .background(colors.surface)
-                        .accessibilityIdentifier("views.foldHalf")
-                        .transition(.inkSlide(FoldLayout.viewsPanelHalf(hand: hand.hand) == .leading ? .leading : .trailing))
-                }
-            }
-            // Lumen: the inspector as a panel at the right of the page (iPad).
-            .overlay(alignment: .trailing) {
-                if lumen, showsInspector, !isCompact, !focused {
-                    LumenInspectorPanel(onFrame: { inspectorFrame = $0 }) { inspector(isSheet: false) }
-                        .transition(.inkSlide(.trailing, Tokens.Motion.panel))
-                }
+        liveEditor
+        .modifier(CanvasEditorSheets(model: model))
+        .modifier(LassoCardsHook(model: model, path: pane?.path ?? store?.presentedPath))
+        // M7: the card panel beside the page and the occlusion editor.
+        // Quick mode runs over the page (flow 6, Make A2), not in the panel.
+        .inspector(isPresented: Binding(get: { model.cardDraft != nil && model.cardDraft?.quick != true }, set: { if !$0, model.cardDraft?.quick != true { model.endCards() } })) {
+            FlashcardPanel(model: model)
+                .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+        }
+        // Tape A3: "Study them now" runs a session of just the tape's cards.
+        .fullScreenCover(item: $model.tapeSession) { request in
+            ReviewSessionView(library: model.library, request: request, onOpen: { _, _ in
+                model.tapeSession = nil
+            }, onOpenPage: { _, _ in
+                model.tapeSession = nil
+            })
+            .inkThemed()
+        }
+        .sheet(isPresented: Binding(get: { model.occlusionDraft != nil }, set: { if !$0 { model.occlusionDraft = nil } })) {
+            OcclusionEditor(model: model)
+                .presentationSizing(.page)
+                .inkThemed()
+        }
+        .onAppear {
+            model.notebookPath = pane?.path ?? store?.presentedPath ?? ""
+            isFirstNotebook = store?.firstNotebookPath != nil && store?.firstNotebookPath == model.notebookPath
+            model.reportPresence()
+            model.refreshBacklinks()
+            model.reloadRecordings()
+            model.refreshAudioMarks()
+            model.playPendingLink()
+            model.sayScanReading()
+        }
+        // A scan saved into this notebook was read for search (flow 10).
+        .onReceive(NotificationCenter.default.publisher(for: ScanPictureOCR.finished)) { model.scanRead($0) }
+        .onChange(of: model.openRequest) { _, request in
+            guard let request else { return }
+            model.openRequest = nil
+            model.flushSaves()
+            store?.open(path: request.path, from: model.title, pageID: request.pageID)
+        }
+        .task(id: model.toast?.id) {
+            guard let id = model.toast?.id else { return }
+            await InkMotion.penLifted()
+            withInkAnimation(Tokens.Motion.toast) { shownToast = id }
+            await InkMotion.toastHold()
+            if model.toast?.id == id {
+                withInkExit(Tokens.Motion.toast) { model.toast = nil }
             }
         }
+    }
+
+    private var documentSheets: some View {
+        editorLayout
         // Lumen: the inspector as a large sheet (iPhone).
         .sheet(isPresented: Binding(get: { lumen && isCompact && showsInspector }, set: { showsInspector = $0 })) {
             inspector(isSheet: true)
@@ -307,6 +265,10 @@ struct NotebookEditorView: View {
             }
             .inkThemed()
         }
+    }
+
+    private var notebookPanels: some View {
+        documentSheets
         .sheet(item: $aiSheet) { sheet in
             AISheetHost(sheet: sheet, onOpen: openSource)
                 // The open Duo: Ask and the other AI sheets in one half, as Settings › AI (M12h).
@@ -413,6 +375,10 @@ struct NotebookEditorView: View {
                 InkAlertAction(Text("OK"), role: .cancel),
             ]
         )
+    }
+
+    private var liveEditor: some View {
+        notebookPanels
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { model.saveNow() }
         }
@@ -482,53 +448,107 @@ struct NotebookEditorView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
-        .modifier(CanvasEditorSheets(model: model))
-        .modifier(LassoCardsHook(model: model, path: pane?.path ?? store?.presentedPath))
-        // M7: the card panel beside the page and the occlusion editor.
-        // Quick mode runs over the page (flow 6, Make A2), not in the panel.
-        .inspector(isPresented: Binding(get: { model.cardDraft != nil && model.cardDraft?.quick != true }, set: { if !$0, model.cardDraft?.quick != true { model.endCards() } })) {
-            FlashcardPanel(model: model)
-                .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
-        }
-        // Tape A3: "Study them now" runs a session of just the tape's cards.
-        .fullScreenCover(item: $model.tapeSession) { request in
-            ReviewSessionView(library: model.library, request: request, onOpen: { _, _ in
-                model.tapeSession = nil
-            }, onOpenPage: { _, _ in
-                model.tapeSession = nil
-            })
-            .inkThemed()
-        }
-        .sheet(isPresented: Binding(get: { model.occlusionDraft != nil }, set: { if !$0 { model.occlusionDraft = nil } })) {
-            OcclusionEditor(model: model)
-                .presentationSizing(.page)
-                .inkThemed()
-        }
-        .onAppear {
-            model.notebookPath = pane?.path ?? store?.presentedPath ?? ""
-            isFirstNotebook = store?.firstNotebookPath != nil && store?.firstNotebookPath == model.notebookPath
-            model.reportPresence()
-            model.refreshBacklinks()
-            model.reloadRecordings()
-            model.refreshAudioMarks()
-            model.playPendingLink()
-            model.sayScanReading()
-        }
-        // A scan saved into this notebook was read for search (flow 10).
-        .onReceive(NotificationCenter.default.publisher(for: ScanPictureOCR.finished)) { model.scanRead($0) }
-        .onChange(of: model.openRequest) { _, request in
-            guard let request else { return }
-            model.openRequest = nil
-            model.flushSaves()
-            store?.open(path: request.path, from: model.title, pageID: request.pageID)
-        }
-        .task(id: model.toast?.id) {
-            guard let id = model.toast?.id else { return }
-            await InkMotion.penLifted()
-            withInkAnimation(Tokens.Motion.toast) { shownToast = id }
-            await InkMotion.toastHold()
-            if model.toast?.id == id {
-                withInkExit(Tokens.Motion.toast) { model.toast = nil }
+    }
+
+    private var editorHeader: some View {
+        EditorTitleBar(
+            model: model, isCompact: isCompact, backTitle: backTitle, showsPanel: showsPanel,
+            onBack: onClose,
+            onPanel: { withInkAnimation(Tokens.Motion.panel) { showsPanel.toggle() } },
+            onAddPage: { paperSheet = .add },
+            onChangePaper: { if let id = model.currentPage?.id { paperSheet = .change([id]) } },
+            onOverview: openOverview,
+            aiService: aiService,
+            onSummarize: { openAI(ask: false) },
+            onAsk: { openAI(ask: true) },
+            onTurnOnAI: { showsAISettings = true },
+            viewsOpen: showsViews,
+            onViews: { withInkAnimation(Tokens.Motion.panel) { showsViews.toggle() } },
+            onHistory: {
+                model.flushSaves()
+                showsHistory = true
+            },
+            onListen: { service in
+                model.flushSaves()
+                notePanel = .listen(ListenModel(service: service, library: model.library, path: model.notebookPath,
+                                                title: model.title, notebookID: model.notebookID))
+            },
+            onCardsFromNote: { service in
+                model.flushSaves()
+                guard let entry = try? model.library.item(model.notebookPath) else { return }
+                Task { @MainActor in
+                    notePanel = .cards(await CardsFromNoteModel.forNote(entry, service: service, library: model.library))
+                }
+            },
+            onAskRecording: { service in
+                guard let status = RecordingController.shared.status else { return }
+                askRecording = AskRecordingModel(service: service, notePath: model.notebookPath,
+                                                 recording: status.chunkPath.isEmpty ? status.id : status.chunkPath,
+                                                 recordingID: status.id,
+                                                 isPrivate: (try? model.library.item(model.notebookPath)).map { $0.encrypted || $0.locked } ?? true)
+            },
+            onLockNow: lockNow,
+            onShare: shareNotebook,
+            onFind: { withInkAnimation(Tokens.Motion.bar) { model.toggleFind() } },
+            onNotebookSettings: { showsNotebookSettings = true },
+            lumen: lumen,
+            pagePillVisible: showsPageNavigation,
+            inspectorOpen: showsInspector,
+            onInspector: { withInkAnimation(Tokens.Motion.panel) { showsInspector.toggle() } }
+        )
+    }
+
+    private var editorLayout: some View {
+        VStack(spacing: 0) {
+            if !focused {
+                editorHeader
+                .zIndex(lumen ? 1 : 0)
+            }
+            // Flow 5: search inside this notebook, under the title bar (Search A3).
+            if model.find.isOpen, !focused {
+                NotebookFindBar(model: model, isCompact: isCompact)
+                    .inFoldHalf()
+                    .transition(.inkSlide(.top))
+            }
+            // Flow 9, Notify A4: opened from the reminder of a handwritten task.
+            if !focused, let arrival = ReminderArrival.shared.current, arrival.pageID != nil,
+               arrival.path == model.notebookPath {
+                NotebookReminderBar(model: model, arrival: arrival) {
+                    ReminderArrival.shared.current = nil
+                    onClose()
+                    KnowledgeActions.shared.tasksRevision += 1
+                }
+                .padding(.top, Tokens.Spacing.s2)
+                .padding(.horizontal, Tokens.Spacing.s4)
+                .inFoldHalf()
+                .transition(.inkSlide(.top))
+            }
+            HStack(spacing: 0) {
+                // UI-06: the panel goes to the side away from the writing hand.
+                if !panelTrails { sidePanel }
+                pageArea
+                    .environment(showsLumenTray ? lumenTray : nil)
+                    .padding(.trailing, lumenInspectorRoom)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { deskWidth = $0 }
+                if panelTrails { sidePanel }
+            }
+            // Flow 14 (A14-2): on the open Duo the views fill one half, the page stays whole on the other.
+            .overlay(alignment: Alignment(horizontal: FoldLayout.viewsPanelHalf(hand: hand.hand), vertical: .center)) {
+                if showsViews, let width = FoldLayout.viewsPanelWidth(fold: foldOffset), let viewsModel {
+                    NoteViewsPanel(model: viewsModel, onClose: { showsViews = false })
+                        .frame(width: width)
+                        .frame(maxHeight: .infinity)
+                        .background(colors.surface)
+                        .accessibilityIdentifier("views.foldHalf")
+                        .transition(.inkSlide(FoldLayout.viewsPanelHalf(hand: hand.hand) == .leading ? .leading : .trailing))
+                }
+            }
+            // Lumen: the inspector as a panel at the right of the page (iPad).
+            .overlay(alignment: .trailing) {
+                if lumen, showsInspector, !isCompact, !focused {
+                    LumenInspectorPanel(onFrame: { inspectorFrame = $0 }) { inspector(isSheet: false) }
+                        .transition(.inkSlide(.trailing, Tokens.Motion.panel))
+                }
             }
         }
     }
