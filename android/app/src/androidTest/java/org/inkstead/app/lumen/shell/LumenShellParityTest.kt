@@ -2,6 +2,12 @@
 
 package org.inkstead.app.lumen.shell
 
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalResources
+import org.inkstead.app.R
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
@@ -128,6 +134,82 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         compose.onNodeWithTag("wsNewTab").assertIsDisplayed()
         compose.onNodeWithTag("wsLibrary").performClick()
         compose.waitForTag("lumenLargeTitle")
+    }
+
+    @Test fun placesLight() = places(ReadingShot.Light)
+    @Test fun placesDark() = places(ReadingShot.Dark)
+    @Test fun placesArabic() = places(ReadingShot.Arabic)
+    @Test fun placesLarge() = places(ReadingShot.Light, doubleText = true)
+
+    private fun places(shot: ReadingShot, doubleText: Boolean = false) {
+        val repo = fixture.repository
+        val lib = repo.library
+        lib.attachIndex(fixture.dir.resolve("index").apply { mkdirs() }.absolutePath)
+        val folder = lib.createFolder("", "Physics 201")
+        val note = lib.createNote(folder.path, "Wave optics")
+        lib.openNote(note.path).apply { setText("# Interference\n\nThin films and reflection"); save() }
+        lib.markOpened(note.path)
+        lib.trashItem(lib.createNote("", "Old syllabus").path)
+        lib.trashItem(lib.createNotebookIn("", "Lecture 9").path)
+        val settings = AppSettings.inMemory().apply {
+            LumenArea.entries.forEach { lumen.set(it, true) }
+            updateReadyCard(false)
+        }
+        val phone = TestWindow.compact
+        val window = compose.activity.window
+        var trash = ""
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalAppSettings provides settings, LocalInkRepository provides repo,
+                LocalDensity provides if (doubleText) Density(density.density, 2f) else density,
+            ) {
+                shot.Theme {
+                    trash = LocalResources.current.getString(R.string.trash)
+                    org.inkstead.app.ui.SystemBarIcons(window)
+                    AppFrame(if (phone) AppLayout.BottomBar else AppLayout.Sidebar) { CoreBridge.Version("9.9.9", true) }
+                }
+            }
+        }
+        fun capture(name: String) = checkpoint(shot, if (doubleText) "$name-large" else name)
+        fun click(tag: String) {
+            compose.waitForTag(tag)
+            compose.onNodeWithTag(tag).performClick()
+            compose.waitForIdle()
+        }
+        if (phone) {
+            compose.waitForTag("homeFolder-Physics 201")
+            capture("Notes")
+            click("topSearch")
+            compose.waitForTag("searchBack")
+            compose.onNodeWithTag("tab-Notes").assertIsSelected()
+            capture("Search")
+            click("searchBack")
+            compose.waitForTag("homeFolder-Physics 201")
+            compose.onNodeWithTag("home-trash").performScrollTo().performClick()
+        } else {
+            compose.waitForTag(if (TestWindow.widthDp >= 840) "sidebarSettings" else "railSettings")
+            click(if (TestWindow.widthDp >= 840) "sidebarSettings" else "railSettings")
+            compose.waitForTag("lumenSettingsList")
+            compose.onNodeWithTag("rail").assertIsDisplayed()
+            capture("Settings")
+            click("railSync")
+            compose.waitForTag("syncBack")
+            compose.onNodeWithTag("rail").assertIsDisplayed()
+            capture("Sync")
+            click("openDrawer")
+            click("railLibrary")
+            click("switchManage")
+            compose.waitForTag("sendCopy")
+            compose.onNodeWithTag("rail").assertIsDisplayed()
+            capture("Share")
+            click("openDrawer")
+            compose.onNodeWithText(trash).performScrollTo().performClick()
+        }
+        compose.waitForTag("lumenTrash")
+        compose.waitForIdle()
+        compose.onNodeWithTag("barTitle").assertDoesNotExist()
+        capture("Trash")
     }
 
     @Test fun theSecondTabRestoresTheStripAndClosingItReturnsToOneTitle() {
