@@ -2,7 +2,8 @@
 
 package org.inkstead.app.lumen.library
 
-import android.content.pm.ActivityInfo
+import android.app.UiAutomation
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.*
@@ -39,7 +40,21 @@ class LibraryDashboardTest {
         }
     }
 
-    @After fun cleanUp() = fixture.delete()
+    private var rotated = false
+    private var autoRotate = false
+
+    @After fun cleanUp() {
+        try {
+            if (rotated) {
+                val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+                check(automation.setRotation(UiAutomation.ROTATION_FREEZE_0))
+                compose.waitUntil(15_000) { TestWindow.widthDp > TestWindow.heightDp }
+            }
+        } finally {
+            if (rotated && autoRotate) InstrumentationRegistry.getInstrumentation().uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+            fixture.delete()
+        }
+    }
 
     @Test fun populatedLibrary() = show(today = false, populated = true)
     @Test fun emptyLibrary() = show(today = false, populated = false)
@@ -81,8 +96,14 @@ class LibraryDashboardTest {
     private fun show(today: Boolean, populated: Boolean) {
         val args = InstrumentationRegistry.getArguments()
         val portrait = args.getString("dashboardPortrait") == "true"
-        if (portrait) {
-            compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        if (portrait && TestWindow.widthDp > TestWindow.heightDp) {
+            // Android 16 ignores activity orientation requests on large displays.
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            autoRotate = Settings.System.getInt(instrumentation.targetContext.contentResolver,
+                Settings.System.ACCELEROMETER_ROTATION, 0) != 0
+            val automation = instrumentation.uiAutomation
+            rotated = automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
+            check(rotated)
             compose.waitUntil(15_000) { TestWindow.heightDp > TestWindow.widthDp }
         }
         if (populated) fixture.populateShelf()
