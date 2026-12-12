@@ -4,6 +4,9 @@ import PDFKit
 import PencilKit
 import SwiftUI
 import XCTest
+#if canImport(InksteadCore)
+import func InksteadCore.newDeviceId
+#endif
 @testable import Inkstead
 
 /// Slides in Lumen (`LumenFlags.slides`): off by default and on with `-lumen.all`; the Lumen file only draws (no
@@ -107,6 +110,55 @@ final class LumenSlidesTests: XCTestCase {
         XCTAssertEqual(result.slides.first?.html, "Start<hr>End")
         XCTAssertEqual(result.slides.first?.notes, "Private\n\nSecret")
     }
+
+    func testCaptionUsesTheAudienceHeadingAndKeepsArabic() {
+        let slide = SlideEntry(start: 0, end: 9, html: "<h2>طاقة <em>الحرارة</em> &amp; Work</h2><p>Body</p>", notes: "Private")
+        XCTAssertEqual(LumenSlides.caption(slide), "طاقة الحرارة & Work")
+        let deck = SlideDeckInfo(aspect: "16:9", theme: "default", rtl: true, slides: [slide])
+        XCTAssertTrue(SlidePage.document(slide, deck: deck, colors: Tokens.light, lumenPaper: true).contains("#FBFAF6"))
+        XCTAssertFalse(SlidePage.document(slide, deck: deck, colors: Tokens.light).contains("background: #FBFAF6"))
+        XCTAssertEqual(Set(SlideSplitMode.allCases.map { LumenSlides.name($0) }).count, 4)
+    }
+
+    #if canImport(InksteadCore)
+    func testEachSplitCountMatchesItsCoreDeckIncludingSpeakerNotes() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let library = try CoreLibraryBackend(path: folder.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: folder.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let note = try library.createNote(in: "", title: "Carnot cycle")
+        let text = """
+        # Finite-time engines
+
+        ## Heat flow
+
+        Work per cycle
+
+        ---
+
+        # Efficiency
+
+        Note: private speaker cue
+
+        ---
+
+        ## Maximum power
+
+        ## Questions
+        """
+        let knowledge = try XCTUnwrap(library.knowledge)
+        let counts = await SlideSplitter.counts(notePath: note.path, text: text, knowledge: knowledge)
+        XCTAssertEqual(counts[.singleScrolling], 1)
+        XCTAssertEqual(counts[.dividers], 3)
+        for mode in SlideSplitMode.allCases {
+            let deck = try SlideSplitter.lumenDeck(notePath: note.path, text: text, mode: mode, knowledge: knowledge)
+            XCTAssertEqual(counts[mode], deck.slides.count)
+            XCTAssertFalse(deck.slides.map(LumenSlides.caption).joined().contains("private speaker cue"))
+        }
+    }
+    #endif
 
     func testPauseResetAndResume() {
         let start = Date()

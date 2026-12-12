@@ -218,6 +218,9 @@ struct NotebookEditorView: View {
                 .inkThemed()
                 .presentationDetents([.large])
         }
+        .onChange(of: lumenWhiteboard) { _, board in
+            if board { showsPanel = false; showsInspector = false }
+        }
         .task(id: lumen) {
             if lumen, lumenTray == nil { lumenTray = LumenTrayState(store: LumenTrayStores.store(for: model.library)) }
         }
@@ -595,7 +598,7 @@ struct NotebookEditorView: View {
     /// The page panel, or the page strip that stands in for it when closed.
     @ViewBuilder private var sidePanel: some View {
         let edge = HandLayout.panelEdge(hand: hand.hand, rightToLeft: direction == .rightToLeft)
-        if showsPanel && !isCompact && !focused {
+        if showsPanel && !isCompact && !focused && !lumenWhiteboard {
             if panelTrails { Rectangle().fill(colors.outline).frame(width: 1) }
             PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change([$0]) },
                       onOverview: openOverview)
@@ -646,7 +649,7 @@ struct NotebookEditorView: View {
     /// notebook must-fix 2). Only a floating tray lies over the page.
     private var lumenPageInsets: EdgeInsets {
         guard showsLumenTray, let tray = lumenTray else { return EdgeInsets() }
-        if !model.currentPageIsWhiteboard && tray.dock == .bottom { return EdgeInsets() }
+        if lumenWhiteboard || (!model.currentPageIsWhiteboard && tray.dock == .bottom) { return EdgeInsets() }
         return LumenTrayLayout.pageInsets(tray.dock, tray: tray.traySize, margin: LumenTrayLayout.margin(compact: isCompact),
                                           folded: tray.folded, direction: direction)
     }
@@ -663,8 +666,8 @@ struct NotebookEditorView: View {
     // Only the canvas extends under the controls. The tray and inspector keep
     // their own coordinate space, including when a search bar is open.
     private var underlap: CGFloat {
-        guard lumen, !focused, !model.currentPageIsWhiteboard, !model.find.isOpen,
-              lumenTray?.dock != .top, ReminderArrival.shared.current == nil else { return 0 }
+        guard lumen, !focused, lumenWhiteboard || !model.currentPageIsWhiteboard, !model.find.isOpen,
+              lumenWhiteboard || lumenTray?.dock != .top, ReminderArrival.shared.current == nil else { return 0 }
         return isCompact ? 48 : 52
     }
 
@@ -697,14 +700,15 @@ struct NotebookEditorView: View {
 
             if lumenWhiteboard, model.hasCanvas {
                 LumenWhiteboardOverlay(model: model, areaWidth: boardWidth, showsMinimap: CanvasSettings.shared.showMinimap)
-                    .padding(Tokens.Spacing.s4)
-                    .padding(.bottom, model.isReadOnly ? 0 : 104)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.currentPageIsWhiteboard, CanvasSettings.shared.showMinimap, model.hasCanvas {
                 MinimapView(model: model)
                     .padding(Tokens.Spacing.s4)
                     .padding(.bottom, model.isReadOnly ? 0 : 104)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            }
+            if lumen, !lumenWhiteboard, !model.currentPageIsWhiteboard, !focused, LumenFlags.shared.math, !model.isReadOnly {
+                LumenMathHint(model: model)
             }
             if model.showsTapeCard, !focused {
                 TapeCard(model: model)
@@ -847,6 +851,7 @@ struct NotebookEditorView: View {
         .task {
             guard !isWarmUp else { return }
             try? await Task.sleep(for: .milliseconds(600))
+            guard !lumenWhiteboard, !(lumen && LumenFlags.shared.math && model.liveMathMode != .off) else { return }
             if !model.isReadOnly, !model.hasEdits, lumen || (!isCompact && placement == .floating && !isFirstNotebook) {
                 Tips.shared.show(.penSettings)
             }
@@ -1065,9 +1070,12 @@ private struct EditorTitleBar: View {
     @Environment(\.inkColors) private var colors
 
     @Environment(\.dynamicTypeSize) private var headerTypeSize
+    private var board: Bool { LumenFlags.shared.whiteboard && model.currentPageIsWhiteboard }
     private var narrow: Bool { width < 1060 }
     private var roomy: Bool { lumen && headerTypeSize.isAccessibilitySize }
     private var actionSpacing: CGFloat { roomy ? 12 : (lumen ? 0 : Tokens.Spacing.s1) }
+    private var showsMath: Bool { lumen && !board && LumenFlags.shared.math && model.hasInkTools && !model.isReadOnly }
+    private var wideMath: Bool { showsMath && !roomy && !isCompact && width >= 1140 }
     private var showsHistoryButtons: Bool {
         guard lumen else { return true }
         if isCompact {
@@ -1098,7 +1106,7 @@ private struct EditorTitleBar: View {
                     .onChange(of: geo.size.width) { _, next in width = next }
             }
             .frame(height: barHeight)
-            if recordingOnPhone {
+            if recordingOnPhone && !board {
                 Group {
                     if lumen { LumenNotebookTitle(model: model, compact: true) }
                     else { EditorTitleLines(model: model, compact: true) }
@@ -1120,6 +1128,11 @@ private struct EditorTitleBar: View {
 
             Spacer(minLength: Tokens.Spacing.s2)
 
+            if wideMath {
+                LumenMathModeControl(model: model, segmented: true)
+                    .modifier(LumenBarGroup(isOn: true))
+                Spacer(minLength: Tokens.Spacing.s2)
+            }
             if lumen, !isCompact, !model.isReadOnly, showsHistoryButtons {
                 HStack(spacing: actionSpacing) { writingButtons }
                     .modifier(LumenBarGroup(isOn: true))
@@ -1155,7 +1168,12 @@ private struct EditorTitleBar: View {
                 Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
             .modifier(LumenBarGroup(isOn: lumen && isCompact, compact: true))
-            if recordingOnPhone {
+            if board {
+                LumenBoardTitle(model: model, compact: isCompact)
+                    .frame(maxWidth: isCompact ? .infinity : nil)
+                    .padding(.trailing, isCompact ? 0 : Tokens.Spacing.s3)
+                    .layoutPriority(1)
+            } else if recordingOnPhone {
                 BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
                     InkIconView(icon: .sidebar, size: 20)
                 }
@@ -1163,7 +1181,19 @@ private struct EditorTitleBar: View {
                 // The title opens Pages so the sidebar icon does not take another tap target.
                 InkTapArea(action: onPanel) {
                     HStack(spacing: Tokens.Spacing.s1) {
-                        LumenNotebookTitle(model: model, compact: true)
+                        if showsMath && model.liveMathMode != .off {
+                            VStack(spacing: 1) {
+                                Text(verbatim: model.title).font(.subheadline.weight(.semibold))
+                                    .accessibilityIdentifier("editor.title")
+                                Text(verbatim: MathL10n.tr("Live math") + " · " + model.liveMathMode.title)
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(colors.onSurfaceMuted)
+                            }
+                            .lineLimit(1)
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        } else {
+                            LumenNotebookTitle(model: model, compact: true)
+                        }
                     }
                     .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget)
                     .contentShape(Rectangle())
@@ -1232,17 +1262,23 @@ private struct EditorTitleBar: View {
                     .accessibilityIdentifier("editor.readOnly")
             } else if !lumen {
                 writingButtons
+            } else if board {
+                if isCompact && showsHistoryButtons { writingButtons }
+                if !isCompact {
+                    BarButton(text: Text(canvas: "Sticky note"), id: "board.addSticky",
+                              action: { model.insertStickyNote() }) { Image(systemName: "note.text") }
+                }
             } else if isCompact {
                 if showsHistoryButtons { writingButtons }
                 if model.hasAudio && !model.isRecordingHere && showsMicrophone { recordButton }
             } else {
-                if let page = model.currentPage, width >= (roomy ? 1000 : 850) {
+                if !wideMath, let page = model.currentPage, width >= (roomy ? 1000 : 850) {
                     BarButton(label: "Bookmark this page", id: "editor.bookmark", isOn: page.bookmarked,
                               action: { model.toggleBookmark(page.id) }) {
                         Image(systemName: page.bookmarked ? "bookmark.fill" : "bookmark")
                     }
                 }
-                if model.hasCanvas { insertMenu }
+                if model.hasCanvas && !wideMath { insertMenu }
                 if model.hasAudio && !model.isRecordingHere && showsMicrophone { recordButton }
             }
             // What goes onto the page, grouped on a sunken track (flow 2, Writing):
@@ -1325,10 +1361,10 @@ private struct EditorTitleBar: View {
                     Image(systemName: "rectangle.stack").font(.body.weight(.medium))
                 }
             }
-            if lumen, LumenFlags.shared.math, model.hasInkTools, !model.isReadOnly {
-                LumenMathModeControl(model: model, segmented: !roomy && !isCompact && width >= 1000)
+            if showsMath && !wideMath {
+                LumenMathModeControl(model: model, segmented: false)
             }
-            if lumen, let onInspector {
+            if lumen, !board, let onInspector {
                 // Lumen: Pen, Page and Info in one inspector.
                 BarButton(text: Text(verbatim: LumenNotebookStrings.tr("Inspector")), id: "editor.inspector", isOn: inspectorOpen,
                           action: onInspector) {
@@ -1581,15 +1617,20 @@ private struct EditorTitleBar: View {
             page.append(MoreRow(id: "editor.find", title: Text("Find in notebook"), symbol: "magnifyingglass", shortcut: "⌘F",
                                 kind: .action { withInkAnimation(Tokens.Motion.bar) { model.openFind() } }))
         }
-        if let current = model.currentPage {
+        if !board, let current = model.currentPage {
             page.append(MoreRow(id: "editor.bookmark",
                                 title: current.bookmarked ? Text("Remove bookmark") : Text("Bookmark this page"),
                                 symbol: current.bookmarked ? "bookmark.slash" : "bookmark",
                                 kind: .action { model.toggleBookmark(current.id) }))
         }
-        page.append(MoreRow(id: "editor.addPage", title: Text("Add page"), symbol: "plus",
-                            enabled: PageMenuRules.canAddPage(readMode: model.readMode), kind: .action(onAddPage)))
-        page.append(MoreRow(id: "editor.overview", title: Text("Page overview"), symbol: "square.grid.2x2", kind: .action(onOverview)))
+        if !board {
+            page.append(MoreRow(id: "editor.addPage", title: Text("Add page"), symbol: "plus",
+                                enabled: PageMenuRules.canAddPage(readMode: model.readMode), kind: .action(onAddPage)))
+        }
+        // Keep a route back to the other sheets in a mixed notebook.
+        if !board || model.pages.count > 1 {
+            page.append(MoreRow(id: "editor.overview", title: Text("Page overview"), symbol: "square.grid.2x2", kind: .action(onOverview)))
+        }
         page.append(MoreRow(id: "editor.changePaper", title: Text("Change paper…"), symbol: "doc.richtext",
                             enabled: PageMenuRules.canChangePage(readOnly: model.isReadOnly), kind: .action(onChangePaper)))
 
@@ -1704,7 +1745,7 @@ private struct EditorTitleBar: View {
             groups.insert([MoreRow(id: "editor.turnOnAI", title: Text(verbatim: AIL10n.tr("Turn on AI features")), symbol: "sparkles",
                                    kind: .action(onTurnOnAI))], at: 0)
         }
-        if let current = model.currentPage {
+        if !board, let current = model.currentPage {
             // Dimmed on the only page (note menu T5).
             groups.append([MoreRow(id: "editor.deletePage", title: Text("Delete page"), symbol: "trash", destructive: true,
                                    enabled: PageMenuRules.canDelete(pages: model.pages.count)
@@ -1982,12 +2023,17 @@ private struct LumenMathModeControl: View {
         let selection = Binding(get: { model.liveMathMode }, set: model.setLiveMathMode)
         Group {
             if segmented {
-                InkSegmentedControl(Text(math: "Live math"), selection: selection,
+                HStack(spacing: Tokens.Spacing.s2) {
+                    Label { Text(math: "Live math") } icon: { Image(systemName: "function") }
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    InkSegmentedControl(Text(math: "Live math"), selection: selection,
                                     segments: LiveMathMode.allCases.map { mode in
-                    InkSegment(mode, Text(verbatim: mode.title),
-                               systemImage: mode == .off ? "power" : mode == .page ? "doc" : "book.closed")
-                })
-                .frame(width: 156)
+                        InkSegment(mode, Text(verbatim: mode.title))
+                    })
+                    .frame(width: 250)
+                }
+                .padding(.leading, Tokens.Spacing.s2)
             } else {
                 InkMenuButton {
                     InkPicker(selection: selection, kind: .inline) {

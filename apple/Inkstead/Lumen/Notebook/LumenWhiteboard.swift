@@ -7,6 +7,19 @@ import SwiftUI
 // minimap, the zoom pill and the empty board. Only the chrome is new: the canvas, its touch arbiter and the strokes
 // are the notebook's own, and only what the app already does is offered (the minimap, Fit, pinch to zoom).
 
+enum LumenBoardPaper {
+    /// Creation only. A saved blank board may be intentional. Once Lumen is
+    /// the default this belongs in the core's make_whiteboard. Setting the
+    /// template directly leaves the page editor's undo history untouched.
+    static func initialize(_ notebook: @autoclosure () throws -> NotebookBackend?, added: InkPageInfo? = nil, enabled: Bool) {
+        guard enabled, let book = try? notebook(),
+              let page = added ?? (try? book.pages().first),
+              page.isWhiteboard, page.template == "blank" else { return }
+        // Failure must not stop the newly created board from opening.
+        try? book.setTemplate(pageID: page.id, template: "dotted")
+    }
+}
+
 /// The board's zoom as a whole percentage: the board area's width over the width of the page in view.
 enum LumenWhiteboardZoom {
     static func scale(_ requested: CGFloat, limits: ClosedRange<CGFloat>) -> CGFloat {
@@ -19,6 +32,19 @@ enum LumenWhiteboardZoom {
     }
 }
 
+/// Leave room for the four 44 pt zoom targets and both card insets. At a narrow
+/// side dock the map stacks above the controls instead of covering the pens.
+struct LumenBoardCorner {
+    let width: CGFloat
+    let compact: Bool
+    let large: Bool
+
+    var inset: CGFloat { compact ? 12 : 24 }
+    private var space: CGFloat { width - inset * 2 - (large ? 240 : 200) - 16 - 8 }
+    var horizontal: Bool { space >= 88 }
+    var mapWidth: CGFloat { horizontal ? min(space, 180) : min(108, max(68, width - inset * 2 - 16)) }
+}
+
 /// Keep the map opposite the zoom controls where the page has room for both.
 struct LumenWhiteboardOverlay: View {
     let model: NotebookEditorModel
@@ -27,9 +53,11 @@ struct LumenWhiteboardOverlay: View {
     let showsMinimap: Bool
     @Environment(LumenTrayState.self) private var tray: LumenTrayState?
     @Environment(\.layoutDirection) private var direction
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let empty = model.strokeCount == 0
+        let empty = model.strokeCount == 0 && model.boardMarkers.isEmpty
         VStack(spacing: Tokens.Spacing.s3) {
             if empty, !model.isReadOnly {
                 Spacer(minLength: 0)
@@ -39,15 +67,25 @@ struct LumenWhiteboardOverlay: View {
             }
             Spacer(minLength: 0)
             let size = tray?.traySize ?? .zero
-            let rail = tray?.dock.isVertical == true && tray?.folded == false ? min(size.width, size.height) + Tokens.Spacing.s4 : 0
-            let wide = areaWidth - rail >= 480
-            let layout = wide ? AnyLayout(HStackLayout(alignment: .bottom)) : AnyLayout(VStackLayout(alignment: .trailing))
+            let compact = sizeClass == .compact || areaWidth < 600
+            let side = tray?.dock.isVertical == true && tray?.folded == false
+            let rail: CGFloat = side ? (compact ? 86 - 12 : 96 - 24) : 0
+            let corner = LumenBoardCorner(width: areaWidth - rail, compact: compact, large: typeSize.isAccessibilitySize)
+            let bottom = tray?.dock == .bottom && tray?.folded == false
+            let beside = areaWidth >= max(718, size.width) + 2 * ((typeSize.isAccessibilitySize ? 240 : 196) + corner.inset + 4)
+            let edge: CGFloat = compact ? (bottom ? 118 : 26) : (bottom && !beside ? 120 : 24)
+            let layout = corner.horizontal ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 0))
+                                           : AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
             layout {
-                if showsMinimap, !empty { MinimapView(model: model, lumen: true) }
-                if wide { Spacer(minLength: Tokens.Spacing.s2) }
+                if showsMinimap, !empty {
+                    MinimapView(model: model, lumen: true, mapWidth: corner.mapWidth)
+                }
+                if corner.horizontal { Spacer(minLength: Tokens.Spacing.s2) }
                 LumenWhiteboardZoomPill(model: model, areaWidth: areaWidth - rail)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.horizontal, corner.inset)
+            .padding(.bottom, edge)
             .padding((tray?.dock == .left) == (direction == .leftToRight) ? .leading : .trailing, rail)
         }
     }
@@ -104,7 +142,7 @@ struct LumenWhiteboardZoomPill: View {
             guard let scroll = model.canvas?.scrollView else { return }
             zoom(to: scroll.zoomScale * (up ? 1.25 : 0.8))
         } label: {
-            Image(systemName: up ? "plus" : "minus")
+            Image(systemName: up ? "plus.magnifyingglass" : "minus.magnifyingglass")
                 .foregroundStyle(colors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
                 .contentShape(Rectangle())
@@ -125,14 +163,14 @@ struct LumenWhiteboardZoomPill: View {
                     }
                 }
             } label: {
-                Text(verbatim: percent.map { "\($0)%" } ?? "–")
+                Text(verbatim: percent.map { L10n.number($0) + "%" } ?? "–")
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurface)
                     .frame(minWidth: 52, minHeight: Tokens.Size.hitTarget)
             }
             .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Zoom")))
-            .accessibilityValue(Text(verbatim: percent.map { "\($0)%" } ?? ""))
+            .accessibilityValue(Text(verbatim: percent.map { L10n.number($0) + "%" } ?? ""))
             .accessibilityIdentifier("whiteboard.zoom")
             step(true)
             InkTapArea {
@@ -297,6 +335,104 @@ struct LumenBoardExport: View {
         } catch {
             guard !Task.isCancelled, available, model.currentPage?.id == page, unlocked == store?.encryption.isUnlocked else { return }
             failure = error.userMessage
+        }
+    }
+}
+
+/// Only geometry and paper colours travel to the map. Text and attachments stay on the canvas.
+struct LumenBoardMarker: Identifiable, Equatable {
+    let id: String
+    let rect: CGRect
+    let layer: String
+    let paper: String?
+
+    init(_ object: InkObject) {
+        id = object.id
+        rect = object.bounds
+        layer = object.layer
+        paper = StickyNote(object)?.color
+    }
+}
+
+enum LumenBoardTools {
+    static func pens(compact: Bool) -> [String] {
+        compact ? ["fountain", "highlighter", "eraser"] : ["fountain", "ballpoint", "highlighter", "eraser"]
+    }
+
+    static func swatches(current: String, pen: InkTool, presets: [InkPreset], recent: [String]) -> [String] {
+        let saved = presets.map(\.style).filter {
+            $0.tool != .tape && ($0.tool == .highlighter) == (pen == .highlighter)
+        }.map(\.color)
+        let defaults = InkPalette.quickColors(for: pen) + InkPalette.colors(for: pen)
+        var seen = Set([InkColor.opaque(current)])
+        return (saved + recent + defaults.map(\.hex)).map(InkColor.opaque).filter { seen.insert($0).inserted }
+    }
+}
+
+struct LumenBoardButton: View {
+    let symbol: String
+    let title: String
+    let id: String
+    var selected = false
+    let action: () -> Void
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        InkTapArea(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 21, weight: .medium))
+                .foregroundStyle(selected ? colors.accent : colors.onSurface)
+                .frame(width: 38, height: 38)
+                .inkSelected(selected, in: Circle())
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Only this label and the zoom controls follow the viewport.
+struct LumenBoardTitle: View {
+    let model: NotebookEditorModel
+    let compact: Bool
+    @Environment(\.inkColors) private var colors
+
+    var body: some View {
+        let count = model.boardMarkers.lazy.filter { $0.paper != nil }.count
+        VStack(alignment: compact ? .center : .leading, spacing: 1) {
+            Text(verbatim: model.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(colors.onSurface)
+                .accessibilityIdentifier("editor.title")
+            HStack(spacing: 4) {
+                if !compact {
+                    Text(canvas: "Whiteboard")
+                    if count > 0 {
+                        Text(verbatim: "·")
+                        Label(L10n.number(count), systemImage: "note.text")
+                            .accessibilityLabel(CanvasL10n.tr("Sticky note") + " " + L10n.number(count))
+                    }
+                }
+                LumenBoardScaleLabel(model: model, compact: compact)
+            }
+            .font(.caption.weight(.medium).monospacedDigit())
+            .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .lineLimit(1)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
+    }
+}
+
+private struct LumenBoardScaleLabel: View {
+    let model: NotebookEditorModel
+    let compact: Bool
+
+    var body: some View {
+        if let zoom = LumenWhiteboardZoom.percent(areaWidth: model.canvas?.bounds.width ?? 0, viewport: model.viewport) {
+            Text(verbatim: (compact ? "" : "· ") + L10n.number(zoom) + "%")
         }
     }
 }

@@ -31,6 +31,9 @@ struct NewCanvasItems: View {
             InkMenuItemButton {
                 do {
                     let entry = try backend.createWhiteboard(in: parent, title: CanvasL10n.tr("Whiteboard"))
+                    if let id = entry.notebookID {
+                        LumenBoardPaper.initialize(try store.backend?.openNotebook(id: id), enabled: LumenFlags.shared.whiteboard)
+                    }
                     store.changed()
                     store.open(entry, from: origin)
                 } catch {

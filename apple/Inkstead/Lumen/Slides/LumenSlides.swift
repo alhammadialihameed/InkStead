@@ -22,6 +22,27 @@ enum LumenSlides {
     /// Whether the slide show draws its Lumen chrome (`LumenFlags.slides`, off by default).
     @MainActor static var isOn: Bool { LumenFlags.shared.slides }
 
+    static func name(_ mode: SlideSplitMode, short: Bool = false) -> String {
+        switch mode {
+        case .dividers: short ? LumenSlidesStrings.tr("Slide breaks") : LumenSlidesStrings.tr("Slide breaks (---)")
+        case .heading1: LumenSlidesStrings.tr("Level 1 headings")
+        case .heading2: LumenSlidesStrings.tr("Level 2 headings")
+        case .singleScrolling: LumenSlidesStrings.tr("One scrolling slide")
+        }
+    }
+
+    /// Use only audience markup. In particular, never fall back to the source Markdown or speaker notes.
+    static func caption(_ slide: SlideEntry) -> String {
+        let html = slide.html
+        let first = html.range(of: #"<(h[1-6]|p|li)\b[^>]*>.*?</\1>"#, options: [.regularExpression, .caseInsensitive])
+        let content = first.map { String(html[$0]) } ?? String(html.prefix(512))
+        let plain = content.replacingOccurrences(of: "<[^>]*>", with: "", options: .regularExpression)
+        return plain.replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&#39;", with: "'")
+            .replacingOccurrences(of: "&amp;", with: "&").split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+    }
+
     /// What each way of splitting does, under its name in the chooser (board `splitSheet`).
     static func detail(_ mode: SlideSplitMode) -> String {
         switch mode {
@@ -49,7 +70,10 @@ enum LumenSlides {
 /// it does and how many slides it makes, and Cancel. The same choice as the classic chooser.
 struct LumenSlideSplitChooser: View {
     let modes: [SlideSplitMode]
-    let count: (SlideSplitMode) -> Int
+    let count: (SlideSplitMode) -> Int?
+    var current: SlideSplitMode? = nil
+    var loading = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     let onChoose: (SlideSplitMode) -> Void
     let onCancel: () -> Void
 
@@ -98,9 +122,15 @@ struct LumenSlideSplitChooser: View {
         return InkTapArea {
             onChoose(mode)
         } label: {
-            HStack(spacing: Tokens.Spacing.s3) {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                                     : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+            layout {
+                Image(systemName: mode.systemImage)
+                    .foregroundStyle(current == mode ? colors.accent : colors.onSurfaceMuted)
+                    .frame(width: 26)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(mode.titleKey, tableName: "Knowledge")
+                    Text(verbatim: LumenSlides.name(mode))
                         .font(.body.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
                     Text(verbatim: LumenSlides.detail(mode))
@@ -109,16 +139,27 @@ struct LumenSlideSplitChooser: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Text(k: slides == 1 ? "1 slide" : "\(slides) slides")
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .monospacedDigit()
+                if let slides {
+                    Text(k: slides == 1 ? "1 slide" : "\(slides) slides")
+                        .font(.subheadline.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(current == mode ? colors.accent : colors.onSurfaceMuted)
+                        .accessibilityIdentifier("slides.count.\(mode.rawValue)")
+                } else if loading {
+                    ProgressView()
+                } else {
+                    Image(systemName: "exclamationmark.triangle")
+                        .accessibilityLabel(LumenSlidesStrings.tr("Could not count slides"))
+                }
+                if current == mode { Image(systemName: "checkmark").foregroundStyle(colors.accent) }
             }
             .padding(.horizontal, Tokens.Spacing.s4)
             .padding(.vertical, Tokens.Spacing.s3)
             .frame(minHeight: 64)
+            .inkSelected(mode == current, in: RoundedRectangle(cornerRadius: 14))
             .contentShape(Rectangle())
         }
+        .accessibilityAddTraits(current == mode ? .isSelected : [])
         .accessibilityIdentifier("slides.split.\(mode.rawValue)")
     }
 }

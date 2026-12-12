@@ -237,6 +237,19 @@ extension NotebookEditorModel {
                 self?.correctLiveMathValue(symbol: symbol, to: value, reopeningLine: line.line)
             }
         )
+        if LumenFlags.shared.math, !isReadOnly, !line.isError, !line.bbox.isEmpty {
+            if !UserDefaults.standard.bool(forKey: "lumen.math.hintDismissed") {
+                UserDefaults.standard.set(true, forKey: "lumen.math.hintDismissed")
+            }
+            // Ask the core for the ink only when a person opens the answer card.
+            // A live correction remains separate from the typed formula route.
+            if let picked = try? board?.selectRect(line.bbox, mostly: true, kinds: .all), !picked.strokes.isEmpty {
+                card.readFormula = { [weak self] in
+                    self?.closeLiveMathCard()
+                    self?.canvasSheet = .math(.strokes(picked.strokes))
+                }
+            }
+        }
         // Answers on this page, in reading order: the card steps through them (card A1, "1 / 8").
         let answers = canvas.pageView.liveMathLayer.answerRects.filter { !$0.line.isError }
         if !line.isError, answers.count > 1, let index = answers.firstIndex(where: { $0.line.line == line.line }) {
@@ -247,7 +260,12 @@ extension NotebookEditorModel {
                 self?.canvasLiveMathTapped(answers[next].line, rect: answers[next].rect)
             }
         }
-        canvas.showCard(card, under: rect)
+        if LumenFlags.shared.math {
+            let room = canvas.bounds.height - canvas.safeAreaInsets.top - canvas.safeAreaInsets.bottom - 152
+            canvas.showCard(LumenMathCard(card: card, availableHeight: room), under: rect)
+        } else {
+            canvas.showCard(card, under: rect)
+        }
     }
 
     /// A live math toast, read out; with `undo` it has an Undo.

@@ -18,6 +18,19 @@ final class LumenWhiteboardUITests: XCTestCase {
     }
 
     @MainActor
+    func testObjectOnlyBoardHasContentAfterInsertionAndRotation() {
+        let (app, _) = LumenWhiteboard.open()
+        LumenWhiteboard.insert(app, id: "insert.sticky")
+        let empty = app.descendants(matching: .any)["whiteboard.empty"].firstMatch
+        let map = app.descendants(matching: .any)["canvas.minimap"].firstMatch
+        XCTAssertTrue(empty.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(map.waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(map.waitForExistence(timeout: 5))
+        XCTAssertFalse(empty.exists)
+    }
+
+    @MainActor
     func testExportBoard() {
         let (app, canvas) = LumenWhiteboard.open()
         LumenWhiteboard.scribble(app, canvas)
@@ -38,6 +51,10 @@ final class LumenWhiteboardUITests: XCTestCase {
         XCTAssertFalse(element("canvas.minimap").exists, "an empty board has nothing to map")
         XCTAssertTrue(element("lumen.tray").exists, "not the notebook's Lumen tray")
         XCTAssertFalse(element("editor.pagePill").exists, "a whiteboard is one page: no page pill")
+        XCTAssertFalse(element("editor.pages").exists)
+        XCTAssertFalse(element("editor.pageNumber").exists)
+        XCTAssertFalse(element("editor.bookmark").exists)
+        XCTAssertTrue(element("tool.lasso").exists)
         LumenWhiteboard.assertTheEmptyBoardIsAboveTheCorner(app)
 
         LumenWhiteboard.scribble(app, canvas)
@@ -89,6 +106,15 @@ enum LumenWhiteboard {
         XCTAssertTrue(canvas.waitForExistence(timeout: 10), "board not shown")
         XCTAssertTrue(app.otherElements["lumen.tray"].firstMatch.waitForExistence(timeout: 10), "no Lumen tray")
         return (app, canvas)
+    }
+
+    @MainActor
+    static func insert(_ app: XCUIApplication, id: String) {
+        app.buttons["tool.more"].firstMatch.tap()
+        let tile = MoreToolsPanel.tile(app, id)
+        XCTAssertTrue(tile.isHittable)
+        tile.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["moreTools.panel"].firstMatch.waitForNonExistence(timeout: 5))
     }
 
     @MainActor
@@ -159,6 +185,11 @@ final class LumenWhiteboardShotsUITests: XCTestCase {
         LumenWhiteboard.scribble(app, canvas)
         sleep(1)
         try capture("2-board", app)
+        LumenWhiteboard.insert(app, id: "insert.sticky")
+        LumenWhiteboard.insert(app, id: "insert.frame")
+        app.buttons["canvas.fitContent"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["canvas.minimap"].firstMatch.waitForExistence(timeout: 5))
+        try capture("2-board-frame-note", app)
         let zoom = app.descendants(matching: .any)["whiteboard.zoom"].firstMatch
         let previous = zoom.value as? String
         app.buttons["whiteboard.zoomIn"].firstMatch.tap()

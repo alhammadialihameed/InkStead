@@ -44,6 +44,7 @@ struct LumenToolRow: View {
     @Environment(\.colorScheme) private var scheme
     @State private var customize = false
 
+    private var board: Bool { model.currentPageIsWhiteboard && LumenFlags.shared.whiteboard }
     private var vertical: Bool { dock.isVertical }
     private var pen: InkTool { model.tool.pen ?? model.lastPen }
     private var current: String { InkColor.opaque(model.styles[pen]?.color ?? "#1B2547") }
@@ -66,7 +67,13 @@ struct LumenToolRow: View {
     }
 
     private var tools: [String] {
-        Self.favorites(compact: compact, setup: DisplaySettings.shared.toolbar.tools).filter { id in
+        let setup = DisplaySettings.shared.toolbar.tools
+        if board {
+            // Selection is the canvas lasso. Do not offer a second button for the same tool.
+            if setup == DisplaySettings.toolbarChoices.defaults { return LumenBoardTools.pens(compact: compact) }
+            return setup.filter { !["more", "lasso", "shapes", "connector"].contains($0) }
+        }
+        return Self.favorites(compact: compact, setup: setup).filter { id in
             (compact || id != "shapes") && (model.hasCanvas || (id != "ruler" && !ToolbarTool(id: id).needsCanvas))
         }
     }
@@ -97,12 +104,17 @@ struct LumenToolRow: View {
     var body: some View {
         let _ = EditorBodies.ran(.toolRow)
         let thickness: CGFloat = compact ? 62 : 68
-        let length: CGFloat = compact ? (vertical ? 388 : 376) : (vertical ? 668 : 762)
+        let length: CGFloat = compact ? (vertical ? 388 : (board ? 391 : 376))
+            : (vertical ? 668 : (board ? 718 : 762))
         let inset = Self.endPadding(compact: compact, vertical: vertical) * 2
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         layout {
             ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
                 layout {
+                    if board {
+                        LumenBoardButton(symbol: "hand.raised", title: ToolbarTool(id: "lasso").title,
+                                         id: "tool.lasso", selected: model.tool == .lasso) { model.selectTool(.lasso) }
+                    }
                     ForEach(tools, id: \.self) { id in
                         if id == "ruler" {
                             tool(.measure, color: colors.accent, selected: model.ruler?.kind == "ruler",
@@ -113,8 +125,9 @@ struct LumenToolRow: View {
                     }
                     if !compact {
                         separator
-                        if model.hasCanvas { shapes }
+                        if board { boardActions } else if model.hasCanvas { shapes }
                         more
+                        if board { finger }
                         separator
                         palette
                         fold
@@ -126,6 +139,7 @@ struct LumenToolRow: View {
             if compact {
                 separator
                 more
+                if board { finger }
                 palette
             }
         }
@@ -135,6 +149,22 @@ struct LumenToolRow: View {
             NavigationStack { ToolbarCustomizeView() }.inkThemed()
         }
         .onDisappear { tray.fan = nil; tray.hover = nil }
+    }
+
+    @ViewBuilder private var boardActions: some View {
+        LumenBoardButton(symbol: "note.text", title: CanvasL10n.tr("Sticky note"), id: "board.sticky") {
+            model.insertStickyNote()
+        }
+        LumenBoardButton(symbol: "square.on.circle", title: CanvasL10n.tr("Shapes"), id: "tool.shape",
+                         selected: model.tool == .shape) { model.pickToolbarTool(ToolbarTool(id: "shapes")) }
+        LumenBoardButton(symbol: "point.topleft.down.to.point.bottomright.curvepath",
+                         title: CanvasL10n.tr("Connector"), id: "board.connector",
+                         selected: model.tool == .connector) { model.selectTool(.connector) }
+    }
+
+    private var finger: some View {
+        LumenBoardButton(symbol: "hand.draw", title: CanvasL10n.tr("Draw with finger"),
+                         id: "board.finger", selected: model.fingerDraws, action: model.toggleFingerDrawing)
     }
 
     private func toolButton(_ item: ToolbarTool) -> some View {
@@ -208,7 +238,7 @@ struct LumenToolRow: View {
 
     private var more: some View {
         InkTapArea { model.showsMoreTools.toggle() } label: {
-            Image(systemName: "ellipsis").font(.body.bold()).foregroundStyle(colors.onSurface)
+            Image(systemName: board ? "plus" : "ellipsis").font(.body.bold()).foregroundStyle(colors.onSurface)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel(Text(canvas: "More tools"))
@@ -235,8 +265,11 @@ struct LumenToolRow: View {
         .accessibilityLabel(Text("Pen box"))
         .accessibilityValue(L10n.color(InkPalette.name(for: current)))
         .accessibilityIdentifier("tool.penBox")
-        let entries = Self.swatches(current: current, recent: highlighter ? tray.highlights : tray.recent, highlighter: highlighter)
-        ForEach(entries.prefix(compact || vertical ? 2 : 4), id: \.self) { hex in
+        let recent = highlighter ? tray.highlights : tray.recent
+        let entries = board ? LumenBoardTools.swatches(current: current, pen: pen, presets: model.presets, recent: recent)
+                            : Self.swatches(current: current, recent: recent, highlighter: highlighter)
+        let count = board ? (compact ? 1 : 3) : (compact || vertical ? 2 : 4)
+        ForEach(entries.prefix(count), id: \.self) { hex in
             InkTapArea {
                 if highlighter { tray.highlights = [current] + tray.highlights.filter { $0 != current }.prefix(7) }
                 else { tray.recent = [current] + tray.recent.filter { $0 != current }.prefix(7) }
@@ -247,7 +280,7 @@ struct LumenToolRow: View {
             .accessibilityLabel(L10n.color(InkPalette.name(for: hex)))
             .accessibilityIdentifier("tool.quickColor")
         }
-        if !vertical && !compact {
+        if !board && !vertical && !compact {
             InkTapArea { tray.fullPenBox = !model.showsPenBox; model.showsPenBox.toggle() } label: {
                 Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))
                     .frame(width: 21, height: 21).frame(width: 44, height: 44).contentShape(Rectangle())
