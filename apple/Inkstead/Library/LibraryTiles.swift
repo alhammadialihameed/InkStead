@@ -586,6 +586,7 @@ struct ToastBar: View {
         HStack(spacing: Tokens.Spacing.s3) {
             Text(verbatim: toast.message)
                 .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: LumenExtras.isOn)
             if let title = toast.actionTitle, let action = toast.action {
                 InkTapArea {
                     action()
@@ -593,7 +594,7 @@ struct ToastBar: View {
                 } label: {
                     Text(verbatim: title)
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(ToastTokens.action(colors))
+                        .foregroundStyle(LumenToastLook.action(colors, classic: ToastTokens.action(colors)))
                         .frame(minHeight: Tokens.Size.hitTarget)
                         .contentShape(Rectangle())
                 }
@@ -603,6 +604,7 @@ struct ToastBar: View {
         .foregroundStyle(colors.surface)
         .padding(.horizontal, Tokens.Spacing.s4)
         .padding(.vertical, Tokens.Spacing.s3)
+        .lumenToastFrame()
         .background(Capsule().fill(colors.onSurface))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library.toast")

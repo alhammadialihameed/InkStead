@@ -271,6 +271,13 @@ private struct EncryptionPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // `-extras.unlockPreview` (Debug builds only, TestSwitches): the encrypted notes' lock screen once at start,
+            // for the review pictures of LumenFlags.extras. It opens nothing: without the password nothing unlocks.
+            .task {
+                if TestSwitches.has("-extras.unlockPreview"), store.encryptionPrompt == nil {
+                    store.encryptionPrompt = .unlock(then: nil)
+                }
+            }
             .sheet(item: $store.encryptionPrompt) { prompt in
                 Group {
                     if let backend = store.backend {
@@ -418,7 +425,8 @@ struct EncryptionUnlockScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(colors.surface)
+        // Lumen (LumenFlags.extras, board `unlock`): the grouped canvas behind the lock tile and the field.
+        .background(LumenExtras.isOn ? colors.surfaceGrouped : colors.surface)
         .task {
             usesBiometrics = BiometricKey.kind != nil && BiometricKey.isEnabled(libraryID: backend.encryptionLibraryID)
             // Ask once when the screen opens; the button asks again.
