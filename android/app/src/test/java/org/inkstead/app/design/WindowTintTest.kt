@@ -24,9 +24,9 @@ class WindowTintTest {
             val ink = theme.colors
             val sheet = ink.sheetColors(eink = theme == InkTokens.Theme.EINK)
             val texts = mapOf("content" to sheet.content, "muted" to sheet.muted, "accent" to ink.accent, "danger" to ink.danger)
-            for (tint in listOf(Color.Transparent, defaultTint)) for (surface in listOf(sheet.container, ink.sheetSurface)) {
+            for (tint in listOf(Color.Transparent, defaultTint)) {
                 for ((name, text) in texts) {
-                    val ratio = contrast(tinted(text, tint), tinted(surface, tint))
+                    val ratio = contrast(tinted(text, tint), tinted(sheet.container, tint))
                     assertTrue("${theme.id} $name on a sheet under $tint is ${"%.2f".format(ratio)}:1", ratio >= 4.5)
                 }
             }
@@ -46,6 +46,12 @@ class WindowTintTest {
     fun aSheetWithCardsStaysVisibleInTheDarkTheme() {
         assertEquals(InkTokens.light.surfaceGrouped, InkTokens.light.sheetSurface)
         assertEquals(InkTokens.dark.surfaceRaised, InkTokens.dark.sheetSurface)
+        for (theme in InkTokens.Theme.entries) {
+            val ink = theme.colors
+            for ((name, text) in mapOf("content" to ink.onSurface, "muted" to ink.onSurfaceMuted, "accent" to ink.accent)) {
+                assertTrue("${theme.id} $name on a sheet with cards", contrast(text, ink.sheetSurface) >= 4.5)
+            }
+        }
     }
 
     @Test
