@@ -344,7 +344,7 @@ fun LumenItemTile(
  * section's end. The shelf flings and settles on a cover (design/motion.md).
  */
 @Composable
-fun LumenRecentShelf(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, onShowAll: () -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
+fun LumenRecentShelf(repository: org.inkstead.app.editor.InkRepository, items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, onShowAll: () -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
     val phone = LocalConfiguration.current.smallestScreenWidthDp < 600
     Column(modifier.testTag("recentStrip")) {
         LumenSectionTitle(stringResource(R.string.recent)) {
@@ -372,6 +372,7 @@ fun LumenRecentShelf(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit, on
                         LumenBadges(item, locked, isSample(item), Modifier.align(Alignment.TopStart).padding(6.dp))
                     }
                     Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.s2))
+                    ReadingProgress(repository, item)
                     Text(tileMeta(item, showFolder = true), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

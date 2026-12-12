@@ -351,6 +351,32 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle, I
 
     override fun itemsWithTag(tag: String): List<LibraryItem> = lib.itemsWithTag(tag).map { it.toApp() }
 
+    override fun removeTagEverywhere(tag: String, subtree: Boolean, preview: Boolean): org.inkstead.app.library.TagChanges =
+        lib.removeTagEverywhere(tag, subtree, preview).let {
+            org.inkstead.app.library.TagChanges(it.matched.toInt(), it.changed, it.locked, it.failed)
+        }
+
+    override fun baseSources(): org.inkstead.app.library.DatabaseList =
+        lib.baseSources().let { result ->
+            org.inkstead.app.library.DatabaseList(
+                result.sources.map { base -> org.inkstead.app.library.DatabaseSource(base.source, base.views.map { it.name }) },
+                result.skippedLocked.toInt(), result.skippedUnreadable.toInt(),
+            )
+        }
+
+    override fun dayPreview(date: String): org.inkstead.app.library.DailyPreview =
+        lib.dayPreview(date).let { day ->
+            org.inkstead.app.library.DailyPreview(
+                day.notePath, day.locked, day.excerpt, day.tasks.toInt(), day.events.toInt(),
+                day.agenda.map { it.title },
+            )
+        }
+
+    override fun readingPosition(path: String): org.inkstead.app.library.ReadingPlace? =
+        lib.readingPosition(path)?.let {
+            org.inkstead.app.library.ReadingPlace(it.page?.toInt(), it.total?.toInt(), it.fraction)
+        }
+
     override fun renameTag(oldTag: String, newTag: String): TagOperationReport =
         lib.renameTag(oldTag, newTag).toApp()
 
