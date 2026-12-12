@@ -364,7 +364,10 @@ fn parse_base(text: &str) -> std::result::Result<Base, Unsupported> {
 
 /// The text of the `index`-th `base` block of a note.
 fn base_block(text: &str, index: usize) -> Option<String> {
-    let mut n = 0;
+    base_blocks(text).into_iter().nth(index)
+}
+fn base_blocks(text: &str) -> Vec<String> {
+    let mut blocks = Vec::new();
     let mut lines = text.split_inclusive('\n');
     while let Some(line) = lines.next() {
         let t = line.trim_start();
@@ -392,13 +395,10 @@ fn base_block(text: &str, index: usize) -> Option<String> {
             body.push_str(inner);
         }
         if is_base {
-            if n == index {
-                return Some(body);
-            }
-            n += 1;
+            blocks.push(body);
         }
     }
-    None
+    blocks
 }
 
 fn view_props(v: &Json, key: &str) -> Vec<String> {
@@ -786,3 +786,6 @@ impl Library {
 
 #[cfg(test)]
 mod tests;
+
+mod overview;
+pub use overview::*;
