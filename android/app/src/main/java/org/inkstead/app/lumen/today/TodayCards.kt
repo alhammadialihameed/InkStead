@@ -41,6 +41,11 @@ import org.inkstead.app.library.DailyPreview
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.lumen.library.shelfAccess
+import org.inkstead.inkdesign.navigationFill
+import org.inkstead.inkdesign.navigationInk
+import org.inkstead.inkdesign.newFill
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import org.inkstead.app.study.StudyBridge
 import org.inkstead.app.ui.sync.hasCamera
 import org.inkstead.inkdesign.InkButton
@@ -68,15 +73,26 @@ internal fun StudyCard(overview: Workload, onOpen: (() -> Unit)?) {
     val ink = LocalInkColors.current
     val decks = overview.decks
     val start: @Composable () -> Unit = {
-        if (onOpen != null) InkButton(stringResource(R.string.cfn_study_now), onOpen,
-            style = InkButtonStyle.Secondary, modifier = Modifier.testTag("todayStudyStart"))
+        if (onOpen != null) InkButton(
+            onClick = onOpen, style = InkButtonStyle.Quiet,
+            modifier = Modifier.testTag("todayStudyStart").background(ink.navigationFill, CircleShape),
+        ) {
+            Text(stringResource(R.string.cfn_study_now), style = MaterialTheme.typography.labelLarge,
+                color = ink.navigationInk, textAlign = TextAlign.Center)
+        }
     }
     LumenCard(Modifier.fillMaxWidth().testTag("todayStudy")) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-            val stacked = maxWidth < 390.dp * LocalDensity.current.fontScale
+            val measurer = rememberTextMeasurer()
+            val label = stringResource(R.string.cfn_study_now)
+            val buttonText = measurer.measure(label, MaterialTheme.typography.labelLarge, softWrap = false)
+            val density = LocalDensity.current
+            val buttonWidth = with(density) { buttonText.size.width.toDp() } + 24.dp
+            // Leave room for the icon, both gaps and a readable text column at the current font scale.
+            val stacked = onOpen != null && maxWidth < 44.dp + 28.dp + buttonWidth + 112.dp * density.fontScale
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(44.dp).background(ink.accentContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_study), null, tint = ink.onAccentContainer)
+                Box(Modifier.size(44.dp).background(ink.newFill, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_lumen_nav_style), null, tint = ink.onAccentContainer)
                 }
                 Column(Modifier.weight(1f)) {
                     Text(pluralStringResource(R.plurals.study_cards_waiting, overview.waiting, overview.waiting),

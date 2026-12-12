@@ -86,9 +86,11 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
             updateReadyCard(false)
         }
         val phone = TestWindow.compact
+        val window = compose.activity.window
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repo) {
                 shot.Theme {
+                    org.inkstead.app.ui.SystemBarIcons(window)
                     AppFrame(if (phone) AppLayout.BottomBar else AppLayout.Sidebar) { CoreBridge.Version("9.9.9", true) }
                 }
             }

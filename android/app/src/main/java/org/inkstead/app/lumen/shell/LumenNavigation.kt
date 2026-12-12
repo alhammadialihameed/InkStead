@@ -16,14 +16,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -33,12 +27,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
@@ -47,17 +43,15 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import org.inkstead.inkdesign.searchContainer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -70,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.inkdesign.LumenBrandTile
 import org.inkstead.app.R
-import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
@@ -79,6 +72,8 @@ import org.inkstead.app.design.inkFadeOut
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenMotionMode
 import org.inkstead.inkdesign.SidebarTokens
+import org.inkstead.inkdesign.navigationFill
+import org.inkstead.inkdesign.navigationInk
 import org.inkstead.inkdesign.TabBarTokens
 import org.inkstead.inkdesign.inMode
 import org.inkstead.inkdesign.lumenMotionMode
@@ -142,9 +137,8 @@ fun Modifier.lumenPlaceGrow(scope: AnimatedVisibilityScope): Modifier {
 @Composable
 fun LumenNavigationBar(tabs: List<LumenTab>, selected: LumenTab, onSelect: (LumenTab) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
-    val eink = LocalEink.current
     NavigationBar(
-        containerColor = ink.surfaceGrouped,
+        containerColor = ink.surfaceRaised,
         tonalElevation = 0.dp,
         modifier = modifier.testTag("bottomBar"),
     ) {
@@ -153,7 +147,7 @@ fun LumenNavigationBar(tabs: List<LumenTab>, selected: LumenTab, onSelect: (Lume
             NavigationBarItem(
                 selected = on,
                 onClick = { onSelect(tab) },
-                icon = { Icon(painterResource(tab.icon), contentDescription = null) },
+                icon = { DestinationIcon(tab, tab == selected) },
                 label = {
                     Text(
                         stringResource(tab.label),
@@ -164,10 +158,10 @@ fun LumenNavigationBar(tabs: List<LumenTab>, selected: LumenTab, onSelect: (Lume
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
-                    // The selected icon in the accent (3:1), so the soft indicator never shows the state alone.
-                    selectedIconColor = if (eink) ink.onAccent else TabBarTokens.selected(ink),
+                    // The filled glyph and heavier label also distinguish selection without color.
+                    selectedIconColor = ink.navigationInk,
                     selectedTextColor = ink.onSurface,
-                    indicatorColor = if (eink) ink.onSurface else TabBarTokens.indicator(ink),
+                    indicatorColor = ink.navigationFill,
                     unselectedIconColor = TabBarTokens.label(ink),
                     unselectedTextColor = TabBarTokens.label(ink),
                 ),
@@ -191,9 +185,8 @@ fun LumenNavigationRail(
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
-    val eink = LocalEink.current
     NavigationRail(
-        containerColor = ink.surfaceGrouped,
+        containerColor = ink.surface,
         header = header,
         modifier = modifier.width(LumenShellSize.rail).fillMaxHeight().testTag("rail"),
     ) {
@@ -205,12 +198,12 @@ fun LumenNavigationRail(
                 NavigationRailItem(
                     selected = tab == selected,
                     onClick = { onSelect(tab) },
-                    icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                    label = { Text(stringResource(tab.label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) },
+                    icon = { DestinationIcon(tab, tab == selected) },
+                    label = { Text(stringResource(tab.label), fontWeight = if (tab == selected) FontWeight.SemiBold else null, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) },
                     colors = NavigationRailItemDefaults.colors(
-                        selectedIconColor = if (eink) ink.onAccent else TabBarTokens.selected(ink),
+                        selectedIconColor = ink.navigationInk,
                         selectedTextColor = ink.onSurface,
-                        indicatorColor = if (eink) ink.onSurface else TabBarTokens.indicator(ink),
+                        indicatorColor = ink.navigationFill,
                         unselectedIconColor = TabBarTokens.label(ink),
                         unselectedTextColor = TabBarTokens.label(ink),
                     ),
@@ -242,58 +235,44 @@ fun LumenDrawerRow(
     val pill = RoundedCornerShape(999.dp)
     val labelColor = when {
         selected && eink -> ink.surface
-        selected -> SidebarTokens.selectedLabel(ink)
+        selected -> ink.navigationInk
         else -> SidebarTokens.row(ink)
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(InkTokens.Spacing.s3),
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = if (eink) LumenShellSize.rowEink else LumenShellSize.row)
-            .clip(pill)
-            .then(
-                when {
-                    !selected -> Modifier
-                    eink -> Modifier.background(ink.onSurface)
-                    else -> Modifier.background(ink.tintSoft)
-                },
-            )
-            .selectable(
-                selected = selected,
-                role = Role.Tab,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(),
-                onClick = onClick,
-            )
-            .padding(horizontal = InkTokens.Spacing.s4, vertical = InkTokens.Spacing.s1),
-    ) {
-        if (icon != null) {
-            Icon(
-                painterResource(icon),
-                contentDescription = null,
-                tint = if (selected && eink) labelColor else iconTint ?: if (selected) labelColor else SidebarTokens.rowIcon(ink),
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = labelColor,
-            maxLines = lines,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (badge != null) {
-            Text(
-                badge,
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+    val due = if (icon == R.drawable.ic_study) org.inkstead.app.lumen.today.LocalStudySummary.current?.due else null
+    val height = if (eink) LumenShellSize.rowEink else LumenShellSize.row
+    val maxHeight = if (LocalDensity.current.fontScale > 1f || lines > 1) androidx.compose.ui.unit.Dp.Infinity else height
+    NavigationDrawerItem(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().heightIn(min = height, max = maxHeight),
+        shape = pill,
+        label = {
+            Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 20.sp),
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) labelColor else SidebarTokens.subtitle(ink),
-            )
-        }
-    }
+                maxLines = lines, overflow = TextOverflow.Ellipsis)
+        },
+        icon = if (icon == null) null else ({
+            Icon(painterResource(navigationIcon(icon, selected)), null, Modifier.size(24.dp))
+        }),
+        badge = when {
+            due != null -> ({ StudyBadge(due, drawer = true) })
+            badge != null -> ({
+                Text(badge, style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+            })
+            else -> null
+        },
+        colors = NavigationDrawerItemDefaults.colors(
+            selectedContainerColor = ink.navigationFill,
+            unselectedContainerColor = Color.Transparent,
+            selectedTextColor = labelColor,
+            unselectedTextColor = labelColor,
+            selectedIconColor = if (eink) labelColor else iconTint ?: labelColor,
+            unselectedIconColor = iconTint ?: SidebarTokens.rowIcon(ink),
+            selectedBadgeColor = labelColor,
+            unselectedBadgeColor = SidebarTokens.subtitle(ink),
+        ),
+    )
 }
 
 /** Entry to the existing search screen, which owns text input, filters and keyboard focus. */
@@ -308,7 +287,7 @@ internal fun LumenSearchEntry(
     Row(
         modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(lerp(ink.surfaceGrouped, ink.onSurfaceMuted, if (LocalEink.current) 0.08f else 0.1f))
+            .background(ink.searchContainer)
             .padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -352,43 +331,34 @@ fun LumenTopBar(
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
+    todayActions: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
-    if (library && !titleShown && onSearch != null) {
-        Row(
-            modifier.fillMaxWidth().background(ink.surfaceGrouped)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .padding(horizontal = if (onBack == null) 28.dp else 4.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (onBack != null) {
-                InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onBack, modifier = Modifier.testTag("placeBack"))
-            }
-            LumenSearchEntry(onSearch, branded = false, modifier = Modifier.weight(1f))
-            InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
-        }
-        return
-    }
+    val searchEntry = if (library && !titleShown) onSearch else null
     TopAppBar(
+        expandedHeight = if (searchEntry == null) 64.dp else 72.dp,
         title = {
-            // Keyed by the title: another place's title is there at once, the switch of places has its own fade.
-            key(title) {
-                val fade = Motion.quick.named.takeIf { lumenMotionMode() == LumenMotionMode.Full }
-                AnimatedVisibility(
-                    visible = titleShown,
-                    enter = fade?.let { inkFadeIn(it) } ?: EnterTransition.None,
-                    exit = fade?.let { inkFadeOut(it) } ?: ExitTransition.None,
-                ) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("barTitle"),
-                    )
+            if (searchEntry != null) {
+                LumenSearchEntry(searchEntry, branded = false, modifier = Modifier.fillMaxWidth())
+            } else {
+                // Keyed by the title: another place's title is there at once, the switch of places has its own fade.
+                key(title) {
+                    val fade = Motion.quick.named.takeIf { lumenMotionMode() == LumenMotionMode.Full }
+                    AnimatedVisibility(
+                        visible = titleShown,
+                        enter = fade?.let { inkFadeIn(it) } ?: EnterTransition.None,
+                        exit = fade?.let { inkFadeOut(it) } ?: ExitTransition.None,
+                    ) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("barTitle"),
+                        )
+                    }
                 }
             }
         },
@@ -400,16 +370,17 @@ fun LumenTopBar(
         },
         actions = {
             actions()
-            if (onSearch != null) {
+            if (onSearch != null && searchEntry == null) {
                 InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), onSearch, modifier = Modifier.testTag("topSearch"))
             }
+            if (todayActions != null) todayActions()
             InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
             if (onSettings != null) {
-                InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), onSettings, modifier = Modifier.testTag("todaySettings"))
+                InkIconButton(painterResource(R.drawable.ic_lumen_nav_settings), stringResource(R.string.settings), onSettings, modifier = Modifier.testTag("todaySettings"))
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = ink.surface,
+            containerColor = ink.surfaceGrouped,
             scrolledContainerColor = ink.surfaceGrouped,
             titleContentColor = ink.onSurface,
             actionIconContentColor = ink.onSurface,

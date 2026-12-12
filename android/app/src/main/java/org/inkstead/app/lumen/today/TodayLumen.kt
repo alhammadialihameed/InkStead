@@ -29,7 +29,9 @@ import java.time.ZonedDateTime
 import org.inkstead.app.lumen.library.shelfAccess
 import org.inkstead.app.lumen.library.lumenSegment
 import org.inkstead.app.speech.SpeechBridge
-import org.inkstead.app.study.StudyBridge
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -179,7 +181,6 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     var noteRetry by remember { mutableIntStateOf(0) }
     var pending by remember(day) { mutableStateOf(emptyList<TaskItem>()) }
     val struck = pending.mapTo(mutableSetOf()) { it.id }
-    var studyRetry by remember { mutableIntStateOf(0) }
     var typing by remember(day) { mutableStateOf(false) }
     val dailyFolder = settings[KnowledgeSettings.DAILY_FOLDER]
     val summary = repository.overview(day, noteRetry, dailyFolder) {
@@ -189,9 +190,8 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             DailyPreview(null, true, "", 0, 0, emptyList())
         } else daily
     }
-    val studyRead: Result<Workload?>? = if (day == today && StudyBridge.core.isNative) repository.overview(day, studyRetry) {
-        workload(System.currentTimeMillis())
-    } else Result.success(null)
+    val summaryForStudy = LocalStudySummary.current ?: rememberStudySummary(repository)
+    val studyRead = if (day == today) summaryForStudy.read else Result.success(null)
     val study = studyRead?.getOrNull()?.takeIf { it.waiting > 0 }
     val recordingRead = repository.overview<org.inkstead.app.speech.RecordingSummary?>(day, zone) {
         val speech = SpeechBridge.support?.library(this) ?: return@overview null
@@ -423,7 +423,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                             )
                         }
                         if (studyRead?.isFailure == true) {
-                            TodayReadStatus(R.string.study_cards_due, false, "Study") { studyRetry++ }
+                            TodayReadStatus(R.string.study_cards_due, false, "Study", summaryForStudy.retry)
                         } else if (study != null) StudyCard(study, onOpenStudy)
                         if (taskRead?.isSuccess != true) {
                             TodayReadStatus(R.string.lumen_today_tasks, taskRead == null, "Tasks") { taskRetry++ }
@@ -481,6 +481,13 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     }
 }
 
+/** The phone owns the bar, while Today owns the selected day and the calendar permission. */
+internal class TodayBar {
+    var actions by mutableStateOf<(@Composable () -> Unit)?>(null)
+}
+
+internal val LocalTodayBar = staticCompositionLocalOf<TodayBar?> { null }
+
 /** The places' large title: the date as the over-line, "Today" under it, and the place's two actions. */
 @Composable
 private fun TodayTitle(
@@ -495,42 +502,67 @@ private fun TodayTitle(
     onOpenCalendarTxt: () -> Unit,
 ) {
     val ink = LocalInkColors.current
-    // The icons stand on the title's baseline, not on the bottom of its line: an Arabic line is taller, which put the
-    // buttons below the word. A 24 dp icon in its 48 dp button ends at three quarters of the button.
-    val onBaseline: (Measured) -> Int = { it.measuredHeight * 3 / 4 }
+    val bar = LocalTodayBar.current
+    val buttons: @Composable () -> Unit = {
+        TodayActions(onGoToDate, menu, onMenu, showSystemCalendar, onToggleSystemCalendar, onOpenCalendarTxt)
+    }
+    if (bar != null) {
+        val latest by rememberUpdatedState(buttons)
+        DisposableEffect(bar) {
+            val entry: @Composable () -> Unit = { latest() }
+            bar.actions = entry
+            onDispose { if (bar.actions === entry) bar.actions = null }
+        }
+    }
     Row(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).alignBy(LastBaseline).semantics(mergeDescendants = true) { heading() }) {
             Text(over.uppercase(LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayLumenDate"))
             Text(stringResource(if (current) R.string.kb_today else R.string.kb_daily_note), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = ink.onSurface, modifier = Modifier.testTag("todayLumenTitle").lumenLargeTitle())
         }
         if (week != null) Box(Modifier.width(350.dp).align(Alignment.CenterVertically)) { week() }
-        InkIconButton(
-            painterResource(R.drawable.ic_kb_calendar),
-            stringResource(R.string.lumen_today_go_to_date),
-            onGoToDate,
-            modifier = Modifier.alignBy(onBaseline).testTag("todayGoToDate"),
-        )
-        Box(Modifier.alignBy(onBaseline)) {
-            InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { onMenu(true) }, modifier = Modifier.testTag("todayMenu"))
-            InkDropdownMenu(expanded = menu, onDismissRequest = { onMenu(false) }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.kb_today_show_calendar)) },
-                    trailingIcon = { if (showSystemCalendar) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                    onClick = {
-                        onMenu(false)
-                        onToggleSystemCalendar()
-                    },
-                    modifier = Modifier.testTag("todayShowCalendar"),
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.kb_open_calendar_txt)) },
-                    onClick = {
-                        onMenu(false)
-                        onOpenCalendarTxt()
-                    },
-                    modifier = Modifier.testTag("todayOpenCalendar"),
-                )
-            }
+        if (bar == null) {
+            // Align with the title baseline even when an Arabic line is taller.
+            val baseline: (Measured) -> Int = { it.measuredHeight * 3 / 4 }
+            Row(Modifier.alignBy(baseline)) { buttons() }
+        }
+    }
+}
+
+@Composable
+private fun TodayActions(
+    onGoToDate: () -> Unit,
+    menu: Boolean,
+    onMenu: (Boolean) -> Unit,
+    showSystemCalendar: Boolean,
+    onToggleSystemCalendar: () -> Unit,
+    onOpenCalendarTxt: () -> Unit,
+) {
+    InkIconButton(
+        painterResource(R.drawable.ic_kb_calendar),
+        stringResource(R.string.lumen_today_go_to_date),
+        onGoToDate,
+        modifier = Modifier.testTag("todayGoToDate"),
+    )
+    Box {
+        InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { onMenu(true) }, modifier = Modifier.testTag("todayMenu"))
+        InkDropdownMenu(expanded = menu, onDismissRequest = { onMenu(false) }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.kb_today_show_calendar)) },
+                trailingIcon = { if (showSystemCalendar) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
+                onClick = {
+                    onMenu(false)
+                    onToggleSystemCalendar()
+                },
+                modifier = Modifier.testTag("todayShowCalendar"),
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.kb_open_calendar_txt)) },
+                onClick = {
+                    onMenu(false)
+                    onOpenCalendarTxt()
+                },
+                modifier = Modifier.testTag("todayOpenCalendar"),
+            )
         }
     }
 }

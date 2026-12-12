@@ -3,7 +3,6 @@
 package org.inkstead.app.lumen.shell
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,7 +36,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import org.inkstead.app.lumen.today.LocalStudySummary
+import org.inkstead.app.lumen.today.rememberStudySummary
+import org.inkstead.app.lumen.today.LocalTodayBar
+import org.inkstead.app.lumen.today.TodayBar
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -89,57 +94,60 @@ fun LumenFrame(
     settings: AppSettings,
     repository: InkRepository,
 ) {
-    if (layout == AppLayout.BottomBar) {
-        LumenPhoneFrame(
-            place = place,
-            root = root,
-            extraPlaces = extraPlaces,
-            title = { placeTitle(it) },
-            ownsTitle = { p -> LumenShell.ownsTitle(p) { settings.lumen.isOn(it) } },
-            placeContent = placeContent,
-            overlays = overlays,
-            home = home,
-            openTabs = openTabs,
-            tabContent = { LumenPhoneTab(it, repository, snackbar) },
-            snackbar = snackbar,
-            backEnabled = backEnabled,
-            onPlace = onPlace,
-            onQuickOpen = onQuickOpen,
-            onOpenSettings = onOpenSettings,
-            settings = settings,
-            repository = repository,
-        )
-    } else {
-        LumenTabletFrame(
-            nav = if (LumenNav.of(currentWidthClass()) == LumenNav.Drawer) LumenNav.Drawer else LumenNav.Rail,
-            place = place,
-            root = root,
-            extraPlaces = extraPlaces,
-            title = placeTitle(place),
-            ownsTitle = LumenShell.ownsTitle(place) { settings.lumen.isOn(it) },
-            sidebar = sidebar,
-            placeContent = placeContent,
-            overlays = overlays,
-            snackbar = snackbar,
-            backEnabled = backEnabled,
-            onPlace = onPlace,
-            onQuickOpen = onQuickOpen,
-            onOpenSettings = onOpenSettings,
-            newButton = newButton,
-            openTabs = openTabs,
-            syncButton = {
-                val status = repository.syncStatus
-                InkIconButton(
-                    painterResource(org.inkstead.app.ui.sync.syncIcon(status)),
-                    org.inkstead.app.ui.sync.syncTitle(status),
-                    onOpenSync,
-                    modifier = Modifier.testTag("railSync"),
-                    tint = org.inkstead.app.ui.sync.syncTint(status),
-                )
-            },
-            // + (New flashcard) on Study (#185, decision 11A).
-            actions = { if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction() },
-        )
+    val summary = if (extraPlaces) rememberStudySummary(repository) else null
+    CompositionLocalProvider(LocalStudySummary provides summary) {
+        if (layout == AppLayout.BottomBar) {
+            LumenPhoneFrame(
+                place = place,
+                root = root,
+                extraPlaces = extraPlaces,
+                title = { placeTitle(it) },
+                ownsTitle = { p -> LumenShell.ownsTitle(p) { settings.lumen.isOn(it) } },
+                placeContent = placeContent,
+                overlays = overlays,
+                home = home,
+                openTabs = openTabs,
+                tabContent = { LumenPhoneTab(it, repository, snackbar) },
+                snackbar = snackbar,
+                backEnabled = backEnabled,
+                onPlace = onPlace,
+                onQuickOpen = onQuickOpen,
+                onOpenSettings = onOpenSettings,
+                settings = settings,
+                repository = repository,
+            )
+        } else {
+            LumenTabletFrame(
+                nav = if (LumenNav.of(currentWidthClass()) == LumenNav.Drawer) LumenNav.Drawer else LumenNav.Rail,
+                place = place,
+                root = root,
+                extraPlaces = extraPlaces,
+                title = placeTitle(place),
+                ownsTitle = LumenShell.ownsTitle(place) { settings.lumen.isOn(it) },
+                sidebar = sidebar,
+                placeContent = placeContent,
+                overlays = overlays,
+                snackbar = snackbar,
+                backEnabled = backEnabled,
+                onPlace = onPlace,
+                onQuickOpen = onQuickOpen,
+                onOpenSettings = onOpenSettings,
+                newButton = newButton,
+                openTabs = openTabs,
+                syncButton = {
+                    val status = repository.syncStatus
+                    InkIconButton(
+                        painterResource(org.inkstead.app.ui.sync.syncIcon(status)),
+                        org.inkstead.app.ui.sync.syncTitle(status),
+                        onOpenSync,
+                        modifier = Modifier.testTag("railSync"),
+                        tint = org.inkstead.app.ui.sync.syncTint(status),
+                    )
+                },
+                // + (New flashcard) on Study (#185, decision 11A).
+                actions = { if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction() },
+            )
+        }
     }
 }
 
@@ -225,6 +233,7 @@ fun LumenPhoneFrame(
             onPlace(notesPlace)
         }
     }
+    val todayBar = remember { TodayBar() }
     val atHome = selected == LumenTab.Notes && notesPlace == Place.Home
     val shown = PhoneShown(selected, notesPlace.takeIf { selected == LumenTab.Notes })
     val back = LumenShell.back(notesPlace, root, selected)
@@ -249,6 +258,7 @@ fun LumenPhoneFrame(
                     onSearch = if (selected == LumenTab.Search) null else ({ onPlace(Place.Search) }),
                     // Settings sits in the top app bar of every place but Notes (`f9_today_phone`).
                     onSettings = if (notes) null else onOpenSettings,
+                    todayActions = if (selected == LumenTab.Today) todayBar.actions else null,
                 ) {
                     if (selected == LumenTab.Study) org.inkstead.app.study.NewFlashcardAction()
                 }
@@ -271,16 +281,17 @@ fun LumenPhoneFrame(
         },
         // Above New when a FAB is on screen (M3: a snackbar never covers the FAB).
         snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = if (PhoneBars.fabs > 0) SnackbarOverFab else 0.dp)) },
-        containerColor = ink.surface,
+        containerColor = ink.surfaceGrouped,
     ) { padding ->
         // #312: New is a FAB on the phone screens that make things (P3 A).
         val openStudy: (() -> Unit)? = if (extraPlaces) ({ chosen = LumenTab.Study }) else null
         CompositionLocalProvider(
             LocalNewAsFab provides true,
+            LocalTodayBar provides todayBar,
             LocalOpenStudy provides openStudy,
             LocalHomeQuickOpen provides onQuickOpen,
         ) {
-            Box(Modifier.padding(padding).fillMaxSize()) {
+            Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
                 AnimatedContent(targetState = shown, transitionSpec = lumenPlaceSwitch(), label = "lumenPhonePlace") { page ->
                     val current = page == shown
                     LumenPredictiveBackPane(
@@ -382,7 +393,7 @@ fun LumenTabletFrame(
             containerColor = ink.surfaceGrouped,
             modifier = modifier,
         ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
+            Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
                 CompositionLocalProvider(LocalNewInRail provides true, LocalOpenStudy provides openStudy) {
                     AnimatedContent(targetState = place, transitionSpec = lumenPlaceSwitch(), label = "lumenTabletPlace") { p ->
                         val back = LumenShell.back(p, root, tab = null)
@@ -400,14 +411,10 @@ fun LumenTabletFrame(
     }
     if (expanded) {
         Row(Modifier.fillMaxSize()) {
-            Column(
-                Modifier
-                    .width(LumenShellSize.drawer)
-                    .fillMaxHeight()
-                    .background(ink.surfaceGrouped)
-                    // The rail and the modal sheet keep clear of the system bars themselves; this column does not.
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
-                    .testTag("sidebar"),
+            PermanentDrawerSheet(
+                modifier = Modifier.width(LumenShellSize.drawer).testTag("sidebar"),
+                drawerContainerColor = ink.surfaceGrouped,
+                drawerTonalElevation = 0.dp,
             ) {
                 val collapse: @Composable () -> Unit = {
                     InkIconButton(
@@ -499,7 +506,7 @@ private fun LumenRailFrame(
                 footer = {
                     syncButton()
                     InkIconButton(
-                        painterResource(R.drawable.ic_settings),
+                        painterResource(R.drawable.ic_lumen_nav_settings),
                         stringResource(R.string.settings),
                         onOpenSettings,
                         modifier = Modifier.testTag("railSettings"),

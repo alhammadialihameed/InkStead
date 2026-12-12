@@ -484,7 +484,16 @@ fun LibraryScreen(
         val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(repository.library)
         val topCard: (@Composable () -> Unit)? = readyCard
             ?: if (folder.isEmpty() && aiTurnOn.showsCard && list != null && !selecting) {
-                { org.inkstead.app.ai.AiTurnOnCard(aiTurnOn) }
+                {
+                    if (lumen) {
+                        org.inkstead.app.lumen.ai.LumenTurnOnCard(
+                            stringResource(R.string.ai_turn_on_card, org.inkstead.app.ai.thisDevice()),
+                            onTurnOn = { aiTurnOn.turnOn(); SettingsRequests.open() },
+                            onDismiss = aiTurnOn::notNow,
+                            modifier = Modifier,
+                        )
+                    } else org.inkstead.app.ai.AiTurnOnCard(aiTurnOn)
+                }
             } else {
                 null
             }
@@ -629,9 +638,10 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
             ) {
                 if (lumenTitle != null) item(key = "title", span = { GridItemSpan(maxLineSpan) }) { lumenTitle() }
-                if (topCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { topCard() }
+                if (readyCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { readyCard() }
                 if (recentStrip != null) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentStrip() }
                 if (folderShelf != null) item(key = "folders", span = { GridItemSpan(maxLineSpan) }) { folderShelf() }
+                if (readyCard == null && topCard != null) item(key = "aiCard", span = { GridItemSpan(maxLineSpan) }) { topCard() }
                 item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { header() }
                 items(shown.orEmpty(), key = { it.path }) { item ->
                     org.inkstead.app.lumen.library.LumenItemTile(
@@ -645,9 +655,10 @@ fun LibraryScreen(
             }
             lumen -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(top = Spacing.s2, bottom = if (selecting || (fabNew && !compactWidth)) FabClearance else Spacing.s6)) {
                 if (lumenTitle != null) item(key = "title") { Box(Modifier.padding(horizontal = margin)) { lumenTitle() } }
-                if (topCard != null) item(key = "readyCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { topCard() } }
+                if (readyCard != null) item(key = "readyCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { readyCard() } }
                 if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(horizontal = margin)) { recentStrip() } }
                 if (folderShelf != null) item(key = "folders") { Box(Modifier.padding(horizontal = margin)) { folderShelf() } }
+                if (readyCard == null && topCard != null) item(key = "aiCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { topCard() } }
                 item(key = "allHeader") { Box(Modifier.padding(start = margin, end = margin, bottom = Spacing.s3)) { header() } }
                 val rows = shown.orEmpty()
                 itemsIndexed(rows, key = { _, it -> it.path }) { i, item ->

@@ -117,6 +117,7 @@ class LibraryDashboardTest {
             compose.onRoot().captureToImage()
             shot.save("parity-$area", "$orientation-$state-$part")
         }
+        val window = compose.activity.window
         compose.setContent {
             key(mode) {
                 CompositionLocalProvider(
@@ -126,6 +127,7 @@ class LibraryDashboardTest {
                     LocalActivityPhotoCapture provides rememberActivityPhotoCapture(),
                 ) {
                     mode.Theme {
+                        org.inkstead.app.ui.SystemBarIcons(window)
                         AppFrame(if (phone) AppLayout.BottomBar else AppLayout.Sidebar) {
                             CoreBridge.Version("9.9.9", isNative = true)
                         }
@@ -147,8 +149,14 @@ class LibraryDashboardTest {
                 compose.waitForTag("home-allNotes", 20_000)
                 compose.onNodeWithTag("home-allNotes").performScrollTo().performClick()
             }
+            if (populated) {
+                compose.waitUntil(20_000) {
+                    compose.onAllNodesWithTag("studyDueBadge", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+                }
+            }
             if (!populated) {
                 compose.waitForTag(if (today) "todayLumenEmpty" else "emptyLibraryTitle", 20_000)
+                compose.onNodeWithTag("studyDueBadge", useUnmergedTree = true).assertDoesNotExist()
                 save(shot, "top")
             } else if (today) {
                 listOf("todayLumenContinue", "todayStudy", "todayNow", "todayRecording").forEach {
