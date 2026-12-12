@@ -421,11 +421,19 @@ impl Library {
     /// a new one), and otherwise reads changes made outside Inkstead.
     fn startup(&self) -> Result<()> {
         let _guard = self.lock_tree();
+        // A provider can be offline and an undo record can be incomplete.
+        // Neither should prevent access to the rest of the library.
+        let _ = self.recover_imports(true);
         if !self.manifest.is_migrated() {
             self.migrate()?;
         } else {
             self.reconcile_locked(true, &HashSet::new())?;
         }
+        let _ = self.cache.conn().execute(
+            "UPDATE import_files SET kind='unbound' WHERE kind='staged' AND run IN
+            (SELECT id FROM import_runs WHERE state='interrupted')",
+            [],
+        );
         Ok(())
     }
 

@@ -27,7 +27,25 @@ enum RecentSearches {
 
 /// The kind filter in the Kind menu; it adds `kind:` to the query.
 enum SearchKindFilter: String, CaseIterable, Identifiable {
-    case all, note, notebook, file
+    case all, note, notebook, file, pdf, recording
+
+    static let classicKinds: [Self] = [.all, .note, .notebook, .file]
+    static let lumenKinds: [Self] = [.all, .notebook, .note, .pdf, .recording, .file]
+
+    // The index has one file kind. A recording may also be embedded in a notebook.
+    var clientOnly: Bool { self == .pdf || self == .recording }
+
+    func matches(_ hit: InkSourceHit, recordings: Set<String>) -> Bool {
+        switch self {
+        case .pdf: return hit.kind == .file && hit.path.lowercased().hasSuffix(".pdf")
+        case .recording:
+            if hit.source == .transcript { return true }
+            if hit.kind == .notebook, hit.source == .title { return recordings.contains(hit.path) }
+            let ext = (hit.path as NSString).pathExtension.lowercased()
+            return hit.kind == .file && ["aac", "m4a", "mp3", "wav", "flac", "ogg", "caf", "opus"].contains(ext)
+        default: return true
+        }
+    }
 
     var id: String { rawValue }
 
@@ -37,6 +55,8 @@ enum SearchKindFilter: String, CaseIterable, Identifiable {
         case .note: "Notes"
         case .notebook: "Notebooks"
         case .file: "Files"
+        case .pdf: "PDFs"
+        case .recording: "Recordings"
         }
     }
 
@@ -46,13 +66,15 @@ enum SearchKindFilter: String, CaseIterable, Identifiable {
         case .note: SearchL10n.tr("Notes")
         case .notebook: SearchL10n.tr("Notebooks")
         case .file: SearchL10n.tr("Files")
+        case .pdf: LumenSearchStrings.tr("PDFs")
+        case .recording: LumenSearchStrings.tr("Recordings")
         }
     }
 
     /// The query sent to the core.
     func apply(to query: String) -> String {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard self != .all, !trimmed.isEmpty else { return trimmed }
+        guard self != .all, !clientOnly, !trimmed.isEmpty else { return trimmed }
         return trimmed + " kind:" + rawValue
     }
 }
@@ -163,7 +185,7 @@ struct SearchFilterSet: Equatable {
     }
 
     var hasClientOnlyFilter: Bool {
-        date.isActive || color != nil || titlesOnly
+        kind.clientOnly || date.isActive || color != nil || titlesOnly
     }
 
     func filterHits(
@@ -171,9 +193,10 @@ struct SearchFilterSet: Equatable {
         query: String,
         entriesByPath: [String: LibraryEntry],
         folderColors: [String: String],
+        recordings: Set<String> = [],
         now: Date = .now
     ) -> [InkSourceHit] {
-        var current = hits
+        var current = kind.clientOnly ? hits.filter { kind.matches($0, recordings: recordings) } : hits
         if titlesOnly {
             let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
             let directTitle = current.filter { $0.source == .title }
@@ -288,7 +311,7 @@ enum SavedSearchQuery {
         if let tag = cleanOptional(tag.map(TagActions.clean)) {
             parts.append("tag:\(tag)")
         }
-        if kind != .all {
+        if kind != .all, !kind.clientOnly {
             parts.append("kind:\(kind.rawValue)")
         }
         return parts.joined(separator: " ")
@@ -484,7 +507,7 @@ struct SearchScreen: View {
     }
 
     private var searchKey: String {
-        "\(libraryScope.rawValue)|" + SavedSearchQuery.encodeQuery(baseQuery: effectiveQuery, date: dateFilter, color: colorFilter, titlesOnly: titlesOnly)
+        "\(libraryScope.rawValue)|\(kind.rawValue)|" + SavedSearchQuery.encodeQuery(baseQuery: effectiveQuery, date: dateFilter, color: colorFilter, titlesOnly: titlesOnly)
     }
 
     private var hasActiveSearch: Bool { !trimmed.isEmpty || filterSet.hasAnyFilter }
@@ -888,7 +911,7 @@ struct SearchScreen: View {
     private var kindMenu: some View {
         InkMenuButton {
             InkPicker(selection: $kind, kind: .inline) {
-                ForEach(SearchKindFilter.allCases) { k in
+                ForEach(SearchKindFilter.classicKinds) { k in
                     Text(k.title).tag(k)
                 }
             } label: {
@@ -1046,7 +1069,7 @@ struct SearchScreen: View {
         if !hasActiveSearch {
             recentList
         } else if shownScopedHits.isEmpty, !isSearching, searchedQuery == searchKey {
-            let term = trimmed.isEmpty ? effectiveQuery : trimmed
+            let term = trimmed.isEmpty && kind.clientOnly ? kind.summaryTitle : (trimmed.isEmpty ? effectiveQuery : trimmed)
             InkEmptyState(
                 systemImage: "magnifyingglass",
                 title: Text(verbatim: libraryScope == .allLibraries
@@ -1332,7 +1355,7 @@ extension SearchScreen {
     }
 
     private var lumenState: LumenSearchState {
-        let term = trimmed.isEmpty ? effectiveQuery : trimmed
+        let term = trimmed.isEmpty && kind.clientOnly ? kind.summaryTitle : (trimmed.isEmpty ? effectiveQuery : trimmed)
         return LumenSearchState(
             hasActiveSearch: hasActiveSearch,
             isSettled: !isSearching && searchedQuery == searchKey,

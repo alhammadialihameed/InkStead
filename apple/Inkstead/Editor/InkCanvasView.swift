@@ -354,6 +354,12 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// whole page). A page shown fitting keeps fitting when the view's size
     /// changes (rotation, split view).
     private var lastFit: CGFloat = 0
+    private var lastViewportSize: CGSize = .zero
+    var inspectorInset: UIEdgeInsets = .zero {
+        didSet {
+            if inspectorInset != oldValue { setNeedsLayout() }
+        }
+    }
     private(set) var isWhiteboard = false
     private var pendingFocus: CGPoint?
 
@@ -663,9 +669,12 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         }
         let fit = fitScale
         let wasAtFit = Self.layoutFitsZoom(atFit: abs(scrollView.zoomScale - lastFit) < 0.001, firstFit: !didFitInitially, zooming: isZooming)
-        // Where the view is in the flow, kept when the zoom follows a new width.
+        // Keep the same point in the flow under the centre, even when a manual zoom stays fixed.
+        let previousSize = lastViewportSize
+        lastViewportSize = scrollView.bounds.size
         let zoomBefore = scrollView.zoomScale
-        let flowTop = scrollView.contentOffset.y / max(zoomBefore, 0.01)
+        let offset = scrollView.contentOffset
+        let atTop = offset.y <= -scrollView.contentInset.top + 1
         lastFit = fit
         setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: fitWidthScale, wholePage: isHorizontalFlow ? fit : nil))
         let firstFit = !didFitInitially
@@ -680,9 +689,17 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         } else if firstFit {
             // The live page's top: a notebook opens at its last page.
             let top = pageView.frame.minY * scrollView.zoomScale - scrollView.contentInset.top
-            scrollView.contentOffset = CGPoint(x: -scrollView.contentInset.left, y: top)
-        } else if flow != nil, abs(scrollView.zoomScale - zoomBefore) > 0.001 {
-            scrollView.contentOffset.y = flowTop * scrollView.zoomScale
+            scrollView.contentOffset = CGPoint(x: -scrollView.contentInset.left + inspectorInset.left, y: top)
+        } else if !isHorizontalFlow, !isZooming, previousSize != lastViewportSize {
+            let ratio = scrollView.zoomScale / zoomBefore
+            let inset = scrollView.contentInset
+            let size = scrollView.contentSize
+            let x = (offset.x + previousSize.width / 2) * ratio - lastViewportSize.width / 2
+            let y = (offset.y + previousSize.height / 2) * ratio - lastViewportSize.height / 2
+            scrollView.contentOffset = CGPoint(
+                x: max(-inset.left, min(x, size.width + inset.right - lastViewportSize.width)),
+                y: atTop ? -inset.top : max(-inset.top, min(y, size.height + inset.bottom - lastViewportSize.height))
+            )
         }
         zoomWindow?.frame = zoomWindowFrame
         pageView.refreshSharp()
@@ -707,7 +724,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
         let bottom = vertical + bottomClearance + keyboardOverlap
-        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: bottom, right: horizontal)
+        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal + inspectorInset.left,
+                                               bottom: bottom, right: horizontal + inspectorInset.right)
     }
 
     /// Scrolls so the page point is in the middle of the view.

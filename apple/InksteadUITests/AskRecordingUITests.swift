@@ -76,9 +76,14 @@ final class AskRecordingUITests: XCTestCase {
         }
         group.tap()
         let ai = app.buttons["settings.ai"].firstMatch
+        // Drag the page from its middle: Speech can sit on the bottom edge (more audio rows on an iPad), where a swipe
+        // that starts on it does not scroll the page.
         for _ in 0..<6 where !(ai.exists && ai.isHittable) {
             let near = app.descendants(matching: .any)["settings.speech"].firstMatch
-            if near.exists && near.isHittable { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            let window = app.windows.firstMatch.frame
+            let x = near.exists ? near.frame.midX : window.midX
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: window.midY + window.height * 0.15))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -window.height * 0.35)))
             _ = ai.waitForExistence(timeout: 1)
         }
         ai.tap()

@@ -69,6 +69,8 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KbEmpty
 import org.inkstead.app.knowledge.TextPromptDialog
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.lumen.study.LumenStudy
+import org.inkstead.app.ui.LocalAppSettings
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -203,13 +205,28 @@ fun StudyScreen(
     }
 
     Column(modifier.fillMaxSize().background(ink.surface).testTag("studyScreen")) {
-        StudyHeader(tab = tab, onTab = { tab = it }) {
+        val lumen = LocalAppSettings.current?.lumen?.study == true
+        if (!lumen || tab == 1) StudyHeader(tab = tab, onTab = { tab = it }) {
             if (tab == 1) StatsControls(statsDays, { statsDays = it }, statsDeck, home?.overview?.decks.orEmpty()) { statsDeck = it }
         }
         val h = home
         when {
             tab == 1 -> StudyStatsView(repository, statsDays, statsDeck)
             h == null -> Unit
+            lumen -> LumenStudy(
+                home = h,
+                showStreak = LocalAppSettings.current?.showStreak != false,
+                onStart = { session = StudySessionRequest("", allDecks) },
+                onPractice = { session = StudySessionRequest("", practiceTitle, practice = true) },
+                onDeck = { session = StudySessionRequest(it.deck, StudyFormat.deckTitle(it.deck)) },
+                onSettings = { deckSettings = if (it == null) StudyPresetInfo.DEFAULT_PRESET to null else it.preset to StudyFormat.deckTitle(it.deck) },
+                onStatistics = { tab = 1 },
+                onTimer = { timerPicker = true },
+                onQuiz = { settingUpQuiz = true },
+                onNewDeck = { naming = true },
+                onMakeCards = ::makeCards,
+                onFromNote = if (aiSheets.makesCards) ::makeCardsFromNote else null,
+            )
             h.overview.decks.isEmpty() -> KbEmpty(
                 stringResource(R.string.study_no_cards),
                 stringResource(R.string.study_no_cards_body),

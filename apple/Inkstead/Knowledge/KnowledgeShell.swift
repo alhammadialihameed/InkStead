@@ -34,6 +34,8 @@ struct KnowledgePlaceScreen: View {
         Group {
             if let backend = store.backend {
                 switch place {
+                case LumenKnowledge.place:
+                    LumenKnowledgePlaceView()
                 case KnowledgePlace.today:
                     TodayKnowledgeView()
                 case KnowledgePlace.todo:

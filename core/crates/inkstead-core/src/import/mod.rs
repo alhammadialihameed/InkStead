@@ -169,6 +169,12 @@ impl Library {
     /// Imports a Goodnotes (`.goodnotes`) or Notability (`.note`) notebook
     /// into `parent`. Nothing is written when the file cannot be read.
     pub fn import_notebook(&self, source_path: &str, parent: &str) -> Result<NotebookImport> {
+        self.track_import("notebook", || {
+            self.import_notebook_inner(source_path, parent)
+        })
+    }
+
+    fn import_notebook_inner(&self, source_path: &str, parent: &str) -> Result<NotebookImport> {
         let path = Path::new(source_path);
         let name = path
             .file_name()
@@ -181,6 +187,7 @@ impl Library {
         let result = write::write(self, book, parent, format)?;
         // Into an encrypted folder: encrypted like the folder's own.
         self.seal_strays()?;
+        self.notebook_counts(&result)?;
         Ok(result)
     }
 
@@ -188,6 +195,17 @@ impl Library {
     /// `keep_ink` off the pages on paper come in as a PDF of how they
     /// look, not as a notebook.
     pub fn import_notebook_with(
+        &self,
+        source_path: &str,
+        parent: &str,
+        options: &ImportOptions,
+    ) -> Result<NotebookImport> {
+        self.track_import("notebook", || {
+            self.import_notebook_with_inner(source_path, parent, options)
+        })
+    }
+
+    fn import_notebook_with_inner(
         &self,
         source_path: &str,
         parent: &str,
@@ -237,6 +255,17 @@ impl Library {
         parent: &str,
         options: &ImportOptions,
     ) -> Result<NotebookImport> {
+        self.track_import("pdf_export", || {
+            self.import_pdf_export_inner(source_path, parent, options)
+        })
+    }
+
+    fn import_pdf_export_inner(
+        &self,
+        source_path: &str,
+        parent: &str,
+        options: &ImportOptions,
+    ) -> Result<NotebookImport> {
         let path = Path::new(source_path);
         let bytes = std::fs::read(path).map_err(|source| Error::Io {
             path: path.to_owned(),
@@ -257,7 +286,7 @@ impl Library {
         };
         let Some(recovered) = recovered else {
             let item = self.import_file(source_path, parent)?;
-            return Ok(NotebookImport {
+            let result = NotebookImport {
                 format: NotebookFormat::PdfExport.as_str().to_owned(),
                 title,
                 items: vec![item],
@@ -266,10 +295,13 @@ impl Library {
                 images: 0,
                 texts: 0,
                 issues: Vec::new(),
-            });
+            };
+            self.notebook_counts(&result)?;
+            return Ok(result);
         };
         let mut result = write::write(self, recovered.book, parent, NotebookFormat::PdfExport)?;
         result.pages = pages.max(result.pages);
+        self.notebook_counts(&result)?;
         Ok(result)
     }
 }
@@ -282,8 +314,10 @@ pub fn is_pdf_file(name: &str) -> bool {
 /// Writes a notebook read by another importer (the handwriting of a
 /// OneNote page) into `parent`, named after its title.
 pub(crate) fn write_book(lib: &Library, book: model::Book, parent: &str) -> Result<NotebookImport> {
-    write::write(lib, book, parent, NotebookFormat::OneNote)
+    let r = write::write(lib, book, parent, NotebookFormat::OneNote)?;
+    lib.notebook_counts(&r)?;
+    Ok(r)
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

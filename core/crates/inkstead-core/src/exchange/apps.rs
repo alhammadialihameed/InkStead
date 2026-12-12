@@ -58,6 +58,17 @@ impl Library {
         parent: &str,
         options: &ImportOptions,
     ) -> Result<ImportReport> {
+        self.track_import("app_export", || {
+            self.import_app_export_with_inner(path, parent, options)
+        })
+    }
+
+    fn import_app_export_with_inner(
+        &self,
+        path: &Path,
+        parent: &str,
+        options: &ImportOptions,
+    ) -> Result<ImportReport> {
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -121,6 +132,7 @@ impl Library {
         for issue in report.issues.iter_mut().take(own) {
             issue.path = crate::paths::join(&folder, &issue.path);
         }
+        self.exchange_counts(&report)?;
         Ok(report)
     }
 }

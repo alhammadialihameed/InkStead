@@ -128,6 +128,12 @@ final class LumenWhiteboardShotsUITests: XCTestCase {
         LumenWhiteboard.scribble(app, canvas)
         sleep(1)
         try capture("2-board", app)
+        let zoom = app.descendants(matching: .any)["whiteboard.zoom"].firstMatch
+        let previous = zoom.value as? String
+        app.buttons["whiteboard.zoomIn"].firstMatch.tap()
+        XCTAssertNotEqual(zoom.value as? String, previous)
+        zoom.tap()
+        try capture("3-zoom", app)
     }
 
     @MainActor

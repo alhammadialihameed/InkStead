@@ -441,6 +441,10 @@ impl Library {
     /// reader view of `html` laid out as text, with `source-url`, `saved`
     /// and, when found, `author` and `published` in `Title.pdf.md`.
     pub fn import_web_page(&self, url: &str, html: &str, parent: &str) -> Result<LibraryItem> {
+        self.track_import("web_page", || self.import_web_page_inner(url, html, parent))
+    }
+
+    fn import_web_page_inner(&self, url: &str, html: &str, parent: &str) -> Result<LibraryItem> {
         let page = web::read_page(html);
         if page.blocks.is_empty() {
             return Err(Error::InvalidArgument(
@@ -455,6 +459,7 @@ impl Library {
         let bytes = crate::pdf::text_pdf(&title, &page.blocks)?;
         let name = format!("{}.pdf", safe_file_stem(&title));
         let item = self.import_bytes(&name, &bytes, parent)?;
+        let companions = self.new_import_companions(&item.path);
         let mut meta = vec![
             ("source-url", url.to_owned()),
             ("saved", crate::util::rfc3339_utc(now_ms())),
@@ -466,6 +471,7 @@ impl Library {
             meta.push(("published", p));
         }
         self.set_document_meta(&item.path, &meta)?;
+        self.record_import_companions(companions)?;
         Ok(item)
     }
 
@@ -476,6 +482,10 @@ impl Library {
     /// the PDF. Files that cannot be converted fail with one of the
     /// [`office`] messages.
     pub fn import_office(&self, source: &str, parent: &str) -> Result<LibraryItem> {
+        self.track_import("office", || self.import_office_inner(source, parent))
+    }
+
+    fn import_office_inner(&self, source: &str, parent: &str) -> Result<LibraryItem> {
         let path = Path::new(source);
         let size = fs::metadata(path).at(path)?.len();
         if size > office::MAX_FILE {
@@ -495,6 +505,7 @@ impl Library {
         let pdf = crate::pdf::blocks_pdf(&title, &text.blocks)?;
         let name = format!("{}.pdf", safe_file_stem(&stem));
         let item = self.import_bytes(&name, &pdf, parent)?;
+        let companions = self.new_import_companions(&item.path);
         self.set_document_meta(
             &item.path,
             &[
@@ -502,6 +513,7 @@ impl Library {
                 ("conversion-method", "inkstead-text".to_owned()),
             ],
         )?;
+        self.record_import_companions(companions)?;
         Ok(item)
     }
 

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_tasks_quick">Add a task</string>
+    <string name="lumen_tasks_add">Add</string>
+    <string name="lumen_tasks_overdue">Overdue · %1$s</string>
+    <string name="lumen_tasks_reminder">Reminder at %1$s</string>
+    <string name="lumen_tasks_muted">Notifications off · %1$s</string>
+</resources>

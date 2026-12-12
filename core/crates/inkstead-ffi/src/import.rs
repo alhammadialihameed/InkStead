@@ -76,3 +76,133 @@ impl InkLibrary {
         self.with(|lib| Ok(lib.import_notebook(&source_path, &parent)?.into()))
     }
 }
+
+use core::import_runs as runs;
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ImportRun {
+    pub id: String,
+    pub source: String,
+    pub started_ms: i64,
+    pub ended_ms: Option<i64>,
+    /// running, complete, interrupted, undoing or undone.
+    pub state: String,
+    pub notes: u32,
+    pub notebooks: u32,
+    pub files: u32,
+    pub issue_count: u32,
+}
+impl From<runs::ImportRun> for ImportRun {
+    fn from(r: runs::ImportRun) -> Self {
+        Self {
+            id: r.id,
+            source: r.source,
+            started_ms: r.started_ms,
+            ended_ms: r.ended_ms,
+            state: r.state,
+            notes: r.notes,
+            notebooks: r.notebooks,
+            files: r.files,
+            issue_count: r.issue_count,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ImportRunReport {
+    pub run: ImportRun,
+    pub folders: u32,
+    pub relinked: u32,
+    pub unresolved_links: u32,
+    pub pages: u32,
+    pub strokes: u32,
+    pub images: u32,
+    pub texts: u32,
+    /// All occurrences by code, including issues beyond the immediate list.
+    pub issues: std::collections::HashMap<String, u32>,
+    pub outcomes: std::collections::HashMap<String, u32>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ImportUndo {
+    /// Eligible in preview, actually moved in undo.
+    pub moved: u32,
+    pub changed: u32,
+    pub missing: u32,
+    pub used: u32,
+    pub uncertain: u32,
+    /// Kept in trash because a new file now occupies the original name.
+    pub changed_in_trash: u32,
+    pub other_devices: bool,
+}
+impl From<runs::ImportUndo> for ImportUndo {
+    fn from(r: runs::ImportUndo) -> Self {
+        Self {
+            moved: r.moved,
+            changed: r.changed,
+            missing: r.missing,
+            used: r.used,
+            uncertain: r.uncertain,
+            changed_in_trash: r.changed_in_trash,
+            other_devices: r.other_devices,
+        }
+    }
+}
+
+#[uniffi::export]
+impl InkLibrary {
+    /// Newest first, at most 100. Open with app data for history across launches.
+    pub fn list_import_runs(
+        &self,
+        offset: u32,
+        limit: u32,
+    ) -> Result<Vec<ImportRun>, InksteadError> {
+        Ok(self
+            .inner
+            .list_import_runs(offset, limit)?
+            .into_iter()
+            .map(Into::into)
+            .collect())
+    }
+    pub fn import_run_report(&self, id: String) -> Result<ImportRunReport, InksteadError> {
+        let r = self.inner.import_run_report(&id)?;
+        let c = r.counts;
+        Ok(ImportRunReport {
+            run: r.run.into(),
+            folders: c.folders,
+            relinked: c.relinked,
+            unresolved_links: c.unresolved_links,
+            pages: c.pages,
+            strokes: c.strokes,
+            images: c.images,
+            texts: c.texts,
+            issues: c.issues.into_iter().collect(),
+            outcomes: r.outcomes.into_iter().collect(),
+        })
+    }
+    /// Run off the UI thread. Warn about offline references if other_devices.
+    pub fn preview_import_undo(&self, id: String) -> Result<ImportUndo, InksteadError> {
+        Ok(self.inner.preview_import_undo(&id)?.into())
+    }
+    /// Call after confirmation. The core independently checks each item again.
+    pub fn undo_import(&self, id: String) -> Result<ImportUndo, InksteadError> {
+        Ok(self.inner.undo_import(&id)?.into())
+    }
+}
+
+#[test]
+fn import_runs_across_ffi_opens() {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = |name: &str| tmp.path().join(name).to_string_lossy().into_owned();
+    let open = || crate::open_library_with(path("Library"), path("Private"), None).unwrap();
+    let lib = open();
+    std::fs::write(path("Page.md"), "hello").unwrap();
+    lib.import_file(path("Page.md"), String::new()).unwrap();
+    drop(lib);
+    let lib = open();
+    let id = lib.list_import_runs(0, 10).unwrap().pop().unwrap().id;
+    assert_eq!(lib.import_run_report(id.clone()).unwrap().run.notes, 1);
+    assert_eq!(lib.preview_import_undo(id.clone()).unwrap().moved, 1);
+    assert_eq!(lib.undo_import(id).unwrap().moved, 1);
+    assert_eq!(lib.list_trash().unwrap().len(), 1);
+}

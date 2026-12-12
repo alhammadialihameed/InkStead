@@ -46,7 +46,7 @@ const OBSIDIAN_TRASH: &str = ".trash";
 const MAX_RATIO: u64 = 100;
 const MAX_UNPACKED: u64 = 64 * 1024 * 1024 * 1024;
 /// Entries per list in the report; the counts are always complete.
-const MAX_LISTED: usize = 200;
+pub(super) const MAX_LISTED: usize = 200;
 
 /// Where an import came from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,6 +141,7 @@ impl ImportReport {
     }
 
     pub(super) fn issue(&mut self, kind: ImportIssueKind, path: &str, detail: &str) {
+        crate::import_runs::issue(&format!("{kind:?}"), 1);
         self.issue_count += 1;
         if kind == ImportIssueKind::UnresolvedLink {
             self.unresolved_links += 1;
@@ -169,6 +170,10 @@ impl Library {
     /// (its top folder), an Obsidian vault or any zipped folder.
     /// A `.zip.age` path requires a password.
     pub fn import_archive(&self, zip_path: &Path, parent: &str) -> Result<ImportReport> {
+        self.track_import("archive", || self.import_archive_inner(zip_path, parent))
+    }
+
+    fn import_archive_inner(&self, zip_path: &Path, parent: &str) -> Result<ImportReport> {
         if encrypted_archive_stem(zip_path).is_some() {
             return Err(Error::PasswordRequired);
         }
@@ -181,6 +186,17 @@ impl Library {
     /// Verifies the entire age stream before unpacking it. An empty
     /// password gives `PasswordRequired`, and a wrong one gives `WrongPassword`.
     pub fn import_encrypted_archive(
+        &self,
+        zip_path: &Path,
+        parent: &str,
+        password: &str,
+    ) -> Result<ImportReport> {
+        self.track_import("encrypted_archive", || {
+            self.import_encrypted_archive_inner(zip_path, parent, password)
+        })
+    }
+
+    fn import_encrypted_archive_inner(
         &self,
         zip_path: &Path,
         parent: &str,
@@ -228,6 +244,10 @@ impl Library {
     /// Imports a folder, usually an Obsidian vault, as a copy into a new
     /// folder in `parent`. The source is not changed.
     pub fn import_folder(&self, source: &Path, parent: &str) -> Result<ImportReport> {
+        self.track_import("folder", || self.import_folder_inner(source, parent))
+    }
+
+    fn import_folder_inner(&self, source: &Path, parent: &str) -> Result<ImportReport> {
         let meta = fs::metadata(source).at(source)?;
         if !meta.is_dir() {
             return Err(Error::InvalidArgument(format!(
@@ -331,9 +351,24 @@ impl Library {
         self.fix_links(top, &folder, &items, &mut report)?;
 
         let dest = dir.join(&folder_name);
+        self.exchange_counts(&report)?;
+        self.imported_bundle(top, &folder, "staged")?;
+        let before = self.tree();
         fs::rename(top, &dest).at(&dest)?;
         report.folder = folder;
         self.reconcile_locked(true, &HashSet::new())?;
+        for (rel, kind) in items {
+            if kind == crate::ItemKind::Notebook && !planned.contains(&rel) {
+                let path = paths::join(&report.folder, &rel);
+                if self
+                    .tree()
+                    .id_at(&path)
+                    .is_some_and(|id| before.entry(id).is_none())
+                {
+                    self.imported_notebook(&path)?;
+                }
+            }
+        }
         Ok(report)
     }
 

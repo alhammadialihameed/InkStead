@@ -90,6 +90,15 @@ struct LumenSidebar: View {
                 if LumenShellPlaces.showsTags(showsExtraPlaces: showsExtraPlaces) {
                     row(tagsGroup)
                 }
+                // Knowledge as one place (LumenFlags.knowledge): the graph, daily notes and database views.
+                if LumenKnowledge.isOn {
+                    row(LumenSidebarRow(title: Text(verbatim: LumenKnowledgeStrings.tr("Knowledge")),
+                                        systemImage: "point.3.connected.trianglepath.dotted",
+                                        identifier: "sidebar.knowledge.hub",
+                                        isSelected: selection == .knowledge(LumenKnowledge.place)) {
+                        onSelect(.knowledge(LumenKnowledge.place))
+                    })
+                }
                 ForEach(LumenShellPlaces.moreGroup(showsExtraPlaces: showsExtraPlaces)) { row(placeRow($0)) }
                 if LumenShellPlaces.showsKnowledge(showsExtraPlaces: showsExtraPlaces) {
                     row(SavedTaskViewRows(selection: selection, counts: viewCounts, onSelect: onSelect))
@@ -196,10 +205,28 @@ struct LumenSidebar: View {
 /// digits of equal width), 38 pt high with 12 pt corners (board shell.js `sb-row`). The chosen row is tint-soft with icon, name and count
 /// in the accent, semibold, and the accent edge; the fill crossfades in `quick`, at once in e-ink mode.
 struct LumenSidebarRow: View {
-    let section: LibrarySection
+    let title: Text
+    let systemImage: String
+    let identifier: String
     let isSelected: Bool
     var count: Int?
     let action: () -> Void
+
+    init(section: LibrarySection, isSelected: Bool, count: Int? = nil, action: @escaping () -> Void) {
+        self.init(title: Text(section.title), systemImage: section.systemImage, identifier: "sidebar.\(section.rawValue)",
+                  isSelected: isSelected, count: count, action: action)
+    }
+
+    /// A place that is not a library section (Knowledge under its Lumen flag).
+    init(title: Text, systemImage: String, identifier: String, isSelected: Bool, count: Int? = nil,
+         action: @escaping () -> Void) {
+        self.title = title
+        self.systemImage = systemImage
+        self.identifier = identifier
+        self.isSelected = isSelected
+        self.count = count
+        self.action = action
+    }
 
     @Environment(\.inkColors) private var colors
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
@@ -211,11 +238,11 @@ struct LumenSidebarRow: View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
         InkTapArea(action: action) {
             HStack(spacing: Tokens.Spacing.s3) {
-                Image(systemName: section.systemImage)
+                Image(systemName: systemImage)
                     .font(.system(size: iconSize))
                     .foregroundStyle(isSelected ? colors.accent : SidebarTokens.row(colors))
                     .frame(width: iconWidth)
-                Text(section.title)
+                title
                     .font(.system(size: textSize, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? colors.accent : SidebarTokens.row(colors))
                     .lineLimit(wrappingAtLargeSizes: 1)
@@ -234,7 +261,7 @@ struct LumenSidebarRow: View {
             .inkAnimation(Tokens.Motion.quick.named, value: isSelected)
         }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier("sidebar.\(section.rawValue)")
+        .accessibilityIdentifier(identifier)
     }
 }
 

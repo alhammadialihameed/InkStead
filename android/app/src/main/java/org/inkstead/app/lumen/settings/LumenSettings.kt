@@ -96,6 +96,10 @@ object LumenDeveloper {
         LumenArea.Pdf -> R.string.lumen_area_pdf
         LumenArea.Share -> R.string.lumen_area_share
         LumenArea.Sync -> R.string.lumen_area_sync
+        LumenArea.Tasks -> R.string.tasks
+        LumenArea.Study -> R.string.study
+        LumenArea.Import -> R.string.lumen_area_import
+        LumenArea.Voice -> R.string.voice_notes
         LumenArea.ExtraPlaces -> R.string.lumen_area_extra_places
     }
 }

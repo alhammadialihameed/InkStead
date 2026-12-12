@@ -9,20 +9,24 @@ import SwiftUI
 
 /// The board's zoom as a whole percentage: the board area's width over the width of the page in view.
 enum LumenWhiteboardZoom {
+    static func scale(_ requested: CGFloat, limits: ClosedRange<CGFloat>) -> CGFloat {
+        min(limits.upperBound, max(limits.lowerBound, requested))
+    }
+
     static func percent(areaWidth: CGFloat, viewport: CGRect) -> Int? {
         guard areaWidth > 0, viewport.width > 0 else { return nil }
         return Int((areaWidth / viewport.width * 100).rounded())
     }
 }
 
-/// What the board shows over its page: the empty board while it has no strokes, and in the lower trailing corner the
-/// glass minimap above the zoom pill (board `wb-map`, `zoomCtl`). One column, so the empty board's lines sit above
-/// the corner and never under it, at any text size or in landscape.
+/// Keep the map opposite the zoom controls where the page has room for both.
 struct LumenWhiteboardOverlay: View {
     let model: NotebookEditorModel
     /// The board area's width, for the zoom.
     let areaWidth: CGFloat
     let showsMinimap: Bool
+    @Environment(LumenTrayState.self) private var tray: LumenTrayState?
+    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
         let empty = model.strokeCount == 0
@@ -34,12 +38,17 @@ struct LumenWhiteboardOverlay: View {
                     .transition(.inkFade)
             }
             Spacer(minLength: 0)
-            VStack(alignment: .trailing, spacing: Tokens.Spacing.s2) {
-                // An empty board has nothing to map.
+            let size = tray?.traySize ?? .zero
+            let rail = tray?.dock.isVertical == true && tray?.folded == false ? min(size.width, size.height) + Tokens.Spacing.s4 : 0
+            let wide = areaWidth - rail >= 480
+            let layout = wide ? AnyLayout(HStackLayout(alignment: .bottom)) : AnyLayout(VStackLayout(alignment: .trailing))
+            layout {
                 if showsMinimap, !empty { MinimapView(model: model, lumen: true) }
-                LumenWhiteboardZoomPill(model: model, areaWidth: areaWidth)
+                if wide { Spacer(minLength: Tokens.Spacing.s2) }
+                LumenWhiteboardZoomPill(model: model, areaWidth: areaWidth - rail)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding((tray?.dock == .left) == (direction == .leftToRight) ? .leading : .trailing, rail)
         }
     }
 }
@@ -73,8 +82,7 @@ enum LumenBoardInk {
     }
 }
 
-/// The zoom pill (board `zoomCtl`): the zoom in view, and Fit the board. The board's − and + buttons and its 50, 100
-/// and 200 % menu are not here: the canvas zooms by pinching only (open item, A16).
+/// Zoom around the current centre using the same limits as pinch zoom.
 struct LumenWhiteboardZoomPill: View {
     let model: NotebookEditorModel
     let areaWidth: CGFloat
@@ -82,20 +90,51 @@ struct LumenWhiteboardZoomPill: View {
     @Environment(\.inkColors) private var colors
     @ScaledMetric(relativeTo: .footnote) private var height: CGFloat = 44
 
+    private func zoom(to requested: CGFloat) {
+        guard let canvas = model.canvas else { return }
+        let scroll = canvas.scrollView
+        let box = canvas.visiblePageRect
+        let scale = LumenWhiteboardZoom.scale(requested, limits: scroll.minimumZoomScale...scroll.maximumZoomScale)
+        scroll.setZoomScale(scale, animated: false)
+        model.centerWhiteboard(on: CGPoint(x: box.midX, y: box.midY), animated: false)
+    }
+
+    private func step(_ up: Bool) -> some View {
+        InkTapArea {
+            guard let scroll = model.canvas?.scrollView else { return }
+            zoom(to: scroll.zoomScale * (up ? 1.25 : 0.8))
+        } label: {
+            Image(systemName: up ? "plus" : "minus")
+                .foregroundStyle(colors.onSurface)
+                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(verbatim: up ? LumenNotebookStrings.tr("Zoom in") : LumenNotebookStrings.tr("Zoom out")))
+        .accessibilityIdentifier(up ? "whiteboard.zoomIn" : "whiteboard.zoomOut")
+    }
+
     var body: some View {
-        let percent = LumenWhiteboardZoom.percent(areaWidth: areaWidth, viewport: model.viewport)
+        let width = model.canvas?.bounds.width ?? areaWidth
+        let percent = LumenWhiteboardZoom.percent(areaWidth: width, viewport: model.viewport)
         HStack(spacing: 0) {
-            if let percent {
-                Text(verbatim: "\(percent)%")
+            step(false)
+            InkMenuButton {
+                ForEach([50, 100, 200], id: \.self) { value in
+                    InkMenuItemButton { zoom(to: CGFloat(value) / 100) } label: {
+                        Text(verbatim: "\(value)%")
+                    }
+                }
+            } label: {
+                Text(verbatim: percent.map { "\($0)%" } ?? "–")
                     .font(.footnote.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(colors.onSurface)
-                    .frame(minWidth: 52)
-                    .padding(.leading, Tokens.Spacing.s2)
-                    .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Zoom")))
-                    .accessibilityValue(Text(verbatim: "\(percent)%"))
-                    .accessibilityIdentifier("whiteboard.zoom")
+                    .frame(minWidth: 52, minHeight: Tokens.Size.hitTarget)
             }
+            .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Zoom")))
+            .accessibilityValue(Text(verbatim: percent.map { "\($0)%" } ?? ""))
+            .accessibilityIdentifier("whiteboard.zoom")
+            step(true)
             InkTapArea {
                 model.fitContent()
             } label: {
@@ -108,6 +147,7 @@ struct LumenWhiteboardZoomPill: View {
             .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Fit the board")))
             .accessibilityIdentifier("canvas.fitContent")
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, 4)
         .frame(minHeight: height)
         // The raised surface under the glass: the dark theme keeps the board's page light, and the glass alone took

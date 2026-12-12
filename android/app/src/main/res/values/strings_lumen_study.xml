@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <plurals name="lumen_study_decks">
+        <item quantity="one">%d deck</item>
+        <item quantity="other">%d decks</item>
+    </plurals>
+    <plurals name="lumen_study_new">
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
+    </plurals>
+    <plurals name="lumen_study_learning">
+        <item quantity="one">%d learning</item>
+        <item quantity="other">%d learning</item>
+    </plurals>
+    <plurals name="lumen_study_review">
+        <item quantity="one">%d to review</item>
+        <item quantity="other">%d to review</item>
+    </plurals>
+    <string name="lumen_study_ai">Cards from a note</string>
+    <string name="lumen_study_ai_hint">Review the AI drafts first</string>
+    <string name="lumen_study_handwriting">Lasso a question and its answer</string>
+    <string name="lumen_study_quiz">Choice, true or false, typed, match</string>
+    <string name="lumen_study_timer">Focus, then a break</string>
+</resources>
