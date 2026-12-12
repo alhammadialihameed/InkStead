@@ -140,6 +140,7 @@ pub struct TrashEntry {
     pub trashed_ms: i64,
     /// Whole days until the 30-day purge.
     pub days_left: u32,
+    pub locked: bool,
 }
 
 impl From<core::TrashEntry> for TrashEntry {
@@ -151,6 +152,7 @@ impl From<core::TrashEntry> for TrashEntry {
             original_parent: t.original_parent,
             trashed_ms: t.trashed_ms,
             days_left: t.days_left,
+            locked: t.locked,
         }
     }
 }
