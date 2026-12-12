@@ -29,7 +29,9 @@ struct LumenPDFTrayLayer: View {
     var body: some View {
         GeometryReader { geo in
             let area = geo.size
-            let shift = clearing(geo.frame(in: .global), area: area)
+            let desk = geo.frame(in: .global)
+            let shift = clearing(desk, area: area)
+            let limit = LumenTrayLayout.rowLimit(desk: desk, inspector: inspector, margin: margin)
             ZStack(alignment: .topLeading) {
                 if tray.isDragging { dropZones(area) }
                 Group {
@@ -39,6 +41,7 @@ struct LumenPDFTrayLayer: View {
                         }
                     } else {
                         LumenPDFTray(model: model, tray: tray, isCompact: isCompact, area: area, margin: margin)
+                            .frame(maxWidth: tray.dock.isVertical ? nil : limit)
                     }
                 }
                 .environment(\.layoutDirection, appDirection)

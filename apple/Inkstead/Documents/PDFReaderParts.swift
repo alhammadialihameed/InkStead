@@ -227,6 +227,17 @@ struct PDFPenTray: View {
                     swatches
                 }
                 .fixedSize()
+                // In portrait the space beside the inspector can be narrower than even the pen row.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .bottom, spacing: Tokens.Spacing.s2) {
+                        tools(spacing: Tokens.Spacing.s1)
+                        divider
+                        swatches
+                    }
+                    .fixedSize()
+                    .padding(.horizontal, Tokens.Spacing.s2)
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.bottom, Tokens.Spacing.s2)
         }

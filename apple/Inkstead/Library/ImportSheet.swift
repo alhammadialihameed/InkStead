@@ -1000,7 +1000,9 @@ struct ImportCountTile: View {
     let value: Int
     let label: String
     var large = false
+    var history = false
 
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -1017,7 +1019,7 @@ struct ImportCountTile: View {
         .padding(.horizontal, 14)
         .padding(.vertical, Tokens.Spacing.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colors.surface, in: RoundedRectangle(cornerRadius: large ? 14 : 12, style: .continuous))
+        .background(history && scheme == .light ? colors.surfaceSunken : colors.surface, in: RoundedRectangle(cornerRadius: large ? 14 : 12, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

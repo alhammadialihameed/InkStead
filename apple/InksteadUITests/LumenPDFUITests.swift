@@ -127,6 +127,25 @@ final class LumenPDFUITests: XCTestCase {
     }
 
     @MainActor
+    func testPortraitPDFTrayClearsInspector() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        let app = try LumenPDF.open()
+        XCUIDevice.shared.orientation = .portrait
+        LumenPDF.setMode(app, write: true)
+        let tray = app.otherElements["lumen.tray"].firstMatch
+        XCTAssertTrue(tray.waitForExistence(timeout: 5))
+        let note = app.buttons["pdf.writeNote.ok"].firstMatch
+        if note.waitForExistence(timeout: 3) { note.tap() }
+        app.buttons["pdf.inspector"].firstMatch.tap()
+        let panel = app.descendants(matching: .any)["inspector"].firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        let clear = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            tray.frame.width > tray.frame.height && !tray.frame.intersects(panel.frame)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [clear], timeout: 5), .completed)
+    }
+
+    @MainActor
     func testAnnotatedPageOverview() throws {
         let app = try LumenPDF.open()
         LumenPDF.showAnnotatedPages(app)

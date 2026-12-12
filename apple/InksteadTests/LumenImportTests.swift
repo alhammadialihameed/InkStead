@@ -144,6 +144,7 @@ final class LumenImportTests: XCTestCase {
     #endif
 
     func testHistoryLabelsDoNotExposeRawCodes() {
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.source("pdf-notebook")), LumenImportStrings.tr("Notebook from PDF"))
         XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.source("encrypted_archive")), LumenImportStrings.tr("Encrypted archive"))
         XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.state("interrupted")), LumenImportStrings.tr("Interrupted"))
         XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.issue("MissingAttachment")), LumenImportStrings.tr("Missing attachments"))
