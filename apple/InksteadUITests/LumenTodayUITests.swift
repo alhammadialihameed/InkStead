@@ -108,8 +108,11 @@ final class LumenTodayUITests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 5), "no Today in the sidebar")
             row.tap()
         } else {
-            let tab = app.buttons["lumen.tab.today"].firstMatch
-            XCTAssertTrue(tab.waitForExistence(timeout: 30), "no tab bar")
+            // The system can expose the visible tab label instead of the SwiftUI identifier after a relaunch.
+            let tab = app.tabBars.buttons.matching(NSPredicate(
+                format: "identifier == %@ OR label == %@", "lumen.tab.today", "Today"
+            )).firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 15), "no Today tab")
             tab.tap()
         }
         // The hero card is the Lumen Today's own (a container's identifier would hide those of the rows inside it).

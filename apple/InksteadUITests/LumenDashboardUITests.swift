@@ -60,6 +60,7 @@ final class LumenDashboardUITests: XCTestCase {
             element("library.notebook").press(forDuration: 1)
             element("item.trash").tap()
             _ = element("library.start")
+            _ = app.descendants(matching: .any)["library.toast"].firstMatch.waitForNonExistence(timeout: 12)
         } else {
             let recent = element("library.showRecent")
             let folder = element("library.newFolderTile")
@@ -67,6 +68,14 @@ final class LumenDashboardUITests: XCTestCase {
             XCTAssertLessThan(folder.frame.minY, element("library.heading").frame.minY)
         }
         shot("Library")
+        if !empty && language == "en" && theme == "light" {
+            let folder = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "library.folder", "Work")).firstMatch
+            XCTAssertTrue(folder.waitForExistence(timeout: 8))
+            if !folder.isHittable { app.swipeUp() }
+            folder.tap()
+            _ = element("empty.new")
+            shot("Library", state: "folder")
+        }
         if pad { LibraryTestSteps.showSidebar(app) }
         element(pad ? "sidebar.today" : "lumen.tab.today").tap()
         _ = element("today.calendar")

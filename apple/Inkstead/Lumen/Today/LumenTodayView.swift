@@ -279,7 +279,7 @@ struct LumenTodayView: View {
     // MARK: Today's note
 
     private var noteCard: some View {
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Circle().fill(Tokens.Ink.inkGreen).frame(width: 9, height: 9).accessibilityHidden(true)
                 Text(verbatim: model.isToday ? LumenTodayStrings.tr("Today's note") : DayWords.tr("Daily note"))
@@ -323,13 +323,13 @@ struct LumenTodayView: View {
                 switch day.note {
                 case .available(_, let excerpt) where !excerpt.isEmpty:
                     Text(verbatim: excerpt)
-                        .font(.reading(.body, weight: .regular))
-                        .lineSpacing(5)
-                        .lineLimit(wrappingAtLargeSizes: 4)
+                        .font(.reading(.subheadline, weight: .regular))
+                        .lineSpacing(4)
+                        .lineLimit(wrappingAtLargeSizes: sizeClass == .regular ? 4 : 3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background {
                             Canvas { context, size in
-                                for y in stride(from: CGFloat(24), through: size.height, by: 26) {
+                                for y in stride(from: CGFloat(21), through: size.height, by: 23) {
                                     context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 0.5)),
                                                  with: .color(colors.accentContainer))
                                 }
@@ -349,8 +349,16 @@ struct LumenTodayView: View {
 
     @ViewBuilder private func openDaily(_ primary: Bool) -> some View {
         if model.access == LumenAccess(store), let day = model.snapshot.daily {
-            LumenDailyAction(date: model.day, note: day.note, primary: primary, identifier: "lumen.today.daily")
-                .id(model.day)
+            if case .available(let path, _) = day.note {
+                InkButton(LumenTodayStrings.tr("Open"), variant: .quiet) {
+                    if model.access == LumenAccess(store) { store.open(path: path) }
+                }
+                .accessibilityLabel(Text(verbatim: DayWords.tr("Open daily note")))
+                .accessibilityIdentifier("lumen.today.daily")
+            } else {
+                LumenDailyAction(date: model.day, note: day.note, primary: primary, identifier: "lumen.today.daily")
+                    .id(model.day)
+            }
         }
     }
 

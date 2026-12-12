@@ -66,7 +66,7 @@ struct LumenEntryTile: View {
                     if isDropTarget { shape.strokeBorder(colors.accent, lineWidth: 3).accessibilityHidden(true) }
                 }
                 .overlay(alignment: .topLeading) {
-                    if let badge = LumenTileBadge.of(entry, isSample: entry.path == StarterContent.path) {
+                    if let badge = LumenTileBadge.of(entry, isSample: false) {
                         LumenTileBadgeView(badge: badge, words: !typeSize.isAccessibilitySize)
                             .padding(6)
                     }
@@ -219,7 +219,7 @@ struct LumenRecentTile: View {
                 .clipShape(shape)
                 .lumenCardShadow(in: shape)
                 .overlay(alignment: .topLeading) {
-                    if let badge = LumenTileBadge.of(entry, isSample: entry.path == StarterContent.path), badge != .pinned {
+                    if let badge = LumenTileBadge.of(entry, isSample: false), badge != .pinned {
                         LumenTileBadgeView(badge: badge).padding(6)
                     }
                 }

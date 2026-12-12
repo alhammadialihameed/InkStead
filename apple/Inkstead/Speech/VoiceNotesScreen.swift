@@ -477,6 +477,22 @@ private struct VoiceMessageRow: View {
 
     var body: some View {
         switch message.kind {
+        case .text where LumenVoice.isOn:
+            HStack {
+                Spacer(minLength: Tokens.Spacing.s4)
+                VStack(alignment: .trailing, spacing: 6) {
+                    Text(verbatim: message.text)
+                        .font(.body.weight(.medium)).foregroundStyle(colors.onSurface)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: VoiceNotesModel.time(message.date))
+                        .font(.caption.monospacedDigit()).foregroundStyle(colors.onSurfaceMuted)
+                }
+                .padding(14)
+                .frame(maxWidth: 430)
+                .modifier(VoiceBubbleSurface())
+            }
+            .accessibilityElement(children: .combine)
         case .text:
             // A typed note: the text with its time after it, on the accent's
             // light tint (flow 5, Voice).
