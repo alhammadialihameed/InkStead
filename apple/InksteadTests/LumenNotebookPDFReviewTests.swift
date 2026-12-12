@@ -99,8 +99,8 @@ final class LumenNotebookPDFReviewTests: XCTestCase {
     /// Dark glass takes the tray's solid fill as its tint, so the glyphs are measured against that fill: at least
     /// 3:1 in every theme.
     func testTheTrayGlyphsReachThreeToOneOnTheirFill() {
-        for (name, colors) in [("light", Tokens.Color.light), ("dark", .dark), ("paper", .paper), ("hcLight", .hcLight),
-                               ("hcDark", .hcDark), ("eink", .eink)] {
+        for (name, colors) in [("light", Tokens.light), ("dark", Tokens.dark), ("paper", Tokens.paper),
+                               ("hcLight", Tokens.hcLight), ("hcDark", Tokens.hcDark), ("eink", Tokens.eink)] {
             let ratio = Self.contrast(TrayDockTokens.icon(colors), TrayDockTokens.fill(colors))
             XCTAssertGreaterThanOrEqual(ratio, 3, "\(name): \(ratio)")
         }

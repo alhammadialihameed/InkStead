@@ -83,9 +83,15 @@ final class LumenPDFTests: XCTestCase {
         notebook.place(.left)
         let pdf = LumenTrayState(store: LumenTrayStores.store(for: library), deviceClass: .tablet, classic: .floating)
         XCTAssertEqual(pdf.dock, .left)
-        pdf.place(.floating(x: 0.3, y: 0.7))
+        // Floating in the bottom zone: kept and shared as it is.
+        pdf.place(.floating(x: 0.3, y: 0.9))
         XCTAssertEqual(LumenTrayState(store: LumenTrayStores.store(for: library), deviceClass: .tablet, classic: .top).dock,
-                       .floating(x: 0.3, y: 0.7))
+                       .floating(x: 0.3, y: 0.9))
+        // Floating over the text: shared too, but the next editor starts with it at the bottom dock (review 2, PDF
+        // must-fix 4) until it is moved again.
+        pdf.place(.floating(x: 0.3, y: 0.5))
+        XCTAssertEqual(LumenTrayState(store: LumenTrayStores.store(for: library), deviceClass: .tablet, classic: .top).dock,
+                       .bottom)
     }
     #endif
 }
