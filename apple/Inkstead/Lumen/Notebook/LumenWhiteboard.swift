@@ -7,6 +7,19 @@ import SwiftUI
 // minimap, the zoom pill and the empty board. Only the chrome is new: the canvas, its touch arbiter and the strokes
 // are the notebook's own, and only what the app already does is offered (the minimap, Fit, pinch to zoom).
 
+enum LumenBoardPaper {
+    /// Creation only. A saved blank board may be intentional. Once Lumen is
+    /// the default this belongs in the core's make_whiteboard. Setting the
+    /// template directly leaves the page editor's undo history untouched.
+    static func initialize(_ notebook: @autoclosure () throws -> NotebookBackend?, added: InkPageInfo? = nil, enabled: Bool) {
+        guard enabled, let book = try? notebook(),
+              let page = added ?? (try? book.pages().first),
+              page.isWhiteboard, page.template == "blank" else { return }
+        // Failure must not stop the newly created board from opening.
+        try? book.setTemplate(pageID: page.id, template: "dotted")
+    }
+}
+
 /// The board's zoom as a whole percentage: the board area's width over the width of the page in view.
 enum LumenWhiteboardZoom {
     static func scale(_ requested: CGFloat, limits: ClosedRange<CGFloat>) -> CGFloat {

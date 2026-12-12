@@ -21,6 +21,33 @@ final class LumenWhiteboardTests: XCTestCase {
     }
 
     #if canImport(InksteadCore)
+    func testOnlyNewLumenBoardsGetDotsWithoutAnUndoStep() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let library = try CoreBridge.openLibrary(path: temp.path(percentEncoded: false))
+        let boards = try XCTUnwrap(library as? CanvasLibraryBackend)
+        for enabled in [false, true] {
+            let item = try boards.createWhiteboard(in: "", title: enabled ? "Dots" : "Blank")
+            let id = try XCTUnwrap(item.notebookID)
+            LumenBoardPaper.initialize(try library.openNotebook(id: id), enabled: enabled)
+            let book = try library.openNotebook(id: id)
+            let first = try XCTUnwrap(book.pages().first)
+            let pages = try XCTUnwrap(book as? CanvasNotebookBackend)
+            let added = try pages.addWhiteboardPage(at: 1)
+            LumenBoardPaper.initialize(book, added: added, enabled: enabled)
+            let created = try book.pages()
+            XCTAssertEqual(created.map(\.template), Array(repeating: enabled ? "dotted" : "blank", count: 2))
+            for page in created {
+                XCTAssertFalse(try book.openPage(id: page.id).canUndo())
+            }
+
+            try book.setTemplate(pageID: first.id, template: "blank")
+            let reopened = try NotebookEditorModel(library: library, notebookID: id)
+            XCTAssertEqual(reopened.pages.first?.template, "blank")
+            XCTAssertFalse(reopened.canUndo)
+        }
+    }
+
     func testCoreExportsBoardAndNegativeCrop() throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }

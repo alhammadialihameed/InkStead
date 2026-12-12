@@ -1286,6 +1286,7 @@ extension NotebookEditorModel {
         do {
             saveNow()
             let added = try notebookCanvas.addWhiteboardPage(at: currentIndex + 1)
+            LumenBoardPaper.initialize(notebook, added: added, enabled: LumenFlags.shared.whiteboard)
             try reloadPages()
             go(toPage: added.id)
         } catch {
