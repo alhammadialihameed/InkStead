@@ -83,7 +83,7 @@ internal fun AppIconChoices(choice: LauncherIcon, canSwitch: Boolean, onChoose: 
         Text(stringResource(choice.label), color = ink.onSurface, style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp))
         Text(
-            stringResource(if (canSwitch) R.string.icon_picker_notice else R.string.icon_picker_older),
+            stringResource(R.string.icon_picker_notice),
             color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp),
         )

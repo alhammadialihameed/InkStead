@@ -9,7 +9,6 @@ import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.net.Uri
 import android.os.Build
-import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlin.math.hypot
 import org.inkstead.app.R
@@ -34,14 +33,14 @@ class LauncherIconsDeviceTest {
     private fun target(intent: Intent) =
         manager.queryIntentActivities(intent.setPackage(pkg), PackageManager.MATCH_DEFAULT_ONLY).single().activityInfo.name
 
-    @Test @SdkSuppress(minSdkVersion = 33)
+    @Test
     fun eachAliasKeepsSharingFileOpenAndLinksThenFlagOffRestoresMain() {
-        if (Build.VERSION.SDK_INT < 33) return
         val original = active()
         try {
             for (choice in LauncherIcon.entries) {
                 LauncherIcons.applyChoice(context, choice)
                 assertEquals(choice, active())
+                assertEquals(choice.component(pkg), manager.getLaunchIntentForPackage(pkg)?.component)
                 val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "Example")
                 assertEquals("$pkg.MainActivity", target(share))
                 assertEquals("Example", PendingShare.parseIntent(share)?.text)

@@ -28,8 +28,7 @@ internal enum class LauncherIcon(val alias: String, val label: Int, val artwork:
     companion object {
         const val KEY = "launcher.icon"
 
-        // A pair of single-component writes can strand the app without an icon or publish two.
-        fun canSwitch(api: Int) = api >= Build.VERSION_CODES.TIRAMISU
+        fun canSwitch(api: Int) = api >= Build.VERSION_CODES.Q
 
         fun desired(stored: String?, lumen: Boolean, api: Int): LauncherIcon =
             if (lumen && canSwitch(api)) entries.firstOrNull { it.alias == stored } ?: Lumen else Lumen
@@ -55,7 +54,6 @@ internal class LauncherIcons(private val app: Context) : DefaultLifecycleObserve
     }
 
     override fun onStop(owner: LifecycleOwner) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         background = true
         worker.execute {
             val prefs = AppSettings.prefs(app)
@@ -65,22 +63,65 @@ internal class LauncherIcons(private val app: Context) : DefaultLifecycleObserve
             val choice = LauncherIcon.desired(stored, enabled, Build.VERSION.SDK_INT)
             if (!background) return@execute
             if (choice == LauncherIcon.Lumen && stored != null) prefs.edit().remove(LauncherIcon.KEY).apply()
-            // Retry on a later stop if a package update is in progress. Never fall back to two writes.
+            // Each stop reconciles the actual aliases, including an interrupted Android 10–12 switch.
             try {
                 applyChoice(app, choice) { background }
             } catch (_: IllegalArgumentException) {
                 // A component may be temporarily unavailable while Android replaces the package.
             } catch (_: SecurityException) {
-                // A managed device may prevent changes. The previous single launcher stays enabled.
+                // A managed device may prevent changes. A later stop retries.
             }
         }
     }
 
     companion object {
-        @RequiresApi(33)
         internal fun applyChoice(context: Context, choice: LauncherIcon, stillBackground: () -> Boolean = { true }) {
             val manager = context.packageManager
-            val states = LauncherIcon.overrides(choice).mapKeys { it.key.component(context.packageName) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                applyBatch(manager, context.packageName, choice, stillBackground)
+            } else {
+                reconcileLegacy(
+                    choice,
+                    read = { manager.getComponentEnabledSetting(it.component(context.packageName)) },
+                    write = { icon, state ->
+                        manager.setComponentEnabledSetting(icon.component(context.packageName), state, PackageManager.DONT_KILL_APP)
+                    },
+                    stillBackground = stillBackground,
+                )
+            }
+        }
+
+        // A stopped process can leave two icons. Never remove the old one until the new one is confirmed.
+        internal fun reconcileLegacy(
+            choice: LauncherIcon,
+            read: (LauncherIcon) -> Int,
+            write: (LauncherIcon, Int) -> Unit,
+            stillBackground: () -> Boolean = { true },
+        ) {
+            val states = LauncherIcon.entries.associateWith(read)
+            val active = states.filter { (icon, state) ->
+                state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                    (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && icon == LauncherIcon.Lumen)
+            }.keys
+            if (active.singleOrNull() == choice || !stillBackground()) return
+            if (states.getValue(choice) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                write(choice, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+            }
+            if (read(choice) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return
+            for (icon in active) {
+                if (!stillBackground()) return
+                if (icon != choice) write(icon, PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+            }
+        }
+
+        @RequiresApi(33)
+        private fun applyBatch(
+            manager: PackageManager,
+            packageName: String,
+            choice: LauncherIcon,
+            stillBackground: () -> Boolean,
+        ) {
+            val states = LauncherIcon.overrides(choice).mapKeys { it.key.component(packageName) }
             if (states.all { (component, state) -> manager.getComponentEnabledSetting(component) == state }) return
             val changes = states.map { (component, state) ->
                 PackageManager.ComponentEnabledSetting(

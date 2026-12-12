@@ -62,11 +62,85 @@ class LauncherIconsTest {
         for (icon in LauncherIcon.entries) {
             assertEquals(icon, LauncherIcon.desired(icon.alias, true, 33))
             assertEquals(LauncherIcon.Lumen, LauncherIcon.desired(icon.alias, false, 37))
-            assertEquals(LauncherIcon.Lumen, LauncherIcon.desired(icon.alias, true, 32))
+            for (api in 29..32) {
+                assertEquals(icon, LauncherIcon.desired(icon.alias, true, api))
+                assertEquals(LauncherIcon.Lumen, LauncherIcon.desired(icon.alias, false, api))
+            }
         }
         assertEquals(LauncherIcon.Lumen, LauncherIcon.desired("retired", true, 33))
         assertEquals(LauncherIcon.Lumen, LauncherIcon.desired(null, true, 33))
         assertTrue(LauncherIcon.overrides(LauncherIcon.Lumen).values.all { it == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT })
+    }
+
+    @Test fun legacySwitchConfirmsDestinationBeforeDisablingSourceOnEveryTransition() {
+        for (old in LauncherIcon.entries) for (choice in LauncherIcon.entries) {
+            val states = LauncherIcon.overrides(old).toMutableMap()
+            val writes = mutableListOf<Pair<LauncherIcon, Int>>()
+            var confirmed = false
+            LauncherIcons.reconcileLegacy(
+                choice,
+                read = { icon ->
+                    val state = states.getValue(icon)
+                    if (icon == choice && state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) confirmed = true
+                    state
+                },
+                write = { icon, state ->
+                    if (state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) assertTrue(confirmed)
+                    writes.add(icon to state)
+                    states[icon] = state
+                },
+            )
+            val expected = if (old == choice) emptyList() else listOf(
+                choice to PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                old to PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            )
+            assertEquals(expected, writes)
+        }
+    }
+
+    @Test fun legacyRefusedOrUnconfirmedEnableNeverDisablesThePreviousAlias() {
+        val states = LauncherIcon.overrides(LauncherIcon.Paper)
+        val writes = mutableListOf<LauncherIcon>()
+        LauncherIcons.reconcileLegacy(LauncherIcon.Nib, states::getValue, { icon, _ -> writes.add(icon) })
+        assertEquals(listOf(LauncherIcon.Nib), writes)
+        writes.clear()
+        try {
+            LauncherIcons.reconcileLegacy(LauncherIcon.Nib, states::getValue, { icon, _ ->
+                writes.add(icon)
+                throw SecurityException("Managed device")
+            })
+            fail("Expected the caller to handle a refused change")
+        } catch (_: SecurityException) {
+            assertEquals(listOf(LauncherIcon.Nib), writes)
+        }
+    }
+
+    @Test fun nextStopRepairsInterruptedSwitchEvenWhenTheChoiceIsAlreadyEnabled() {
+        val states = LauncherIcon.overrides(LauncherIcon.Lumen).toMutableMap()
+        var background = true
+        val choice = LauncherIcon.Stroke
+        val writes = mutableListOf<LauncherIcon>()
+        fun stop() = LauncherIcons.reconcileLegacy(
+            choice, states::getValue,
+            write = { icon, state ->
+                states[icon] = state
+                writes.add(icon)
+                background = false
+            },
+            stillBackground = { background },
+        )
+        stop()
+        assertEquals(listOf(choice), writes)
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, states[LauncherIcon.Lumen])
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, states[choice])
+        background = true
+        stop()
+        assertEquals(listOf(choice, LauncherIcon.Lumen), writes)
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, states[LauncherIcon.Lumen])
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, states[choice])
+        background = true
+        stop()
+        assertEquals(2, writes.size)
     }
 
     @Test fun eachAdaptiveIconHasThreeVectorLayers() {

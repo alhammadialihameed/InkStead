@@ -8,5 +8,4 @@
     <string name="icon_nib_arch">قوس سنّ القلم</string>
     <string name="icon_one_stroke">خط واحد</string>
     <string name="icon_picker_notice">عند تغيير الأيقونة في الخلفية، قد يغلق Android تطبيق Inkstead وينقل أيقونته أو اختصاراته المثبّتة على الشاشة الرئيسية.</string>
-    <string name="icon_picker_older">يتطلب تغيير أيقونة التطبيق نظام Android 13 أو أحدث.</string>
 </resources>
