@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 mod annotated;
 mod board;
-mod marks;
 mod overview;
 mod pdf_pages;
 mod reading;
 mod tags;
 
-pub use marks::*;
 pub use overview::*;
 pub use pdf_pages::*;
 pub use reading::*;
@@ -62,12 +60,6 @@ mod tests {
         };
         assert_eq!(preview().matched, 1);
         assert_eq!(lib.day_preview(date.clone()).unwrap().excerpt, "#parent");
-        assert_eq!(
-            lib.slide_marks(path.clone(), "#parent".into())
-                .unwrap()
-                .len(),
-            1
-        );
         lib.base_sources().unwrap();
         assert_eq!(before, snapshot(dir.path()));
         lib.lock_encryption().unwrap();
@@ -75,10 +67,6 @@ mod tests {
         assert_eq!(preview().locked, std::slice::from_ref(&path));
         assert!(matches!(
             lib.day_preview(date),
-            Err(InksteadError::Locked { .. })
-        ));
-        assert!(matches!(
-            lib.slide_marks(path, "".into()),
             Err(InksteadError::Locked { .. })
         ));
         assert!(matches!(

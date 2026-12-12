@@ -7,12 +7,10 @@
 //! starting `Note:` (to the end of the slide), an `<aside class="notes">`
 //! block, and an HTML comment.
 
-mod marks;
 use crate::error::Result;
 use crate::library::Library;
 use crate::markdown::props;
 use crate::text::Utf16Map;
-pub use marks::SlideMarks;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Slide {
@@ -266,7 +264,7 @@ impl Library {
         let map = Utf16Map::new(text);
         let mut slides = Vec::new();
         for r in split(text) {
-            let (body, notes) = take_notes(marks::parts(&text[r.clone()]).0);
+            let (body, notes) = take_notes(&text[r.clone()]);
             let html = self
                 .markdown_html(&body, note_path)
                 .unwrap_or_else(|_| crate::markdown_html_standalone(&body, note_path));

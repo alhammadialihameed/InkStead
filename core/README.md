@@ -716,7 +716,7 @@ Tests: the locked notebook tests in `src/vault/tests.rs` (asking each time, the 
 
 HarmonyOS: the same calls in camelCase; `notebookAccess` returns `'open'`, `'authenticate'` or `'unlock'`, and locking and removing a lock return Promises.
 
-## Library previews and presentation ink
+## Library previews and exports
 
 The Swift and Kotlin bindings use lower camel case. Paths refer to library items unless a call takes a source file. Run library scans, conversion and export off the UI thread.
 
@@ -730,7 +730,3 @@ The Swift and Kotlin bindings use lower camel case. Paths refer to library items
 | `InkLibrary.readingPosition(path)` | Optional. PDF supplies a zero-based page and saved fraction, EPUB a fraction from 0 to 1. A notebook supplies page and total while a device still references a live page through `setPosition`. |
 | `InkLibrary.baseSources()` | Every database source and its views, including fenced blocks. Pass the source and view name to `baseQuery`. Unsupported sources have an empty view list. |
 | `InkLibrary.dayPreview(date)` | For YYYY-MM-DD, returns an optional daily note path, up to 160 characters, counts of dated tasks and calendar events, and up to five entries from the existing agenda. |
-| `InkLibrary.slideMarks(path, text)` | Pass the same current text used for `slides`. The result follows deck order. Reload after an edit. |
-| `InkLibrary.saveSlideMarks(path, id, data)` | Pass the identity returned for the slide and drawing bytes shared by the clients. Empty data clears them. |
-
-Slide marks live in the Markdown note as a trailing HTML comment on the slide. The core writes it through the note editor, so the marks follow the note's encryption, sync and history. Saving changes the note text. The identity hashes the note item ID and slide source. Reordering intact slides preserves it. A changed slide reports stale data when the old comment remains. Deleted slides take their comments with them. Identical slides are ambiguous, and the core withholds their marks and refuses saves. A copied note with a new item ID cannot inherit another note's marks.
