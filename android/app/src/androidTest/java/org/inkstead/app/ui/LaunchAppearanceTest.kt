@@ -8,6 +8,8 @@ import android.os.Bundle
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.MainActivity
@@ -28,6 +30,7 @@ class LaunchAppearanceTest {
         val runner = InstrumentationRegistry.getInstrumentation()
         val args = InstrumentationRegistry.getArguments()
         val preview = LumenFlags.allForThisRun
+        val areas = LumenFlags.onForThisRun
         val cold = args.getString("coldLaunch")
         try {
             val modes = if (cold == null) listOf(false, true) else listOf(cold == "lumen")
@@ -55,6 +58,7 @@ class LaunchAppearanceTest {
             if (args.getString("mainTabs") == "true") capturePhoneTabs()
         } finally {
             LumenFlags.allForThisRun = preview
+            LumenFlags.onForThisRun = areas
         }
     }
 
@@ -81,6 +85,21 @@ class LaunchAppearanceTest {
             val intent = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("lumen.all", true)
+            // The default preview has Search in the bar. The five-tab board explicitly
+            // enables the additional places, which are outside the first release.
+            ActivityScenario.launch<MainActivity>(intent).use {
+                compose.waitForTag("tab-Search", 20_000)
+                compose.onNodeWithTag("tab-Search").performClick()
+                compose.waitForTag("searchField")
+                compose.onNodeWithTag("searchField").performTextInput("Physics")
+                compose.onNodeWithTag("searchField").performImeAction()
+                compose.waitForTag("searchResults", 20_000)
+                compose.waitForIdle()
+                SystemClock.sleep(900)
+                ReadingShot.Light.save("main-tabs", "Search")
+            }
+            settings.phoneTab = "Notes"
+            intent.putExtra("lumen.on", "extraPlaces")
             ActivityScenario.launch<MainActivity>(intent).use {
                 for ((name, ready) in listOf(
                     "Notes" to "homeFolder-Physics 201", "Today" to "openDaily", "Study" to "lumenStudy",
