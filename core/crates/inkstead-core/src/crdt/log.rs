@@ -980,6 +980,7 @@ pub(crate) struct MigrationCandidate {
 
 /// Reads all device logs of a library and appends to this device's log.
 pub struct CrdtLog {
+    live_ink: Arc<Mutex<HashMap<String, usize>>>,
     root: PathBuf,
     device: DeviceId,
     writer: Mutex<Option<Writer>>,
@@ -989,10 +990,48 @@ pub struct CrdtLog {
     vault: Arc<Vault>,
 }
 
+/// Independent notebook handles and page editors can outlive the shared
+/// notebook handle. Count loaded documents until the last owner drops.
+pub(crate) struct LiveInk {
+    counts: Arc<Mutex<HashMap<String, usize>>>,
+    id: String,
+}
+impl Drop for LiveInk {
+    fn drop(&mut self) {
+        let mut counts = self.counts.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = counts.get_mut(&self.id) {
+            *n -= 1;
+            if *n == 0 {
+                counts.remove(&self.id);
+            }
+        }
+    }
+}
+
 impl CrdtLog {
+    pub(crate) fn track_ink(&self, id: &str) -> Option<LiveInk> {
+        if !id.starts_with("book:") && !id.starts_with("page:") {
+            return None;
+        }
+        let mut counts = self.live_ink.lock().unwrap_or_else(|e| e.into_inner());
+        *counts.entry(id.to_owned()).or_default() += 1;
+        Some(LiveInk {
+            counts: Arc::clone(&self.live_ink),
+            id: id.to_owned(),
+        })
+    }
+
+    pub(crate) fn ink_is_open(&self, id: &str) -> bool {
+        self.live_ink
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(id)
+    }
+
     /// `root` is the `.inkstead/crdt/` folder.
     pub fn new(root: PathBuf, device: DeviceId) -> Self {
         CrdtLog {
+            live_ink: Default::default(),
             root,
             device,
             writer: Mutex::new(None),

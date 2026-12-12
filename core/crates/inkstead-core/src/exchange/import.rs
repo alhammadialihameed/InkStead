@@ -353,12 +353,20 @@ impl Library {
         let dest = dir.join(&folder_name);
         self.exchange_counts(&report)?;
         self.imported_bundle(top, &folder, "staged")?;
+        let before = self.tree();
         fs::rename(top, &dest).at(&dest)?;
         report.folder = folder;
         self.reconcile_locked(true, &HashSet::new())?;
         for (rel, kind) in items {
             if kind == crate::ItemKind::Notebook && !planned.contains(&rel) {
-                self.imported_notebook(&paths::join(&report.folder, &rel))?;
+                let path = paths::join(&report.folder, &rel);
+                if self
+                    .tree()
+                    .id_at(&path)
+                    .is_some_and(|id| before.entry(id).is_none())
+                {
+                    self.imported_notebook(&path)?;
+                }
             }
         }
         Ok(report)

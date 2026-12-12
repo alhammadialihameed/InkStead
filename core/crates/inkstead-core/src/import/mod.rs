@@ -318,4 +318,4 @@ pub(crate) fn write_book(lib: &Library, book: model::Book, parent: &str) -> Resu
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

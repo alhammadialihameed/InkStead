@@ -696,6 +696,20 @@ impl Library {
         self.with_index(|index| Ok(index.resolver()?.resolve(target, &from)))
     }
 
+    /// Read only the link rows. Import undo also scans the current note
+    /// bodies, so it need not build a second index when none is attached.
+    pub(crate) fn indexed_link_sources(&self, key: &str) -> Result<Vec<String>> {
+        let db = lock(&self.index.db);
+        let Some(index) = db.as_ref() else {
+            return Ok(Vec::new());
+        };
+        Ok(index
+            .linkers(key)?
+            .into_iter()
+            .map(|(row, _)| row.path)
+            .collect())
+    }
+
     /// Places in other notes that link to (or embed) the item at `path`.
     pub fn backlinks(&self, path: &str) -> Result<Vec<LinkRef>> {
         let rel = paths::normalize(path)?;

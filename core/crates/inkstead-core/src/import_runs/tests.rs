@@ -345,3 +345,361 @@ fn document_companions_are_recorded_and_kept() {
     assert_eq!(report.outcomes.get("uncertain"), Some(&2));
     assert!(!format!("{report:?}").contains("secret"));
 }
+
+fn interrupt_undo(lib: &Library, run: &str, after: bool) {
+    undo::HOOK.set(Some(if after {
+        |_, s| assert_ne!(s, "after")
+    } else {
+        |_, s| assert_ne!(s, "before")
+    }));
+    let interrupted =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| lib.undo_import(run)));
+    undo::HOOK.set(None);
+    assert!(interrupted.is_err());
+}
+
+#[test]
+fn pending_rows_never_block_open_and_can_be_retried() {
+    for broken in [
+        "missing id",
+        "different path",
+        "missing vector",
+        "offline",
+        "io",
+    ] {
+        let (tmp, lib, run) = one();
+        let id = lib.tree().id_at("Page.md").unwrap().clone();
+        interrupt_undo(&lib, &run, true);
+        let sv: String = lib
+            .cache
+            .conn()
+            .query_row("SELECT sv FROM import_files WHERE run=?1", [&run], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        let dir = lib.trash_dir().join(id.as_str());
+        let offline = tmp.path().join("offline");
+        match broken {
+            "missing id" => {
+                lib.cache
+                    .conn()
+                    .execute("UPDATE import_files SET item=NULL", [])
+                    .unwrap();
+            }
+            "different path" => {
+                lib.cache
+                    .conn()
+                    .execute("UPDATE import_files SET name_hash='other'", [])
+                    .unwrap();
+            }
+            "missing vector" => {
+                lib.cache
+                    .conn()
+                    .execute("UPDATE import_files SET sv=NULL", [])
+                    .unwrap();
+            }
+            _ => {
+                fs::rename(&dir, &offline).unwrap();
+                if broken == "io" {
+                    fs::write(&dir, "provider error").unwrap();
+                }
+            }
+        }
+        drop(lib);
+        let lib = open(&tmp);
+        assert_eq!(lib.tree().id_at("Page.md"), Some(&id), "{broken}");
+        assert_eq!(
+            lib.cache
+                .conn()
+                .query_row(
+                    "SELECT result FROM import_files WHERE run=?1",
+                    [&run],
+                    |r| r.get::<_, String>(0)
+                )
+                .unwrap(),
+            "moving"
+        );
+        lib.cache
+            .conn()
+            .execute(
+                "UPDATE import_files SET item=?1,name_hash=?2,sv=?3",
+                params![id.as_str(), name_key("Page.md"), sv],
+            )
+            .unwrap();
+        if broken == "io" {
+            fs::remove_file(&dir).unwrap();
+        }
+        if offline.exists() {
+            fs::rename(offline, &dir).unwrap();
+        }
+        lib.undo_import(&run).unwrap();
+        assert_eq!(
+            lib.import_run_report(&run).unwrap().outcomes.get("moved"),
+            Some(&1)
+        );
+        lib.restore_trash(id.as_str()).unwrap();
+        assert_eq!(fs::read(lib.root().join("Page.md")).unwrap(), b"hello");
+    }
+}
+
+#[test]
+fn attachments_read_each_note_once_and_refresh_only_changes() {
+    let tmp = tempdir().unwrap();
+    let lib = open(&tmp);
+    for i in 0..30 {
+        lib.create_note("", &format!("Note{i}")).unwrap();
+    }
+    let src = tmp.path().join("Media");
+    fs::create_dir(&src).unwrap();
+    fs::write(src.join("Trigger.md"), "trigger").unwrap();
+    for i in 0..20 {
+        fs::write(src.join(format!("pic{i:02}.png")), [0]).unwrap();
+    }
+    lib.import_folder(&src, "").unwrap();
+    let run = lib.list_import_runs(0, 1).unwrap().pop().unwrap();
+    references::READS.set(0);
+    assert_eq!(lib.preview_import_undo(&run.id).unwrap().moved, 21);
+    assert_eq!(references::READS.get(), 31);
+    references::READS.set(0);
+    undo::HOOK.set(Some(|p, s| {
+        if s == "after" && p.ends_with("Trigger.md") {
+            let root = p.parent().unwrap().parent().unwrap();
+            fs::write(root.join("Note3.md"), "![[Media/pic18.png]]").unwrap();
+            fs::write(root.join("Fresh.md"), "![image](Media/pic19.png)").unwrap();
+        }
+    }));
+    let outcome = lib.undo_import(&run.id).unwrap();
+    undo::HOOK.set(None);
+    assert_eq!((outcome.moved, outcome.used), (19, 2));
+    assert_eq!(references::READS.get(), 33);
+}
+
+fn goodnotes() -> (TempDir, Library, String, crate::NotebookId) {
+    let tmp = tempdir().unwrap();
+    let lib = open(&tmp);
+    let src = tmp.path().join("Biology.goodnotes");
+    crate::import::tests::goodnotes_paper(&src);
+    let imported = lib.import_notebook(src.to_str().unwrap(), "").unwrap();
+    let book = crate::NotebookId::parse(imported.items[0].notebook_id.as_deref().unwrap()).unwrap();
+    let run = lib.list_import_runs(0, 1).unwrap().pop().unwrap();
+    assert_eq!((run.notebooks, run.files), (1, 0));
+    (tmp, lib, run.id, book)
+}
+
+#[test]
+fn notebook_undo_moves_and_restores_the_whole_directory() {
+    let (tmp, lib, run, id) = goodnotes();
+    let original = lib.root().join("Biology.ink");
+    let mut before = Vec::new();
+    gather(&original, "", &mut before).unwrap();
+    before.sort();
+    drop(lib);
+    let lib = open(&tmp);
+    assert_eq!(lib.preview_import_undo(&run).unwrap().moved, 1);
+    assert_eq!(lib.undo_import(&run).unwrap().moved, 1);
+    assert!(!original.exists());
+    let trash = lib.list_trash().unwrap().pop().unwrap();
+    assert_eq!(trash.kind, ItemKind::Notebook);
+    lib.restore_trash(&trash.id).unwrap();
+    let mut after = Vec::new();
+    gather(&original, "", &mut after).unwrap();
+    after.sort();
+    assert_eq!(before, after);
+    assert_eq!(lib.undo_import(&run).unwrap().moved, 0);
+    assert_eq!(lib.open_notebook(&id).unwrap().pages().len(), 2);
+}
+
+#[test]
+fn an_open_notebook_or_orphaned_editor_and_new_ink_stay() {
+    let (_tmp, lib, run, id) = goodnotes();
+    let book = lib.open_notebook(&id).unwrap();
+    assert_eq!(lib.preview_import_undo(&run).unwrap().uncertain, 1);
+    let editor = book.open_editor(&book.pages()[0].id).unwrap();
+    drop(book);
+    let mut ed = editor.lock().unwrap();
+    ed.add_stroke(
+        crate::StrokeStyle::for_pen(
+            crate::Tool::Ballpoint,
+            crate::Color::rgba(0, 0, 0, 255),
+            1.0,
+        ),
+        vec![
+            crate::InkPoint::new(1., 1., 0),
+            crate::InkPoint::new(10., 10., 20),
+        ],
+    )
+    .unwrap();
+    assert_eq!(lib.preview_import_undo(&run).unwrap().uncertain, 1);
+    ed.save().unwrap();
+    drop(ed);
+    drop(editor);
+    assert_eq!(lib.undo_import(&run).unwrap().changed, 1);
+}
+
+#[test]
+fn notebook_with_an_added_page_stays() {
+    let (_tmp, lib, run, id) = goodnotes();
+    lib.open_notebook(&id)
+        .unwrap()
+        .add_page(crate::ink::PaperSize::A4, crate::ink::Orientation::Portrait)
+        .unwrap();
+    assert_eq!(lib.undo_import(&run).unwrap().changed, 1);
+}
+
+#[test]
+fn notebook_with_an_added_recording_stays() {
+    let (tmp, lib, run, id) = goodnotes();
+    let aac = tmp.path().join("voice.aac");
+    fs::write(&aac, include_bytes!("../../tests/fixtures/tone.aac")).unwrap();
+    let r = lib.import_recording(&id, &aac, "").unwrap();
+    assert_eq!(lib.undo_import(&run).unwrap().changed, 1);
+    assert!(lib.root().join("Biology.ink/audio").join(r.file).exists());
+}
+
+#[test]
+fn automatic_recognition_and_thumbnails_are_derived_but_corrections_stay() {
+    use crate::recognize::{EngineInfo, InputKind, files};
+    for corrected in [false, true] {
+        let (_tmp, lib, run, id) = goodnotes();
+        let book = lib.open_notebook(&id).unwrap();
+        let page = book.pages()[0].id.clone();
+        let svg = book.dir().join(format!("{page}.svg"));
+        fs::remove_file(&svg).unwrap();
+        book.page_svg(&page).unwrap();
+        let path = files::text_path(&book.dir(), &page);
+        let ink = book.open_page(&page).unwrap().strokes();
+        let hash = files::ink_hash(&ink.iter().collect::<Vec<_>>());
+        let mut text = files::TextFile::new(
+            &EngineInfo {
+                id: "test".into(),
+                version: "1".into(),
+                input: InputKind::Ink,
+            },
+            &[],
+            hash,
+        );
+        if corrected {
+            text.fixes.push(files::Fix {
+                strokes: vec!["s".into()],
+                text: "correction".into(),
+            });
+        }
+        files::write_text(&path, &text).unwrap();
+        drop(book);
+        let outcome = lib.undo_import(&run).unwrap();
+        if corrected {
+            assert_eq!(outcome.changed, 1)
+        } else {
+            assert_eq!(outcome.moved, 1);
+            let trash = lib.list_trash().unwrap().pop().unwrap();
+            lib.restore_trash(&trash.id).unwrap();
+            assert!(path.exists());
+            assert!(svg.exists());
+        }
+    }
+}
+
+#[test]
+fn interrupted_notebook_moves_settle_before_scanning() {
+    for after in [false, true] {
+        let (tmp, lib, run, id) = goodnotes();
+        interrupt_undo(&lib, &run, after);
+        drop(lib);
+        let lib = open(&tmp);
+        lib.undo_import(&run).unwrap();
+        if after {
+            let trash = lib.list_trash().unwrap().pop().unwrap();
+            lib.restore_trash(&trash.id).unwrap();
+        }
+        assert_eq!(lib.open_notebook(&id).unwrap().pages().len(), 2);
+    }
+}
+
+#[test]
+fn racing_notebook_edits_rollback_without_overwriting_a_new_folder() {
+    for occupied in [false, true] {
+        let (_tmp, lib, run, _) = goodnotes();
+        undo::HOOK.set(Some(if occupied {
+            |p, s| match s {
+                "before" => fs::write(p.join("extra.dat"), "late").unwrap(),
+                "after" => {
+                    fs::create_dir(p).unwrap();
+                    fs::write(p.join("other.dat"), "other").unwrap();
+                }
+                _ => (),
+            }
+        } else {
+            |p, s| {
+                if s == "before" {
+                    fs::write(p.join("extra.dat"), "late").unwrap()
+                }
+            }
+        }));
+        let result = lib.undo_import(&run).unwrap();
+        undo::HOOK.set(None);
+        let dir = if occupied {
+            assert_eq!(result.changed_in_trash, 1);
+            assert!(lib.root().join("Biology.ink/other.dat").exists());
+            let trash = lib.list_trash().unwrap().pop().unwrap();
+            lib.root().join(lib.restore_trash(&trash.id).unwrap().path)
+        } else {
+            assert_eq!(result.changed, 1);
+            lib.root().join("Biology.ink")
+        };
+        assert_eq!(fs::read(dir.join("extra.dat")).unwrap(), b"late");
+        assert!(dir.join("book.json").exists());
+    }
+}
+
+#[test]
+fn startup_settles_valid_moves_alongside_incomplete_rows() {
+    let (tmp, lib, run) = one();
+    lib.cache
+        .conn()
+        .execute(
+            "INSERT INTO import_files(run,name_hash,kind,version,result)
+         VALUES(?1,'bad','note',X'00','pending'),(?1,'incomplete','note','','pending')",
+            [&run],
+        )
+        .unwrap();
+    interrupt_undo(&lib, &run, true);
+    lib.cache
+        .conn()
+        .execute(
+            "UPDATE import_files SET result='moving' WHERE item IS NULL",
+            [],
+        )
+        .unwrap();
+    drop(lib);
+    let lib = open(&tmp);
+    let moved: i64 = lib
+        .cache
+        .conn()
+        .query_row(
+            "SELECT count(*) FROM import_files WHERE result='moved'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(moved, 1);
+    let trash = lib.list_trash().unwrap().pop().unwrap();
+    lib.restore_trash(&trash.id).unwrap();
+    assert!(lib.root().join("Page.md").exists());
+}
+
+#[test]
+fn replaced_or_modified_notebook_parts_stay() {
+    for replace in [false, true] {
+        let (tmp, lib, run, _) = goodnotes();
+        let path = lib.root().join("Biology.ink/book.json");
+        let bytes = fs::read(&path).unwrap();
+        if replace {
+            fs::rename(&path, tmp.path().join("previous")).unwrap();
+            fs::write(&path, &bytes).unwrap();
+        } else {
+            fs::write(&path, [bytes.as_slice(), b" "].concat()).unwrap();
+        }
+        assert_eq!(lib.undo_import(&run).unwrap().changed, 1);
+        assert!(path.exists());
+    }
+}

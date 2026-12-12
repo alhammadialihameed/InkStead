@@ -585,18 +585,30 @@ the trash alone. States are `running`, `complete`, `interrupted`, `undoing`
 and `undone`. A repeated undo skips settled files, including files restored
 by the user. An unavailable or locked library throws `ImportUndoUnavailable`.
 
-Only newly created single-file items with a matching manifest id, relative
+Only newly created files and notebook bundles with a matching manifest id, relative
 path digest, filesystem identity, content digest and applicable document
 version can move. A moved library keeps its history by library id. A copy
 with new filesystem identities keeps its files. Folders stay in place.
-Notebook bundles, documents with companions, recordings inside notebooks,
+Documents with companions, separately imported recordings,
 sticker packs, sealed files and uncertain identities stay in place. The
 manifest includes the individual files of compound items. Issue examples
 in the existing import return values still have their original limit.
 
 The journal records intent before a no-replace rename and records each
 outcome separately. Recovery checks the trash before the ordinary library
-scan. A second digest check catches outside edits during the move. A writer
+scan. Startup defers individual unresolved moves and protects pending items
+from external deletion detection. Undo retries recovery. Attachment checks
+read note bodies once per call, then refresh new or changed notes and query
+the live link index before each move.
+
+An unopened, locally imported notebook moves as one directory. The check
+covers its identity, book and page document logs, directory structure and
+every authored part, including added recordings. Open editors block undo.
+Generated page SVGs, recognition text without manual corrections and asset
+OCR are excluded from the comparison. The search index lives outside the
+notebook. Unknown or unreadable parts prevent a match.
+
+A second digest check catches outside edits during the move. A writer
 holding an open file descriptor can still finish in the trash. A new file
 created at the original name stays there. Restore checks for late note
 writes before regenerating Markdown from the CRDT. Normal ORG-05 edit

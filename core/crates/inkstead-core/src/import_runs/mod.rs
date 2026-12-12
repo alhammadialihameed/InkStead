@@ -9,6 +9,8 @@ use crate::{Error, ItemKind, Library, Result, error::IoContext, ids::ItemId, pat
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 use std::{cell::RefCell, collections::BTreeMap, fs, path::Path};
+mod notebook;
+mod references;
 mod undo;
 pub use undo::ImportUndo;
 
@@ -195,6 +197,9 @@ impl Library {
         Ok(())
     }
     fn doc_version(&self, id: &ItemId, kind: ItemKind) -> Result<Option<String>> {
+        if kind == ItemKind::Notebook {
+            return self.notebook_documents(id).map(Some);
+        }
         if !kind.is_text_doc() {
             return Ok(None);
         }
@@ -241,17 +246,6 @@ impl Library {
         Ok(())
     }
 
-    pub(crate) fn imported_notebook(&self, rel: &str) -> Result<()> {
-        let Some(run) = self.active_run() else {
-            return Ok(());
-        };
-        let tree = self.tree();
-        let id = tree.id_at(rel).map(ItemId::as_str);
-        self.cache.conn().execute(
-            "INSERT OR IGNORE INTO import_files(run,name_hash,item,kind,version) VALUES(?1,?2,?3,'notebook','')",
-            params![run,name_key(rel),id])?;
-        self.imported_bundle(&paths::fs_path(self.root(), rel), rel, "notebook_part")
-    }
     pub(crate) fn imported_bundle(&self, dir: &Path, rel: &str, kind: &str) -> Result<()> {
         let Some(run) = self.active_run() else {
             return Ok(());
@@ -356,7 +350,7 @@ impl Library {
         let mut q = conn.prepare(
             "SELECT r.id,r.source,r.started,r.ended,r.state,r.report,
  count(CASE WHEN f.kind='note' THEN 1 END),count(CASE WHEN f.kind='notebook' THEN 1 END),
- count(CASE WHEN f.kind NOT IN ('note','notebook') THEN 1 END)
+ count(CASE WHEN f.kind NOT IN ('note','notebook','notebook_part') THEN 1 END)
  FROM import_runs r LEFT JOIN import_files f ON r.id=f.run WHERE ?1 IS NULL OR r.id=?1
  GROUP BY r.rowid ORDER BY r.started DESC,r.rowid DESC LIMIT ?2 OFFSET ?3",
         )?;
