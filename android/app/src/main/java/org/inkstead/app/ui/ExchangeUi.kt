@@ -79,6 +79,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.share.LumenExportResult
+import org.inkstead.inkdesign.LumenSettingsTile
+import org.inkstead.inkdesign.LumenTileHue
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
@@ -331,6 +334,7 @@ internal fun WaitingExportHost() {
         }
     }
     if (locked) return
+    val lumen = LocalAppSettings.current?.lumen?.share == true
     val ready = found.ready.firstOrNull { it !in later }
     val unfinished = found.unfinished.firstOrNull { it !in later }
     val unreadable = found.unreadable.firstOrNull { it !in later }
@@ -361,7 +365,7 @@ internal fun WaitingExportHost() {
                         notNow = if (opener.open(ready)) null else ready
                         scope.launch { look() }
                     },
-                    style = InkButtonStyle.Quiet,
+                    style = if (lumen) InkButtonStyle.Primary else InkButtonStyle.Quiet,
                     modifier = Modifier.testTag("waitingExportShare"),
                 )
             },
@@ -432,6 +436,7 @@ private fun ExportQuestion(
     onLater: () -> Unit,
     buttons: @Composable () -> Unit,
 ) {
+    val lumen = LocalAppSettings.current?.lumen?.share == true
     InkAlertDialog(
         onDismissRequest = onLater,
         // A tap beside it is too easy to make by accident.
@@ -440,7 +445,15 @@ private fun ExportQuestion(
         dismissButton = {
             InkButton(stringResource(R.string.kb_later), onLater, style = InkButtonStyle.Quiet, modifier = Modifier.testTag(tag + "Later"))
         },
-        title = title?.let { { Text(stringResource(it)) } },
+        title = title?.let { label ->
+            {
+                if (lumen && label == R.string.ex_waiting_title && text == R.string.ex_waiting_text) {
+                    LumenExportResult(stringResource(label))
+                } else {
+                    Text(stringResource(label))
+                }
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 Text(stringResource(text))
@@ -449,7 +462,7 @@ private fun ExportQuestion(
                     val started = remember(id) {
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM).format(Date(WaitingExports.startedMs(id)))
                     }
-                    Text(stringResource(R.string.ex_export_started, started), modifier = Modifier.testTag("exportStarted"))
+                    Text(stringResource(R.string.ex_export_started, if (lumen) "\u2066$started\u2069" else started), modifier = Modifier.testTag("exportStarted"))
                 }
             }
         },
@@ -460,10 +473,22 @@ private fun ExportQuestion(
 /** "Export as PDF" and the other formats of an item, for its context menu. */
 @Composable
 fun ExportMenuItems(kind: org.inkstead.app.library.ItemKind, onExport: (ExportFormat) -> Unit) {
+    val lumen = LocalAppSettings.current?.lumen?.share == true
     ExportFormat.formats(kind).forEach { format ->
         DropdownMenuItem(
             text = { Text(stringResource(format.label)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_share), contentDescription = null) },
+            leadingIcon = {
+                if (lumen && format != ExportFormat.Zip) {
+                    when (format) {
+                        ExportFormat.Pdf -> LumenSettingsTile(painterResource(R.drawable.ic_pdf), LumenTileHue.Red)
+                        ExportFormat.Png -> LumenSettingsTile(painterResource(R.drawable.ic_image), LumenTileHue.Green)
+                        ExportFormat.Markdown -> LumenSettingsTile(painterResource(R.drawable.ic_note), LumenTileHue.Blue)
+                        ExportFormat.Zip -> Unit
+                    }
+                } else {
+                    Icon(painterResource(R.drawable.ic_share), contentDescription = null)
+                }
+            },
             onClick = { onExport(format) },
             modifier = Modifier.testTag("export-${format.name}"),
         )

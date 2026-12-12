@@ -112,6 +112,7 @@ fun ShareReceiveHost(
         folders = withContext(Dispatchers.IO) { QuickCaptureFolderRouting.listFolders(repository.library) }
     }
 
+    val lumen = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.share == true
     val libraryLabel = stringResource(R.string.library)
     val savedNotice = stringResource(R.string.share_in_saved)
     val addedNotice = stringResource(R.string.share_in_added_to_note)
@@ -199,14 +200,16 @@ fun ShareReceiveHost(
                     !payload.url.isNullOrBlank() -> payload.url
                     else -> payload.text.orEmpty()
                 }
-                Text(
+                if (lumen) {
+                    org.inkstead.app.lumen.share.LumenSharePreview(previewText, payload.uris.isNotEmpty())
+                } else Text(
                     previewText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink.onSurfaceMuted,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                HorizontalDivider(color = ink.outline)
+                if (!lumen) HorizontalDivider(color = ink.outline)
                 InkButton(
                     "${stringResource(R.string.share_in_save_to)}: ${selectedFolder.ifEmpty { libraryLabel }}",
                     onClick = { pickingFolder = true },

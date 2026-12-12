@@ -1142,6 +1142,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 PdfExporter.collectPagesWithNotes(session)
             }
             val sourceBytes = remember(item.path) { session.repository.fileOf(item.path)?.length() ?: 0L }
+            val lumenShare = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.share == true
             ExportSheet(
                 fileName = LibraryPaths.fileName(item.path),
                 totalPages = session.pageCount,
@@ -1160,7 +1161,8 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 session.run({ runExport(context, session, item, options) }, failed = { show(uiResources.getString(R.string.doc_export_failed)) }) { (saved, file) ->
                     if (saved != null) {
                         session.repository.changed()
-                        show(uiResources.getString(R.string.doc_exported, saved.name))
+                        val message = uiResources.getString(R.string.doc_exported, saved.name)
+                        show(if (lumenShare) org.inkstead.app.lumen.share.resultText(context, message, file.length()) else message)
                     }
                     if (options.share) runCatching { shareFile(context, file) }.onFailure { show(failedText) }
                 }
