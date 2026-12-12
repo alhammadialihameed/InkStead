@@ -55,6 +55,7 @@ import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.EraserMode
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.PenDefaults
+import org.inkstead.app.ink.PenPreset
 import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.inkdesign.lumenMotionMode
@@ -76,11 +77,12 @@ internal fun lumenTools(compact: Boolean, shapes: Boolean, current: EditorTool):
 internal val penCardColors = listOf(
     "#1B2547FF", "#111114FF", "#6B6F7AFF", "#2457C5FF", "#0E7C74FF", "#2F7A3BFF", "#9E2A44FF", "#C8372DFF",
 )
-private val palette = listOf(penCardColors[0], penCardColors[7], penCardColors[3], penCardColors[5])
-
-// The grip also folds the tray. Reserve the wheel and hand before offering duplicate shortcuts.
-internal fun compactShortcuts(width: Float, tools: Int, hand: Boolean): Int =
-    ((width / 48).toInt() - tools - 2 - (if (hand) 1 else 0)).coerceIn(0, 3)
+// Saved pens are ordered by the user. Keep marker and tape palettes separate from writing ink.
+internal fun trayFavorites(pen: PenTool, presets: List<PenPreset>): List<String> {
+    fun group(tool: PenTool) = tool.takeIf { it == PenTool.Highlighter || it == PenTool.Tape }
+    val saved = presets.filter { group(it.style.tool) == group(pen) }.map { it.style.color }
+    return (saved + PenDefaults.trayColors(pen)).distinctBy { it.uppercase() }.take(4)
+}
 
 @Composable
 internal fun LumenToolTray(
@@ -106,32 +108,34 @@ internal fun LumenToolTray(
     val eraser = stringResource(if (state.eraserMode == EraserMode.Precise) R.string.eraser_precise else R.string.eraser_whole)
     val shape = RoundedCornerShape(34.dp)
     val separator: @Composable () -> Unit = {
-        val color = LumenTrayColors.divider(ink)
-        Box(Modifier.size(if (vertical) 28.dp else 13.dp, if (vertical) 13.dp else 28.dp), contentAlignment = Alignment.Center) {
-            Spacer(Modifier.size(if (vertical) 28.dp else 1.dp, if (vertical) 1.dp else 28.dp).background(if (eink) ink.onSurface else color))
+        val color = if (eink) ink.onSurface else LumenTrayColors.divider(ink)
+        // Put the divider on the boundary of the two targets on phones. Seven complete
+        // 48 dp targets then fit between the 12 dp margins of a 360 dp window.
+        val gap = if (compact && !vertical) 0.dp else 13.dp
+        Box(Modifier.size(if (vertical) 28.dp else gap, if (vertical) gap else 28.dp), contentAlignment = Alignment.Center) {
+            Spacer(Modifier.requiredSize(if (vertical) 28.dp else 1.dp, if (vertical) 1.dp else 28.dp).background(color))
         }
     }
-    val contents: @Composable (Int) -> Unit = { shortcuts ->
+    val pens: @Composable () -> Unit = {
         trayTools(tools, state.tool).forEach { tool ->
             val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
             ToolSlot(tool, color, !excerptSelected && state.tool == tool, dock, compact, if (tool == EditorTool.Eraser) eraser else null) { onTool(tool) }
         }
         if (onExcerpt != null) ToolSlot(EditorTool.Highlighter, ink.accent, excerptSelected, dock, compact, excerpt = true, onClick = onExcerpt)
-        if (!compact || vertical) separator()
+    }
+    val colors: @Composable () -> Unit = {
+        separator()
         val pen = state.lastPen
         val current = state.styles.getValue(pen).color
-        val colors = when (pen) {
-            PenTool.Highlighter -> PenDefaults.highlighterPalette
-            PenTool.Tape -> PenDefaults.tapePalette
-            else -> palette
+        val quick = androidx.compose.runtime.remember(pen, state.presets, compact) {
+            trayFavorites(pen, state.presets).take(if (compact) 2 else 4)
         }
-        val quick = colors.take(if (compact) (shortcuts - 1).coerceAtLeast(0) else 4)
         quick.forEach { color ->
             Swatch(color, !excerptSelected && state.tool.pen != null && current.equals(color, true)) { onColor(color) }
         }
-        Swatch(null, quick.none { it.equals(current, true) } && state.tool.pen != null && !excerptSelected, "openPenBox", onOpenPenBox)
-        if (!compact || vertical) separator()
+        Swatch(null, quick.none { it.equals(current, true) } && state.tool.pen != null && !excerptSelected, "openPenBox", onClick = onOpenPenBox)
         fingerDrawing?.let { (on, toggle) ->
+            separator()
             BarButton(R.drawable.ic_lumen_touch, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
         }
     }
@@ -158,18 +162,24 @@ internal fun LumenToolTray(
         if (vertical) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 grip()
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { contents(3) }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { pens(); colors() }
                 moreTools?.invoke()
                 fold()
             }
         } else {
             BoxWithConstraints {
-                val slots = if (compact) compactShortcuts(maxWidth.value, tools.size + (if (onExcerpt == null) 0 else 1), fingerDrawing != null) else 3
+                // On phones only the tools scroll. The grip also folds the tray. Let the whole
+                // middle scroll in a narrow split window so a pen always remains reachable.
+                val pinned = compact && maxWidth >= (if (fingerDrawing == null && moreTools == null) 240.dp else 288.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     grip()
-                    Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) { contents(slots) }
+                    Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        pens()
+                        if (!pinned) colors()
+                    }
+                    if (pinned) colors()
                     moreTools?.invoke()
-                    if (slots > 0) fold()
+                    if (!compact) fold()
                 }
             }
         }
@@ -177,7 +187,7 @@ internal fun LumenToolTray(
 }
 
 @Composable
-internal fun Swatch(color: String?, active: Boolean, tag: String = "lumen.color.$color", onClick: () -> Unit) {
+internal fun Swatch(color: String?, active: Boolean, tag: String = "lumen.color.$color", diameter: Dp = 24.dp, onClick: () -> Unit) {
     val label = stringResource(if (color == null) R.string.more_colors else ColorNames.of(color))
     val ink = LocalInkColors.current
     Box(
@@ -186,10 +196,10 @@ internal fun Swatch(color: String?, active: Boolean, tag: String = "lumen.color.
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        if (active) Spacer(Modifier.size(32.dp).border(2.dp, ink.onSurface, CircleShape))
+        if (active) Spacer(Modifier.size(diameter + 8.dp).border(2.dp, ink.onSurface, CircleShape))
         val fill = if (color == null) Modifier.rotate(-90f).background(LumenTrayColors.wheel, CircleShape)
         else Modifier.background(Color(InkColor.toArgb(color)), CircleShape)
-        Spacer(Modifier.size(24.dp).then(fill).border(1.dp, LumenTrayColors.swatchEdge, CircleShape))
+        Spacer(Modifier.size(diameter).then(fill).border(1.dp, LumenTrayColors.swatchEdge, CircleShape))
     }
 }
 

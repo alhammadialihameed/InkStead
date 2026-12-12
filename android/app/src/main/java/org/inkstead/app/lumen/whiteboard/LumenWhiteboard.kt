@@ -2,6 +2,14 @@
 
 package org.inkstead.app.lumen.whiteboard
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.unit.IntOffset
@@ -14,8 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.semantics
 import org.inkstead.app.canvas.WhiteboardMath
 import org.inkstead.app.ink.ViewTransform
-import org.inkstead.inkdesign.InkButton
-import org.inkstead.inkdesign.InkButtonStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,14 +89,13 @@ internal fun BoardControls(
         if (!compact) minimap()
         Surface(
             shape = RoundedCornerShape(50),
-            color = ink.surfaceRaised,
+            color = ink.surfaceSunken,
             shadowElevation = LumenSurfaces.cardShadow(ink, LocalEink.current),
         ) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 frames()
-                val out = stringResource(R.string.canvas_zoom_out)
-                InkButton("−", { onZoom(false) }, style = InkButtonStyle.Quiet,
-                    modifier = Modifier.testTag("whiteboard.zoomOut").semantics { contentDescription = out })
+                InkIconButton(painterResource(R.drawable.ic_lumen_minus), stringResource(R.string.canvas_zoom_out), { onZoom(false) },
+                    modifier = Modifier.testTag("whiteboard.zoomOut"), tint = ink.onSurface)
                 boardZoom(scale, LocalDensity.current.density)?.let { percent ->
                     val value = NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).format(percent / 100.0)
                     val spoken = stringResource(R.string.lumen_board_zoom, value)
@@ -98,19 +103,34 @@ internal fun BoardControls(
                         "\u2066$value\u2069",
                         style = MaterialTheme.typography.labelLarge,
                         color = ink.onSurface,
-                        modifier = Modifier.testTag("whiteboard.zoom")
+                        modifier = Modifier.padding(horizontal = 8.dp).testTag("whiteboard.zoom")
                             .clearAndSetSemantics { contentDescription = spoken },
                     )
                 }
                 InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.canvas_zoom_in), { onZoom(true) },
                     modifier = Modifier.testTag("whiteboard.zoomIn"), tint = ink.onSurface)
-                InkIconButton(
+                if (!compact) InkIconButton(
                     painterResource(R.drawable.ic_cv_fit), stringResource(R.string.cv_fit_content), onFit,
                     modifier = Modifier.testTag("whiteboard.fit"), tint = ink.onSurface,
                 )
             }
         }
 
+    }
+}
+
+internal fun boardBarDots(color: Color) = Modifier.drawBehind {
+    val step = 24.dp.toPx()
+    // Only the bands around the native paper need dots. No view or pen state is read here.
+    var y = step / 2
+    while (y < size.height) {
+        val band = y < 112.dp.toPx() || y > size.height - 64.dp.toPx()
+        var x = step / 2
+        while (x < size.width) {
+            if (band || x < 48.dp.toPx() || x > size.width - 48.dp.toPx()) drawCircle(color, 1.2f, Offset(x, y))
+            x += step
+        }
+        y += step
     }
 }
 
@@ -132,6 +152,15 @@ internal fun frameName(frame: CanvasObject): String? =
 internal fun BoardLabels(frames: List<CanvasObject>, transform: ViewTransform) {
     val ink = LocalInkColors.current
     Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
+        Canvas(Modifier.matchParentSize()) {
+            val dash = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+            frames.forEach { frame ->
+                drawRoundRect(
+                    ink.outlineStrong, Offset(transform.toScreenX(frame.x), transform.toScreenY(frame.y)),
+                    Size(frame.w * transform.scale, frame.h * transform.scale), CornerRadius(8.dp.toPx()), style = dash,
+                )
+            }
+        }
         frames.forEach { frame ->
             val title = androidx.compose.runtime.remember(frame.json) { frameName(frame) } ?: return@forEach
             val width = with(LocalDensity.current) { (frame.w * transform.scale).toDp() }
@@ -174,11 +203,12 @@ internal fun BoardActions(
                     tint = if (on) ink.onAccent else ink.onAccentContainer,
                 )
             }
-            action(R.drawable.ic_lasso, R.string.tool_lasso, "select", tool == EditorTool.Lasso, onSelect)
+            action(R.drawable.ic_lumen_pointer, R.string.tool_lasso, "select", tool == EditorTool.Lasso, onSelect)
             action(R.drawable.ic_pen, R.string.pen_box, "pen", tool.pen != null, onPen)
-            action(R.drawable.ic_note, R.string.m12_insert_sticky, "note", false, onNote)
-            action(R.drawable.ic_shapes, R.string.cv_tool_shapes, "shape", tool == EditorTool.Shapes && !connector, onShape)
-            action(R.drawable.ic_lumen_connector, R.string.cv_shape_connector, "connector", tool == EditorTool.Shapes && connector, onConnector)
+            action(R.drawable.ic_lumen_sticky, R.string.m12_insert_sticky, "note", false, onNote)
+            action(R.drawable.ic_lumen_shapes, R.string.cv_tool_shapes, "shape", tool == EditorTool.Shapes && !connector, onShape)
+            action(R.drawable.ic_lumen_arrow, R.string.cv_shape_connector, "connector", tool == EditorTool.Shapes && connector, onConnector)
+            Spacer(Modifier.align(Alignment.CenterVertically).size(1.dp, 28.dp).background(ink.outlineStrong))
             Box {
                 action(R.drawable.ic_plus, R.string.cv_insert, "insert", true, onAdd)
                 menu()

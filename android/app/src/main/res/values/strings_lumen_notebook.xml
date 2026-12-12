@@ -33,4 +33,6 @@
     <string name="lumen_nb_finger_on">Draw with a finger, scroll with two</string>
     <string name="lumen_nb_pen_hint">Tap the active pen again for its settings.</string>
     <string name="lumen_nb_gestures">Two fingers tap to undo, three to redo. Tap the active pen again for its settings.</string>
+    <string name="lumen_nb_wet_hint">Wet ink spreads and pools where strokes overlap.</string>
+    <string name="lumen_nb_texture_hint">The brush picks up the grain of the paper.</string>
 </resources>

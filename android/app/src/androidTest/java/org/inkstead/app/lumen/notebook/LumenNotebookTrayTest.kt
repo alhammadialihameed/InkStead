@@ -25,7 +25,6 @@ import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.ink.EditorTool
-import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.editor.SurfaceTouches
@@ -137,35 +136,7 @@ class LumenNotebookTrayTest {
             controller = repo.openEditor(id)
             repeat(11) { controller.addPage("lined") }
             controller.goToPage(2)
-            controller.selectTool(EditorTool.Fountain)
-            controller.setColor("#1B2547FF")
-            // Pressure-volume curves and the first law, all in page points.
-            fun stroke(points: List<Pair<Float, Float>>) {
-                controller.commitStroke(points.mapIndexed { i, (x, y) -> InkPoint(x, y, .58f, 1.2f, 0f, i * 8) })
-            }
-            fun line(vararg xy: Int) = stroke(xy.toList().chunked(2).map { it[0].toFloat() to it[1].toFloat() })
-            line(54, 57, 68, 32, 75, 57, 54, 57)
-            line(85, 32, 82, 49, 83, 55, 88, 57, 96, 54, 100, 32)
-            line(117, 41, 136, 41)
-            line(116, 49, 135, 49)
-            line(168, 32, 157, 35, 151, 46, 152, 55, 161, 57, 170, 53, 175, 40, 172, 33, 168, 32)
-            line(163, 50, 175, 62)
-            line(189, 45, 205, 45)
-            line(220, 32, 223, 57, 233, 38, 238, 57, 249, 32)
-            line(67, 93, 66, 246, 342, 247)
-            line(60, 101, 67, 91, 73, 101)
-            line(335, 241, 344, 247, 334, 252)
-            line(44, 113, 48, 91, 57, 92, 59, 96, 56, 101, 47, 102)
-            line(326, 260, 331, 278, 343, 259)
-            controller.setColor("#2457C5FF")
-            for (height in listOf(142f, 92f)) {
-                stroke((0..110).map { 87f + it * 2f to 244f - height / (1 + it / 22f) })
-            }
-            controller.setColor("#C8372DFF")
-            line(51, 67, 136, 66, 248, 68)
-            line(87, 102, 103, 176)
-            line(239, 212, 307, 229)
-            controller.setColor("#1B2547FF")
+            writeLecture(controller)
             controller.saveAll()
         }
         compose.setContent {
@@ -195,10 +166,22 @@ class LumenNotebookTrayTest {
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("writeHint").fetchSemanticsNodes().isEmpty() }
         }
         checkState("bottom")
+        val favorites = compose.runOnIdle { trayFavorites(controller.state.lastPen, controller.state.presets) }
+        favorites.take(2).forEach { compose.onNodeWithTag("lumen.color.$it").assertIsDisplayed() }
+        compose.onNodeWithTag("openPenBox").assertIsDisplayed()
+        compose.onNodeWithTag("editor.fingerDrawing").assertIsDisplayed()
         compose.onNodeWithTag("tool-Fountain").performClick()
         compose.onNodeWithTag("lumen.penCard").assertIsDisplayed()
         checkState("card")
         compose.onNodeWithTag("lumen.penCard.close").performClick()
+        if (shots) {
+            compose.runOnIdle { controller.selectTool(EditorTool.Watercolor) }
+            compose.onNodeWithTag("tool-Watercolor").performClick()
+            compose.onNodeWithTag("watercolorWetness").assertExists()
+            checkState("watercolor")
+            compose.onNodeWithTag("lumen.penCard.close").performClick()
+            compose.runOnIdle { controller.selectTool(EditorTool.Fountain) }
+        }
         compose.onNodeWithTag("lumen.tray.grip").performClick()
         compose.onNodeWithTag("lumen.tray.mini").assertIsDisplayed()
         checkState("folded")

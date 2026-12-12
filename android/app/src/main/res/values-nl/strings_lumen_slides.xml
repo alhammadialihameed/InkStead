@@ -4,6 +4,14 @@
     <string name="lumen_slides_end">Stoppen</string>
     <string name="lumen_slides_split">Dia’s splitsen op</string>
     <string name="lumen_slides_back">Terug naar notitie</string>
-    <string name="lumen_slides_manual">Scheid dia’s met ---</string>
-    <string name="lumen_slides_source_tip">Bewerk de notitie om de dia’s te wijzigen. Kies hieronder hoe je de notitie splitst.</string>
+    <string name="lumen_slides_manual">Diascheidingen (---)</string>
+    <string name="lumen_slides_h1">Koppen van niveau 1</string>
+    <string name="lumen_slides_h2">Koppen van niveau 2</string>
+    <string name="lumen_slides_by_manual">per diascheiding</string>
+    <string name="lumen_slides_by_h1">per kop van niveau 1</string>
+    <string name="lumen_slides_by_h2">per kop van niveau 2</string>
+    <string name="lumen_slides_count">%1$d dia’s</string>
+    <string name="lumen_slides_single">1 dia</string>
+    <string name="lumen_slides_scope">Alleen bewaard voor deze presentatie. De bronnotitie blijft ongewijzigd.</string>
+    <string name="lumen_slides_source_tip">De dia’s komen uit de notitie. Begin een nieuwe dia met --- en sprekersnotities met Note:. Bewerk de notitie om de dia’s bij te werken.</string>
 </resources>

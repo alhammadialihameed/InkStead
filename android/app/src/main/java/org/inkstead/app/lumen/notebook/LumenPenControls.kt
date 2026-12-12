@@ -80,30 +80,34 @@ internal fun LumenPenControls(style: StrokeStyle, actions: PenBoxActions, onWhee
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.cv_color), style = MaterialTheme.typography.labelLarge)
         Row(Modifier.fillMaxWidth().testTag("penColors")) {
-            Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState())) {
-                colors.forEach { color -> Swatch(color, color.equals(style.color, true)) { actions.onColor(color) } }
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.SpaceBetween) {
+                colors.forEach { color -> Swatch(color, color.equals(style.color, true), diameter = 32.dp) { actions.onColor(color) } }
             }
-            Swatch(null, colors.none { it.equals(style.color, true) }, "lumen.penWheel", onWheel)
+            Swatch(null, colors.none { it.equals(style.color, true) }, "lumen.penWheel", 32.dp, onWheel)
         }
     }
 }
 
 @Composable
-private fun PenChoices(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier) {
+private fun PenChoices(
+    options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier,
+    tags: List<String> = emptyList(),
+) {
     val ink = LocalInkColors.current
     FlowRow(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEachIndexed { index, label ->
             val active = index == selected
             Box(
                 Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .then(tags.getOrNull(index)?.let { Modifier.testTag(it) } ?: Modifier)
                     .selectable(active, role = Role.RadioButton) { onSelect(index) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label,
-                    Modifier.background(if (active) ink.accent else ink.surfaceSunken, RoundedCornerShape(50))
+                    Modifier.background(if (active) ink.accent else ink.accentContainer, RoundedCornerShape(50))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    color = if (active) ink.onAccent else ink.onSurface,
+                    color = if (active) ink.onAccent else ink.onAccentContainer,
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
@@ -112,36 +116,72 @@ private fun PenChoices(options: List<String>, selected: Int, onSelect: (Int) -> 
 }
 
 @Composable
+private fun PenGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(LocalInkColors.current.surfaceRaised, RoundedCornerShape(20.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp), content = content,
+    )
+}
+
+@Composable
 internal fun PenPreferences(state: EditorState, actions: PenBoxActions) {
     val pen = state.lastPen
     if (pen == PenTool.Watercolor) {
         actions.onWatercolorWetness?.let { change ->
             val steps = Watercolor.WETNESS_STEPS
-            Text(stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge)
-            PenChoices(
-                listOf(R.string.cv_watercolor_dry, R.string.cv_watercolor_medium, R.string.cv_watercolor_wet).map { stringResource(it) },
-                Watercolor.wetnessStep(actions.watercolorWetness, steps), { change(steps[it]) }, Modifier.testTag("watercolorWetness"),
-            )
+            Column {
+                Text(stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge)
+                PenChoices(
+                    listOf(R.string.cv_watercolor_dry, R.string.cv_watercolor_medium, R.string.cv_watercolor_wet).map { stringResource(it) },
+                    Watercolor.wetnessStep(actions.watercolorWetness, steps), { change(steps[it]) }, Modifier.testTag("watercolorWetness"),
+                )
+                Text(stringResource(R.string.lumen_nb_wet_hint), style = MaterialTheme.typography.bodySmall,
+                    color = LocalInkColors.current.onSurfaceMuted)
+            }
         }
-        actions.onWatercolorTexture?.let { change ->
-            InkSwitchRow(stringResource(R.string.cv_watercolor_texture), actions.watercolorTexture, change, Modifier.testTag("watercolorTexture"))
+    }
+    if (pen == PenTool.Watercolor) actions.onWatercolorTexture?.let { change ->
+        PenGroup {
+            InkSwitchRow(stringResource(R.string.cv_watercolor_texture), actions.watercolorTexture, change,
+                Modifier.testTag("watercolorTexture"), hint = stringResource(R.string.lumen_nb_texture_hint))
         }
     }
     FingerModifiers.groupOf(pen.name.lowercase())?.let { HeldFinger(it) }
-    if (pen == PenTool.Highlighter) actions.onHighlighterFill?.let {
-        org.inkstead.app.editor.HighlighterFill(state, actions, it)
+    if (pen == PenTool.Highlighter) actions.onHighlighterFill?.let { fill ->
+        Column {
+            PenChoices(
+                listOf(stringResource(R.string.fill_mode_stroke), stringResource(R.string.fill_mode_fill)),
+                if (state.highlighterFill) 1 else 0, { fill(it == 1) }, Modifier.testTag("highlighterMode"),
+                listOf("highlighterStroke", "highlighterFill"),
+            )
+            if (state.highlighterFill) actions.onFillGapMm?.let { gap ->
+                InkSlider(
+                    stringResource(R.string.fill_close_gaps), actions.fillGapMm,
+                    { gap(Math.round(it * 2) / 2f) },
+                    stringResource(R.string.fill_gap_mm, java.text.NumberFormat.getInstance().format(actions.fillGapMm)),
+                    Modifier.testTag("fillGapSlider"), valueRange = 0f..5f, steps = 9,
+                )
+            }
+            Text(stringResource(R.string.fill_tip_finger), style = MaterialTheme.typography.bodySmall,
+                color = LocalInkColors.current.onSurfaceMuted)
+        }
     }
-    LocalAppSettings.current?.let { settings ->
-        Text(stringResource(R.string.settings_pressure), style = MaterialTheme.typography.labelLarge)
-        val choices = PressureCurveChoice.entries
-        PenChoices(
-            choices.map { stringResource(pressureCurveTitle(it)) },
-            PenPressure.choice(settings.pressureCurve)?.ordinal ?: -1,
-            { settings.updatePressureCurve(choices[it]) }, Modifier.testTag("pen.pressure"),
-        )
-    }
-    actions.fingerDrawing?.let { (on, toggle) ->
-        InkSwitchRow(stringResource(R.string.settings_draw_finger), on, { toggle() }, Modifier.testTag("pen.drawFinger"))
+    val settings = LocalAppSettings.current
+    if (settings != null || actions.fingerDrawing != null) PenGroup {
+        if (settings != null) {
+            Text(stringResource(R.string.settings_pressure), style = MaterialTheme.typography.labelLarge)
+            val choices = PressureCurveChoice.entries
+            PenChoices(
+                choices.map { stringResource(pressureCurveTitle(it)) },
+                PenPressure.choice(settings.pressureCurve)?.ordinal ?: -1,
+                { settings.updatePressureCurve(choices[it]) }, Modifier.testTag("pen.pressure"),
+            )
+        }
+        actions.fingerDrawing?.let { (on, toggle) ->
+            InkSwitchRow(stringResource(R.string.settings_draw_finger), on, { toggle() }, Modifier.testTag("pen.drawFinger"),
+                hint = stringResource(if (on) R.string.lumen_nb_finger_on else R.string.lumen_nb_hint))
+        }
     }
 }
 
@@ -154,15 +194,17 @@ private fun HeldFinger(group: String) {
     LaunchedEffect(api) { value = runCatching { repository.io { api.fingerModifiers() } }.getOrNull() }
     val current = value?.takeIf { it.enabled } ?: return
     val options = FingerModifiers.choices(group).filter { api.isNative || it != FingerModifiers.FILL }
-    Text(stringResource(R.string.settings_finger_held), style = MaterialTheme.typography.labelLarge)
-    PenChoices(
-        options.map { behaviorLabel(it) }, options.indexOf(current.of(group)),
-        { index ->
-            val next = current.with(group, options[index])
-            value = next
-            scope.launch {
-                runCatching { repository.io { api.setFingerModifiers(next) } }.onFailure { value = current }
-            }
-        }, Modifier.testTag("pen.heldFinger"),
-    )
+    PenGroup {
+        Text(stringResource(R.string.settings_finger_held), style = MaterialTheme.typography.labelLarge)
+        PenChoices(
+            options.map { behaviorLabel(it) }, options.indexOf(current.of(group)),
+            { index ->
+                val next = current.with(group, options[index])
+                value = next
+                scope.launch {
+                    runCatching { repository.io { api.setFingerModifiers(next) } }.onFailure { value = current }
+                }
+            }, Modifier.testTag("pen.heldFinger"),
+        )
+    }
 }

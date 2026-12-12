@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.notebook
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -38,7 +39,7 @@ internal fun CanvasSheet(
     val ink = LocalInkColors.current
     val close = stringResource(R.string.close)
     val body: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().semantics { paneTitle = title }.testTag(tag)) {
+        Column(Modifier.fillMaxWidth().background(ink.surfaceGrouped).semantics { paneTitle = title }.testTag(tag)) {
             Row(Modifier.padding(start = 16.dp, end = 6.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
                 InkToolbarButton(painterResource(R.drawable.ic_close), close, onClose, modifier = Modifier.testTag("$tag.close"))
