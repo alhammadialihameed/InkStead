@@ -879,7 +879,8 @@ fun NotebookEditorScreen(
     }
     val canvasColors = CanvasColors(
         desk = ink.surfaceSunken.toArgb(),
-        page = (if (lumenBoard && paperColor.isEmpty()) ink.surface else ink.page).toArgb(),
+        // Connectors use their stored colors, including black. Keep the chosen paper under dark controls.
+        page = ink.page.toArgb(),
         pageEdge = ink.outline.toArgb(),
         templateLine = (if (lumenBoard && paperColor.isEmpty()) ink.outlineStrong else ink.templateLine).toArgb(),
         lasso = ink.lasso.toArgb(),
