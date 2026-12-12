@@ -40,6 +40,9 @@ struct LumenTrashList: View {
     let items: [TrashItem]
     let restore: (TrashItem) -> Void
     let delete: (TrashItem) -> Void
+    let results: [LumenRestoreResult]
+    let restoring: Bool
+    let restoreAll: () -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -59,6 +62,31 @@ struct LumenTrashList: View {
                 .listRowBackground(colors.accentContainer)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("trash.footer")
+            }
+            if restoring {
+                ProgressView(LumenExtrasStrings.tr("Restoring…"))
+            } else if !items.isEmpty {
+                InkButton(Text(verbatim: LumenExtrasStrings.tr("Restore all")), variant: .secondary, action: restoreAll)
+                    .accessibilityIdentifier("trash.restoreAll")
+            }
+            ForEach([false, true], id: \.self) { success in
+                let rows = results.filter { ($0.failure == nil) == success }
+                if !rows.isEmpty {
+                    Section {
+                        ForEach(rows) { result in
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                                Text(verbatim: PlacesBidi.name(result.item.name))
+                                if let failure = result.failure {
+                                    Text(verbatim: failure).font(.footnote).foregroundStyle(colors.danger)
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier(success ? "trash.restored" : "trash.failed")
+                        }
+                    } header: {
+                        Text(verbatim: success ? LumenExtrasStrings.tr("Restored") : LumenExtrasStrings.tr("Not restored"))
+                    }
+                }
             }
             Section {
                 ForEach(items) { item in
