@@ -5,6 +5,21 @@ import os
 import SwiftUI
 import UIKit
 
+/// Read with the publication on the same background task, before presenting the book.
+struct EpubOpeningState {
+    let title: String
+    let position: EpubPosition?
+    let highlights: [DocHighlight]
+    let bookmarks: [DocumentBookmark]
+
+    init(_ backend: DocumentBackend) {
+        title = backend.title()
+        position = backend.epubPosition()
+        highlights = (try? backend.highlights()) ?? []
+        bookmarks = backend.bookmarks().filter { $0.href != nil }
+    }
+}
+
 /// The open EPUB: position, typography, highlights and search (DOC-08, DOC-09).
 @MainActor
 @Observable
@@ -72,18 +87,23 @@ final class EpubReaderModel: EpubNavigatorEvents {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored weak var navigator: EpubNavigating?
+    // A throttled scroll update must never overtake the final position on close.
+    @ObservationIgnored private let positionQueue = DispatchQueue(label: "org.inkstead.epub.position", qos: .utility)
+    @ObservationIgnored private var closing = false
     @ObservationIgnored private var lastPositionWrite = Date.distantPast
     @ObservationIgnored private var lastSave = Date()
     @ObservationIgnored private var searchTask: Task<Void, Never>?
 
-    init(library: LibraryBackend, backend: DocumentBackend, fileURL: URL, appDark: Bool, darkPages: Bool, defaults: UserDefaults = .standard) {
+    init(library: LibraryBackend, backend: DocumentBackend, fileURL: URL, appDark: Bool, darkPages: Bool, defaults: UserDefaults = .standard,
+         opening: EpubOpeningState? = nil) {
         self.library = library
         self.backend = backend
         self.defaults = defaults
         self.fileURL = fileURL
         path = backend.path
-        title = backend.title().isEmpty ? LibraryPath.stem(backend.path) : backend.title()
-        initialPosition = backend.epubPosition()
+        let initial = opening ?? EpubOpeningState(backend)
+        title = initial.title.isEmpty ? LibraryPath.stem(backend.path) : initial.title
+        initialPosition = initial.position
         let book = Self.settingsKey(backend.path)
         fontScale = Self.initialFontScale(book: book, defaults: defaults)
         // DOC-08: the theme follows the app's until the reader picks one.
@@ -92,8 +112,8 @@ final class EpubReaderModel: EpubNavigatorEvents {
         self.darkPages = darkPages
         scroll = defaults.flag(book + ".scroll", default: defaults.bool(forKey: "epub.scroll"))
         layout = Self.storedLayout(book: book, defaults: defaults)
-        highlights = (try? backend.highlights()) ?? []
-        bookmarks = backend.bookmarks().filter { $0.href != nil }
+        highlights = initial.highlights
+        bookmarks = initial.bookmarks
     }
 
     /// The layout picked for this book, else the last one picked for any book.
@@ -253,9 +273,11 @@ final class EpubReaderModel: EpubNavigatorEvents {
         if let chapter { self.chapter = chapter }
         // The live position goes to the core often; the `.md` is written on
         // close and at most every 5 minutes (Q-DOC-8), which `save()` decides.
+        guard !closing else { return }
         if Date().timeIntervalSince(lastPositionWrite) > 3 {
             lastPositionWrite = Date()
-            try? backend.setEpubPosition(position)
+            let document = UncheckedSendable(backend)
+            positionQueue.async { try? document.value.setEpubPosition(position) }
         }
         if Date().timeIntervalSince(lastSave) > 300 { saveNow() }
     }
@@ -386,12 +408,14 @@ final class EpubReaderModel: EpubNavigatorEvents {
     // MARK: Saving
 
     func saveNow() {
+        guard !closing else { return }
         lastSave = Date()
         // Off the main thread: the core may be busy syncing, and a tap
         // right after closing must not wait for it (item 14c).
         let position = position
-        let backend = backend
-        Task.detached(priority: .utility) {
+        let document = UncheckedSendable(backend)
+        positionQueue.async {
+            let backend = document.value
             if let position { try? backend.setEpubPosition(position) }
             try? backend.save()
         }
@@ -399,10 +423,13 @@ final class EpubReaderModel: EpubNavigatorEvents {
 
     /// Like `saveNow`, and puts the reading position in `Book.epub.md`; when the reader closes.
     func closeNow() {
+        guard !closing else { return }
+        closing = true
         lastSave = Date()
         let position = position
-        let backend = backend
-        Task.detached(priority: .utility) {
+        let document = UncheckedSendable(backend)
+        positionQueue.async {
+            let backend = document.value
             if let position { try? backend.setEpubPosition(position) }
             try? backend.close()
         }
@@ -501,22 +528,22 @@ struct EpubReaderScreen: View {
         guard model == nil, !failed else { return }
         let library = library
         let path = path
-        let result: Result<(DocumentBackend, URL), Error> = await Task.detached(priority: .userInitiated) {
+        let result: Result<(DocumentBackend, URL, EpubOpeningState), Error> = await Task.detached(priority: .userInitiated) {
             do {
                 guard let documents = library.documents else { throw DocumentError.unsupported }
                 let backend = try documents.openDocument(path)
                 guard let url = library.fileURL(for: path) else { throw StubError.notFound(path) }
-                return .success((backend, url))
+                return .success((backend, url, EpubOpeningState(backend)))
             } catch {
                 return .failure(error)
             }
         }.value
         switch result {
-        case .success(let (backend, url)):
+        case .success(let (backend, url, opening)):
             let settings = AppSettings.shared
             model = EpubReaderModel(
                 library: library, backend: backend, fileURL: url,
-                appDark: (settings.theme.colorScheme ?? scheme) == .dark, darkPages: settings.darkPages
+                appDark: (settings.theme.colorScheme ?? scheme) == .dark, darkPages: settings.darkPages, opening: opening
             )
         case .failure(let error):
             // The error names the core's types; it goes to the log, never on screen.
@@ -630,7 +657,18 @@ struct EpubReaderView: View {
     private var isNarrow: Bool { width > 0 ? width < 560 : sizeClass == .compact }
     private var panelTrails: Bool { HandLayout.panelTrails(hand: hand.hand, rightToLeft: direction == .rightToLeft) }
     private var barsHidden: Bool { model.chromeHidden }
-    /// The Lumen look of the chrome, the progress line and the reading settings (LumenFlags.epub); the book is the same.
+    @State private var readerFiles: LumenReaderFiles?
+
+    private var fileRequest: LumenReaderFiles.Request? {
+        guard lumen else { return nil }
+        return LumenReaderFiles.Request(store: store, library: model.library, path: model.path,
+                                        annotations: model.highlights.count, bookmarks: model.bookmarks.count)
+    }
+
+    private var currentFiles: LumenReaderFiles? {
+        readerFiles?.request == fileRequest ? readerFiles : nil
+    }
+
     private var lumen: Bool { LumenEpub.isOn }
 
     private var contentsPanel: some View {
@@ -712,6 +750,12 @@ struct EpubReaderView: View {
         .onDisappear {
             model.saveNow()
             inkMargin?.saveNow()
+        }
+        .task(id: fileRequest) {
+            guard let request = fileRequest else { readerFiles = nil; return }
+            let result = await LumenReaderFiles.read(request, in: model.library)
+            guard !Task.isCancelled, request == fileRequest else { return }
+            readerFiles = result
         }
         .onChange(of: model.position?.href) { _, _ in
             syncInkMarginChapter()
@@ -1069,7 +1113,9 @@ struct EpubReaderView: View {
 
     /// Opens `Book.epub.md` in place of the reader, when it exists (P7: it opens to read).
     private var openNotesFile: (() -> Void)? {
-        guard let store, let entry = try? store.backend?.item(model.path + ".md") else { return nil }
+        guard let store else { return nil }
+        let notes = lumen ? currentFiles?.notes : try? store.backend?.item(model.path + ".md")
+        guard let entry = notes else { return nil }
         return {
             onClose()
             store.open(entry, from: model.title)

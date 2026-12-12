@@ -41,3 +41,46 @@ struct LumenReaderTabActions: View {
         }
     }
 }
+
+/// Resolve neighbouring files once per library revision, never per page turn.
+/// The request also invalidates a previous result as soon as access changes.
+struct LumenReaderFiles {
+    struct Request: Equatable {
+        let access: LumenAccess
+        let revision: Int
+        let path: String
+        let collection: String?
+        let annotations: Int
+        let bookmarks: Int
+
+        @MainActor
+        init?(store: LibraryStore?, library: LibraryBackend, path: String, collection: String? = nil,
+              annotations: Int = 0, bookmarks: Int = 0) {
+            guard let store, store.backend === library, AppLockController.shared.allowsSensitiveUI else { return nil }
+            access = LumenAccess(store)
+            revision = store.revision
+            self.path = path
+            self.collection = collection
+            self.annotations = annotations
+            self.bookmarks = bookmarks
+        }
+    }
+
+    let request: Request
+    let notes: LibraryEntry?
+    let collection: String?
+    let shareURL: URL?
+
+    static func read(_ request: Request, in library: LibraryBackend, markdown: Bool = false) async -> Self {
+        let box = UncheckedSendable(library)
+        return await Task.detached(priority: .utility) {
+            let backend = box.value
+            let notes = markdown ? nil : try? backend.item(request.path + ".md")
+            let collection = request.collection.flatMap { path in
+                (try? backend.item(path)) == nil ? nil : path
+            }
+            return Self(request: request, notes: notes, collection: collection,
+                        shareURL: markdown ? backend.fileURL(for: request.path) : nil)
+        }.value
+    }
+}

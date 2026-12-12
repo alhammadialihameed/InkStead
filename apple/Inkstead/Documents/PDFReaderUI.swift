@@ -86,7 +86,19 @@ struct PDFReaderView: View {
     private var hasRoomForAll: Bool { !isNarrow && (width == 0 || width >= 780) }
 
     private var annotating: Bool { model.tool != .select }
-    /// Use the grouped header, page well and floating tray only in the Lumen reader.
+    @State private var readerFiles: LumenReaderFiles?
+
+    private var fileRequest: LumenReaderFiles.Request? {
+        guard lumen else { return nil }
+        return LumenReaderFiles.Request(store: store, library: model.library, path: model.path,
+                                        collection: model.collectionCandidate,
+                                        annotations: model.highlights.count, bookmarks: model.bookmarks.count)
+    }
+
+    private var currentFiles: LumenReaderFiles? {
+        readerFiles?.request == fileRequest ? readerFiles : nil
+    }
+
     private var lumen: Bool { LumenFlags.shared.pdf }
     /// Lumen, Write: the pens stay out, like a notebook's. Only what the reader shows changes.
     private var writing: Bool { lumen && lumenMode == .write }
@@ -296,15 +308,27 @@ struct PDFReaderView: View {
         .inkAnimation(Tokens.Motion.bar, value: ocr.phase)
         .onAppear {
             ocr.attach(model)
-            if splitNote == nil, let saved = UserDefaults.standard.string(forKey: Self.splitKey(model.path)),
-               (try? model.library.item(saved)) != nil {
-                splitNote = saved
-                splitIsCollection = UserDefaults.standard.bool(forKey: Self.splitKey(model.path) + ".collection")
-            }
             if !readerHintShown {
                 readerHintShown = true
                 showsReaderHint = true
             }
+        }
+        .task(id: model.path) {
+            let key = Self.splitKey(model.path)
+            guard splitNote == nil, let saved = UserDefaults.standard.string(forKey: key) else { return }
+            let library = UncheckedSendable(model.library)
+            let exists = await Task.detached(priority: .userInitiated) {
+                (try? library.value.item(saved)) != nil
+            }.value
+            guard exists, !Task.isCancelled, splitNote == nil, UserDefaults.standard.string(forKey: key) == saved else { return }
+            splitNote = saved
+            splitIsCollection = UserDefaults.standard.bool(forKey: key + ".collection")
+        }
+        .task(id: fileRequest) {
+            guard let request = fileRequest else { readerFiles = nil; return }
+            let result = await LumenReaderFiles.read(request, in: model.library)
+            guard !Task.isCancelled, request == fileRequest else { return }
+            readerFiles = result
         }
         .task(id: showsReaderHint) {
             guard showsReaderHint else { return }
@@ -374,7 +398,9 @@ struct PDFReaderView: View {
 
     /// Opens `File.pdf.md` in place of the reader, when it exists. It opens to read, with "Open the PDF" (P7).
     private var openNotesFile: (() -> Void)? {
-        guard let store, let entry = try? store.backend?.item(model.path + ".md") else { return nil }
+        guard let store else { return nil }
+        let notes = lumen ? currentFiles?.notes : try? store.backend?.item(model.path + ".md")
+        guard let entry = notes else { return nil }
         return {
             close()
             store.open(entry, from: model.title)
@@ -717,7 +743,7 @@ struct PDFReaderView: View {
 
     private func showCollection() {
         model.toast = nil
-        guard let path = model.existingCollectionPath() else { return }
+        guard let path = lumen ? currentFiles?.collection : model.existingCollectionPath() else { return }
         openBeside(path, collection: true)
     }
 
@@ -1207,7 +1233,7 @@ struct PDFReaderView: View {
                     Label("Extra margin…", systemImage: "rectangle.righthalf.inset.filled")
                 }
                 .accessibilityIdentifier("pdf.more.margin")
-                if model.existingCollectionPath() != nil {
+                if (lumen ? currentFiles?.collection : model.existingCollectionPath()) != nil {
                     InkMenuItemButton { showCollection() } label: { Label("Excerpt collection", systemImage: "square.grid.2x2") }
                         .accessibilityIdentifier("pdf.more.collection")
                 }
