@@ -604,7 +604,7 @@ struct DeviceRow: View {
         HStack(spacing: Tokens.Spacing.s3) {
             if LumenSync.isOn {
                 // Lumen: the device's symbol in white on its platform's tile (board `devRow`).
-                Image(systemName: device.systemImage)
+                Image(systemName: LumenSync.symbol(platform: device.platform))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(LumenSyncArt.symbol)
                     .frame(width: box * 1.2, height: box * 1.2)

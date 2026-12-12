@@ -21,12 +21,27 @@ enum LumenSync {
     /// Whether Sync and devices draws its Lumen look (`LumenFlags.sync`, off by default).
     @MainActor static var isOn: Bool { LumenFlags.shared.sync }
 
+    static func symbol(platform: String) -> String {
+        switch platform.lowercased() {
+        case "ios", "iphone": "iphone"
+        case "ipados", "ipad": "ipad"
+        case "android": "rectangle.portrait"
+        case "harmonyos", "boox", "eink": "ipad.gen1"
+        case "macos", "windows", "linux": "desktopcomputer"
+        default: "display"
+        }
+    }
+
+    static func routes(_ info: SyncInfo) -> [SyncTransport] {
+        SyncTransport.allCases.filter { info.transports.contains($0) }
+    }
+
     /// A device's tile colour by its platform (board `devColor`): Apple devices in the accent fill, Android green,
     /// HarmonyOS and e-ink slate.
     static func tile(platform: String, colors: Tokens.Color) -> Color {
         switch platform {
         case "android": LumenSyncArt.android
-        case "harmonyos": LumenSyncArt.slate
+        case "harmonyos", "boox", "eink": LumenSyncArt.slate
         default: colors.accentFill
         }
     }
@@ -63,7 +78,8 @@ struct LumenSyncStatusCard: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    private var wide: Bool { sizeClass == .regular }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var wide: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
     static func overline(deviceCount: Int) -> String {
         let others = max(0, deviceCount - 1)
         let count = L10n.number(others)
@@ -77,7 +93,10 @@ struct LumenSyncStatusCard: View {
     private var isHero: Bool { info.health == .upToDate }
 
     var body: some View {
-        HStack(alignment: .center, spacing: Tokens.Spacing.s5) {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 16))
+        layout {
             if !isHero {
                 Image(systemName: info.health.systemImage(transports: info.transports))
                     .font(.system(size: 26, weight: .medium))
@@ -88,7 +107,7 @@ struct LumenSyncStatusCard: View {
             }
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                 Label {
-                    Text(verbatim: isHero ? Self.overline(deviceCount: info.deviceCount) : info.health.title)
+                    Text(verbatim: isHero ? Self.overline(deviceCount: max(info.deviceCount, devices.count)) : info.health.title)
                 } icon: {
                     Image(systemName: info.health.systemImage(transports: info.transports))
                 }
@@ -96,7 +115,7 @@ struct LumenSyncStatusCard: View {
                 .textCase(.uppercase)
                 .foregroundStyle(isHero ? colors.onSurfaceMuted : info.health.tint(colors))
                 .accessibilityIdentifier("sync.status.badge")
-                Text(verbatim: isHero ? info.health.title : SyncFacts.headline(info))
+                Text(verbatim: headline)
                     .font(wide ? .title2.bold() : .title3.bold())
                     .tracking(-0.5)
                     .foregroundStyle(colors.onSurface)
@@ -110,7 +129,7 @@ struct LumenSyncStatusCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Tokens.Spacing.s2) { buttons }
+                    HStack(spacing: Tokens.Spacing.s2) { buttons }.fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { buttons }
                 }
                 .padding(.top, Tokens.Spacing.s3)
@@ -123,15 +142,23 @@ struct LumenSyncStatusCard: View {
                     .frame(width: 64, height: 64)
                     .background(Circle().fill(colors.success))
                     .background(Circle().fill(colors.successContainer).padding(-8))
-                    .background(Circle().stroke(colors.successContainer, lineWidth: 1).padding(-15))
+                    .background(Circle().stroke(colors.successContainer, lineWidth: 2).padding(-16))
+                    .background(Circle().stroke(colors.successContainer, lineWidth: 1).padding(-25))
                     .accessibilityIdentifier("sync.status.check")
-                    .padding(.trailing, Tokens.Spacing.s4)
+                    .padding(.horizontal, 26)
                     .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, Tokens.Spacing.s3)
+        .padding(.vertical, wide ? 20 : 14)
+        .padding(.horizontal, wide ? 8 : 2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sync.status")
+    }
+
+    private var headline: String {
+        // A transport error may contain a private path. Keep the status card path-free.
+        if case .attention = info.health { return LumenSyncStrings.tr("Check the connection in Diagnostics.") }
+        return isHero ? info.health.title : SyncFacts.headline(info)
     }
 
     @ViewBuilder
@@ -268,6 +295,7 @@ struct LumenSyncCanvas: ViewModifier {
 /// A row of a Lumen sync list: the raised surface, as a card on the grouped canvas.
 struct LumenSyncRow: ViewModifier {
     var healthy = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.inkEInk) private var eink
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
@@ -281,11 +309,12 @@ struct LumenSyncRow: ViewModifier {
     func body(content: Content) -> some View {
         if LumenSync.isOn {
             content.listRowBackground(colors.surfaceRaised.overlay {
-                if Self.showsGradient(healthy: healthy,
+                if !reduceTransparency, Self.showsGradient(healthy: healthy,
                                       increasedContrast: contrast == .increased || DisplaySettings.shared.increaseContrast,
                                       differentiate: differentiate, eink: eink) {
-                    RadialGradient(colors: [colors.tintSoft, colors.surfaceRaised],
-                                   center: .topTrailing, startRadius: 0, endRadius: 300)
+                    LumenGlow(leadingLight: true)
+                        .scaleEffect(x: -1, y: 1)
+                        .accessibilityHidden(true)
                 }
             })
         } else {

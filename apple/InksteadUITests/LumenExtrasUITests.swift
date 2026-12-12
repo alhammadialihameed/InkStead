@@ -18,6 +18,22 @@ final class LumenExtrasUITests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyTrashIsBelowItemsAndCanBeCancelled() {
+        let app = LumenExtras.launch(extra: ["-demo.seed"])
+        _ = LumenExtras.trashANote(app)
+        LumenExtras.openTrash(app)
+        let item = app.descendants(matching: .any)["trash.item"].firstMatch
+        let empty = app.buttons["trash.empty"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(empty.frame.minY, item.frame.minY)
+        empty.tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testRestoreAllCountsAnUnprotectedNote() {
         let app = LumenExtras.launch(extra: ["-demo.seed"])
         _ = LumenExtras.trashANote(app)

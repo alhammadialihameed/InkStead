@@ -21,13 +21,20 @@ enum LumenExtras {
 
 // MARK: - Trash
 
-/// A trashed item's tile (board `kindBg`): a note green, a notebook blue, a file (a PDF) red.
+/// Keep destructive red for emptying the trash, including when a file is a PDF.
 enum LumenTrashKind {
-    static func tile(_ kind: EntryKind) -> (symbol: String, hue: LumenTileHue) {
+    static func tile(_ kind: EntryKind, name: String = "") -> (symbol: String, hue: LumenTileHue) {
         switch kind {
         case .note: ("doc.text", .green)
         case .notebook: ("book.closed", .blue)
-        case .file: ("doc.richtext", .red)
+        case .file:
+            switch (name as NSString).pathExtension.lowercased() {
+            case "pdf": ("doc.richtext", .purple)
+            case "epub": ("book", .orange)
+            case "png", "jpg", "jpeg", "heic", "webp": ("photo", .teal)
+            case "m4a", "aac", "mp3", "wav": ("waveform", .pink)
+            default: ("doc", .slate)
+            }
         case .folder: ("folder", .gray)
         }
     }
@@ -43,6 +50,7 @@ struct LumenTrashList: View {
     let results: [LumenRestoreResult]
     let restoring: Bool
     let restoreAll: () -> Void
+    let empty: () -> Void
 
     @Environment(\.inkColors) private var colors
 
@@ -63,21 +71,15 @@ struct LumenTrashList: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("trash.footer")
             }
-            if restoring {
-                ProgressView(LumenExtrasStrings.tr("Restoring…"))
-            } else if !items.isEmpty {
-                InkButton(Text(verbatim: LumenExtrasStrings.tr("Restore all")), variant: .secondary, action: restoreAll)
-                    .accessibilityIdentifier("trash.restoreAll")
-            }
             ForEach([false, true], id: \.self) { success in
                 let rows = results.filter { ($0.failure == nil) == success }
                 if !rows.isEmpty {
                     Section {
                         ForEach(rows) { result in
                             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
-                                Text(verbatim: PlacesBidi.name(result.item.name))
+                                Text(verbatim: result.item.locked ? LumenExtrasStrings.tr("Locked") : PlacesBidi.name(result.item.name))
                                 if let failure = result.failure {
-                                    Text(verbatim: failure).font(.footnote).foregroundStyle(colors.danger)
+                                    Text(verbatim: failure).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                                 }
                             }
                             .accessibilityElement(children: .combine)
@@ -99,17 +101,40 @@ struct LumenTrashList: View {
                             .disabled(item.locked)
                             .tint(colors.accent)
                         }
-                        .swipeActions(edge: .trailing) {
-                            InkMenuItemButton(role: .destructive) { delete(item) } label: {
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            InkMenuItemButton { delete(item) } label: {
                                 Label("Delete permanently", systemImage: "trash.slash")
                             }
+                            .tint(colors.onSurfaceMuted)
                         }
                 }
             }
+            if restoring {
+                ProgressView(LumenExtrasStrings.tr("Restoring…"))
+            } else if !items.isEmpty {
+                Section {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { bulkActions }.fixedSize()
+                        VStack(spacing: 8) { bulkActions }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 12, trailing: 0))
+                }
+            }
         }
+        .listSectionSpacing(16)
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .lumenCanvas(.grouped)
+    }
+
+    @ViewBuilder private var bulkActions: some View {
+        InkButton(Text(verbatim: LumenExtrasStrings.tr("Restore all")), variant: .secondary, action: restoreAll)
+            .disabled(items.allSatisfy(\.locked))
+            .accessibilityIdentifier("trash.restoreAll")
+        InkButton(Text("Empty trash"), variant: .quietDanger, action: empty)
+            .accessibilityIdentifier("trash.empty")
     }
 }
 
@@ -139,23 +164,21 @@ private struct LumenTrashRow: View {
     }
 
     private func info(lines: Int?) -> some View {
-        let tile = LumenTrashKind.tile(item.kind)
+        let tile = LumenTrashKind.tile(item.kind, name: item.locked ? "" : item.name)
         return HStack(alignment: lines == nil ? .top : .center, spacing: Tokens.Spacing.s3) {
             LumenSettingsTile(tile.symbol, hue: tile.hue)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.name)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(lines)
                 if item.locked {
                     Label(LumenExtrasStrings.tr("Locked"), systemImage: "lock.fill")
-                        .font(.footnote.weight(.semibold))
+                        .font(.body.weight(.medium))
                         .foregroundStyle(colors.onSurface)
+                } else {
+                    Text(verbatim: PlacesBidi.name(item.name))
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(colors.onSurface)
+                        .lineLimit(lines)
+                    meta.font(.footnote).foregroundStyle(colors.onSurfaceMuted).lineLimit(lines)
                 }
-                meta
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(lines)
             }
             .fixedSize(horizontal: lines != nil, vertical: lines == nil)
             .accessibilityElement(children: .combine)
@@ -169,9 +192,8 @@ private struct LumenTrashRow: View {
         let from = item.originalParent.isEmpty ? Text("From All notes")
             : Text("From \(PlacesBidi.name(LibraryPath.lastComponent(item.originalParent)))")
         let deleted = Text("Deleted \(Text(item.trashed, format: .dateTime.day().month(.abbreviated).year()))")
-        // Under a week left turns it to the danger color (trash-row.json).
         let left = Text("\(item.daysLeft) days left")
-            .foregroundStyle(item.daysLeft < 7 ? colors.danger : colors.onSurfaceMuted)
+            .foregroundStyle(colors.onSurfaceMuted)
         let dot = Text(verbatim: " · ")
         return from + dot + deleted + dot + left
     }
@@ -181,14 +203,14 @@ private struct LumenTrashRow: View {
             InkButton(Text("Restore"), variant: .secondary, action: restore)
                 .disabled(item.locked)
                 .accessibilityIdentifier("trash.restore")
-            InkButton(variant: .icon, role: .destructive, action: delete) {
+            InkButton(variant: .icon, action: delete) {
                 Label("Delete permanently", systemImage: "trash")
                     .labelStyle(.iconOnly)
-                    .foregroundStyle(colors.danger)
+                    .foregroundStyle(colors.onSurfaceMuted)
             }
             .accessibilityIdentifier("trash.delete")
         }
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

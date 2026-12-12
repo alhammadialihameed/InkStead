@@ -60,6 +60,9 @@ final class LumenSettingsTests: XCTestCase {
     func testTheLumenListHoldsEveryGroupOnceInTheClassicOrder() {
         let listed = LumenSettingsRoot.sections.flatMap { $0 }
         XCTAssertEqual(listed, SettingsGroup.allCases)
+        XCTAssertEqual(LumenSettingsRoot.sections[2].last, .audio)
+        XCTAssertEqual(LumenSettingsRoot.sections[3], [.study])
+        XCTAssertEqual(SettingsGroup.study.lumenTile.symbol, "rectangle.stack")
         XCTAssertTrue(LumenSettingsRoot.sections.allSatisfy { !$0.isEmpty })
         for group in SettingsGroup.allCases {
             XCTAssertFalse(group.lumenTile.symbol.isEmpty, "\(group) has no tile")

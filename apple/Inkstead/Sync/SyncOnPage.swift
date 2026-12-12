@@ -47,6 +47,9 @@ struct SyncOnPage: View {
             .modifier(LumenSyncRow(healthy: info.health == .upToDate))
             devicesSection
                 .lumenSyncRow()
+            if LumenSync.isOn {
+                methodsSection.lumenSyncRow()
+            }
             optionsSection
                 .lumenSyncRow()
             Section {
@@ -151,7 +154,16 @@ struct SyncOnPage: View {
             }
             .accessibilityIdentifier("sync.addDevice")
         } header: {
-            Text("Devices")
+            if LumenSync.isOn {
+                HStack {
+                    Text("Devices")
+                    Text(verbatim: L10n.number(max(devices.count, info.deviceCount))).monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("sync.deviceCount")
+            } else {
+                Text("Devices")
+            }
         } footer: {
             if let alone = SyncDeviceWords.onlyThisDevice(devices) {
                 Text(verbatim: alone)
@@ -163,6 +175,30 @@ struct SyncOnPage: View {
     }
 
     // MARK: Options
+
+    private var methodsSection: some View {
+        let routes = LumenSync.routes(info)
+        return Section {
+            ForEach(routes, id: \.self) { route in
+                let hue: LumenTileHue = route == .lan ? .teal : (route == .server ? .slate : .cobalt)
+                HStack(spacing: 12) {
+                    LumenSettingsTile(route.systemImage, hue: hue)
+                    Text(verbatim: route.label)
+                    Spacer()
+                    Text(verbatim: DL.tr("On")).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                }
+                .frame(minHeight: 44)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("sync.method." + route.rawValue)
+            }
+            NavigationLink { SyncWaysView() } label: {
+                Label("Change method", systemImage: "slider.horizontal.3")
+            }
+            .accessibilityIdentifier("sync.methods.change")
+        } header: {
+            Text(verbatim: LumenSyncStrings.tr("How your devices sync"))
+        }
+    }
 
     private var optionsSection: some View {
         Section {

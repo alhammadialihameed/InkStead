@@ -72,6 +72,16 @@ final class LumenSyncTests: XCTestCase {
         XCTAssertEqual(LumenSyncStatusCard.overline(deviceCount: 0), LumenSyncStatusCard.overline(deviceCount: 1))
     }
 
+    func testDevicesAndActiveMethodsUseTheirOwnIdentity() {
+        XCTAssertEqual(LumenSync.symbol(platform: "ios"), "iphone")
+        XCTAssertEqual(LumenSync.symbol(platform: "ipados"), "ipad")
+        XCTAssertNotEqual(LumenSync.symbol(platform: "android"), LumenSync.symbol(platform: "ipados"))
+        var info = SyncInfo.off
+        XCTAssertTrue(LumenSync.routes(info).isEmpty)
+        info.transports = [.lan, .webDav, .lan]
+        XCTAssertEqual(LumenSync.routes(info), [.lan, .webDav])
+    }
+
     func testDevicesTakeTheirPlatformsTile() {
         XCTAssertEqual(LumenSync.tile(platform: "ipados", colors: Tokens.light), Tokens.light.accentFill)
         XCTAssertEqual(LumenSync.tile(platform: "android", colors: Tokens.light), LumenSyncArt.android)

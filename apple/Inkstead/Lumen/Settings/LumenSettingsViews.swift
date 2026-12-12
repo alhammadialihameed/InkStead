@@ -17,6 +17,9 @@ struct LumenSettingsSidebar: View {
 
     @Environment(\.inkColors) private var colors
 
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+    @State private var ai = AIState()
+
     var body: some View {
         List {
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -25,10 +28,10 @@ struct LumenSettingsSidebar: View {
                         // The cards are the raised surface on the grouped canvas (board `.list`), also in the
                         // sidebar column, whose own row fill is the system's gray.
                         ForEach(groups) { group in
-                            row(group).listRowBackground(colors.surfaceRaised)
-                            if group == .audio {
+                            if group == .study {
                                 aiRow.listRowBackground(colors.surfaceRaised)
                             }
+                            row(group).listRowBackground(colors.surfaceRaised)
                         }
                     }
                 }
@@ -42,11 +45,16 @@ struct LumenSettingsSidebar: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(Tokens.Spacing.s3)
         .accessibilityIdentifier("lumen.settings.list")
+        .readsAIState(libraryAI(store?.backend), into: $ai)
     }
 
     @ViewBuilder private var aiRow: some View {
+        let engine = libraryAI(store?.backend)?.engineConfig(nil)
+        let state = ai.enabled && !ai.managedOff ? DL.tr("On") : DL.tr("Off")
+        let detail = ai.enabled && !ai.managedOff && engine?.engine != .off
+            ? [state, engine?.engine.title].compactMap { $0 }.joined(separator: " · ") : state
         let label = LumenSettingsRowLabel(title: Text(ai: "AI"), symbol: "sparkles", hue: .purple,
-                                          isSelected: aiSelected, inset: selection != nil)
+                                          isSelected: aiSelected, inset: selection != nil, detail: Text(verbatim: detail))
         if selection == nil {
             NavigationLink(value: SettingsRoute.page(.ai)) { label }
                 .accessibilityIdentifier("settings.group.ai")
@@ -106,6 +114,7 @@ struct LumenSettingsSidebar: View {
 /// 1.2:1 (design review of #1115).
 struct SettingsSidebarSearch: ViewModifier {
     let lumen: Bool
+    var contrast = LumenControlContrast()
     @Binding var query: String
 
     @Environment(\.inkColors) private var colors
@@ -122,7 +131,7 @@ struct SettingsSidebarSearch: ViewModifier {
                             .foregroundStyle(colors.onSurface)
                             .accessibilityAddTraits(.isHeader)
                         InkSearchField(Text("Search settings"), text: $query, cancelLabel: Text("Cancel"),
-                                       fieldIdentifier: "settings.search.field")
+                                       fieldIdentifier: "settings.search.field", softFill: !contrast.needsEdge)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Tokens.Spacing.s4)
@@ -152,9 +161,36 @@ private struct LumenSettingsGroupLabel: View {
     let isSelected: Bool
     let inset: Bool
 
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+    @AppStorage(MarkdownEditorModeStore.defaultKey) private var markdown = MarkdownEditorMode.simple.rawValue
+    @AppStorage(DocumentPreferences.pageTurnKey) private var pdfPageTurn = DocumentPreferences.PageTurn.defaultValue
+
+    private var detail: Text? {
+        let settings = AppSettings.shared
+        switch group {
+        case .general: return Text(settings.language.title)
+        case .appearance: return Text(settings.theme.title)
+        case .pen: return WritingHandSetting.shared.hand.map { Text(verbatim: $0.title) }
+        case .toolbar: return Text(verbatim: DisplaySettings.shared.toolbar.placement.title)
+        case .gestures: return Text(verbatim: AO.tr("Tap timeout") + " · " + settings.tapTimeout.title)
+        case .markdown: return markdown == MarkdownEditorMode.advanced.rawValue ? Text(k: "Advanced") : Text(k: "Simple")
+        case .documents: return pdfPageTurn == .scroll ? Text("Scroll") : Text("Page by page")
+        case .audio: return Text(verbatim: AudioSettings.shared.quality.shortTitle)
+        case .study: return Text("Show streak") + Text(verbatim: " · " + DL.tr(settings.showStreak ? "On" : "Off"))
+        case .sync: return store.map { Text(verbatim: $0.syncInfo.health.title) }
+        case .backup:
+            guard let config = store?.backend?.backupConfig() else { return nil }
+            return Text(verbatim: config.isSetUp ? config.frequency.title : DL.tr("Off"))
+        case .privacy:
+            return Text(verbatim: LumenSettingsStrings.tr("App lock") + " · " + DL.tr(AppLockController.shared.value.on ? "On" : "Off"))
+        case .accessibility: return Text(verbatim: L10n.number(settings.textScale) + "%")
+        case .about: return Text(verbatim: AppInfo.version)
+        }
+    }
+
     var body: some View {
         LumenSettingsRowLabel(title: Text(verbatim: group.lumenTitle), symbol: group.lumenTile.symbol, hue: group.lumenTile.hue,
-                              isSelected: isSelected, inset: inset)
+                              isSelected: isSelected, inset: inset, detail: detail)
     }
 }
 
@@ -168,6 +204,8 @@ struct LumenSettingsRowLabel: View {
     let isSelected: Bool
     /// The row pads itself (iPad, where it draws its own selection edge to edge); a phone's row has the list's insets.
     let inset: Bool
+    var detail: Text? = nil
+    var contrast = LumenControlContrast()
 
     @Environment(\.inkColors) private var colors
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 48
@@ -176,10 +214,19 @@ struct LumenSettingsRowLabel: View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
         HStack(spacing: Tokens.Spacing.s3) {
             LumenSettingsTile(symbol, hue: hue)
-            title
-                .font(.body.weight(isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
-                .lineLimit(wrappingAtLargeSizes: 2)
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                    .font(.body.weight(isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
+                    .lineLimit(wrappingAtLargeSizes: 2)
+                if let detail {
+                    detail.font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                        .lineLimit(wrappingAtLargeSizes: 2)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, inset ? 6 : 0)
             Spacer(minLength: 0)
             // The iPad's rows end in a chevron, as on the board; a phone's NavigationLink draws its own.
             if inset {
@@ -191,8 +238,8 @@ struct LumenSettingsRowLabel: View {
         }
         .padding(.horizontal, inset ? Tokens.Spacing.s3 : 0)
         // A phone's row takes the list's own height and padding (52 pt with the tile); an iPad's pads itself.
-        .frame(maxWidth: .infinity, minHeight: inset ? rowHeight : nil, alignment: .leading)
-        .inkSelected(isSelected, in: shape, selectedFill: colors.tintSoft)
+        .frame(maxWidth: .infinity, minHeight: inset ? rowHeight : 44, alignment: .leading)
+        .inkSelected(isSelected, in: shape, selectedFill: colors.tintSoft, edgeWidth: contrast.edgeWidth)
         .contentShape(shape)
         .inkAnimation(Tokens.Motion.quick.named, value: isSelected)
     }
@@ -243,7 +290,7 @@ struct LumenThemeCard: View {
     var body: some View {
         let theme = settings.theme
         let segment = LumenThemeSegment(theme)
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: Tokens.Spacing.s3) {
                 ForEach(LumenThemeSegment.allCases) { choice in
                     LumenThemePreview(segment: choice, isOn: choice == segment)
@@ -255,6 +302,7 @@ struct LumenThemeCard: View {
                 InkMotion.themeSwitch { settings.setTheme(next.theme(paper: theme == .paper)) }
             }), segments: LumenThemeSegment.allCases.map { InkSegment($0, $0.title) })
             .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
             .accessibilityIdentifier("settings.theme.segments")
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
                 Text(verbatim: state(segment))
