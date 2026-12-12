@@ -214,7 +214,7 @@ impl Library {
         self.edit_note_tag(id, path, &edit)
     }
 
-    fn check_note_access(&self, id: &ItemId, path: &str) -> Result<()> {
+    pub(crate) fn check_note_access(&self, id: &ItemId, path: &str) -> Result<()> {
         let encrypted = vault::is_encrypted_path(path);
         let log = self.log();
         let protection = log.protection(&note_doc_id(id), true)?;
