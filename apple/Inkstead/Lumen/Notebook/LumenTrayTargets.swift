@@ -25,8 +25,8 @@ struct LumenTrayTargets: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(colors.accent)
                     .frame(width: vertical ? thickness : width, height: vertical ? height : thickness)
-                    .background(colors.accent.opacity(eink ? 0 : (hot ? 0.18 : 0.07)), in: shape)
-                    .overlay(shape.strokeBorder(colors.accent.opacity(hot || eink ? 1 : 0.55),
+                    .background(eink ? Color.clear : (hot ? colors.tintRing : colors.tintSoft), in: shape)
+                    .overlay(shape.strokeBorder(hot || eink ? TrayDockTokens.target(colors) : colors.tintRing,
                                                 style: StrokeStyle(lineWidth: 1.5, dash: hot ? [] : [5, 4])))
                     .position(centre)
             }
