@@ -3,9 +3,12 @@
 package org.inkstead.app.lumen
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -65,8 +68,10 @@ class RecordingLibraryScreenTest {
                 LocalNewAsFab provides true,
             ) {
                 shot.Theme {
-                    if (voice.value) VoiceNotesScreen(repo) {}
-                    else LibraryScreen(repo, settings, "", snackbar, {}, {})
+                    Box(Modifier.systemBarsPadding()) {
+                        if (voice.value) VoiceNotesScreen(repo) {}
+                        else LibraryScreen(repo, settings, "", snackbar, {}, {})
+                    }
                 }
             }
         }

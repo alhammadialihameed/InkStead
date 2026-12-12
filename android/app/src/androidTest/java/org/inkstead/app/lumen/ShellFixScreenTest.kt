@@ -3,6 +3,8 @@
 package org.inkstead.app.lumen
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SnackbarHostState
@@ -59,16 +61,18 @@ class ShellFixScreenTest {
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repo, LocalLumenShell provides true) {
                 shot.Theme {
-                    when (page.value) {
-                        0 -> Column(Modifier.fillMaxSize()) {
-                            LibraryScreen(repo, settings, "", snackbar, {}, {}, Modifier.weight(1f))
-                            SyncStatusCard(repo, {}, {})
-                        }
-                        1 -> SettingsScreen(settings, CoreBridge.Version("1", true), {})
-                        2 -> SyncSettingsScreen(repo, "1", {}, {})
-                        else -> Column {
-                            InfoTabs(tab.value, { tab.value = it }, lumen = true)
-                            if (tab.value == InfoTab.Versions) InspectorVersions(repo, note.path, false, {}, Modifier.weight(1f))
+                    Box(Modifier.systemBarsPadding()) {
+                        when (page.value) {
+                            0 -> Column(Modifier.fillMaxSize()) {
+                                LibraryScreen(repo, settings, "", snackbar, {}, {}, Modifier.weight(1f))
+                                SyncStatusCard(repo, {}, {})
+                            }
+                            1 -> SettingsScreen(settings, CoreBridge.Version("1", true), {})
+                            2 -> SyncSettingsScreen(repo, "1", {}, {})
+                            else -> Column {
+                                InfoTabs(tab.value, { tab.value = it }, lumen = true)
+                                if (tab.value == InfoTab.Versions) InspectorVersions(repo, note.path, false, {}, Modifier.weight(1f))
+                            }
                         }
                     }
                 }

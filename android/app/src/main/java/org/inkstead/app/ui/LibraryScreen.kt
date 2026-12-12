@@ -491,7 +491,10 @@ fun LibraryScreen(
         // Lumen: the large title is always the list's first item. Recent and the AI card load later; a title that came
         // with them went in above what the list already showed, so the library opened scrolled past its own title.
         val lumenTitle: (@Composable () -> Unit)? = if (largeTitle) {
-            { org.inkstead.app.lumen.library.LumenLargeTitle(folderLabel(context, folder), pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0)) }
+            { org.inkstead.app.lumen.library.LumenLargeTitle(
+                if (folder.isEmpty()) stringResource(R.string.all_notes) else folderLabel(context, folder),
+                pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0),
+            ) }
         } else {
             null
         }
