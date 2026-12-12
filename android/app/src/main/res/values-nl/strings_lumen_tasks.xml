@@ -17,5 +17,8 @@
     <string name="step_keep_nested">‘%1$s’ verwijderen? Onderliggende regels blijven in de notitie staan.</string>
     <string name="task_steps_changed">De notitie is gewijzigd. De stappen worden opnieuw geladen. Je wijziging is niet toegepast.</string>
     <string name="step_invalid">Vul een stap in op één regel.</string>
-    <string name="lumen_task_files">Tekstbestanden</string>
+    <string name="lumen_tasks_shortcuts">Snelkoppelingen</string>
+    <string name="lumen_tasks_reminders">Herinneringen</string>
+    <string name="lumen_tasks_week">Deze week</string>
+    <string name="lumen_tasks_day">%1$s · Open taken: %2$s</string>
 </resources>

@@ -29,4 +29,23 @@ class TaskSummaryTest {
         assertEquals(null, visibleTask(task.id, emptyList()))
         assertEquals(null, visibleTask(task.id, listOf(task.copy(id = "other"))))
     }
+
+    @Test fun weekCountsMatchOpenDayFilterAcrossYearBoundary() {
+        val date = LocalDate.of(2027, 1, 1)
+        val day = date.toString()
+        val tasks = listOf(task, task.copy(due = day), task.copy(scheduled = day), task.copy(start = day),
+            task.copy(due = day, done = true), task.copy(due = "bad"), task.copy(due = "2026-12-27"),
+            task.copy(due = "2027-01-03", scheduled = day), task.copy(due = "2027-01-04"))
+        val week = taskWeek(date, java.util.Locale.UK, tasks)
+        assertEquals(LocalDate.of(2026, 12, 28), week.keys.first())
+        assertEquals(listOf(0, 0, 0, 0, 3, 0, 1), week.values.toList())
+        week.forEach { (d, count) -> assertEquals(count, tasks.count(TaskShortcut.Day(d)::includes)) }
+        assertEquals(listOf(1, 0, 0, 0, 0, 3, 0), taskWeek(date, java.util.Locale.US, tasks).values.toList())
+    }
+
+    @Test fun remindersOnlyIncludeOpenTasksWithAReminder() {
+        val reminder = task.copy(reminder = "2026-12-12T10:00")
+        assertEquals(listOf(reminder), listOf(task, task.copy(reminder = ""), reminder, reminder.copy(done = true))
+            .filter(TaskShortcut.Reminders::includes))
+    }
 }

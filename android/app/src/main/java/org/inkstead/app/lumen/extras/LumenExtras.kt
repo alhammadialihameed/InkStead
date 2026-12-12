@@ -57,6 +57,7 @@ internal fun LumenTrash(
     onRequestEmpty: () -> Unit,
     onRestoreAll: () -> Unit,
 ) {
+    if (org.inkstead.app.design.LocalAppLocked.current) return
     val ink = LocalInkColors.current
     val context = LocalContext.current
     LumenCanvas(modifier.fillMaxSize().testTag("trash")) {
@@ -66,17 +67,22 @@ internal fun LumenTrash(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
+                val title = if (entry.locked) stringResource(R.string.enc_value_locked) else entry.name
                 Row(
                     Modifier.fillMaxWidth().lumenSegment(index, entries.size).heightIn(min = 72.dp)
-                        .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("trash-${entry.name}"),
+                        .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+                        .testTag(if (entry.locked) "trash-private" else "trash-$title"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(iconFor(entry.kind, entry.name)), contentDescription = null, tint = ink.onSurfaceMuted)
+                    val icon = if (entry.locked) R.drawable.ic_lock else iconFor(entry.kind, title)
+                    Icon(painterResource(icon), contentDescription = null, tint = ink.onSurfaceMuted)
                     Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
-                        if (entry.locked) Text(stringResource(R.string.enc_value_locked), Modifier.testTag("trashLocked"),
-                            style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-                        Text(entry.name, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
+                            title, if (entry.locked) Modifier.testTag("trashLocked") else Modifier,
+                            style = MaterialTheme.typography.titleMedium, color = ink.onSurface,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!entry.locked) Text(
                             trashDetail(
                                 folderLabel(context, entry.originalParent),
                                 stringResource(R.string.trashed_on, formatDate(context, entry.trashedMs)),
@@ -86,7 +92,7 @@ internal fun LumenTrash(
                             color = ink.onSurfaceMuted,
                         )
                     }
-                    val name = "\u2068${entry.name}\u2069"
+                    val name = "\u2068${title}\u2069"
                     if (!entry.locked) InkIconButton(
                         painterResource(R.drawable.ic_undo), stringResource(R.string.restore) + ", " + name,
                         { onRestore(entry) }, modifier = Modifier.testTag("restore"), tint = ink.accent,

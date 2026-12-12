@@ -3,7 +3,14 @@
 package org.inkstead.app.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,6 +23,7 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.knowledge.know
 import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.waitForDrawnText
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -95,14 +103,20 @@ class RoundSevenADeviceTest {
         val retrying = androidx.compose.runtime.mutableStateOf(false)
         compose.setContent {
             InksteadTheme {
-                org.inkstead.app.lumen.today.TodayReadStatus(R.string.lumen_today_tasks, retrying.value, "Tasks") {
-                    retrying.value = true
+                Column(Modifier.fillMaxSize().background(org.inkstead.app.design.LocalInkColors.current.surfaceGrouped)
+                    .systemBarsPadding().padding(16.dp)) {
+                    org.inkstead.app.lumen.today.TodayReadStatus(R.string.lumen_today_tasks, retrying.value, "Tasks") {
+                        retrying.value = true
+                    }
                 }
             }
         }
+        compose.onNodeWithTag("todayRetryTasks").assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.round7_reading)).assertDoesNotExist()
+        compose.waitForDrawnText(compose.onNodeWithText(text(R.string.kb_action_failed)))
         shot("today-tasks-failed")
         compose.onNodeWithTag("todayRetryTasks").performClick()
-        compose.onNodeWithText(text(R.string.round7_reading)).assertIsDisplayed()
+        compose.waitForDrawnText(compose.onNodeWithText(text(R.string.round7_reading)))
         shot("today-tasks-reading")
     }
 
