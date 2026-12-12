@@ -930,10 +930,10 @@ struct EpubReaderView: View {
     private func lumenTitle(centred: Bool) -> some View {
         LumenEpubTitle(title: model.title, subtitle: LumenEpub.subtitle(chapter: model.chapterLine, author: model.author),
                        centred: centred, colors: barColors)
-            // The bar gives a group only what it asks for: the title asks for room to read (board `title-pill`, up to
-            // 360 wide on an iPad), and is cut at its end only past that.
-            .frame(minWidth: centred ? nil : LumenEpub.titleMinWidth, maxWidth: centred ? nil : LumenEpub.titleMaxWidth,
-                   alignment: centred ? .center : .leading)
+            // The bar gives a group only what it asks for: on an iPad the title asks for a fixed room to read (board
+            // `title-pill`) at its own height, and is cut at its end past that.
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: centred ? nil : LumenEpub.titleWidth, alignment: centred ? .center : .leading)
             .accessibilityIdentifier("epub.title")
     }
 
