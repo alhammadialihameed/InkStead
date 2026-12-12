@@ -110,6 +110,7 @@ fun GraphPanel(
     var centre by remember(path, lumen) { mutableStateOf(path) }
     val api = remember(repository.library) { GraphBridge.of(repository.library) }
     var options by remember { mutableStateOf<GraphOptions?>(null) }
+    var failed by remember { mutableStateOf(false) }
     var graph by remember { mutableStateOf<NoteGraph?>(null) }
     var view by remember { mutableStateOf(ViewState()) }
     val scope = rememberCoroutineScope()
@@ -120,7 +121,10 @@ fun GraphPanel(
     val current = options
     LaunchedEffect(centre, repository.revision, current) {
         if (current == null) return@LaunchedEffect
-        val next = runCatching { repository.io { api.localGraph(centre, current) } }.getOrDefault(NoteGraph())
+        val result = runCatching { repository.io { api.localGraph(centre, current) } }
+        if (result.exceptionOrNull() is kotlinx.coroutines.CancellationException) return@LaunchedEffect
+        failed = lumen && result.isFailure
+        val next = result.getOrDefault(NoteGraph())
             .let { g -> g.copy(nodes = g.nodes.map { if (it.titleHidden) it.copy(title = lockedNotebook) else it }) }
         if (next.nodes.map { it.path } != graph?.nodes?.map { it.path }) view = ViewState()
         graph = next
@@ -150,7 +154,9 @@ fun GraphPanel(
         ) {
             if (lumen) GraphGrid()
             val g = graph
-            if (g == null) {
+            if (failed) {
+                org.inkstead.app.knowledge.KbNotice(stringResource(R.string.kb_action_failed), warning = true)
+            } else if (g == null) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             } else {
                 val density = LocalDensity.current.density

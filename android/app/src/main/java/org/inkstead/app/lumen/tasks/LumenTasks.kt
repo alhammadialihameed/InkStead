@@ -49,6 +49,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
@@ -191,12 +192,15 @@ internal fun LumenTaskRow(
     onOpen: () -> Unit,
     onDate: ((IntRect?) -> Unit)?,
     summary: @Composable (Modifier) -> Unit,
+    highlighted: Boolean,
 ) {
     val ink = LocalInkColors.current
     val label = TaskDisplay.text(task).ifEmpty { stringResource(R.string.cv_insert_checkbox) }
     val state = stringResource(if (task.done) R.string.kb_task_done else R.string.kb_task_open)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp)
+            .then(if (highlighted) Modifier.background(ink.accentContainer).border(1.dp, ink.accent)
+                .semantics { selected = true } else Modifier)
             .combinedClickable(role = Role.Button, onClick = onOpen, onLongClick = onDate?.let { edit -> { edit(null) } })
             .padding(start = Spacing.s2, end = Spacing.s4, top = Spacing.s1, bottom = Spacing.s1)
             .testTag("task-${task.id}"),

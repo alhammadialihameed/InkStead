@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,9 +25,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,10 +48,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +90,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -93,6 +100,7 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalAppLocked
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.inkBellSwing
 import org.inkstead.app.editor.InkRepository
@@ -108,22 +116,25 @@ import org.inkstead.app.knowledge.TextPromptDialog
 import org.inkstead.app.knowledge.isolate
 import org.inkstead.app.knowledge.know
 import org.inkstead.app.lumen.library.LumenLibraryLook
+import org.inkstead.app.lumen.tasks.LumenQuickAdd
 import org.inkstead.app.lumen.tasks.LumenTaskGroupRow
 import org.inkstead.app.lumen.tasks.LumenTaskRow
 import org.inkstead.app.lumen.tasks.LumenTaskSort
-import org.inkstead.app.lumen.tasks.taskSource
 import org.inkstead.app.lumen.tasks.LumenTasksEmpty
 import org.inkstead.app.lumen.tasks.LumenTasksHead
-import org.inkstead.app.lumen.tasks.LumenQuickAdd
 import org.inkstead.app.lumen.tasks.TaskPreview
+import org.inkstead.app.lumen.tasks.TaskSummary
+import org.inkstead.app.lumen.tasks.TaskTiles
 import org.inkstead.app.lumen.tasks.rememberTask
-import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.lumen.tasks.taskSource
+import org.inkstead.app.lumen.tasks.visibleTask
 import org.inkstead.app.ui.FabClearance
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.LocalNewAsFab
 import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.Place
-import java.time.LocalDate
+import org.inkstead.app.ui.WidthClass
 import org.inkstead.inkdesign.InkBanner
 import org.inkstead.inkdesign.InkBannerKind
 import org.inkstead.inkdesign.InkButton
@@ -143,9 +154,25 @@ import org.inkstead.inkdesign.InkTextField
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, modifier: Modifier = Modifier, sidebarViews: Boolean = true) {
+    val lumen = LocalAppSettings.current?.lumen?.tasks == true
+    if (lumen && LocalAppLocked.current) return
+    key(lumen, if (lumen) repository.libraryRoot else null, if (lumen) repository.librarySwitches else 0,
+        if (lumen) repository.encryptionRevision else 0) {
+        TasksContent(repository, onOpenPath, modifier, sidebarViews, lumen)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TasksContent(
+    repository: InkRepository,
+    onOpenPath: (String, Int?) -> Unit,
+    modifier: Modifier,
+    sidebarViews: Boolean,
+    lumen: Boolean,
+) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    val lumen = LocalAppSettings.current?.lumen?.tasks == true
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings = remember { KnowledgeSettings.forApp(context) }
@@ -154,13 +181,18 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     val view = TaskViews.view(TaskViews.current)
     var filter by remember { mutableStateOf(view?.filter ?: TaskFilter()) }
     var sources by remember { mutableStateOf(view?.sources ?: emptyList()) }
-    var everything by remember { mutableStateOf<List<TaskItem>?>(null) }
+    var summary by rememberSaveable(lumen, TaskViews.current, TaskViews.resets) { mutableStateOf<TaskSummary?>(null) }
+    val version = if (lumen) repository.revision else 0
+    var everything by remember(version) { mutableStateOf<List<TaskItem>?>(null) }
+    var loadFailed by remember(version) { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
-    var picking by remember { mutableStateOf<Pair<TaskItem, IntRect?>?>(null) }
+    var picking by remember(version) { mutableStateOf<Pair<TaskItem, IntRect?>?>(null) }
     // Flow 9, Main: "Correct" under "Read as" for a handwritten task.
-    var correcting by remember { mutableStateOf<TaskItem?>(null) }
+    var correcting by remember(version) { mutableStateOf<TaskItem?>(null) }
     // T2 (Ali 2026-11-27): a tap on a task opens the inspector (side panel on tablets, sheet on phones).
-    var inspecting by remember { mutableStateOf<String?>(null) }
+    var inspecting by if (lumen) rememberSaveable { mutableStateOf<String?>(null) }
+        else remember { mutableStateOf<String?>(null) }
+    var includeCompleted by rememberSaveable { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -174,7 +206,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     // A saved view opened from the sidebar, or Tasks itself (all tasks).
     LaunchedEffect(TaskViews.current, TaskViews.resets) {
         val v = TaskViews.view(TaskViews.current)
-        filter = v?.filter ?: TaskFilter(includeDone = filter.includeDone)
+        filter = v?.filter ?: TaskFilter(includeDone = if (lumen) includeCompleted else filter.includeDone)
         sources = v?.sources ?: emptyList()
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -183,13 +215,28 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(filter.includeDone, revision, repository.revision) {
-        val all = runCatching { repository.know { tasks(TaskFilter(includeDone = filter.includeDone)) } }.getOrNull() ?: emptyList()
+    val includeDone = lumen || filter.includeDone
+    LaunchedEffect(includeDone, revision, repository.revision) {
+        loadFailed = false
+        val all = try {
+            repository.know { tasks(TaskFilter(includeDone = includeDone)) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            loadFailed = lumen
+            emptyList()
+        }
+        if (lumen && version != repository.revision) return@LaunchedEffect
         everything = all
-        TaskViews.update(all)
+        TaskViews.update(if (lumen) all.filterNot { it.done } else all)
     }
     val all = everything
-    val shown = all?.filter { TaskFilters.matches(it, filter, sources) }
+    val candidates = if (lumen) {
+        val both = filter.copy(includeDone = true)
+        all?.filter { TaskFilters.matches(it, both, sources) }
+    } else null
+    val shown = if (lumen) candidates?.filter { summary?.includes(it, today) ?: (filter.includeDone || !it.done) }
+        else all?.filter { TaskFilters.matches(it, filter, sources) }
     val open = all.orEmpty().filter { !it.done }
     val filtered = TaskFilters.active(filter, sources)
     val checkedOff = stringResource(R.string.kb_checked_off)
@@ -198,6 +245,8 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
 
     // Any change by hand leaves the saved view.
     fun change(f: TaskFilter = filter, s: List<String> = sources) {
+        if (f.includeDone != filter.includeDone) summary = null
+        includeCompleted = f.includeDone
         filter = f
         sources = s
         TaskViews.current = null
@@ -247,6 +296,9 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         }
     }
 
+    val listState = rememberLazyListState()
+    val phone = lumen && org.inkstead.app.ui.currentWidthClass().isCompact
+
     @Composable
     fun Header() {
         TasksHead(
@@ -266,6 +318,14 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
             onOpenView = { v -> TaskViews.current = v?.name },
             onAdd = { adding = true },
         )
+        if (candidates != null) {
+            TaskTiles(candidates, today, summary ?: TaskSummary.All.takeUnless { filter.includeDone }, phone) {
+                summary = it
+                folded = emptySet()
+                // Jump past the full header even when large text makes it taller than the window.
+                if (phone) listState.requestScrollToItem(1)
+            }
+        }
         if (lumen) LumenQuickAdd { task, done -> addTask(task.line, task.reminder != null, done) }
         if (!notificationsOn && !bannerClosed && settings.bool(KnowledgeSettings.REMIND_HERE) && open.any { it.reminder != null }) {
             NotificationsOffBanner(lumen, onClose = { bannerClosed = true })
@@ -283,8 +343,14 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     }
 
     val list = shown
-    Box(modifier.fillMaxSize().background(if (lumen) ink.surfaceGrouped else ink.surface).testTag("tasksScreen")) {
-        Column(Modifier.fillMaxSize()) {
+    val inspected = visibleTask(inspecting, if (lumen) list else everything)
+    LaunchedEffect(lumen, inspecting, inspected, list != null) {
+        if (lumen && list != null && inspected == null) inspecting = null
+    }
+    BoxWithConstraints(modifier.fillMaxSize().background(if (lumen) ink.surfaceGrouped else ink.surface).testTag("tasksScreen")) {
+        val split = lumen && WidthClass.of(maxWidth).hasSidePanels
+        val inset = if (split && inspected != null) minOf(360.dp, maxWidth * 0.45f) else 0.dp
+        Column(Modifier.fillMaxSize().padding(end = inset)) {
             if (!lumen) Header()
             if (!lumen && list.isNullOrEmpty()) {
                 if (list != null) {
@@ -299,11 +365,19 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                 val margin = if (lumen) LumenLibraryLook.margin() else Spacing.s6
                 LazyColumn(
                     Modifier.fillMaxSize().testTag("taskList"),
+                    state = listState,
                     contentPadding = PaddingValues(start = margin, end = margin, bottom = if (LocalNewAsFab.current) FabClearance else Spacing.s8),
                 ) {
                     if (lumen) item(key = "tasksHead") { Header() }
-                    if (list != null && list.isEmpty()) {
-                        item { LumenTasksEmpty(filtered) { change(TaskFilter(includeDone = filter.includeDone), emptyList()) } }
+                    if (loadFailed) {
+                        item { org.inkstead.app.knowledge.KbNotice(failed, warning = true) }
+                    } else if (list != null && list.isEmpty()) {
+                        item {
+                            LumenTasksEmpty(filtered || summary != null) {
+                                summary = null
+                                change(TaskFilter(), emptyList())
+                            }
+                        }
                     }
                     TaskGroups.group(list.orEmpty(), today, byPriority).forEach { (group, tasks) ->
                         val isFolded = group in folded
@@ -338,6 +412,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                         itemsIndexed(if (isFolded) emptyList() else tasks, key = { _, task -> task.id }) { index, task ->
                             LumenTaskGroupRow(lumen, index, tasks.size) {
                                 TaskRow(
+                                    highlighted = split && task.id == inspected?.id,
                                     lumen = lumen,
                                     repository = repository,
                                     revision = repository.revision,
@@ -356,25 +431,26 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
             }
         }
         if (LocalNewAsFab.current) {
-            NewFab(listOf(NewFabItem(R.drawable.ic_plus, stringResource(R.string.kb_new_task), "newTask") { adding = true }))
+            Box(Modifier.fillMaxSize().padding(end = inset)) {
+                NewFab(listOf(NewFabItem(R.drawable.ic_plus, stringResource(R.string.kb_new_task), "newTask") { adding = true }))
+            }
         }
         // The tablet rail's FAB on Tasks asks for a new task (T5).
         val railAsks = TaskNewRequests.count
         val seenAsks = remember { railAsks }
         LaunchedEffect(railAsks) { if (railAsks > seenAsks) adding = true }
-        val inspected = inspecting?.let { id -> everything?.firstOrNull { it.id == id } }
         if (inspected != null) {
             TaskInspector(
                 repository = repository,
                 task = inspected,
                 today = today,
-                wide = !org.inkstead.app.ui.currentWidthClass().isCompact,
+                wide = if (lumen) split else !org.inkstead.app.ui.currentWidthClass().isCompact,
                 onClose = { inspecting = null },
                 onToggle = { setDone(inspected, !inspected.done) },
                 onDate = { picking = inspected to null },
                 onCorrect = { correcting = inspected },
                 onOpenPath = onOpenPath,
-                modifier = Modifier.align(Alignment.TopEnd),
+                modifier = Modifier.align(Alignment.TopEnd).then(if (split) Modifier.width(inset) else Modifier),
             )
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -870,6 +946,7 @@ fun TaskRow(
     /** "Correct" beside "Read as" for a handwritten task; null where it is not offered. */
     onCorrect: (() -> Unit)? = null,
     lumen: Boolean = false,
+    highlighted: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -953,7 +1030,7 @@ fun TaskRow(
         }
     }
     if (lumen) {
-        LumenTaskRow(task, today, notificationsOn, onToggle, onOpen, onDate, summary)
+        LumenTaskRow(task, today, notificationsOn, onToggle, onOpen, onDate, summary, highlighted)
         return
     }
     var dateBounds by remember { mutableStateOf<IntRect?>(null) }

@@ -6,4 +6,7 @@
     <string name="lumen_tasks_overdue">Overdue · %1$s</string>
     <string name="lumen_tasks_reminder">Reminder at %1$s</string>
     <string name="lumen_tasks_muted">Notifications off · %1$s</string>
+    <string name="lumen_tasks_upcoming">Upcoming</string>
+    <string name="lumen_tasks_flagged">Flagged</string>
+    <string name="lumen_tasks_all">All</string>
 </resources>
