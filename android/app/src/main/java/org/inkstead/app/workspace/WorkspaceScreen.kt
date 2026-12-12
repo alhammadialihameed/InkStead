@@ -317,25 +317,28 @@ fun WorkspaceScreen(
     }
 
     Column(Modifier.fillMaxSize().background(ink.surface).testTag("workspace")) {
-        TabStrip(
-            state = state,
-            compact = compact,
-            onNewTab = onNewTab,
-            onNewWindow = { path ->
-                if (WorkspaceWindow.open(context, path)) state.close(path)
-            },
-            onRequestCloseAll = {
-                if (w.tabs.size > 1) confirmCloseAll = true else state.update(state.workspace.closeAll())
-            },
-            onRequestGroupNotes = { showGroupDialog = true },
-        )
-        HorizontalDivider(color = ink.outline)
+        val showStrip = !org.inkstead.app.lumen.shell.LocalLumenShell.current || w.tabs.size > 1
+        if (showStrip) {
+            TabStrip(
+                state = state,
+                compact = compact,
+                onNewTab = onNewTab,
+                onNewWindow = { path ->
+                    if (WorkspaceWindow.open(context, path)) state.close(path)
+                },
+                onRequestCloseAll = {
+                    if (w.tabs.size > 1) confirmCloseAll = true else state.update(state.workspace.closeAll())
+                },
+                onRequestGroupNotes = { showGroupDialog = true },
+            )
+            HorizontalDivider(color = ink.outline)
+        }
         BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                // The strip took the status bar; the editors below must not pad for it again.
-                .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+                // With a single document the reader owns the top inset as well as the title.
+                .then(if (showStrip) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier),
         ) {
             val total = maxWidth
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
