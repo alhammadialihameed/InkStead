@@ -3,12 +3,12 @@
 use std::{
     collections::{HashMap, HashSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use super::{DIR, Recording, is_recording_id, pcm::Peaks};
 use crate::{
-    crdt::log::Protection,
+    crdt::log::{FileStamp, Protection},
     doc::{note::note_doc_id, notebook::book_doc_id},
     error::Result,
     library::Library,
@@ -24,7 +24,7 @@ const BARS: usize = 32;
 pub struct RecordingPage {
     pub rows: Vec<RecordingRow>,
     pub total: u64,
-    /// Containers, since counting messages would require decrypting notes.
+    /// Protected containers at scan time, plus rows invalidated during sampling.
     pub skipped_locked: u32,
     pub skipped_unreadable: u32,
 }
@@ -49,16 +49,145 @@ fn directory(path: &Path) -> bool {
     path.symlink_metadata().is_ok_and(|m| m.is_dir())
 }
 
+#[derive(PartialEq, Eq)]
+struct Source {
+    doc: Option<String>,
+    metadata: FileStamp,
+    path: PathBuf,
+    audio: Option<FileStamp>,
+}
+
+impl Source {
+    fn cache_key(&self) -> Option<String> {
+        let audio = self.audio.as_ref()?;
+        if audio.is_empty() {
+            return None;
+        }
+        let stamp = serde_json::to_vec(audio).ok()?;
+        let mut hash = blake3::Hasher::new();
+        hash.update(self.path.as_os_str().as_encoded_bytes());
+        hash.update(&stamp);
+        Some(format!("wave32:{}", hash.finalize()))
+    }
+}
+
 impl Library {
-    /// The decoder supplies one short mono window per bar. It must not
-    /// reenter the library while the tree is held stable for the scan.
+    /// Build the page under the tree lock, then request short mono windows
+    /// without holding the lock. Revalidate each source before sampling and
+    /// before publishing any rows or caching their waveforms.
     pub fn recordings_overview(
         &self,
         offset: u64,
         limit: u32,
         mut decode: impl FnMut(&Path, u32) -> Vec<Vec<f32>>,
     ) -> Result<RecordingPage> {
+        let guard = self.lock_tree();
+        let mut page = self.recording_rows(offset, limit)?;
+        let mut pending = Vec::with_capacity(page.rows.len());
+        for mut row in std::mem::take(&mut page.rows) {
+            let Some(source) = self.plain_source(&row) else {
+                page.skipped_locked += 1;
+                page.total -= 1;
+                continue;
+            };
+            row.local = source.audio.is_some();
+            let missing_key = source.cache_key().filter(|key| {
+                row.waveform = self.cache.get(key).filter(|v| v.len() == BARS);
+                row.waveform.is_none()
+            });
+            pending.push((row, source, missing_key));
+        }
+        drop(guard);
+
+        pending.retain_mut(|(row, source, missing_key)| {
+            if missing_key.is_none() {
+                return true;
+            }
+            {
+                let _guard = self.lock_tree();
+                if self.plain_source(row).as_ref() != Some(source) {
+                    page.skipped_locked += 1;
+                    page.total -= 1;
+                    return false;
+                }
+            }
+            row.waveform = waveform(decode(&source.path, BARS as u32));
+            true
+        });
+
+        // A later callback may have protected an earlier row, even a cache hit.
         let _guard = self.lock_tree();
+        for (mut row, source, key) in pending {
+            if self.plain_source(&row).as_ref() != Some(&source) {
+                page.skipped_locked += 1;
+                page.total -= 1;
+                continue;
+            }
+            if let (Some(key), Some(bytes)) = (key, &row.waveform) {
+                let _ = self.cache.set(&key, bytes);
+            }
+            row.has_transcript |= regular(&sidecar::paths_for(&source.path).0);
+            page.rows.push(row);
+        }
+        Ok(page)
+    }
+
+    /// Called only under the tree lock. An absent audio blob is allowed for
+    /// remote rows. Reject links and sealed siblings, and track both the
+    /// owner metadata and audio so replacements invalidate the snapshot.
+    fn plain_source(&self, row: &RecordingRow) -> Option<Source> {
+        let path = paths::fs_path(self.root(), &row.path);
+        let owner = paths::fs_path(self.root(), &row.owner);
+        let vault = self.log().vault();
+        if self.encryption_setting_unreadable()
+            || self.in_encrypted_folder(&row.owner)
+            || self.in_encrypted_folder(&row.path)
+            || vault.in_sealed_dir(&path)
+            || vault::is_encrypted_path(&row.owner)
+            || files::age_path(&path).try_exists().ok()?
+            || !self.real_directory(owner.parent()?)
+        {
+            return None;
+        }
+        let (doc, metadata) =
+            if paths::parent(&row.path) == paths::join(voice::VOICE_DIR, voice::AUDIO_DIR) {
+                (self.tree().id_at(&row.owner).map(note_doc_id), owner)
+            } else {
+                let id = self.notebook_id_at(&row.owner)?;
+                if vault.is_locked_book(&id)
+                    || !directory(&owner)
+                    || files::has_sealed_book_file(&owner)
+                {
+                    return None;
+                }
+                (Some(format!("book:{id}")), path.with_extension("json"))
+            };
+        if let Some(doc) = &doc
+            && self.log().protection(doc, true).ok()? != Protection::Plain
+        {
+            return None;
+        }
+        let parent = path.parent()?;
+        if parent.try_exists().ok()? && !self.real_directory(parent) {
+            return None;
+        }
+        if !regular(&metadata) || files::age_path(&metadata).try_exists().ok()? {
+            return None;
+        }
+        let audio = match path.symlink_metadata() {
+            Ok(m) if m.is_file() => Some(FileStamp::from_path(&path).ok()?),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            _ => return None,
+        };
+        Some(Source {
+            doc,
+            metadata: FileStamp::from_path(&metadata).ok()?,
+            path,
+            audio,
+        })
+    }
+
+    fn recording_rows(&self, offset: u64, limit: u32) -> Result<RecordingPage> {
         let mut page = RecordingPage::default();
         let books = self.notebook_dirs();
         let docs: Vec<_> = books.iter().map(|(id, _, _)| book_doc_id(id)).collect();
@@ -143,17 +272,6 @@ impl Library {
             .skip(offset.min(page.total) as usize)
             .take(limit.min(100) as usize)
             .collect();
-        for row in &mut page.rows {
-            let path = paths::fs_path(self.root(), &row.path);
-            let (vtt, _) = sidecar::paths_for(&path);
-            if path.parent().is_some_and(directory) {
-                row.has_transcript |= regular(&vtt);
-                row.local = regular(&path);
-                if row.local {
-                    row.waveform = self.waveform(&path, &mut decode);
-                }
-            }
-        }
         Ok(page)
     }
 
@@ -242,49 +360,25 @@ impl Library {
         }
         Ok(())
     }
+}
 
-    fn waveform(
-        &self,
-        path: &Path,
-        decode: &mut impl FnMut(&Path, u32) -> Vec<Vec<f32>>,
-    ) -> Option<Vec<u8>> {
-        let meta = path.symlink_metadata().ok()?;
-        let modified = meta
-            .modified()
-            .ok()?
-            .duration_since(std::time::UNIX_EPOCH)
-            .ok()?;
-        if meta.len() == 0 {
-            return None;
-        }
-        let key = format!(
-            "wave32:{}:{}:{}",
-            blake3::hash(path.as_os_str().as_encoded_bytes()),
-            meta.len(),
-            modified.as_nanos()
-        );
-        if let Some(bytes) = self.cache.get(&key).filter(|v| v.len() == BARS) {
-            return Some(bytes);
-        }
-        let windows = decode(path, BARS as u32);
-        if windows.len() != BARS || windows.iter().all(Vec::is_empty) {
-            return None;
-        }
-        let mut peaks = Peaks::new();
-        for (i, samples) in windows.iter().enumerate() {
-            if samples.len() > 2048 || samples.iter().any(|s| !s.is_finite()) {
-                return None;
-            }
-            peaks.add(i as i64, samples);
-        }
-        let bytes: Vec<_> = peaks
-            .bars(BARS, BARS as i64)
-            .iter()
-            .map(|v| (v * 255.).round() as u8)
-            .collect();
-        let _ = self.cache.set(&key, &bytes);
-        Some(bytes)
+fn waveform(windows: Vec<Vec<f32>>) -> Option<Vec<u8>> {
+    if windows.len() != BARS || windows.iter().all(Vec::is_empty) {
+        return None;
     }
+    let mut peaks = Peaks::new();
+    for (i, samples) in windows.iter().enumerate() {
+        if samples.len() > 2048 || samples.iter().any(|s| !s.is_finite()) {
+            return None;
+        }
+        peaks.add(i as i64, samples);
+    }
+    let bytes: Vec<_> = peaks
+        .bars(BARS, BARS as i64)
+        .iter()
+        .map(|v| (v * 255.).round() as u8)
+        .collect();
+    Some(bytes)
 }
 
 #[cfg(test)]
@@ -382,6 +476,91 @@ mod tests {
             assert!(page.rows.is_empty());
             assert_eq!((page.total, page.skipped_locked), (0, 2));
         }
+    }
+
+    #[test]
+    fn decoder_runs_without_the_tree_lock() {
+        let (_d, lib) = library();
+        book(&lib, 1);
+        let page = lib
+            .recordings_overview(0, 1, |_, count| {
+                assert!(!lib.tree_is_locked());
+                vec![vec![0.4]; count as usize]
+            })
+            .unwrap();
+        assert!(page.rows[0].waveform.is_some());
+    }
+
+    fn cached_waves(lib: &Library) -> u32 {
+        lib.cache
+            .conn()
+            .query_row(
+                "SELECT count(*) FROM meta WHERE key LIKE 'wave32:%'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn encrypting_the_conversation_during_sampling_hides_still_plain_audio() {
+        let (_d, lib) = library();
+        let owner = voice(&lib);
+        let audio = lib.root().join("Voice notes/audio/morning.m4a");
+        fs::create_dir_all(audio.parent().unwrap()).unwrap();
+        fs::write(&audio, [1, 2, 3]).unwrap();
+        lib.set_up_encryption("correct horse battery staple", false)
+            .unwrap();
+        let page = lib
+            .recordings_overview(0, 1, |_, count| {
+                assert!(!lib.tree_is_locked());
+                lib.encrypt_item(&owner).unwrap();
+                assert!(regular(&audio));
+                vec![vec![0.4]; count as usize]
+            })
+            .unwrap();
+        assert!(page.rows.is_empty());
+        assert_eq!((page.total, page.skipped_locked), (0, 1));
+        assert_eq!(cached_waves(&lib), 0);
+    }
+
+    #[test]
+    fn changed_and_empty_files_do_not_supply_waveforms() {
+        let (_d, lib) = library();
+        book(&lib, 1);
+        let page = lib
+            .recordings_overview(0, 1, |path, count| {
+                fs::write(path, []).unwrap();
+                vec![vec![0.4]; count as usize]
+            })
+            .unwrap();
+        assert!(page.rows.is_empty());
+        assert_eq!(cached_waves(&lib), 0);
+        let page = lib.recordings_overview(0, 1, silent).unwrap();
+        assert!(page.rows[0].local && page.rows[0].waveform.is_none());
+    }
+
+    #[test]
+    fn protecting_a_book_discards_prior_windows_and_skips_later_decodes() {
+        let (_d, lib) = library();
+        let owner = book(&lib, 3);
+        lib.set_up_encryption("correct horse battery staple", false)
+            .unwrap();
+        let mut calls = 0;
+        let page = lib
+            .recordings_overview(0, 3, |_, count| {
+                assert!(!lib.tree_is_locked());
+                calls += 1;
+                if calls == 2 {
+                    lib.lock_notebook(&owner).unwrap();
+                }
+                vec![vec![0.4]; count as usize]
+            })
+            .unwrap();
+        assert_eq!(calls, 2);
+        assert!(page.rows.is_empty());
+        assert_eq!((page.total, page.skipped_locked), (0, 3));
+        assert_eq!(cached_waves(&lib), 0);
     }
 
     #[test]

@@ -4,7 +4,9 @@ use crate::{InkLibrary, InksteadError};
 #[uniffi::export(callback_interface)]
 pub trait RecordingSampler: Send + Sync {
     /// Read up to 2048 mono samples per window, evenly spaced from the start.
-    /// Return an empty list on failure. Do not call back into the library.
+    /// The tree lock is free during this call. The file may move or become
+    /// protected. Return an empty list on failure. Core rechecks the source
+    /// before it returns or caches any waveform.
     fn windows(&self, file: String, count: u32) -> Vec<Vec<f32>>;
 }
 
