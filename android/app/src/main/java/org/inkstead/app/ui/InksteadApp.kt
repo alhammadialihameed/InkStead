@@ -1302,7 +1302,12 @@ private fun AppFrameBody(
             }
         } else {
             libraryFrame()
-            preview?.let { item -> ImagePreview(repository, item, onDismiss = { preview = null }) }
+            if (!appLocked) preview?.let { item ->
+                ImagePreview(repository, item, onDismiss = { preview = null }, onFailure = {
+                    preview = null
+                    scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
+                })
+            }
             if (askPairing) PairingRequestDialog(repository, onDismiss = { askPairing = false })
         }
     }
@@ -2053,17 +2058,18 @@ private fun FrameTopBar(
 
 /** A simple full-screen look at an image in the library. */
 @Composable
-private fun ImagePreview(repository: InkRepository, item: LibraryItem, onDismiss: () -> Unit) {
-    var bitmap by remember(item.path) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(item.path) {
-        bitmap = withContext(Dispatchers.IO) {
+private fun ImagePreview(repository: InkRepository, item: LibraryItem, onDismiss: () -> Unit, onFailure: () -> Unit) {
+    var bitmap by remember(repository, item.path) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(repository, item.path) {
+        val decoded = withContext(Dispatchers.IO) {
             repository.fileOf(item.path)?.let { file -> runCatching { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull() }
         }
+        if (decoded == null) onFailure() else bitmap = decoded
     }
+    // Read in the parent composition. A new dialog can miss the first bitmap update while attaching its window.
+    val image = bitmap ?: return
     InkDialog(onDismissRequest = onDismiss) {
-        bitmap?.let {
-            Image(it, contentDescription = item.name, contentScale = ContentScale.Fit, modifier = Modifier.testTag("imagePreview"))
-        }
+        Image(image, contentDescription = item.name, contentScale = ContentScale.Fit, modifier = Modifier.testTag("imagePreview"))
     }
 }
 
