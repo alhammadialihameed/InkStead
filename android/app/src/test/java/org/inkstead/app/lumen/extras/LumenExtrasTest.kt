@@ -11,6 +11,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LumenExtrasTest {
+    @Test fun restoreSkipsLockedItemsAndWholeMixedFolders() {
+        val entry = org.inkstead.app.library.TrashEntry("a", "One", org.inkstead.app.library.ItemKind.Note, "", 0, 3)
+        val locked = entry.copy(id = "b", locked = true)
+        val mixed = locked.copy(id = "c", kind = org.inkstead.app.library.ItemKind.Folder)
+        assertEquals(listOf("a"), org.inkstead.app.ui.restoreCandidates(listOf(locked, entry, mixed)))
+        assertTrue(org.inkstead.app.ui.restoreCandidates(listOf(locked, mixed)).isEmpty())
+    }
+
     @Test
     fun theFlagIsIndependentAndIncludedInAll() {
         val flags = LumenFlags({ null }, { _, _ -> }, debugBuild = true)

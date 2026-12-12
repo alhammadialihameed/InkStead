@@ -3,4 +3,8 @@
     <string name="lumen_area_extras">Extra’s</string>
     <string name="lumen_extras_empty_tags">Nog geen tags</string>
     <string name="lumen_extras_empty_trash">Prullenbak is leeg</string>
+    <string name="trash_restore_all">Alles terugzetten</string>
+    <string name="trash_restore_plan">Terugzetten: %1$d. Overslaan: %2$d. Vergrendelde items en volledige mappen met vergrendelde items blijven in de prullenbak totdat je ze ontgrendelt.</string>
+    <string name="trash_restore_result">Teruggezet: %1$d · Overgeslagen wegens vergrendeling: %2$d · Mislukt: %3$d</string>
+    <string name="trash_close">Sluiten</string>
 </resources>

@@ -55,6 +55,7 @@ internal fun LumenTrash(
     onRestore: (TrashEntry) -> Unit,
     onRequestDelete: (TrashEntry) -> Unit,
     onRequestEmpty: () -> Unit,
+    onRestoreAll: () -> Unit,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -72,6 +73,8 @@ internal fun LumenTrash(
                 ) {
                     Icon(painterResource(iconFor(entry.kind, entry.name)), contentDescription = null, tint = ink.onSurfaceMuted)
                     Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
+                        if (entry.locked) Text(stringResource(R.string.enc_value_locked), Modifier.testTag("trashLocked"),
+                            style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
                         Text(entry.name, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             trashDetail(
@@ -84,7 +87,7 @@ internal fun LumenTrash(
                         )
                     }
                     val name = "\u2068${entry.name}\u2069"
-                    InkIconButton(
+                    if (!entry.locked) InkIconButton(
                         painterResource(R.drawable.ic_undo), stringResource(R.string.restore) + ", " + name,
                         { onRestore(entry) }, modifier = Modifier.testTag("restore"), tint = ink.accent,
                     )
@@ -96,6 +99,7 @@ internal fun LumenTrash(
             }
             item {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InkButton(stringResource(R.string.trash_restore_all), onRestoreAll, Modifier.testTag("restoreAll"))
                     Text(stringResource(R.string.trash_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
                     InkButton(
                         stringResource(R.string.empty_trash_action), onRequestEmpty, style = InkButtonStyle.QuietDanger,

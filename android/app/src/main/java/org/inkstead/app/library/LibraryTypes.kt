@@ -64,6 +64,7 @@ data class TrashEntry(
     val originalParent: String,
     val trashedMs: Long,
     val daysLeft: Int,
+    val locked: Boolean = false,
 )
 
 enum class MdSpanKind {
