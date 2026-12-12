@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.markdown
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,9 +36,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +59,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
@@ -67,7 +79,6 @@ import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkToolbarButton
 import org.inkstead.inkdesign.InkToolbarToggle
 import org.inkstead.inkdesign.LumenSurfaces
-import org.inkstead.inkdesign.lumenCard
 
 /** The word of each view, as the title bar's line and its View menu say it. */
 private fun viewLabel(view: NoteView): Int = when (view) {
@@ -78,12 +89,7 @@ private fun viewLabel(view: NoteView): Int = when (view) {
 
 private val VIEWS = listOf(NoteView.Live, NoteView.Source, NoteView.Reading)
 
-/**
- * The Lumen title bar of a note (board `Markdown`, top app bar): Back, the title with its folder and open view under
- * it ("Thesis · Live"), then the note's actions as icons. A tablet has Outline, Undo, Redo, View, Insert, Note info
- * and Share; a phone keeps Undo and Note info and puts the views in More (as the classic bar does). The buttons keep
- * the classic bar's test tags, so both looks drive the same.
- */
+/** The view switch stays beside Note info on both sizes. Insert lives on the editing bar. */
 @Composable
 fun LumenNoteTitleBar(
     compact: Boolean,
@@ -102,7 +108,6 @@ fun LumenNoteTitleBar(
     onView: (NoteView) -> Unit,
     showsViews: Boolean,
     onShare: (() -> Unit)?,
-    insert: @Composable () -> Unit,
     extra: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -119,10 +124,11 @@ fun LumenNoteTitleBar(
             .testTag("lumenNoteBar"),
     ) {
         LumenBarButton(R.drawable.ic_back, R.string.note_back, tag = "noteBack", onClick = onBack)
-        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
             Text(
                 title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium, fontSize = 18.sp, lineHeight = 24.sp),
+                // The board wraps the interpolated title in a 13/17 span inside its title box.
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Normal),
                 color = ink.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -144,7 +150,7 @@ fun LumenNoteTitleBar(
         if (!compact && canRedo) {
             LumenBarButton(R.drawable.ic_redo, R.string.redo, enabled = canRedo, tag = "noteRedo", onClick = onRedo)
         }
-        if (!compact && showsViews) {
+        if (showsViews) {
             var open by remember { mutableStateOf(false) }
             Box {
                 LumenBarButton(R.drawable.ic_cv_read, R.string.view_mode, tag = "viewMode") { open = true }
@@ -175,7 +181,6 @@ fun LumenNoteTitleBar(
                 }
             }
         }
-        insert()
         LumenBarButton(R.drawable.ic_info, R.string.note_info, pressed = infoOpen, tag = "toggleInfo", onClick = onInfo)
         if (!compact && onShare != null) LumenBarButton(R.drawable.ic_share, R.string.nb_share, tag = "noteShare", onClick = onShare)
         extra()
@@ -187,15 +192,28 @@ private fun LumenBarButton(icon: Int, label: Int, enabled: Boolean = true, press
     val modifier = Modifier.testTag(tag)
     org.inkstead.app.a11y.LargeToolbarLabel(stringResource(label)) {
         if (pressed != null) InkToolbarToggle(painterResource(icon), stringResource(label), pressed, { onClick() }, modifier = modifier, enabled = enabled)
-        else InkToolbarButton(painterResource(icon), stringResource(label), onClick, modifier = modifier, enabled = enabled)
+        else InkToolbarButton(
+            if (icon == R.drawable.ic_cv_read) MarkdownGlyph.Reader.painter() else painterResource(icon),
+            stringResource(label), onClick, modifier = modifier, enabled = enabled,
+        )
     }
 }
 
-/**
- * The note's properties as the board draws them at the top of the note: a Lumen card of name and value rows, each
- * with its icon, tags as soft pills, and "Add property" at the end. A tag opens its tag; any other row opens Note info
- * (where the values are edited), and so does Add property. Names stay as written in the file: no capitals added.
- */
+@Composable
+private fun PersonPropertyIcon() {
+    val tint = LocalInkColors.current.onSurfaceMuted
+    Canvas(Modifier.size(15.dp)) {
+        val unit = size.width / 24f
+        val stroke = Stroke(1.7f * unit)
+        drawCircle(tint, 3.8f * unit, Offset(12f * unit, 7f * unit), style = stroke)
+        drawPath(Path().apply {
+            moveTo(4.5f * unit, 20.5f * unit)
+            cubicTo(6f * unit, 12.5f * unit, 18f * unit, 12.5f * unit, 19.5f * unit, 20.5f * unit)
+        }, tint, style = stroke)
+    }
+}
+
+/** Compose expands clickable touch bounds to 48 dp independently of the 34 dp visual rows. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LumenPropertiesCard(
@@ -206,65 +224,82 @@ fun LumenPropertiesCard(
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
-    val wide = LocalLumenMarkdown.current?.wide == true
     val editLabel = stringResource(R.string.f3_props_edit)
-    Column(modifier.fillMaxWidth().lumenCard().padding(horizontal = 14.dp, vertical = 4.dp).testTag("lumenProperties")) {
+    val shape = RoundedCornerShape(16.dp)
+    val eink = LocalEink.current
+    val dark = ink.surface.luminance() < 0.5f
+    val shade = ink.scrim
+    val lift = if (eink) Modifier else Modifier
+        .dropShadow(shape, Shadow(radius = if (dark) 28.dp else 24.dp, spread = if (dark) (-12).dp else (-10).dp,
+            offset = DpOffset(0.dp, if (dark) 12.dp else 10.dp), color = shade, alpha = if (dark) 1f else .22f / shade.alpha.coerceAtLeast(.22f)))
+        .dropShadow(shape, Shadow(radius = 2.dp, offset = DpOffset(0.dp, 1.dp), color = shade, alpha = if (dark) .8f else .05f / shade.alpha.coerceAtLeast(.05f)))
+    Column(modifier.fillMaxWidth().then(lift).background(ink.surfaceRaised, shape)
+        .border(if (eink) 2.dp else 0.5.dp, if (eink) ink.onSurface else ink.outline, shape)
+        .padding(horizontal = 14.dp, vertical = 8.dp).testTag("lumenProperties")) {
         properties.forEachIndexed { i, p ->
             val tags = p.key.equals("tags", ignoreCase = true)
             val status = BaseLook.isStatusKey(p.key) && p.value.isNotBlank()
             val values = propertyValues(p.value)
             val icon = when {
                 tags -> R.drawable.ic_tag
-                status -> R.drawable.ic_flag
+                p.key.lowercase() in setOf("supervisor", "author", "owner", "assignee", "person") -> null
                 values.size == 1 && BaseLook.parseDate(values[0]) != null -> R.drawable.ic_kb_calendar
                 else -> R.drawable.ic_list
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .then(if (tags) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = editLabel, onClick = onEdit))
-                    .semantics(mergeDescendants = !tags) {}
-                    .padding(vertical = 4.dp),
-            ) {
-                Icon(painterResource(icon), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
-                Text(
-                    p.key,
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                    color = ink.onSurfaceMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 8.dp).width(if (wide) 108.dp else 92.dp),
-                )
-                when {
-                    tags -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                        values.forEach { tag ->
-                            Text(
-                                isolate("#$tag"),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = ink.onAccentContainer,
-                                modifier = Modifier
-                                    .clickable(role = Role.Button) { onTag?.invoke(tag) ?: onEdit() }
-                                    .padding(vertical = 10.dp)
-                                    .background(ink.accentContainer, RoundedCornerShape(50))
-                                    .padding(horizontal = 9.dp, vertical = 4.dp)
-                                    .testTag("propertyTag-$tag"),
-                            )
-                        }
-                    }
-                    else -> Text(
-                        values.joinToString(", ") { propertyLabel(it) },
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = ink.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).then(if (status) Modifier.testTag("statusChip") else Modifier),
-                    )
-                }
+            val direction = when (LumenMarkdownText.firstStrongIsRtl(p.key)) {
+                true -> LayoutDirection.Rtl
+                false -> LayoutDirection.Ltr
+                null -> LocalLayoutDirection.current
             }
-            if (i < properties.lastIndex || onAdd != null) {
-                Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(ink.outline))
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 34.dp)
+                        .drawBehind {
+                            if (i < properties.lastIndex || onAdd != null) {
+                                drawLine(ink.outline, Offset(0f, size.height), Offset(size.width, size.height), 0.5.dp.toPx())
+                            }
+                        }
+                        .then(if (tags) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = editLabel, onClick = onEdit))
+                        .semantics(mergeDescendants = !tags) {}
+                        .padding(vertical = 2.dp),
+                ) {
+                    if (icon == null) PersonPropertyIcon() else Icon(painterResource(icon), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(15.dp))
+                    Text(
+                        p.key,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        color = ink.onSurfaceMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 8.dp).width(89.dp),
+                    )
+                    when {
+                        tags -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                            values.forEach { tag ->
+                                Text(
+                                    isolate("#$tag"),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
+                                    color = ink.onAccentContainer,
+                                    modifier = Modifier
+                                        .clickable(role = Role.Button) { onTag?.invoke(tag) ?: onEdit() }
+                                        .background(ink.accentContainer, RoundedCornerShape(50))
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        .testTag("propertyTag-$tag"),
+                                )
+                            }
+                        }
+                        else -> Text(
+                            values.joinToString(", ") { propertyLabel(it) },
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = ink.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).then(if (status) Modifier.testTag("statusChip") else Modifier),
+                        )
+                    }
+                }
             }
         }
         if (onAdd != null) {
@@ -272,7 +307,7 @@ fun LumenPropertiesCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 34.dp)
                     .clickable(role = Role.Button, onClick = onAdd)
                     .padding(end = 8.dp)
                     .testTag("lumenAddProperty"),

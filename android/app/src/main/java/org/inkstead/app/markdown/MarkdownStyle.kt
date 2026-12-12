@@ -73,6 +73,9 @@ fun styleMarkdown(
     hideMarks: Boolean = false,
     /** The Lumen editor (LumenFlags.markdown): bold headings, and Arabic lines on the taller `ar-*` line heights. */
     lumen: Boolean = false,
+    // Set by the incremental editor, whose spans and selection are local to one line.
+    revealLine: Boolean? = null,
+    wide: Boolean = false,
 ): AnnotatedString {
     val builder = AnnotatedString.Builder(text)
     val activeStart = MarkdownEditing.lineStart(text, selection.first.coerceIn(0, text.length))
@@ -82,6 +85,12 @@ fun styleMarkdown(
     val foldedRanges = ArrayList<IntRange>()
     val code = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code, background = colors.codeBackground)
 
+    val hidden = mutableListOf<MdSpan>()
+    val liveLine = revealLine != null
+    val bodySize = if (wide) 17f else 16f
+    if (liveLine && LumenMarkdownText.firstStrongIsRtl(text) == true) {
+        builder.addStyle(SpanStyle(fontFamily = ReadingFont), 0, text.length)
+    }
     for (s in spans) {
         val start = s.start.coerceIn(0, text.length)
         val end = s.end.coerceIn(start, text.length)
@@ -93,13 +102,19 @@ fun styleMarkdown(
                 if (lineEnd > lineStart && headingLines.add(lineStart)) {
                     val arabic = lumen && LumenMarkdownText.firstStrongIsRtl(text.subSequence(lineStart, lineEnd)) == true
                     val height = if (arabic) LumenMarkdownText.arabicLineHeight(heading = true) else headingLineHeight(s.level)
-                    builder.addStyle(ParagraphStyle(lineHeight = height), lineStart, lineEnd)
+                    // A paragraph ending just before a newline creates a second blank line in Compose.
+                    // Latin Live headings use their own font metrics in the continuous text field.
+                    if (!liveLine || arabic) builder.addStyle(ParagraphStyle(lineHeight = height), lineStart, lineEnd)
                 }
                 val latinHeading = lumen && live && LumenMarkdownText.firstStrongIsRtl(text.subSequence(lineStart, lineEnd)) == false
                 SpanStyle(
-                    fontSize = headingSize(s.level),
+                    fontSize = when {
+                        liveLine && s.level == 1 -> (2 * bodySize).sp
+                        liveLine && s.level == 2 -> (1.3f * bodySize).sp
+                        else -> headingSize(s.level)
+                    },
                     fontWeight = if (lumen) LumenMarkdownText.headingWeight else FontWeight.SemiBold,
-                    fontFamily = if (latinHeading) FontFamily.SansSerif else null,
+                    fontFamily = if (latinHeading && !liveLine) FontFamily.SansSerif else null,
                 )
             }
             MdSpanKind.Bold -> SpanStyle(fontWeight = FontWeight.Bold)
@@ -134,10 +149,14 @@ fun styleMarkdown(
             MdSpanKind.SpeakerNote -> SpanStyle(color = colors.muted, fontStyle = FontStyle.Italic)
             MdSpanKind.TaskField -> SpanStyle(color = colors.accent)
             MdSpanKind.Syntax -> {
-                val active = start <= activeEnd && end >= activeStart
+                val active = revealLine ?: (start <= activeEnd && end >= activeStart)
                 if (hideMarks) {
                     // Simple (#184): no marks on any line, the cursor's line too.
                     HiddenMark
+                } else if (lumen && live && !active) {
+                    // Apply last so a heading or link span cannot make its own marks visible.
+                    hidden += s
+                    null
                 } else if (live && !active) {
                     SpanStyle(color = colors.faded)
                 } else {
@@ -147,6 +166,7 @@ fun styleMarkdown(
         }
         if (style != null) builder.addStyle(style, start, end)
     }
+    for (s in hidden) builder.addStyle(HiddenMark, s.start.coerceAtLeast(0), s.end.coerceAtMost(text.length))
     if (lumen) addArabicLines(builder, text, headingLines, foldedRanges)
     return builder.toAnnotatedString()
 }

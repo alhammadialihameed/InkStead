@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
@@ -105,31 +106,18 @@ class LumenMarkdownEditorTest {
         waitForTag("formattingBar")
         val editor = compose.onNodeWithTag("markdownEditor").fetchSemanticsNode()
         val width = with(compose.density) { editor.size.width.toDp() }
-        listOf("fmtBullets", "fmtTask", "fmtLink", "fmtMore", "fmtHideKeyboard").forEach {
-            compose.onNodeWithTag(it).assertIsDisplayed()
+        compose.onNodeWithTag("viewMode").assertIsDisplayed()
+        listOf("fmtStrike", "fmtHighlight", "fmtCode").forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
+        compose.onNodeWithTag("fmtCode").performClick()
+        listOf("fmtBullets", "fmtTask", "fmtLink", "insertMenu", "fmtHideKeyboard", "fmtQuote", "fmtMore").forEach {
+            compose.onNodeWithTag(it).assertExists()
         }
-        if (WidthClass.of(width).isCompact) {
-            assertTrue(gone("fmtStrike"))
-            compose.onNodeWithTag("fmtMore").performClick()
-            waitForTag("fmtMoreSheet")
-            compose.onNodeWithTag("fmtStrike").assertTextContains("Strikethrough")
-            listOf("fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers", "insertTable").forEach { compose.onNodeWithTag(it).assertExists() }
-            compose.onNodeWithTag("fmtCode").performClick()
-            compose.waitUntil(5_000) { gone("fmtMoreSheet") }
-            compose.onNodeWithTag("noteMore").performClick()
-        } else {
-            // Wide editors expose formatting and the outline directly on their bars.
-            listOf("fmtStrike", "fmtHighlight", "fmtCode", "fmtQuote").forEach {
-                compose.onNodeWithTag(it).assertIsDisplayed()
-            }
-            compose.onNodeWithTag("fmtCode").performClick()
-            compose.onNodeWithTag("fmtMore").performClick()
-            waitForTag("fmtMoreSheet")
-            compose.onNodeWithTag("insertTable").assertExists()
-            compose.onNodeWithTag("fmtNumbers").performClick()
-            compose.waitUntil(5_000) { gone("fmtMoreSheet") }
-            compose.onNodeWithTag("toggleOutline").assertIsDisplayed()
-        }
+        compose.onNodeWithTag("fmtMore").performScrollTo().performClick()
+        waitForTag("fmtMoreSheet")
+        compose.onNodeWithTag("insertTable").assertExists()
+        compose.onNodeWithTag("fmtNumbers").performClick()
+        compose.waitUntil(5_000) { gone("fmtMoreSheet") }
+        if (WidthClass.of(width).isCompact) compose.onNodeWithTag("noteMore").performClick()
         compose.onNodeWithTag("toggleOutline").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("outlineItem", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         // A heading jumps the caret there and closes the sheet.

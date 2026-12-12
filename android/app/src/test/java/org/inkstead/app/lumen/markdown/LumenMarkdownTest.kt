@@ -80,8 +80,11 @@ class LumenMarkdownTest {
     fun flagOnGivesBoldHeadingsAndArabicLineHeights() {
         val s = style(lumen = true)
         assertEquals(text, s.text)
-        val weights = s.spanStyles.filter { it.item.fontSize != androidx.compose.ui.unit.TextUnit.Unspecified }.map { it.item.fontWeight }
-        assertEquals(listOf(FontWeight.Bold, FontWeight.Bold), weights)
+        val headings = s.spanStyles.filter { it.item.fontWeight == FontWeight.Bold }
+        assertEquals(listOf(0, h2), headings.map { it.start })
+        val hidden = s.spanStyles.single { it.item.color == Color.Transparent }
+        assertEquals(h2, hidden.start)
+        assertEquals("## ", text.substring(hidden.start, hidden.end))
         // The Latin heading keeps its token; the Arabic heading and body get the taller Arabic ones.
         assertEquals(listOf(InkTokens.LineHeight.mdH1), lineHeightAt(s, 0))
         assertEquals(listOf(InkTokens.LineHeight.arHeading), lineHeightAt(s, h2))
