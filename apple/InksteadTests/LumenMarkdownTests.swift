@@ -15,6 +15,16 @@ final class LumenMarkdownTests: XCTestCase {
         super.tearDown()
     }
 
+    func testNewPropertyNamesCannotOverwriteAnExistingRowOrInjectYaml() {
+        let properties = [PropertyEntry(key: "course", value: "Physics")]
+        for key in ["", "course", "one: two", "one\ntwo", "#comment"] {
+            XCTAssertFalse(LumenPropertyEditor.validName(key, existing: properties))
+        }
+        for key in ["due-date", "jaar_2", "المادة"] {
+            XCTAssertTrue(LumenPropertyEditor.validName(key, existing: properties))
+        }
+    }
+
     func testTheFlagIsOffByDefault() throws {
         let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)

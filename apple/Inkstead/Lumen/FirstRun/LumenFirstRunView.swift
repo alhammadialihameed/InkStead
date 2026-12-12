@@ -7,16 +7,14 @@ import SwiftUI
 /// flow 7 Choose A4): what the first run decides is still `FirstRun.shared` and `onFinish`, exactly as before. Only the
 /// look moves: the welcome is the one place where the Lumen light fills the page, with the mark drawn as one stroke,
 /// and the steps after it share one centred layout with step dots and Continue at the bottom.
-///
-/// Left out on purpose, because the app has no such path today: the welcome's "I already use Inkstead" button (pairing
-/// is the "From another device" choice of the next step), and the iCloud Drive choice as its own route (it is a folder
-/// you choose).
 struct LumenFirstRunView: View {
     let onFinish: (SettingsPage?) -> Void
 
     enum Step: Int, CaseIterable { case welcome, place, hand, sync }
-    private enum Place: CaseIterable { case device, folder, pair }
+    private enum Place: CaseIterable { case device, iCloud, folder, pair }
 
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var hasDrive = false
     @State private var step: Step = .welcome
     @State private var place: Place = .device
     /// Same Wi-Fi first and chosen, as on the board: it needs nothing set up. The choice itself works as before.
@@ -60,6 +58,18 @@ struct LumenFirstRunView: View {
             }
         }
         .lumenCanvas(.plain)
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            let available = await Task.detached {
+                ICloudContainer.isConfigured && ICloudContainer.isSignedIn && ICloudContainer.containerURL() != nil
+            }.value
+            guard !Task.isCancelled else { return }
+            hasDrive = available
+            if !available, place == .iCloud {
+                place = .device
+                go(to: .place)
+            }
+        }
         // A container, so the controls keep their own ids.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("onboarding")
@@ -195,14 +205,32 @@ struct LumenFirstRunView: View {
         ]
     }
 
+    static func returningTitle(language: String) -> String {
+        switch language {
+        case "nl": "Ik gebruik Inkstead al"
+        case "ar": "أستخدم Inkstead بالفعل"
+        default: "I already use Inkstead"
+        }
+    }
+
     /// Start: wide and centred on an iPad (at least 220), full width on an iPhone.
-    private var buttons: some View {
-        InkButton { go(to: .place) } label: {
+    @ViewBuilder private var buttons: some View {
+        InkButton {
+            place = .device
+            go(to: .place)
+        } label: {
             Text(LumenFirstRunStrings.tr("Start"))
                 .frame(minWidth: wide ? 220 : nil)
                 .frame(maxWidth: wide ? nil : .infinity)
         }
         .accessibilityIdentifier("onboarding.start")
+        InkButton(variant: .quiet) {
+            place = .pair
+            go(to: .hand)
+        } label: {
+            Text(verbatim: Self.returningTitle(language: AppSettings.shared.language.resolvedCode))
+        }
+        .accessibilityIdentifier("onboarding.returning")
     }
 
     private var footer: some View {
@@ -403,8 +431,12 @@ struct LumenFirstRunView: View {
                 choice(.device, icon: isPhone ? "iphone" : "ipad", tile: colors.accentFill,
                        title: Text(verbatim: isPhone ? LumenFirstRunStrings.tr("On this iPhone") : LumenFirstRunStrings.tr("On this iPad")),
                        detail: Text("A new library. You can turn on sync later."))
+                if hasDrive {
+                    choice(.iCloud, icon: "icloud.fill", tile: colors.accentFill,
+                           title: Text(verbatim: "iCloud Drive"), detail: Text("Choose a folder"))
+                }
                 choice(.folder, icon: "folder.fill", tile: LumenFirstRunArt.folderTile,
-                       title: Text("In a folder you choose"), detail: Text("Such as an Obsidian vault, or a folder in iCloud Drive or another cloud."))
+                       title: Text("In a folder you choose"), detail: Text("Open a library in a folder…"))
                 // This row goes on at once, so it has a chevron, not a radio (board FirstRun).
                 choice(.pair, icon: "ipad.and.iphone", tile: LumenFirstRunArt.pairTile, navigates: true,
                        title: Text("From another device"), detail: Text("Pair with it, and its library comes here.")) {
@@ -425,7 +457,8 @@ struct LumenFirstRunView: View {
     private func afterHand() {
         switch place {
         case .device: go(to: .sync)
-        case .folder: onFinish(.location)
+        // Library location owns the Files picker, bookmark and open confirmation for both providers.
+        case .iCloud, .folder: onFinish(.location)
         case .pair: onFinish(.sync)
         }
     }

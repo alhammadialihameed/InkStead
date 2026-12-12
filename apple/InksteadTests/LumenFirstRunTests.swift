@@ -15,6 +15,12 @@ final class LumenFirstRunTests: XCTestCase {
         super.tearDown()
     }
 
+    func testReturningUserActionFollowsTheWelcomeLanguage() {
+        XCTAssertEqual(LumenFirstRunView.returningTitle(language: "nl"), "Ik gebruik Inkstead al")
+        XCTAssertEqual(LumenFirstRunView.returningTitle(language: "ar"), "أستخدم Inkstead بالفعل")
+        XCTAssertEqual(LumenFirstRunView.returningTitle(language: "en"), "I already use Inkstead")
+    }
+
     func testTheFlagIsOffByDefaultSoTheFirstRunStaysAsItWas() throws {
         let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
