@@ -32,6 +32,36 @@ final class LumenMathUITests: XCTestCase {
         XCTAssertTrue(solution.waitForExistence(timeout: 5), "no solution card")
         XCTAssertTrue(app.buttons["math.insertResult"].firstMatch.exists, "no Insert result")
     }
+
+    /// Review 3: with the keyboard open the whole solution card comes up above it (it was half under it on an iPhone).
+    @MainActor
+    func testTheSolutionComesAboveTheKeyboard() throws {
+        try solutionAboveTheKeyboard(language: "en")
+    }
+
+    @MainActor
+    func testTheSolutionComesAboveTheKeyboardInArabic() throws {
+        try solutionAboveTheKeyboard(language: "ar")
+    }
+
+    @MainActor
+    private func solutionAboveTheKeyboard(language: String) throws {
+        let app = try LumenMath.openFormula(language: language)
+        let field = LumenMath.field(app)
+        field.tap()
+        field.typeText("3x-4=230")
+        app.buttons["math.solve"].firstMatch.tap()
+        let solution = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "math.answer", "x = 78")).firstMatch
+        XCTAssertTrue(solution.waitForExistence(timeout: 5), "no solution card")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 3), "the keyboard went away")
+        // The scroll runs after the card comes.
+        let deadline = Date().addingTimeInterval(4)
+        while solution.frame.maxY > keyboard.frame.minY + 1, Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertLessThanOrEqual(solution.frame.maxY, keyboard.frame.minY + 1,
+                                 "the solution card \(solution.frame) is under the keyboard \(keyboard.frame)")
+        XCTAssertGreaterThanOrEqual(solution.frame.minY, app.navigationBars.firstMatch.frame.maxY - 1, "the card went under the title")
+    }
 }
 
 enum LumenMath {

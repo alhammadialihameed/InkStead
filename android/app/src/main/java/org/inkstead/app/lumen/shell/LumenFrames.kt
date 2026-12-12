@@ -112,7 +112,8 @@ fun LumenFrame(
             place = place,
             root = root,
             extraPlaces = extraPlaces,
-            title = placeTitle(place).takeUnless { LumenShell.ownsTitle(place) { settings.lumen.isOn(it) } },
+            title = placeTitle(place),
+            ownsTitle = LumenShell.ownsTitle(place) { settings.lumen.isOn(it) },
             sidebar = sidebar,
             placeContent = placeContent,
             overlays = overlays,
@@ -211,6 +212,7 @@ fun LumenPhoneFrame(
     val atHome = selected == LumenTab.Notes && notesPlace == Place.Home
     val shown = PhoneShown(selected, notesPlace.takeIf { selected == LumenTab.Notes })
     val back = LumenShell.back(notesPlace, root, selected)
+    val titles = rememberLumenTitleCollapses()
     Scaffold(
         topBar = {
             // While the library selects, its own toolbar takes the bar's place (`f1_select_phone`).
@@ -218,11 +220,9 @@ fun LumenPhoneFrame(
                 val notes = selected == LumenTab.Notes
                 val barPlace = if (notes) notesPlace else LumenShell.placeOf(selected, root)
                 LumenTopBar(
-                    title = when {
-                        ownsTitle(barPlace) -> null
-                        notes -> title(notesPlace)
-                        else -> stringResource(selected.label)
-                    },
+                    title = if (notes) title(notesPlace) else stringResource(selected.label),
+                    modifier = titles.bar,
+                    titleShown = !ownsTitle(barPlace) || titles.of(shown).inBar,
                     onBack = if (notes) ({ onPlace(LumenShell.up(notesPlace, root)) }) else null,
                     onQuickOpen = onQuickOpen,
                     onSearch = if (selected == LumenTab.Search) null else ({ onPlace(Place.Search) }),
@@ -266,14 +266,16 @@ fun LumenPhoneFrame(
                         modifier = Modifier.fillMaxSize().lumenPlaceGrow(this),
                         key = page,
                     ) {
-                        when (page.tab) {
-                            LumenTab.Notes -> {
-                                val p = page.place ?: root
-                                // Recording from the Notes home goes to Voice, a tab only with the extra places.
-                                if (p == Place.Home) home { if (LumenTab.Voice in tabs) chosen = LumenTab.Voice else onPlace(Place.VoiceNotes) } else placeContent(p)
+                        LumenTitlePage(titles, page) {
+                            when (page.tab) {
+                                LumenTab.Notes -> {
+                                    val p = page.place ?: root
+                                    // Recording from the Notes home goes to Voice, a tab only with the extra places.
+                                    if (p == Place.Home) home { if (LumenTab.Voice in tabs) chosen = LumenTab.Voice else onPlace(Place.VoiceNotes) } else placeContent(p)
+                                }
+                                LumenTab.Search -> placeContent(Place.Search)
+                                else -> tabContent(page.tab)
                             }
-                            LumenTab.Search -> placeContent(Place.Search)
-                            else -> tabContent(page.tab)
                         }
                     }
                 }
@@ -297,7 +299,8 @@ fun LumenTabletFrame(
     place: Place,
     root: Place,
     extraPlaces: Boolean,
-    title: String?,
+    title: String,
+    ownsTitle: Boolean,
     sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit,
     placeContent: @Composable (Place) -> Unit,
     overlays: @Composable BoxScope.() -> Unit,
@@ -310,10 +313,18 @@ fun LumenTabletFrame(
     actions: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val titles = rememberLumenTitleCollapses()
     val main: @Composable (Modifier) -> Unit = { modifier ->
         Scaffold(
             topBar = {
-                LumenTopBar(title = title, onQuickOpen = onQuickOpen, onSearch = if (place == Place.Search) null else ({ onPlace(Place.Search) }), actions = actions)
+                LumenTopBar(
+                    title = title,
+                    modifier = titles.bar,
+                    titleShown = !ownsTitle || titles.of(place).inBar,
+                    onQuickOpen = onQuickOpen,
+                    onSearch = if (place == Place.Search) null else ({ onPlace(Place.Search) }),
+                    actions = actions,
+                )
             },
             snackbarHost = { SnackbarHost(snackbar) },
             containerColor = ink.surface,
@@ -328,7 +339,7 @@ fun LumenTabletFrame(
                             onBack = { (LumenShell.back(place, root, tab = null) as? LumenShell.Back.Up)?.let { onPlace(it.place) } },
                             modifier = Modifier.fillMaxSize().lumenPlaceGrow(this),
                             key = p,
-                        ) { placeContent(p) }
+                        ) { LumenTitlePage(titles, p) { placeContent(p) } }
                     }
                 }
                 overlays()
