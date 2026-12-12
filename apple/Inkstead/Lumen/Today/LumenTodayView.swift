@@ -325,7 +325,7 @@ struct LumenTodayView: View {
                             Canvas { context, size in
                                 for y in stride(from: CGFloat(24), through: size.height, by: 26) {
                                     context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 0.5)),
-                                                 with: .color(colors.accent.opacity(0.18)))
+                                                 with: .color(colors.accentContainer))
                                 }
                             }.accessibilityHidden(true)
                         }
