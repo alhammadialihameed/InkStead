@@ -77,6 +77,9 @@ class LumenSearchTest {
         // In the app's own language: the count reads "1 result" in English.
         val one = InstrumentationRegistry.getInstrumentation().targetContext.resources.getQuantityString(R.plurals.search_result_count, 1, 1)
         waitFor(hasText(one))
+        // The source tabs show with one source too: All and Typed text, each with its count.
+        waitFor(hasTestTag("lumenSearchTab-All"))
+        waitFor(hasTestTag("lumenSearchTab-Typed"))
     }
 
     @Test

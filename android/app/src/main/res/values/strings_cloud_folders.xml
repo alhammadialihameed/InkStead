@@ -4,7 +4,6 @@
 <resources>
     <string name="location_title">Library location</string>
     <string name="location_your_library">Your library is</string>
-    <string name="location_on_device">On this tablet</string>
     <string name="location_open_folder">Open a library in a folder…</string>
     <string name="location_new_folder">New library in a folder…</string>
     <string name="location_name_label">Name</string>

@@ -75,6 +75,8 @@ struct RootView: View {
             }
         }.allowsHitTesting(false))
         .inkThemed()
+        // Debug builds, `-lumen.ai.fixtures`: the Ask layout with invented text for the Lumen AI pictures.
+        .modifier(LumenAIFixtureHost())
         // M9: the eye comfort tint over the whole scene.
         .background(EyeComfortHost().allowsHitTesting(false))
         // M9: last run's crash, asked about once, in the main window (PLT-14).

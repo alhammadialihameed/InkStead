@@ -94,6 +94,24 @@ class LumenKitTest {
     }
 
     @Test
+    fun aSelectedRowCarriesALeadingAccentBarThatMirrorsInRightToLeft() {
+        // A 200 x 52 px row, a 3 px bar 6 px in from the leading edge.
+        val ltr = LumenPill.leadingEdgeBounds(200f, 52f, edge = 3f, inset = 6f, rtl = false)
+        assertEquals(6f, ltr[0], 1e-4f)
+        assertEquals(9f, ltr[2], 1e-4f)
+        // Centred, a little under half the row's height.
+        assertEquals(52f * LumenPill.LEADING_EDGE_SHARE, ltr[3] - ltr[1], 1e-4f)
+        assertEquals(52f - ltr[3], ltr[1], 1e-4f)
+        val rtl = LumenPill.leadingEdgeBounds(200f, 52f, edge = 3f, inset = 6f, rtl = true)
+        assertEquals(200f - 9f, rtl[0], 1e-4f)
+        assertEquals(200f - 6f, rtl[2], 1e-4f)
+        assertEquals(ltr[1], rtl[1], 1e-4f)
+        // Wide enough to see; inside a pill's round end at 52 px.
+        assertTrue(LumenPill.leadingEdge >= 3.dp)
+        assertTrue(LumenPill.leadingEdgeInset >= 6.dp)
+    }
+
+    @Test
     fun theSelectionPillCarriesAnAccentEdge() {
         assertEquals(1.5.dp, LumenPill.edge)
         for (theme in InkTokens.Theme.entries) {
@@ -127,7 +145,7 @@ class LumenKitTest {
     }
 
     @Test
-    fun predictiveBackShrinksTowardNinetyPercentAndFollowsTheFinger() {
+    fun predictiveBackShrinksTowardNinetyPercentAndFollowsTheFingerOnlyWithFullMotion() {
         val full = LumenPredictiveBack.frame(1f, fromLeft = true, mode = LumenMotionMode.Full)
         assertEquals(0.9f, full.scale, 1e-6f)
         assertEquals(24.dp, full.shift)
@@ -135,10 +153,15 @@ class LumenKitTest {
         assertEquals((-24).dp, LumenPredictiveBack.frame(1f, fromLeft = false, mode = LumenMotionMode.Full).shift)
         assertEquals(0.95f, LumenPredictiveBack.frame(0.5f, fromLeft = true, mode = LumenMotionMode.Full).scale, 1e-6f)
         assertEquals(0.9f, LumenPredictiveBack.frame(3f, fromLeft = true, mode = LumenMotionMode.Full).scale, 1e-6f)
+        assertTrue(LumenPredictiveBack.follows(LumenMotionMode.Full))
+        // Reduce motion: nothing follows the finger; back is the crossfade after release.
+        assertFalse(LumenPredictiveBack.follows(LumenMotionMode.Reduced))
         val reduced = LumenPredictiveBack.frame(1f, fromLeft = true, mode = LumenMotionMode.Reduced)
         assertEquals(1f, reduced.scale)
         assertEquals(0.dp, reduced.shift)
-        assertEquals(0.6f, reduced.alpha, 1e-6f)
+        assertEquals(0.dp, reduced.corner)
+        assertEquals(1f, reduced.alpha)
+        assertFalse(LumenPredictiveBack.follows(LumenMotionMode.Eink))
         val eink = LumenPredictiveBack.frame(1f, fromLeft = true, mode = LumenMotionMode.Eink)
         assertEquals(1f, eink.scale)
         assertEquals(1f, eink.alpha)

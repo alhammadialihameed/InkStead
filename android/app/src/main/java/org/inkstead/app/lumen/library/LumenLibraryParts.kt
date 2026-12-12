@@ -66,6 +66,7 @@ import org.inkstead.app.design.inkShelfFling
 import org.inkstead.app.design.inkShelfItem
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.lumen.shell.lumenLargeTitle
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.ClearRecentButton
 import org.inkstead.app.ui.ItemActions
@@ -139,7 +140,7 @@ fun LumenLargeTitle(title: String, subtitle: String?, modifier: Modifier = Modif
             color = ink.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.semantics { heading() }.lumenLargeTitle(),
         )
         if (subtitle != null) {
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -268,7 +269,7 @@ private fun tileMeta(item: LibraryItem, showFolder: Boolean): String {
 }
 
 /**
- * A Lumen tile (board `lb-cell`): the cover with its badges, the title on one line and the meta under it, ··· for the
+ * A Lumen tile (board `lb-cell`): the cover with its badges, the title on up to two lines and the meta under it, ··· for the
  * item's menu. Long press or a right-click opens the menu too; while selecting, a tap or long press toggles the item.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -309,7 +310,8 @@ fun LumenItemTile(
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
             color = ink.onSurface,
-            maxLines = 1,
+            // Two lines, as on Apple: a cell has room for "Welcome to Inkstead" whole, and a longer name ends in "…".
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = Spacing.s2),
         )

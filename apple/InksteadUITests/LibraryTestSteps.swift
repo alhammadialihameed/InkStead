@@ -60,6 +60,24 @@ enum LibraryTestSteps {
         return app.buttons.matching(NSPredicate(format: "identifier == 'ToggleSidebar' OR label IN %@", labels)).firstMatch
     }
 
+    /// Settings › Audio and AI › AI: waits for the Audio and AI list, scrolls that list itself until the AI row can be
+    /// tapped, and taps it. A swipe that starts on the Speech row opens Speech instead on a slow drag (the flaky
+    /// "Failed to tap settings.ai" in MarkdownViewsUITests), so the drag starts on the list's own lower part.
+    @MainActor
+    static func openAISettings(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let ai = app.buttons["settings.ai"].firstMatch
+        let list = app.collectionViews.containing(NSPredicate(
+            format: "identifier BEGINSWITH 'audio.settings.' OR identifier == 'settings.speech' OR identifier == 'settings.ai'"
+        )).firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "the Audio and AI page did not open", file: file, line: line)
+        for _ in 0..<8 where !(ai.waitForExistence(timeout: 1) && ai.isHittable) {
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            from.press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        }
+        XCTAssertTrue(ai.waitForExistence(timeout: 5) && ai.isHittable, "no AI row in Audio and AI", file: file, line: line)
+        ai.tap()
+    }
+
     /// Back one screen in the library: the navigation bar's own back button. The bar's first button is the sidebar's
     /// on an iPad, not Back (batch 3: a folder made "inside" the one just left).
     static func goBack(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {

@@ -10,13 +10,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
@@ -56,6 +61,7 @@ import org.inkstead.app.ui.SnackbarOverFab
 import org.inkstead.app.ui.currentWidthClass
 import org.inkstead.app.ui.placeTitle
 import org.inkstead.inkdesign.InkIconButton
+import org.inkstead.inkdesign.LumenPredictiveBackPane
 
 /**
  * The app frame of the Lumen shell (LumenArea.Shell), in place of InksteadApp's PhoneFrame and TabletFrame: the phone
@@ -87,6 +93,7 @@ fun LumenFrame(
             root = root,
             extraPlaces = extraPlaces,
             title = { placeTitle(it) },
+            ownsTitle = { p -> LumenShell.ownsTitle(p) { settings.lumen.isOn(it) } },
             placeContent = placeContent,
             overlays = overlays,
             home = home,
@@ -106,6 +113,7 @@ fun LumenFrame(
             root = root,
             extraPlaces = extraPlaces,
             title = placeTitle(place),
+            ownsTitle = LumenShell.ownsTitle(place) { settings.lumen.isOn(it) },
             sidebar = sidebar,
             placeContent = placeContent,
             overlays = overlays,
@@ -147,7 +155,7 @@ private data class PhoneShown(val tab: LumenTab, val place: Place?)
  * The Lumen phone frame (Phone-* boards, DS-Navigation compact): the places in the navigation bar ([LumenShell.phoneTabs]:
  * Today, Notes and Search, or the five with the extra places), a top app bar over every place but the Notes home, which
  * draws its own search bar, and New as a FAB on the places that make things. Every switch of page fades through
- * ([lumenPlaceSwitch]) and Back is predictive ([LumenBackPane], [LumenShell.back]).
+ * ([lumenPlaceSwitch]) and Back is predictive ([LumenPredictiveBackPane], [LumenShell.back]).
  *
  * [place] is the frame's place; one that another tab shows (Search, Today, or a place of the extra tabs, asked for by
  * a link, Ctrl+F or Search everywhere) selects that tab and leaves Notes where it was. [backEnabled] is false while
@@ -159,6 +167,7 @@ fun LumenPhoneFrame(
     root: Place,
     extraPlaces: Boolean,
     title: @Composable (Place) -> String,
+    ownsTitle: (Place) -> Boolean,
     placeContent: @Composable (Place) -> Unit,
     overlays: @Composable BoxScope.() -> Unit,
     home: @Composable (toVoice: () -> Unit) -> Unit,
@@ -203,13 +212,17 @@ fun LumenPhoneFrame(
     val atHome = selected == LumenTab.Notes && notesPlace == Place.Home
     val shown = PhoneShown(selected, notesPlace.takeIf { selected == LumenTab.Notes })
     val back = LumenShell.back(notesPlace, root, selected)
+    val titles = rememberLumenTitleCollapses()
     Scaffold(
         topBar = {
             // While the library selects, its own toolbar takes the bar's place (`f1_select_phone`).
             if (!atHome && !PhoneBars.selecting) {
                 val notes = selected == LumenTab.Notes
+                val barPlace = if (notes) notesPlace else LumenShell.placeOf(selected, root)
                 LumenTopBar(
                     title = if (notes) title(notesPlace) else stringResource(selected.label),
+                    modifier = titles.bar,
+                    titleShown = !ownsTitle(barPlace) || titles.of(shown).inBar,
                     onBack = if (notes) ({ onPlace(LumenShell.up(notesPlace, root)) }) else null,
                     onQuickOpen = onQuickOpen,
                     onSearch = if (selected == LumenTab.Search) null else ({ onPlace(Place.Search) }),
@@ -241,7 +254,7 @@ fun LumenPhoneFrame(
             Box(Modifier.padding(padding).fillMaxSize()) {
                 AnimatedContent(targetState = shown, transitionSpec = lumenPlaceSwitch(), label = "lumenPhonePlace") { page ->
                     val current = page == shown
-                    LumenBackPane(
+                    LumenPredictiveBackPane(
                         enabled = current && backEnabled && back != LumenShell.Back.System,
                         onBack = {
                             when (val to = LumenShell.back(notesPlace, root, selected)) {
@@ -251,15 +264,18 @@ fun LumenPhoneFrame(
                             }
                         },
                         modifier = Modifier.fillMaxSize().lumenPlaceGrow(this),
+                        key = page,
                     ) {
-                        when (page.tab) {
-                            LumenTab.Notes -> {
-                                val p = page.place ?: root
-                                // Recording from the Notes home goes to Voice, a tab only with the extra places.
-                                if (p == Place.Home) home { if (LumenTab.Voice in tabs) chosen = LumenTab.Voice else onPlace(Place.VoiceNotes) } else placeContent(p)
+                        LumenTitlePage(titles, page) {
+                            when (page.tab) {
+                                LumenTab.Notes -> {
+                                    val p = page.place ?: root
+                                    // Recording from the Notes home goes to Voice, a tab only with the extra places.
+                                    if (p == Place.Home) home { if (LumenTab.Voice in tabs) chosen = LumenTab.Voice else onPlace(Place.VoiceNotes) } else placeContent(p)
+                                }
+                                LumenTab.Search -> placeContent(Place.Search)
+                                else -> tabContent(page.tab)
                             }
-                            LumenTab.Search -> placeContent(Place.Search)
-                            else -> tabContent(page.tab)
                         }
                     }
                 }
@@ -284,6 +300,7 @@ fun LumenTabletFrame(
     root: Place,
     extraPlaces: Boolean,
     title: String,
+    ownsTitle: Boolean,
     sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit,
     placeContent: @Composable (Place) -> Unit,
     overlays: @Composable BoxScope.() -> Unit,
@@ -296,10 +313,18 @@ fun LumenTabletFrame(
     actions: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val titles = rememberLumenTitleCollapses()
     val main: @Composable (Modifier) -> Unit = { modifier ->
         Scaffold(
             topBar = {
-                LumenTopBar(title = title, onQuickOpen = onQuickOpen, onSearch = if (place == Place.Search) null else ({ onPlace(Place.Search) }), actions = actions)
+                LumenTopBar(
+                    title = title,
+                    modifier = titles.bar,
+                    titleShown = !ownsTitle || titles.of(place).inBar,
+                    onQuickOpen = onQuickOpen,
+                    onSearch = if (place == Place.Search) null else ({ onPlace(Place.Search) }),
+                    actions = actions,
+                )
             },
             snackbarHost = { SnackbarHost(snackbar) },
             containerColor = ink.surface,
@@ -309,11 +334,12 @@ fun LumenTabletFrame(
                 CompositionLocalProvider(LocalNewInRail provides true) {
                     AnimatedContent(targetState = place, transitionSpec = lumenPlaceSwitch(), label = "lumenTabletPlace") { p ->
                         val back = LumenShell.back(p, root, tab = null)
-                        LumenBackPane(
+                        LumenPredictiveBackPane(
                             enabled = p == place && backEnabled && back != LumenShell.Back.System,
                             onBack = { (LumenShell.back(place, root, tab = null) as? LumenShell.Back.Up)?.let { onPlace(it.place) } },
                             modifier = Modifier.fillMaxSize().lumenPlaceGrow(this),
-                        ) { placeContent(p) }
+                            key = p,
+                        ) { LumenTitlePage(titles, p) { placeContent(p) } }
                     }
                 }
                 overlays()
@@ -331,6 +357,8 @@ fun LumenTabletFrame(
                     .width(LumenShellSize.drawer)
                     .fillMaxHeight()
                     .background(ink.surfaceGrouped)
+                    // The rail and the modal sheet keep clear of the system bars themselves; this column does not.
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
                     .testTag("sidebar"),
             ) { sidebar {} }
             main(Modifier.weight(1f))

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.LocalEink
@@ -291,9 +292,14 @@ fun LumenPropertiesCard(
  * card shadow, 24 from the sides and 20 from the bottom; on a phone docked over the keyboard, edge to edge, with a
  * hairline on top. In e-ink it is white with a black edge and no shadow. [content] gets the full row; the caller
  * scrolls what has to scroll.
+ *
+ * With [hug] the tablet capsule is as wide as its buttons, up to the window less its margins, instead of at most
+ * 760 dp: the full formatting bar is wider than that, and a capped capsule cut its last button (Handwriting) in half
+ * under Hide keyboard. The caller then gives its scrolling part `weight(1f, fill = false)`, so it only scrolls where
+ * the window itself is too narrow.
  */
 @Composable
-fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: String? = null, content: @Composable RowScope.() -> Unit) {
+fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: String? = null, hug: Boolean = false, content: @Composable RowScope.() -> Unit) {
     val ink = LocalInkColors.current
     val eink = LocalEink.current
     val wide = LocalLumenMarkdown.current?.wide == true
@@ -305,8 +311,7 @@ fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: S
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .widthIn(max = 760.dp)
-                    .fillMaxWidth()
+                    .then(if (hug) Modifier else Modifier.widthIn(max = 760.dp).fillMaxWidth())
                     .then(lifted)
                     .clip(shape)
                     .background(ink.surfaceRaised, shape)
@@ -331,6 +336,39 @@ fun LumenFormatBarFrame(modifier: Modifier = Modifier, testTag: String, label: S
                 content = content,
             )
         }
+    }
+}
+
+/**
+ * One action of the phone's More formatting sheet: its icon on a soft circle over its name, so the actions the bar has
+ * no room for read as words. TalkBack reads the name as a button.
+ */
+@Composable
+fun LumenSheetAction(icon: Int, label: String, tag: String, onClick: () -> Unit) {
+    val ink = LocalInkColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            // Four to a row of the sheet, whatever the phone's width, so a long name keeps its words whole.
+            .fillMaxWidth(0.25f)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = 10.dp, horizontal = 4.dp)
+            .testTag(tag),
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(ink.tintSoft), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = ink.accent, modifier = Modifier.size(22.dp))
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
+            color = ink.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 6.dp),
+        )
     }
 }
 

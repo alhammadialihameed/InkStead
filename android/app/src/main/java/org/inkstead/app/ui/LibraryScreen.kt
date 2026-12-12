@@ -257,7 +257,8 @@ fun LibraryScreen(
     // Lumen (LumenFlags library): the same listing and actions, drawn on the grouped canvas with kind chips. The large
     // title belongs to the place only with the Lumen shell, whose bar no longer carries it.
     val lumen = settings.lumen.library
-    val largeTitle = lumen && settings.lumen.shell
+    val largeTitle = settings.lumen.shell &&
+        org.inkstead.app.lumen.shell.LumenShell.ownsTitle(Place.Folder(folder)) { settings.lumen.isOn(it) }
     var kindFilter by remember(folder) { mutableStateOf<org.inkstead.app.lumen.library.LumenKind?>(null) }
 
     LaunchedEffect(folder, view, repository.revision) {
@@ -375,6 +376,8 @@ fun LibraryScreen(
             "Notebook" -> newNotebook()
             "Note" -> dialog = FolderDialog.NewNote
             "Folder" -> dialog = FolderDialog.NewFolder
+            // The Lumen New menu in the rail or the drawer (LumenNewMenuEntries) imports into the folder on screen.
+            "Import" -> startImport()
             "Whiteboard", "Planner" -> canvasNew.pick(org.inkstead.app.canvas.NewCanvasKind.valueOf(request), folder, whiteboardTitle) { block -> mutate(open = true, block = block) }
             else -> menuRequests++
         }
@@ -477,12 +480,15 @@ fun LibraryScreen(
             lumen -> { { org.inkstead.app.lumen.library.LumenRecentShelf(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
             else -> { { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
         }
-        // Lumen: with the large title over Recent, the title comes first.
-        val lumenTitle: (@Composable () -> Unit)? = if (lumen && largeTitle && hasRecent) {
+        // Lumen: the large title is always the list's first item. Recent and the AI card load later; a title that came
+        // with them went in above what the list already showed, so the library opened scrolled past its own title.
+        val lumenTitle: (@Composable () -> Unit)? = if (largeTitle) {
             { org.inkstead.app.lumen.library.LumenLargeTitle(folderLabel(context, folder), pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0)) }
         } else {
             null
         }
+        // An empty folder and an error have no large title of their own: the shell's bar names the place.
+        if (largeTitle && (failed || list?.isEmpty() == true)) org.inkstead.app.lumen.shell.LumenNoLargeTitle()
         when {
             failed -> PlaceholderScreen(text = stringResource(R.string.library_error))
             list == null -> Box(Modifier.fillMaxSize())
@@ -920,10 +926,10 @@ private fun FolderToolbar(
 /**
  * The New menu in Lumen (board Library, FAB menu): what makes a page first (Notebook, Note, the canvases), then Scan
  * and Folder, then what brings something in (Import…, Web page) and the knowledge entries. Only what the app has; the
- * same tags as the other menu.
+ * same tags as the other menu. The Lumen shell's New in the rail and the drawer opens this same menu (RailNewButton).
  */
 @Composable
-private fun LumenNewMenuEntries(
+internal fun LumenNewMenuEntries(
     folder: String,
     onDone: () -> Unit,
     onNew: (ItemKind) -> Unit,
@@ -978,7 +984,6 @@ private fun LumenListHeader(
     var menu by remember { mutableStateOf(false) }
     val countText = pluralStringResource(R.plurals.item_count, count, count)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-        if (largeTitle && !afterRecent) org.inkstead.app.lumen.library.LumenLargeTitle(folderLabel(context, folder), countText)
         val title = when {
             afterRecent -> stringResource(R.string.lumen_lib_everything_else)
             largeTitle -> null

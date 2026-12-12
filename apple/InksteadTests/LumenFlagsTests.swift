@@ -21,7 +21,7 @@ final class LumenFlagsTests: XCTestCase {
 
     func testEveryAreaHasItsOwnFlagAndAllAreOff() {
         XCTAssertEqual(LumenArea.allCases.map(\.rawValue),
-                       ["shell", "firstRun", "library", "today", "search", "markdown", "settings", "notebook", "pdf", "sync", "share", "tasks", "voice", "extraPlaces"])
+                       ["shell", "firstRun", "library", "today", "search", "markdown", "settings", "notebook", "pdf", "sync", "share", "tasks", "study", "scan", "knowledge", "math", "ai", "voice", "extraPlaces"])
         let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
         for area in LumenArea.allCases {
             XCTAssertFalse(flags.isOn(area), area.rawValue)
@@ -69,11 +69,22 @@ final class LumenFlagsTests: XCTestCase {
         XCTAssertFalse(flags.shell)
     }
 
-    func testAllOnTurnsEveryAreaOn() {
+    /// `-lumen.all` turns the design areas on and leaves the extra places hidden, as testers will see the app.
+    func testAllOnTurnsEveryDesignAreaOnButNotTheExtraPlaces() {
         let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: true)
-        for area in LumenArea.allCases {
+        for area in LumenArea.allCases where area.isDesignArea {
             XCTAssertTrue(flags.isOn(area), area.rawValue)
         }
+        XCTAssertFalse(LumenArea.extraPlaces.isDesignArea)
+        XCTAssertFalse(flags.isOn(.extraPlaces))
+        XCTAssertFalse(flags.showsExtraPlaces, "the Lumen shell is on and the extra places stay hidden")
+        // Settings › Developer: the design areas are held on, Extra places keeps a working switch.
+        XCTAssertTrue(flags.isForced(.shell))
+        XCTAssertFalse(flags.isForced(.extraPlaces))
+        flags.set(.extraPlaces, true)
+        XCTAssertTrue(flags.showsExtraPlaces, "the Extra places switch still works under -lumen.all")
+        let withExtra = LumenFlags(defaults: suite, savedValues: [LumenFlagKey.extraPlaces: true], allOn: true)
+        XCTAssertTrue(withExtra.showsExtraPlaces, "a saved extraPlaces still counts")
         XCTAssertEqual(LumenFlags.allArgument, "-lumen.all")
         XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:]).allOn, "the tests start without -lumen.all")
     }

@@ -137,6 +137,11 @@ struct StudyScreen: View {
 
     enum Tab: Hashable { case decks, statistics }
 
+    /// The Lumen Study place (`LumenFlags.study`, off by default): the title, today's card with the goal and the
+    /// streak, the ways to make cards, the last three months and the next seven days, and the decks as a list. Same
+    /// model, same actions.
+    private var lumen: Bool { LumenFlags.shared.study }
+
     struct RunningQuiz: Identifiable {
         let id = UUID()
         let quiz: QuizInfo
@@ -303,6 +308,7 @@ struct StudyScreen: View {
         // which the plan no longer holds, are in More.
         let narrow = sizeClass == .compact || dynamicTypeSize.isAccessibilitySize
         return VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            if lumen { lumenTitle(model) }
             HStack(spacing: Tokens.Spacing.s3) {
                 StudyTabs(tab: $tab)
                 Spacer()
@@ -353,6 +359,16 @@ struct StudyScreen: View {
                 InkButton(Text(s: "New deck")) { naming = true }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if lumen {
+            ScrollView {
+                lumenHome(model)
+                    .padding(.horizontal, sizeClass == .compact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
+                    .padding(.vertical, Tokens.Spacing.s4)
+                    .frame(maxWidth: 1100)
+                    .frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { min($0.size.width, 1100) - 2 * Tokens.Spacing.s6 } action: { width = $0 }
+            }
+            .background(colors.surfaceSunken)
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s8) {
@@ -535,6 +551,131 @@ struct StudyScreen: View {
             }
             .studyCard()
             HeatmapCard(counts: Array(model.stats.heatmap.suffix(91)), title: SL.tr("Last 3 months"), columns: 13)
+        }
+    }
+
+    // MARK: Lumen
+
+    /// "Study" over "3 decks · 402 cards" (board `title`).
+    private func lumenTitle(_ model: StudyModel) -> some View {
+        let top = model.overview.decks.filter { $0.depth == 0 }
+        let cards = top.reduce(0) { $0 + $1.total }
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(s: "Study")
+                .font(.largeTitle.bold())
+                .foregroundStyle(colors.onSurface)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: LumenStudyStrings.tr("\(top.count) decks · \(cards) cards"))
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        .padding(.bottom, Tokens.Spacing.s2)
+    }
+
+    private func lumenHome(_ model: StudyModel) -> some View {
+        let wide = sizeClass != .compact && !dynamicTypeSize.isAccessibilitySize && width >= 740
+        let top = model.overview.decks.filter { $0.depth == 0 }
+        return VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+            LumenStudyHero(
+                waiting: model.overview.waiting, minutes: model.minutes,
+                new: top.reduce(0) { $0 + $1.new }, learning: top.reduce(0) { $0 + $1.learning }, due: top.reduce(0) { $0 + $1.due },
+                nextLine: model.overview.nextDueMs.map { SL.tr("The next card comes back \(SL.when(ms: $0)).") },
+                goalDone: model.overview.studiedToday, goal: model.overview.dailyGoal,
+                streak: model.overview.streak, bestStreak: model.overview.bestStreak, showsStreak: AppSettings.shared.showStreak
+            ) {
+                InkButton(variant: .primary) {
+                    session = StudySessionRequest(deck: "", title: SL.tr("All decks"))
+                } label: {
+                    SLabel("Start studying", systemImage: "play.fill")
+                }
+                .disabled(model.overview.waiting == 0)
+                .accessibilityIdentifier("study.start")
+                if model.overview.waiting == 0 && !model.overview.decks.isEmpty {
+                    InkButton(variant: .secondary) {
+                        session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
+                    } label: {
+                        SLabel("Practice", systemImage: "arrow.clockwise")
+                    }
+                }
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 200 : 150), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
+                if let service = cardsService {
+                    LumenStudyTool(systemImage: "sparkles", hue: .purple, title: Text(s: "Make cards from a note"),
+                                   detail: Text(s: "Drafts you go through first"), id: "study.cardsFromNote") {
+                        openCardsFromNote(service, model)
+                    }
+                }
+                LumenStudyTool(systemImage: "lasso", hue: .orange, title: Text(s: "From handwriting"),
+                               detail: Text(verbatim: LumenStudyStrings.tr("Lasso a question and its answer")), id: "study.makeCards") {
+                    makeCards()
+                }
+                if !model.overview.decks.isEmpty {
+                    LumenStudyTool(systemImage: "questionmark.square", hue: .blue, title: Text(s: "Quiz"),
+                                   detail: Text(verbatim: LumenStudyStrings.tr("Choice, true or false, typed, match")), id: "study.quiz") {
+                        settingUpQuiz = true
+                    }
+                }
+                LumenStudyTool(systemImage: "timer", hue: .green, title: Text(s: "Study timer"),
+                               detail: Text(verbatim: LumenStudyStrings.tr("Focus, then a break")), id: "study.timer") {
+                    showsTimer = true
+                }
+            }
+            let stats = Group {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    HeatmapCard(counts: Array(model.stats.heatmap.suffix(91)), title: SL.tr("Last 3 months"), columns: 13)
+                    InkTapArea { withInkAnimation(Tokens.Motion.crossfade) { tab = .statistics } } label: {
+                        HStack(spacing: Tokens.Spacing.s1) {
+                            Text(s: "Statistics")
+                            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+                        }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(colors.accent)
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                    }
+                    .accessibilityIdentifier("study.statistics")
+                }
+                LumenStudyForecast(counts: model.stats.forecast)
+            }
+            if wide {
+                HStack(alignment: .top, spacing: Tokens.Spacing.s4) { stats }
+            } else {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) { stats }
+            }
+            lumenDecks(model)
+        }
+    }
+
+    /// The decks as a list in one card (board `decks`), New deck at its end.
+    private func lumenDecks(_ model: StudyModel) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            HStack {
+                Text(s: "Decks")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(colors.onSurface)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                InkTapArea { naming = true } label: {
+                    Text(s: "New deck")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.accent)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                }
+                .accessibilityIdentifier("study.newDeck")
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(model.shelf.enumerated()), id: \.element.id) { index, deck in
+                    if index > 0 { Rectangle().fill(colors.outline).frame(height: 1).padding(.leading, 52) }
+                    InkTapArea {
+                        session = StudySessionRequest(deck: deck.deck, title: deck.deck.replacingOccurrences(of: "/", with: " / "))
+                    } label: {
+                        LumenDeckRow(deck: deck, index: index)
+                    }
+                    .accessibilityIdentifier("study.deck.\(deck.deck)")
+                }
+            }
+            .padding(.horizontal, Tokens.Spacing.s4)
+            .padding(.vertical, Tokens.Spacing.s1)
+            .lumenCard(radius: 22, padding: 0)
         }
     }
 

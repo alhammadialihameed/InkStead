@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.Measured
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -50,6 +52,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.WeekFields
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -73,6 +81,7 @@ import org.inkstead.app.knowledge.know
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.lumen.shell.lumenLargeTitle
 import org.inkstead.app.planner.CalendarEvents
 import org.inkstead.app.planner.PlannerEvent
 import org.inkstead.app.tasks.MonthGrid
@@ -96,12 +105,6 @@ import org.inkstead.inkdesign.LumenCard
 import org.inkstead.inkdesign.LumenGlow
 import org.inkstead.inkdesign.LumenToastStack
 import org.inkstead.inkdesign.LumenToastState
-import java.time.LocalDate
-import java.time.YearMonth
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.temporal.WeekFields
-import java.util.Locale
 
 /**
  * Where Today is routed: the Lumen Today when its flag is on (Settings › Developer or the debug `lumen.all` extra),
@@ -321,18 +324,21 @@ private fun TodayTitle(
     onOpenCalendarTxt: () -> Unit,
 ) {
     val ink = LocalInkColors.current
-    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+    // The icons stand on the title's baseline, not on the bottom of its line: an Arabic line is taller, which put the
+    // buttons below the word. A 24 dp icon in its 48 dp button ends at three quarters of the button.
+    val onBaseline: (Measured) -> Int = { it.measuredHeight * 3 / 4 }
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f).alignBy(LastBaseline).semantics(mergeDescendants = true) { heading() }) {
             Text(over, style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayLumenDate"))
-            Text(stringResource(R.string.kb_today), style = MaterialTheme.typography.headlineLarge, color = ink.onSurface)
+            Text(stringResource(R.string.kb_today), style = MaterialTheme.typography.headlineLarge, color = ink.onSurface, modifier = Modifier.testTag("todayLumenTitle").lumenLargeTitle())
         }
         InkIconButton(
             painterResource(R.drawable.ic_kb_calendar),
             stringResource(R.string.lumen_today_go_to_date),
             onGoToDate,
-            modifier = Modifier.testTag("todayGoToDate"),
+            modifier = Modifier.alignBy(onBaseline).testTag("todayGoToDate"),
         )
-        Box {
+        Box(Modifier.alignBy(onBaseline)) {
             InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { onMenu(true) }, modifier = Modifier.testTag("todayMenu"))
             InkDropdownMenu(expanded = menu, onDismissRequest = { onMenu(false) }) {
                 DropdownMenuItem(
@@ -533,14 +539,14 @@ private fun AgendaSection(agenda: List<AgendaItem>, events: List<PlannerEvent>, 
         }
         agenda.forEach { a ->
             AgendaRow(
-                time = listOfNotNull(a.start, a.end).joinToString("–").ifEmpty { allDay },
+                time = TodayLumenModel.timeRange(a.start, a.end) ?: allDay,
                 title = TodayLumenModel.agendaTitle(a.title, a.start != null),
                 modifier = Modifier.clickable(role = Role.Button) { onOpen(a) },
             )
         }
         events.forEach { event ->
             AgendaRow(
-                time = TodayCalendarEvents.timeLabel(event, zone, allDay),
+                time = if (event.allDay) allDay else TodayLumenModel.ltr(TodayCalendarEvents.timeLabel(event, zone, allDay)),
                 title = event.title,
                 modifier = Modifier.testTag("todaySystemEvent:${event.id}"),
             )
