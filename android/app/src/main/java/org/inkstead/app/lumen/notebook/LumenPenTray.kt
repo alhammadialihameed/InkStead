@@ -40,7 +40,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -76,13 +75,12 @@ import org.inkstead.app.design.inkAnimates
 import org.inkstead.app.design.lumenGrowIn
 import org.inkstead.app.design.lumenGrowOut
 import org.inkstead.app.display.ToolbarPlacement
-import org.inkstead.app.editor.drawToolGlyph
-import org.inkstead.app.editor.trayLook
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.inkdesign.LumenMotionMode
 import org.inkstead.inkdesign.TrayDockTokens
+import org.inkstead.inkdesign.LumenTrayColors
 import org.inkstead.inkdesign.lumenMotionMode
 import kotlin.math.roundToInt
 
@@ -112,6 +110,7 @@ fun LumenTrayLayer(
     compact: Boolean,
     tray: @Composable (side: ToolbarPlacement?, grip: @Composable () -> Unit, shadow: Dp) -> Unit,
     modifier: Modifier = Modifier,
+    excerptSelected: Boolean = false,
     penCardOpen: Boolean = false,
     penCard: (@Composable () -> Unit)? = null,
     leftInset: Dp = 0.dp,
@@ -129,7 +128,7 @@ fun LumenTrayLayer(
     val settle = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val scope = rememberCoroutineScope()
     val view = LocalView.current
-    val resources = view.resources
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val left = with(density) { leftInset.toPx() } / density.density
     val right = with(density) { rightInset.toPx() } / density.density
 
@@ -189,6 +188,7 @@ fun LumenTrayLayer(
             val where = stringResource(dock.landedText)
             Box(
                 Modifier
+                    .sizeIn(maxWidth = (area.width - left - right - 2 * margin).coerceAtLeast(68f).dp, maxHeight = (area.height - 2 * margin).coerceAtLeast(68f).dp)
                     .onSizeChanged { s -> state.measured(Size(s.width / density.density, s.height / density.density)) }
                     .offset {
                         val c = centreDp() * density.density
@@ -219,13 +219,12 @@ fun LumenTrayLayer(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides appDirection) {
                     if (state.folded) {
-                        LumenTrayMini(editor, eink) { state.folded = false }
+                        LumenTrayMini(editor, eink, excerptSelected) { state.folded = false }
                     } else {
                         val grip: @Composable () -> Unit = {
                             LumenTrayGrip(
                                 state = state,
                                 vertical = dock.vertical,
-                                compact = compact,
                                 areaCoords = { areaCoords },
                                 area = { area },
                                 onLand = ::land,
@@ -287,7 +286,6 @@ private fun DropZones(hot: LumenTrayDock?, margin: Dp, animates: Boolean) {
 private fun LumenTrayGrip(
     state: LumenTrayState,
     vertical: Boolean,
-    compact: Boolean,
     areaCoords: () -> LayoutCoordinates?,
     area: () -> Size,
     onLand: (finger: Offset, velocity: Offset) -> Unit,
@@ -306,7 +304,7 @@ private fun LumenTrayGrip(
     val place by rememberUpdatedState(onPlace)
     val land by rememberUpdatedState(onLand)
     var gripCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val long = if (compact) 22.dp else 26.dp
+    val long = InkTokens.Size.hitTarget
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -360,7 +358,7 @@ private fun LumenTrayGrip(
         Box(
             Modifier
                 .size(width = if (vertical) 24.dp else 4.dp, height = if (vertical) 4.dp else 24.dp)
-                .background(TrayDockTokens.grip(ink), RoundedCornerShape(2.dp)),
+                .background(LumenTrayColors.grip(ink), RoundedCornerShape(2.dp)),
         )
     }
 }
@@ -392,7 +390,7 @@ private fun PenCard(
     // Whole on the page area beside the tray, a phone's included: the pen box scrolls inside what is left.
     val gapDp = InkTokens.Spacing.s3.value
     val room = LumenTrayLayout.cardRoom(dock.vertical, area, state.traySize, margin, gapDp)
-    val maxWidth = minOf(if (dock.vertical) 380f else 620f, room.width - leftInset - rightInset).coerceAtLeast(0f).dp
+    val maxWidth = minOf(380f, room.width - leftInset - rightInset).coerceAtLeast(0f).dp
     val maxHeight = room.height.coerceAtLeast(0f).dp
     AnimatedVisibility(
         visible = open,
@@ -431,36 +429,32 @@ private fun PenCard(
  * tray back.
  */
 @Composable
-private fun LumenTrayMini(editor: EditorState, eink: Boolean, onExpand: () -> Unit) {
+private fun LumenTrayMini(editor: EditorState, eink: Boolean, excerpt: Boolean, onExpand: () -> Unit) {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(20.dp)
-    val tool = editor.tool
-    val color = tool.pen?.let { Color(InkColor.toArgb(editor.styles.getValue(it).color)) } ?: ink.accent
+    val tool = if (excerpt) org.inkstead.app.ink.EditorTool.Highlighter else editor.tool
+    val color = if (excerpt) ink.accent else tool.pen?.let { Color(InkColor.toArgb(editor.styles.getValue(it).color)) } ?: ink.accent
     val label = stringResource(R.string.lumen_nb_show_tray)
-    val look = trayLook(ink)
+    val surface = LumenTrayColors.surface(ink)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(64.dp)
             .shadow(if (eink) 0.dp else 8.dp, shape)
             .clip(shape)
-            .background(TrayDockTokens.fill(ink), shape)
+            .background(surface, shape)
             .then(if (eink) Modifier.border(1.5.dp, TrayDockTokens.edge(ink), shape) else Modifier)
             .clickable(onClickLabel = label, role = Role.Button, onClick = onExpand)
             .semantics { contentDescription = label }
             .testTag("lumen.tray.mini"),
     ) {
-        Box(Modifier.requiredSize(width = 22.dp, height = 52.dp).rotate(35f).offset(y = 6.dp)) {
-            Canvas(Modifier.requiredSize(width = 22.dp, height = 64.dp)) {
-                scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, color, look) }
-            }
-        }
+        LumenToolArt(tool, color, Modifier.requiredSize(22.dp, 52.dp).rotate(35f).offset(y = 6.dp), excerpt)
         Box(
             Modifier
                 .align(Alignment.BottomEnd)
                 .offset(x = (-10).dp, y = (-10).dp)
                 .size(14.dp)
-                .border(2.dp, TrayDockTokens.fill(ink), CircleShape)
+                .border(2.dp, surface, CircleShape)
                 .background(color, CircleShape),
         )
     }

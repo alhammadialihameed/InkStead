@@ -674,7 +674,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             PenBox(
                 state = state,
                 inPanel = inspectorOpen,
-                localizeDefaults = lumenPdf || org.inkstead.app.ui.LocalAppSettings.current?.lumen?.notebook == true,
+                lumen = lumenPdf,
                 actions = PenBoxActions(
                     onPreset = { controller.applyPreset(it) },
                     onSavePreset = { name ->
@@ -706,23 +706,14 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
             }
         }
         // The annotation tray: today's at the bottom, or (Lumen) the tray inside the notebook's glass with its grip.
-        var trayOverflow by remember { mutableStateOf<List<EditorTool>>(emptyList()) }
-        val readerTray: @Composable (side: ToolbarPlacement?, grip: (@Composable () -> Unit)?, shadow: androidx.compose.ui.unit.Dp?) -> Unit = { side, grip, shadow ->
-            // Lumen on a phone, as a row: the excerpt pen and the tools that do not fit are behind More tools.
-            val phoneRow = grip != null && side == null && (compact || narrow)
+        val readerTray: @Composable () -> Unit = {
             ToolTray(
-                state = state,
-                compact = compact || narrow,
-                extra = if (phoneRow) null else ({ ExcerptPenButton(session.tool == ReaderTool.Excerpt, side, lumen = grip != null) { toggleExcerpt() } }),
+                state = state, compact = compact || narrow,
+                extra = { ExcerptPenButton(session.tool == ReaderTool.Excerpt) { toggleExcerpt() } },
                 extraSelected = session.tool == ReaderTool.Excerpt,
                 onTool = onReaderTool,
                 onColor = { controller.setColor(it) },
                 onOpenPenBox = { penBoxOpen = !penBoxOpen },
-                side = side,
-                grip = grip,
-                shadow = shadow,
-                moreTools = if (phoneRow) ({ LumenPdfMoreTools(state.tool, session.tool == ReaderTool.Excerpt, trayOverflow, onReaderTool) { toggleExcerpt() } }) else null,
-                onOverflow = { if (it != trayOverflow) trayOverflow = it },
             )
         }
         Column(Modifier.fillMaxSize()) {
@@ -1045,7 +1036,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 }
                                 if (lumenTray == null && !session.reading && (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Excerpt)) {
                                     if (penBoxOpen && session.tool == ReaderTool.Ink) AwayFromHandBox(popover) { readerPenBox() }
-                                    readerTray(null, null, null)
+                                    readerTray()
                                 }
                                 if (lumenPdf && !chromeHidden && session.pageCount > 0) {
                                     LumenPdfPageBar(
@@ -1122,7 +1113,23 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 state = lumenTray,
                                 editor = state,
                                 compact = compact || narrow,
-                                tray = { side, grip, shadow -> readerTray(side, grip, shadow) },
+                                tray = { side, grip, shadow ->
+                                    val small = compact || narrow
+                                    val phoneRow = small && side == null
+                                    val tools = org.inkstead.app.lumen.notebook.lumenTools(small, false, state.tool)
+                                    org.inkstead.app.lumen.notebook.LumenToolTray(
+                                        tray = lumenTray, state = state, compact = small, tools = tools,
+                                        grip = grip, shadow = shadow, onTool = onReaderTool,
+                                        onColor = { controller.setColor(it) },
+                                        onOpenPenBox = { penBoxOpen = !penBoxOpen },
+                                        excerptSelected = session.tool == ReaderTool.Excerpt,
+                                        onExcerpt = if (phoneRow) null else ({ toggleExcerpt() }),
+                                        moreTools = if (!small) null else ({
+                                            LumenPdfMoreTools(state.tool, session.tool == ReaderTool.Excerpt, EditorTool.basic - tools.toSet(), onReaderTool) { toggleExcerpt() }
+                                        }),
+                                    )
+                                },
+                                excerptSelected = session.tool == ReaderTool.Excerpt,
                                 penCardOpen = penBoxOpen && session.tool == ReaderTool.Ink,
                                 penCard = readerPenBox,
                             )

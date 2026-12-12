@@ -174,7 +174,7 @@ fun LumenPdfMoreTools(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        MoreToolsButton(selected = excerpt || current in overflow, vertical = false) { open = !open }
+        MoreToolsButton(selected = excerpt || current in overflow, vertical = false, lumen = true) { open = !open }
         InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             overflow.forEach { tool ->
                 DropdownMenuItem(

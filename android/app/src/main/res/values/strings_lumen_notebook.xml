@@ -29,4 +29,8 @@
     <string name="lumen_nb_change_paper">Change paper…</string>
     <string name="lumen_nb_add_page">Add page</string>
     <string name="lumen_nb_overview">Page overview</string>
+    <string name="lumen_nb_hint">Pen draws, finger scrolls</string>
+    <string name="lumen_nb_finger_on">Draw with a finger, scroll with two</string>
+    <string name="lumen_nb_pen_hint">Tap the active pen again for its settings.</string>
+    <string name="lumen_nb_gestures">Two fingers tap to undo, three to redo. Tap the active pen again for its settings.</string>
 </resources>

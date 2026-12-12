@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,17 +108,6 @@ fun LumenPagePill(index: Int, count: Int, onClick: () -> Unit, modifier: Modifie
             Text(" / " + String.format(locale, "%d", count), style = style, color = PagePositionPillTokens.muted(ink))
         }
     }
-}
-
-/** The title pill of the Lumen title bar: back, pages and the title sit together on the sunken fill. */
-@Composable
-@ReadOnlyComposable
-fun Modifier.lumenTitlePill(): Modifier {
-    val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(50)
-    val filled = clip(shape).background(ink.surfaceSunken, shape)
-    // E-ink: an edge, no grey fill difference to rely on.
-    return if (LocalEink.current) filled.border(1.dp, ink.outlineStrong, shape) else filled
 }
 
 /** The inspector's tabs (board pen.js `inspector`): the pen, the page and the notebook. */
