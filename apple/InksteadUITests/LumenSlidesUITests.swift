@@ -14,11 +14,17 @@ final class LumenSlidesUITests: XCTestCase {
     func testTheChooserAndTheBarOverTheSlide() throws {
         let app = LumenSlidesSteps.launch()
         LumenSlidesSteps.present(app, note: "The pendulum")
+        let dismiss = app.buttons["slides.deck.dismiss"].firstMatch
+        XCTAssertTrue(app.buttons["slides.deck.present"].firstMatch.waitForExistence(timeout: 10))
+        if dismiss.exists { dismiss.tap() }
         LumenSlidesSteps.openSplit(app)
         let chooser = app.descendants(matching: .any)["slides.splitChooser"].firstMatch
         XCTAssertTrue(chooser.waitForExistence(timeout: 10), "no split chooser")
         XCTAssertTrue(app.staticTexts["Each ## heading starts a new slide"].firstMatch.exists, "no line under a way to split")
         app.buttons["slides.split.heading2"].firstMatch.tap()
+        XCTAssertTrue(chooser.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["slides.deck.present"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(dismiss.exists)
         LumenSlidesSteps.startDeck(app)
         let counter = app.staticTexts["slides.bar.counter"].firstMatch
         XCTAssertTrue(counter.waitForExistence(timeout: 15), "no bar over the slide")
@@ -74,7 +80,7 @@ final class LumenSlidesShotsUITests: XCTestCase {
 
     @MainActor
     func testCaptureSlides() throws {
-        let app = LumenSlidesSteps.launch(language: language, extra: ["-ui.theme", theme])
+        let app = LumenSlidesSteps.launch(language: language, extra: ["-ui.theme", theme, "-lumen.slides.explanationDismissed", "NO"])
         let note = language == "ar" ? "ملاحظات المحاضرة" : "The pendulum"
         LumenSlidesSteps.present(app, note: note)
         LumenSlidesSteps.openSplit(app)
@@ -85,6 +91,19 @@ final class LumenSlidesShotsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["slides.deck.present"].firstMatch.waitForExistence(timeout: 10))
         sleep(1)
         try capture("1-deck", app)
+        let dismiss = app.buttons["slides.deck.dismiss"].firstMatch
+        if dismiss.exists { dismiss.tap() }
+        let second = app.buttons["slides.deck.1"].firstMatch
+        if second.exists {
+            second.press(forDuration: 0.8)
+            let first = app.buttons["slides.deck.first"].firstMatch
+            XCTAssertTrue(first.waitForExistence(timeout: 5))
+            first.tap()
+            try capture("1-deck-selected", app)
+            app.buttons["slides.deck.0"].firstMatch.press(forDuration: 0.8)
+            XCTAssertTrue(first.waitForExistence(timeout: 5))
+            first.tap()
+        }
         LumenSlidesSteps.startDeck(app)
         XCTAssertTrue(app.staticTexts["slides.bar.counter"].firstMatch.waitForExistence(timeout: 15))
         // The slide is a web view on the black stage: wait until its text is there, not a fixed time (the dark picture
@@ -195,6 +214,9 @@ final class LumenSlidesTimingUITests: XCTestCase {
 enum LumenSlidesSteps {
     @MainActor
     static func openSplit(_ app: XCUIApplication) {
+        let more = app.buttons["slides.deck.more"].firstMatch
+        XCTAssertTrue(app.buttons["slides.deck.present"].firstMatch.waitForExistence(timeout: 10))
+        if more.exists { more.tap() }
         let split = app.buttons["slides.deck.split"].firstMatch
         XCTAssertTrue(split.waitForExistence(timeout: 10))
         split.tap()
