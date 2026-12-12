@@ -162,7 +162,7 @@ fun VoiceNotesScreen(repository: InkRepository, show: (String) -> Unit) {
         }
     }
     DisposableEffect(Unit) { onDispose { VoicePlayer.stop() } }
-    ConversationScreen(state, show)
+    ConversationScreen(state, show, revision)
 }
 
 /** What the library asked Voice notes to do when it opens (flow 1: Record starts a recording). */
@@ -217,7 +217,7 @@ class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, pri
 }
 
 @Composable
-private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
+private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, revision: Int) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     var newConversation by remember { mutableStateOf(false) }
@@ -292,11 +292,14 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize().background(ink.surface).imePadding().testTag("voiceNotes")) {
         if (lumen) {
+            val openRecording = org.inkstead.app.lumen.voice.LocalOpenRecording.current
             LumenVoice(
                 state.conversations, state.current, convTitle, searchQuery,
                 onQuery = { searchQuery = it },
                 onNew = { newConversation = true },
                 onPick = { VoicePlayer.stop(); state.current = it },
+                recordings = if (openRecording != null) rememberRecordings(state.repository, state.lib, revision) else emptyList(),
+                open = openRecording?.let { open -> { link -> VoicePlayer.stop(); open(link) } },
                 conversation = conversation,
             )
         } else {

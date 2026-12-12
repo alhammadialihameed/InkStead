@@ -61,11 +61,11 @@ internal fun LumenVoice(
     onQuery: (String) -> Unit,
     onNew: () -> Unit,
     onPick: (String) -> Unit,
+    recordings: List<VoiceRecording>,
+    open: ((org.inkstead.app.audio.TimeLink) -> Unit)?,
     conversation: @Composable ColumnScope.() -> Unit,
 ) {
     val ink = LocalInkColors.current
-    val open = LocalOpenRecording.current
-    val recordings = if (open != null) rememberRecordings() else emptyList()
     var showRecordings by rememberSaveable { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(ink.surfaceGrouped).testTag("lumenVoice")) {
         val split = maxWidth >= 700.dp
