@@ -148,11 +148,23 @@ final class LumenSlidesTimingUITests: XCTestCase {
                     let level2 = app.buttons["slides.split.heading2"].firstMatch
                     XCTAssertTrue(level2.waitForExistence(timeout: 10), "no split chooser")
                     let text = LumenSlidesSteps.slideText(app, "The pendulum")
+                    // Only Lumen returns to a deck preview after choosing the split. Compare
+                    // the tap that starts presenting in both looks, and also bound the full path.
+                    let pathStart = Date()
+                    let trigger: XCUIElement
+                    if lumen {
+                        level2.tap()
+                        trigger = app.buttons["slides.deck.present"].firstMatch
+                        XCTAssertTrue(trigger.waitForExistence(timeout: 10), "no Present after choosing the split")
+                    } else {
+                        trigger = level2
+                    }
                     let start = Date()
-                    level2.tap()
-                    if lumen { LumenSlidesSteps.startDeck(app) }
+                    trigger.tap()
                     XCTAssertTrue(text.waitForExistence(timeout: 15), "the slide did not draw (\(theme), lumen \(lumen))")
-                    times.append(Date().timeIntervalSince(start))
+                    let drawn = Date()
+                    XCTAssertLessThan(drawn.timeIntervalSince(pathStart), 10, "split through first slide (\(theme), lumen \(lumen))")
+                    times.append(drawn.timeIntervalSince(start))
                     app.terminate()
                 }
                 let key = "\(theme)-\(lumen ? "on" : "off")"
