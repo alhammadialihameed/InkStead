@@ -8,5 +8,4 @@
     <string name="icon_nib_arch">Penpuntboog</string>
     <string name="icon_one_stroke">Eén streek</string>
     <string name="icon_picker_notice">Als het symbool op de achtergrond verandert, kan Android Inkstead sluiten en het symbool of vastgezette snelkoppelingen op het startscherm verplaatsen.</string>
-    <string name="icon_picker_older">Voor een ander app-symbool heb je Android 13 of hoger nodig.</string>
 </resources>

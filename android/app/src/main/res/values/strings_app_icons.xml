@@ -8,5 +8,4 @@
     <string name="icon_nib_arch">Nib Arch</string>
     <string name="icon_one_stroke">One Stroke</string>
     <string name="icon_picker_notice">When the icon changes in the background, Android may close Inkstead and move its home screen icon or pinned shortcuts.</string>
-    <string name="icon_picker_older">Changing the app icon requires Android 13 or later.</string>
 </resources>
