@@ -75,7 +75,6 @@ struct LumenTrashList: View {
                                 Label("Delete permanently", systemImage: "trash.slash")
                             }
                         }
-                        .accessibilityIdentifier("trash.item")
                 }
             }
         }
@@ -123,6 +122,8 @@ private struct LumenTrashRow: View {
                     .lineLimit(wrappingAtLargeSizes: 1)
                 }
                 .accessibilityElement(children: .combine)
+                // On the name, not the row: an identifier on the row would override Restore's and Delete's own.
+                .accessibilityIdentifier("trash.item")
             }
             Spacer(minLength: 0)
             HStack(spacing: Tokens.Spacing.s1) {
