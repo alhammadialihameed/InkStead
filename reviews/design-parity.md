@@ -1,0 +1,7 @@
+DESIGN PARITY (hard rule, Ali, 12 December). "Works" is not "finished": the screen must look like its board.
+- Source: live canvases, identical files on disk. Android: /home/aliha/Dev/inkstead-design-lumen/work/pub-android5/project/*.dc.html. Apple: /home/aliha/Dev/inkstead-design-lumen/work/canvas-lumen/project/*.dc.html (on the Mac: branch origin/design/lumen-proto-src). Boards are HTML/SVG: read exact sizes, colours, paths and gradients from the source, do not estimate.
+- Restyling an old component is not enough. When an old drawing or layout differs from the board, build the Lumen version in a new Lumen file. Old design-system drawings stay for the flag-off path.
+- For every state you change: render the board at the same width, height, orientation and theme as your app shot and put them next to each other (WSL: /home/aliha/Dev/inkstead-orchestration/bin/design-pair <board> <w> <h> <app-shot> <out.png> [steps.json]). Seed comparable content: the same kind of title, several items, folders and real ink, never an empty library.
+- Look at each pair yourself: layout, order, element size, type, colour, radius, shadow, icons, drawings. Fix it and shoot again until only differences with a reason remain (real data, a platform rule, accessibility, a feature that does not exist).
+- Deliver the pair images plus a list "still different: what and why". An unlisted visible difference means the PR goes back.
+- No fake data or dead buttons to match a board. Keep 48 dp / 44 pt targets, contrast, RTL, e-ink and Reduce Motion.
