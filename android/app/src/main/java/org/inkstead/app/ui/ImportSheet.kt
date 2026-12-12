@@ -102,6 +102,16 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.importer.LumenChooseExport
+import org.inkstead.app.lumen.importer.LumenImportHeader
+import org.inkstead.app.lumen.importer.LumenImportProgress
+import org.inkstead.app.lumen.importer.LumenImportResult
+import org.inkstead.app.lumen.importer.LumenImportSources
+import org.inkstead.app.lumen.importer.importCounts
+import org.inkstead.app.lumen.importer.importLtr
+import org.inkstead.app.lumen.importer.importSection
+import org.inkstead.inkdesign.LumenMotionMode
+import org.inkstead.inkdesign.lumenMotionMode
 import org.inkstead.app.core.DocumentBridge
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDialog
@@ -1232,6 +1242,7 @@ private val ImportGroup.label: Int
 @Composable
 fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     if (!flow.open) return
+    val lumen = LocalAppSettings.current?.lumen?.importer == true
     val ink = LocalInkColors.current
     InkDialog(
         onDismissRequest = { flow.close() },
@@ -1239,7 +1250,7 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     ) {
         BoxWithConstraints(Modifier.padding(Spacing.s4), contentAlignment = Alignment.Center) {
             Surface(
-                color = ink.surfaceRaised,
+                color = if (lumen) ink.surfaceGrouped else ink.surfaceRaised,
                 contentColor = ink.onSurface,
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
@@ -1249,12 +1260,12 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
                     .testTag("importSheet"),
             ) {
                 Column {
-                    if (flow.step != ImportStep.Report) SheetHeader(flow)
+                    if (flow.step != ImportStep.Report) SheetHeader(flow, lumen)
                     when (flow.step) {
-                        ImportStep.Pick -> PickStep(flow, onExportLibrary)
-                        ImportStep.Source -> SourceStep(flow)
-                        ImportStep.Importing -> ImportingStep(flow)
-                        ImportStep.Report -> flow.outcome?.let { ReportStep(flow, it) }
+                        ImportStep.Pick -> PickStep(flow, onExportLibrary, lumen)
+                        ImportStep.Source -> SourceStep(flow, lumen)
+                        ImportStep.Importing -> ImportingStep(flow, lumen)
+                        ImportStep.Report -> flow.outcome?.let { ReportStep(flow, it, lumen) }
                     }
                 }
             }
@@ -1403,12 +1414,20 @@ private fun ArchivePasswordDialog(
 }
 
 @Composable
-private fun SheetHeader(flow: ImportFlow) {
+private fun SheetHeader(flow: ImportFlow, lumen: Boolean) {
     val ink = LocalInkColors.current
     val title = when (flow.step) {
         ImportStep.Pick -> stringResource(R.string.imp_title)
         ImportStep.Source -> flow.app?.name() ?: ""
         else -> stringResource(R.string.imp_importing)
+    }
+    if (lumen) {
+        LumenImportHeader(
+            if (flow.step == ImportStep.Pick) stringResource(R.string.imp_banner_title) else title,
+            flow::close,
+            if (flow.step == ImportStep.Source) flow::back else null,
+        )
+        return
     }
     Box(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = Spacing.s3)) {
         if (flow.step == ImportStep.Source) {
@@ -1432,18 +1451,21 @@ private fun SheetHeader(flow: ImportFlow) {
 
 /** Step 1 (Choose app A1). */
 @Composable
-private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
+private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?, lumen: Boolean) {
     val ink = LocalInkColors.current
-    val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val apps = flow.apps
     val groups = ImportApps.groups(flow.query, apps) { app -> uiResources.getString(app.what) + " " + uiResources.getString(app.accepts) }
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.s6, end = Spacing.s6, top = 20.dp, bottom = Spacing.s6),
+        Modifier.verticalScroll(rememberScrollState()).padding(
+            horizontal = if (lumen) Spacing.s4 else Spacing.s6,
+        ).padding(top = if (lumen) Spacing.s1 else 20.dp, bottom = Spacing.s6),
         verticalArrangement = Arrangement.spacedBy(Spacing.s4),
     ) {
-        Banner()
-        SearchBox(flow.query, onChange = { flow.query = it })
+        if (lumen) {
+            Text(stringResource(R.string.lumen_import_hint), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+        } else Banner()
+        SearchBox(flow.query, onChange = { flow.query = it }, lumen = lumen)
         if (groups.isEmpty()) {
             Text(
                 stringResource(R.string.imp_no_match),
@@ -1452,7 +1474,9 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
                 modifier = Modifier.padding(vertical = Spacing.s3).testTag("importNoMatch"),
             )
         }
-        BoxWithConstraints {
+        if (lumen) {
+            LumenImportSources(groups.flatMap { it.apps }, flow::choose)
+        } else BoxWithConstraints {
             val columns = if (maxWidth >= 480.dp && LocalDensity.current.fontScale < 1.5f) 2 else 1
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
                 groups.forEach { g ->
@@ -1576,7 +1600,7 @@ internal fun InksteadMark(modifier: Modifier) {
 }
 
 @Composable
-private fun SearchBox(query: String, onChange: (String) -> Unit) {
+private fun SearchBox(query: String, onChange: (String) -> Unit, lumen: Boolean) {
     val ink = LocalInkColors.current
     val label = stringResource(R.string.imp_search_label)
     BasicTextField(
@@ -1591,8 +1615,8 @@ private fun SearchBox(query: String, onChange: (String) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                 modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .background(ink.surface, RoundedCornerShape(12.dp))
+                    .heightIn(min = if (lumen) 48.dp else 44.dp)
+                    .background(if (lumen) ink.surfaceRaised else ink.surface, RoundedCornerShape(12.dp))
                     .border(1.dp, ink.outline, RoundedCornerShape(12.dp))
                     .padding(horizontal = Spacing.s3),
             ) {
@@ -1637,15 +1661,17 @@ private fun AppRow(app: ImportApp, modifier: Modifier, onClick: () -> Unit) {
 
 /** Step 2 (Choose backup A1): how to get the notes out, then the export. */
 @Composable
-private fun SourceStep(flow: ImportFlow) {
+private fun SourceStep(flow: ImportFlow, lumen: Boolean) {
     val ink = LocalInkColors.current
     val app = flow.app ?: return
     val picked = flow.picked
     Column(
-        Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.s6, end = Spacing.s6, top = 20.dp, bottom = Spacing.s6),
+        Modifier.verticalScroll(rememberScrollState()).padding(
+            horizontal = if (lumen) Spacing.s4 else Spacing.s6,
+        ).padding(top = if (lumen) Spacing.s1 else 20.dp, bottom = Spacing.s6),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.importSection(lumen), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             GroupTitle(stringResource(R.string.imp_get_out, app.name()))
             val steps = if (flow.usesAccount(app)) listOf(R.string.import_onenote_step1, R.string.import_onenote_step2) else app.steps
             steps.forEachIndexed { i, step ->
@@ -1656,11 +1682,12 @@ private fun SourceStep(flow: ImportFlow) {
             }
         }
         if (flow.usesAccount(app)) {
-            AccountStep(flow)
+            AccountStep(flow, lumen)
         } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             GroupTitle(stringResource(R.string.imp_choose_export))
             if (picked == null) {
-                ChooseButton(app) { flow.chooseExport() }
+                if (lumen) LumenChooseExport(app, stringResource(app.accepts), flow::chooseExport)
+                else ChooseButton(app) { flow.chooseExport() }
                 if (app.takesBackup) {
                     InkButton(stringResource(R.string.imp_choose_folder), { flow.chooseBackupFolder() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_folder), modifier = Modifier.testTag("importChooseFolder"))
                 }
@@ -1681,8 +1708,8 @@ private fun SourceStep(flow: ImportFlow) {
                         tint = ink.onAccentContainer,
                     )
                     Column(Modifier.weight(1f)) {
-                        Text(picked.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = ink.onAccentContainer, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
-                        if (picked.meta.isNotEmpty()) Text(picked.meta, style = MaterialTheme.typography.bodySmall, color = ink.onAccentContainer)
+                        Text(if (lumen && picked.uris.size > 1) importCounts(picked.label) else picked.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = ink.onAccentContainer, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
+                        if (picked.meta.isNotEmpty()) Text(if (lumen && !picked.tree) importLtr(picked.meta) else picked.meta, style = MaterialTheme.typography.bodySmall, color = ink.onAccentContainer)
                     }
                     InkButton(stringResource(R.string.imp_change), { flow.chooseExport() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importChange"))
                 }
@@ -1699,16 +1726,16 @@ private fun SourceStep(flow: ImportFlow) {
                 modifier = Modifier.testTag("importOnlyPdfs"),
             )
         }
-        if (app.options.isNotEmpty()) OptionsStep(flow, app)
+        if (app.options.isNotEmpty()) OptionsStep(flow, app, lumen)
         InkButton(stringResource(R.string.imp_start), { flow.run() }, enabled = flow.canStart(app), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("importStart"))
     }
 }
 
 /** "3. Options": what to keep, and whether to read the handwriting now. */
 @Composable
-private fun OptionsStep(flow: ImportFlow, app: ImportApp) {
+private fun OptionsStep(flow: ImportFlow, app: ImportApp, lumen: Boolean) {
     val ink = LocalInkColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.importSection(lumen), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         GroupTitle(stringResource(R.string.import_options_title))
         app.options.forEach { option ->
             val on = option.isOn(flow.choices)
@@ -1752,9 +1779,9 @@ private val ImportOption.meta: Int
 
 /** OneNote's step 2: sign in with Microsoft, then tick the notebooks. */
 @Composable
-private fun AccountStep(flow: ImportFlow) {
+private fun AccountStep(flow: ImportFlow, lumen: Boolean) {
     val ink = LocalInkColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.importSection(lumen), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         GroupTitle(stringResource(R.string.import_connect_title))
         flow.signInError?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = ink.danger, modifier = Modifier.testTag("importOneNoteError"))
@@ -1809,7 +1836,7 @@ private fun AccountStep(flow: ImportFlow) {
                             Column(Modifier.weight(1f)) {
                                 Text(book.name, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    stringResource(R.string.import_onenote_sections, book.sections.size),
+                                    stringResource(R.string.import_onenote_sections, book.sections.size).let { if (lumen) importCounts(it) else it },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ink.onSurfaceMuted,
                                 )
@@ -1886,7 +1913,7 @@ private fun ChooseButton(app: ImportApp, onClick: () -> Unit) {
 /** Importing A2: the mark, the progress and the shelf that fills up. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ImportingStep(flow: ImportFlow) {
+private fun ImportingStep(flow: ImportFlow, lumen: Boolean) {
     val ink = LocalInkColors.current
     val app = flow.app ?: return
     val p = flow.progress
@@ -1897,7 +1924,9 @@ private fun ImportingStep(flow: ImportFlow) {
         else -> stringResource(R.string.imp_progress_file, p.current, p.total)
     }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 28.dp, end = 28.dp, top = Spacing.s6, bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (lumen) {
+            LumenImportProgress(stringResource(if (notebooks) R.string.imp_bringing_notebooks else R.string.imp_bringing_notes), line, p)
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             InkLoader(ink.accent, InkTokens.Ink.hlYellow, Modifier.size(72.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
                 Text(
@@ -1913,10 +1942,10 @@ private fun ImportingStep(flow: ImportFlow) {
         val bar = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(InkTokens.Radius.full)).semantics { contentDescription = label }
         if (p.counted) {
             LinearProgressIndicator(progress = { p.percent / 100f }, modifier = bar, color = ink.accent, trackColor = ink.surfaceSunken, drawStopIndicator = {}, gapSize = 0.dp)
-        } else {
+        } else if (!lumen || lumenMotionMode() == LumenMotionMode.Full) {
             LinearProgressIndicator(modifier = bar, color = ink.accent, trackColor = ink.surfaceSunken, gapSize = 0.dp)
         }
-        Shelf(flow.arrived)
+        Shelf(flow.arrived, lumen)
         // Goodnotes and Notability notebooks count their pages as they come in (Importing A2).
         val countsPages = app.needs == org.inkstead.app.library.ImportNeeds.NotebookImporter
         if (p.counted || countsPages) {
@@ -1926,7 +1955,8 @@ private fun ImportingStep(flow: ImportFlow) {
                     add { m ->
                         CountTile(
                             p.done.toString(),
-                            pluralStringResource(if (notebooks) R.plurals.imp_tile_of_notebooks else R.plurals.imp_tile_of_files, p.total, p.total),
+                            pluralStringResource(if (notebooks) R.plurals.imp_tile_of_notebooks else R.plurals.imp_tile_of_files, p.total, p.total)
+                                .let { if (lumen) importCounts(it) else it },
                             m.testTag("importDoneTile"),
                         )
                     }
@@ -1938,7 +1968,7 @@ private fun ImportingStep(flow: ImportFlow) {
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
                     tiles.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
-                    repeat(3 - tiles.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(if (lumen) 0 else 3 - tiles.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -1979,6 +2009,7 @@ fun ImportProgressBanner(
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.importer == true
     val pct = state.progress.runningPercent
     val title = when {
         state.needsDecision -> stringResource(R.string.imp_banner_needs_decision)
@@ -1992,7 +2023,7 @@ fun ImportProgressBanner(
         color = if (state.needsDecision) ink.warningContainer else ink.surfaceRaised,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, if (state.needsDecision) ink.warning else ink.outline),
-        shadowElevation = 6.dp,
+        shadowElevation = if (lumen) 0.dp else 6.dp,
         modifier = modifier.fillMaxWidth().testTag("importProgressBanner"),
     ) {
         Column(
@@ -2004,7 +2035,7 @@ fun ImportProgressBanner(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
             ) {
                 Text(
-                    title,
+                    if (lumen) importCounts(title) else title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = ink.onSurface,
@@ -2015,13 +2046,13 @@ fun ImportProgressBanner(
                     onStopImport,
                     style = InkButtonStyle.Quiet,
                     enabled = !state.stopping,
-                    modifier = Modifier.heightIn(min = 40.dp).testTag("importBannerStop"),
+                    modifier = Modifier.heightIn(min = if (lumen) 48.dp else 40.dp).testTag("importBannerStop"),
                 )
                 InkButton(
                     actionLabel,
                     onShowProgress,
                     style = if (state.needsDecision) InkButtonStyle.Primary else InkButtonStyle.Secondary,
-                    modifier = Modifier.heightIn(min = 40.dp).testTag(if (state.needsDecision) "importBannerDecide" else "importBannerShowProgress"),
+                    modifier = Modifier.heightIn(min = if (lumen) 48.dp else 40.dp).testTag(if (state.needsDecision) "importBannerDecide" else "importBannerShowProgress"),
                 )
             }
             if (!state.needsDecision) {
@@ -2035,7 +2066,7 @@ fun ImportProgressBanner(
                         drawStopIndicator = {},
                         gapSize = 0.dp,
                     )
-                } else {
+                } else if (!lumen || lumenMotionMode() == LumenMotionMode.Full) {
                     LinearProgressIndicator(
                         modifier = bar,
                         color = ink.accent,
@@ -2050,14 +2081,16 @@ fun ImportProgressBanner(
 
 /** "Just arrived": the covers of what came in, in seven places on a shelf. */
 @Composable
-private fun Shelf(arrived: List<LibraryItem>) {
+private fun Shelf(arrived: List<LibraryItem>, lumen: Boolean) {
     val ink = LocalInkColors.current
-    val shown = arrived.takeLast(SHELF_PLACES)
+    val places = if (lumen) 3 else SHELF_PLACES
+    val shown = arrived.takeLast(places)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.imp_just_arrived), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted, modifier = Modifier.weight(1f))
-            if (arrived.size > SHELF_PLACES) {
-                Text(stringResource(R.string.imp_more, arrived.size - SHELF_PLACES), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+            if (arrived.size > places) {
+                val more = stringResource(R.string.imp_more, arrived.size - places)
+                Text(if (lumen) importCounts(more) else more, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
             }
         }
         Row(
@@ -2071,7 +2104,7 @@ private fun Shelf(arrived: List<LibraryItem>) {
                 .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp)
                 .testTag("importShelf"),
         ) {
-            repeat(SHELF_PLACES) { i ->
+            repeat(places) { i ->
                 val item = shown.getOrNull(i)
                 if (item != null) {
                     MiniCover(item, Modifier.size(width = 52.dp, height = 70.dp))
@@ -2194,7 +2227,7 @@ private fun statLabel(context: Context, stat: ImportStat): String = when (stat.k
 
 /** Report A2: the check, how many came in and where, the numbers and what needs a look. */
 @Composable
-private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
+private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome, lumen: Boolean) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     val rows = remember(outcome) { lookRows(context, outcome) }
@@ -2209,7 +2242,15 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
         )
     }
     Column(Modifier.verticalScroll(rememberScrollState()).testTag("importReport")) {
-        Box(
+        if (lumen) {
+            val detail = subtitle(context, outcome)
+            LumenImportResult(
+                title,
+                if (outcome.stopped) stringResource(R.string.lumen_import_stopped) + " " + detail else detail,
+                rows.isNotEmpty() || outcome.stopped,
+                flow::close,
+            )
+        } else Box(
             Modifier
                 .fillMaxWidth()
                 .background(ink.surfaceRaised)
@@ -2252,23 +2293,25 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome) {
                     .border(1.dp, ink.surfaceSunken, CircleShape)
                     .testTag("reportClose"), tint = ink.onSurface)
         }
-        HorizontalDivider(color = ink.surfaceSunken)
+        if (!lumen) HorizontalDivider(color = ink.surfaceSunken)
         Column(Modifier.padding(start = Spacing.s6, end = Spacing.s6, top = 18.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-            // Three tiles to a row, as in the prototype; fewer leave their places empty.
-            outcome.stats.chunked(3).forEach { row ->
+            val columns = if (lumen && LocalDensity.current.fontScale >= 1.3f) 1 else 3
+            outcome.stats.chunked(columns).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Max)) {
                     row.forEach { stat ->
-                        CountTile("%,d".format(stat.count), statLabel(context, stat), Modifier.weight(1f).fillMaxHeight(), big = true)
+                        val label = statLabel(context, stat)
+                        CountTile("%,d".format(stat.count), if (lumen) importCounts(label) else label, Modifier.weight(1f).fillMaxHeight(), big = true)
                     }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             if (rows.isEmpty()) {
-                Text(stringResource(R.string.ex_report_clean), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                if (!lumen || !outcome.stopped) Text(stringResource(R.string.ex_report_clean), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    val review = pluralStringResource(R.plurals.imp_report_look, rows.size, rows.size)
                     Text(
-                        pluralStringResource(R.plurals.imp_report_look, rows.size, rows.size),
+                        if (lumen) importCounts(review) else review,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.semantics { heading() },
