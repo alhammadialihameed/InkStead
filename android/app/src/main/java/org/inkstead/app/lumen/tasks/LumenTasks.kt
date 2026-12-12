@@ -99,28 +99,39 @@ internal fun LumenTasksHead(subtitle: String, actions: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun LumenQuickAdd(onAdd: (String) -> Unit) {
+internal fun LumenQuickAdd(onAdd: (QuickTask, (Boolean) -> Unit) -> Unit) {
     var draft by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
+    val task = rememberTask(draft, LocalDate.now())
+    var saving by remember { mutableStateOf(false) }
+    val ready = task != null && !task.conflict && !saving
     fun submit() {
-        if (draft.isBlank()) return
-        onAdd(draft)
-        draft = ""
-        focus.clearFocus()
+        if (saving || !ready || task == null) return
+        saving = true
+        onAdd(task) { saved ->
+            saving = false
+            if (saved) {
+                draft = ""
+                focus.clearFocus()
+            }
+        }
     }
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = Spacing.s3).lumenCard().padding(Spacing.s2),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        InkTextField(
-            draft, { draft = it }, stringResource(R.string.lumen_tasks_quick),
-            modifier = Modifier.weight(1f).testTag("quickTaskText"),
-            showLabel = false,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { submit() }),
-        )
-        InkButton(stringResource(R.string.lumen_tasks_add), ::submit, enabled = draft.isNotBlank(), modifier = Modifier.testTag("quickTaskAdd"))
+    Column {
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = Spacing.s3).lumenCard().padding(Spacing.s2),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            InkTextField(
+                draft, { draft = it }, stringResource(R.string.lumen_tasks_quick),
+                modifier = Modifier.weight(1f).testTag("quickTaskText"),
+                showLabel = false, enabled = !saving,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+            )
+            InkButton(stringResource(R.string.lumen_tasks_add), ::submit, enabled = ready, modifier = Modifier.testTag("quickTaskAdd"))
+        }
+        if (draft.isNotBlank()) TaskPreview(task)
     }
 }
 

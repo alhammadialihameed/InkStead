@@ -24,6 +24,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import org.inkstead.app.core.DocumentBridge
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import org.inkstead.inkdesign.InkTextField
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -134,17 +142,24 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     val settings = remember { KnowledgeSettings.forApp(context) }
     val locale = LocalConfiguration.current.locales[0]
     val today = LocalDate.now()
+    var selected by rememberSaveable(today) { mutableStateOf(today.toString()) }
+    val day = LocalDate.parse(selected)
+    val week = weekOf(day, locale)
+    var marked by remember(week) { mutableStateOf(emptySet<String>()) }
+    val drafts = remember(repository) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    var writing by remember { mutableStateOf(false) }
     val zone = ZoneId.systemDefault()
     val toasts = remember { LumenToastState() }
 
-    var loaded by remember { mutableStateOf(false) }
+    var loaded by remember(day) { mutableStateOf(false) }
     var hero by remember { mutableStateOf<LibraryItem?>(null) }
-    var tasks by remember { mutableStateOf<List<TaskItem>>(emptyList()) }
-    var struck by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var agenda by remember { mutableStateOf<List<AgendaItem>>(emptyList()) }
-    var hasDailyNote by remember { mutableStateOf(false) }
+    var tasks by remember(day) { mutableStateOf<List<TaskItem>>(emptyList()) }
+    var struck by remember(day) { mutableStateOf<Set<String>>(emptySet()) }
+    var agenda by remember(day) { mutableStateOf<List<AgendaItem>>(emptyList()) }
+    var preview by remember(day) { mutableStateOf<String?>(null) }
+    var hasDailyNote by remember(day) { mutableStateOf(false) }
     var showSystemCalendar by remember { mutableStateOf(settings.bool(KnowledgeSettings.TODAY_SHOW_CALENDAR)) }
-    var systemEvents by remember { mutableStateOf<List<PlannerEvent>>(emptyList()) }
+    var systemEvents by remember(day) { mutableStateOf<List<PlannerEvent>>(emptyList()) }
     var calendarPermissionTick by remember { mutableIntStateOf(0) }
     var revision by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
@@ -153,13 +168,48 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
         calendarPermissionTick++
     }
 
-    LaunchedEffect(repository.revision, revision) {
+    LaunchedEffect(repository.revision, revision, week) {
+        marked = repository.know {
+            val events = runCatching {
+                calendarDays(settings[KnowledgeSettings.CALENDAR_PATH], week.first().toString(), week.last().toString())
+            }.getOrDefault(emptyList()).filter { it.items.isNotEmpty() }.map { it.date }
+            val dates = week.map { YearMonth.from(it) }.distinct().flatMap {
+                runCatching { dailyNoteDates(it.toString()) }.getOrDefault(emptyList())
+            }
+            (dates + events).toSet()
+        }
+    }
+    LaunchedEffect(day, hasDailyNote, repository.revision) {
+        preview = if (!hasDailyNote) null else runCatching {
+            val item = repository.know {
+                if (day.toString() in dailyNoteDates(YearMonth.from(day).toString())) {
+                    adjacentDaily("${day.minusDays(1)}.md", 1)
+                } else null
+            }
+            if (item == null || item.encrypted || item.titleHidden) null else repository.io {
+                openNote(item.path).text().lineSequence().filter { it.isNotBlank() }.take(2)
+                    .joinToString(" ").take(240).ifBlank { null }
+            }
+        }.getOrNull()
+    }
+    LaunchedEffect(repository.revision, revision, day) {
         val read = runCatching {
             val known = repository.know {
+                val calendar = settings[KnowledgeSettings.CALENDAR_PATH]
+                val entries = agenda(day.toString(), day.toString()).filter { it.source == "calendar" }.toMutableList()
+                if (entries.none { it.path == calendar }) {
+                    val custom = runCatching { calendarDays(calendar, day.toString(), day.toString()).firstOrNull() }.getOrNull()
+                    if (custom != null) {
+                        entries += custom.items.map {
+                            AgendaItem(custom.date, it.start, it.end, it.text, "calendar", calendar, custom.line)
+                        }
+                        entries.sortBy { it.start ?: "24:00" }
+                    }
+                }
                 Triple(
-                    tasks(TaskFilter()).filter { t -> TaskGroups.dateOf(t)?.let { !it.isAfter(today) } == true },
-                    agenda(today.toString(), today.toString()).filter { it.source == "calendar" },
-                    dailyNoteDates(YearMonth.from(today).toString()).any { it.take(10) == today.toString() },
+                    tasks(TaskFilter()).filter { t -> TaskGroups.dateOf(t)?.let { it == day || (day == today && it.isBefore(today)) } == true },
+                    entries,
+                    dailyNoteDates(YearMonth.from(day).toString()).any { it.take(10) == day.toString() },
                 )
             }
             known to repository.io { recent(RECENT_LOOKED_AT) }
@@ -175,12 +225,12 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             loaded = true
         }
     }
-    LaunchedEffect(showSystemCalendar, today, calendarPermissionTick) {
+    LaunchedEffect(showSystemCalendar, day, calendarPermissionTick) {
         if (!showSystemCalendar || !CalendarEvents.hasPermission(context)) {
             systemEvents = emptyList()
             return@LaunchedEffect
         }
-        val (fromMs, toMs) = TodayCalendarEvents.dayRangeMs(today, zone)
+        val (fromMs, toMs) = TodayCalendarEvents.dayRangeMs(day, zone)
         systemEvents = withContext(Dispatchers.IO) { CalendarEvents.events(context, fromMs, toMs) }
     }
 
@@ -202,6 +252,37 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     val checkedOff = stringResource(R.string.kb_checked_off)
     val undo = stringResource(R.string.undo)
     val failed = stringResource(R.string.kb_action_failed)
+
+    fun appendLine() {
+        val key = day.toString()
+        val line = drafts[key] ?: return
+        if (writing || line.isBlank()) return
+        writing = true
+        scope.launch {
+            runCatching {
+                val item = repository.know { dailyNote(key) }
+                repository.io {
+                    val note = openNote(item.path)
+                    val body = note.text()
+                    note.replace(body.length, 0, dailySuffix(body, line))
+                    note.save()
+                }
+            }.onSuccess {
+                drafts.remove(key)
+                repository.changed()
+            }.onFailure { toasts.show(failed) }
+            writing = false
+        }
+    }
+
+    val composer: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            InkTextField(drafts[selected].orEmpty(), { drafts[selected] = it }, stringResource(R.string.daily_line),
+                Modifier.weight(1f).testTag("dailyLine"), enabled = !writing)
+            InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.daily_append), ::appendLine,
+                enabled = !writing && !drafts[selected].isNullOrBlank(), modifier = Modifier.testTag("dailyAppend"))
+        }
+    }
 
     // A ticked task strikes through in place; Undo brings it back. The row leaves on the reload after the toast.
     fun tick(task: TaskItem) {
@@ -244,7 +325,8 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     .padding(start = side, end = side, top = Spacing.s4, bottom = if (fab) FabClearance else Spacing.s6),
             ) {
                 TodayTitle(
-                    over = overLine(today, locale),
+                    over = overLine(day, locale),
+                    current = day == today,
                     onGoToDate = { monthOpen = true },
                     menu = menu,
                     onMenu = { menu = it },
@@ -252,7 +334,9 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     onToggleSystemCalendar = { toggleSystemCalendar(!showSystemCalendar) },
                     onOpenCalendarTxt = { onOpenPath(settings[KnowledgeSettings.CALENDAR_PATH], null) },
                 )
-                if (loaded && TodayLumenModel.empty(hero, hasDailyNote, tasks, agendaCount)) {
+                WeekRow(week, day, marked, locale) { selected = it.toString() }
+                if (day == today && loaded && TodayLumenModel.empty(hero, hasDailyNote, tasks, agendaCount)) {
+                    composer()
                     InkEmptyState(
                         title = stringResource(R.string.lumen_today_empty_title),
                         text = stringResource(R.string.lumen_today_empty_text),
@@ -262,10 +346,11 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     )
                 } else {
                     hero?.let { item ->
-                        HeroCard(item, live = TodayLumenModel.live(repository.syncStatus), onOpen = { onOpenPath(item.path, null) })
+                        HeroCard(repository, item, live = TodayLumenModel.live(repository.syncStatus), onOpen = { onOpenPath(item.path, null) })
                     }
                     val note: @Composable ColumnScope.() -> Unit = {
-                        DailyNoteCard(hasDailyNote) { openDaily(today) }
+                        DailyNoteCard(hasDailyNote, preview) { openDaily(day) }
+                        composer()
                         TasksSection(tasks, struck, today, locale, onTick = ::tick, onOpen = { onOpenPath(it.path, it.line) })
                     }
                     val plan: @Composable ColumnScope.() -> Unit = {
@@ -305,9 +390,9 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     }
 
     if (monthOpen) {
-        GoToDateDialog(repository, today, locale, onDismiss = { monthOpen = false }) { day ->
+        GoToDateDialog(repository, day, locale, onDismiss = { monthOpen = false }) { day ->
             monthOpen = false
-            openDaily(day)
+            selected = day.toString()
         }
     }
 }
@@ -316,6 +401,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
 @Composable
 private fun TodayTitle(
     over: String,
+    current: Boolean,
     onGoToDate: () -> Unit,
     menu: Boolean,
     onMenu: (Boolean) -> Unit,
@@ -330,7 +416,7 @@ private fun TodayTitle(
     Row(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).alignBy(LastBaseline).semantics(mergeDescendants = true) { heading() }) {
             Text(over, style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayLumenDate"))
-            Text(stringResource(R.string.kb_today), style = MaterialTheme.typography.headlineLarge, color = ink.onSurface, modifier = Modifier.testTag("todayLumenTitle").lumenLargeTitle())
+            Text(stringResource(if (current) R.string.kb_today else R.string.kb_daily_note), style = MaterialTheme.typography.headlineLarge, color = ink.onSurface, modifier = Modifier.testTag("todayLumenTitle").lumenLargeTitle())
         }
         InkIconButton(
             painterResource(R.drawable.ic_kb_calendar),
@@ -365,9 +451,30 @@ private fun TodayTitle(
 
 /** The one hero card of Today: the item to continue, in the Lumen glow. */
 @Composable
-private fun HeroCard(item: LibraryItem, live: Boolean, onOpen: () -> Unit) {
+private fun HeroCard(repository: InkRepository, item: LibraryItem, live: Boolean, onOpen: () -> Unit) {
     val ink = LocalInkColors.current
     val now = remember(item.path) { System.currentTimeMillis() }
+    val resources = LocalContext.current.resources
+    val locale = LocalConfiguration.current.locales[0]
+    var progress by remember(item.path, locale) { mutableStateOf<String?>(null) }
+    LaunchedEffect(item.path, repository.recentRevision, locale) {
+        val pdf = item.path.endsWith(".pdf", true)
+        if (!pdf && !item.path.endsWith(".epub", true)) return@LaunchedEffect
+        progress = runCatching {
+            repository.io {
+                val doc = DocumentBridge.documents.openDocument(this, item.path)
+                if (pdf) {
+                    val page = doc.readingPage() ?: return@io null
+                    val count = doc.pageCount()
+                    if (page in 0 until count) resources.getString(R.string.doc_page_of, page + 1, count) else null
+                } else {
+                    doc.epubPosition()?.progression?.takeIf { it in 0f..1f }?.let {
+                        java.text.NumberFormat.getPercentInstance(locale).format(it.toDouble())
+                    }
+                }
+            }
+        }.getOrNull()
+    }
     val folder = item.parent.takeIf { it.isNotEmpty() }?.let { LibraryPaths.fileName(it) }
     val edited = stringResource(R.string.lumen_today_edited, relativeTime(item.modifiedMs, now))
     LumenGlow(live = live, modifier = Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")) {
@@ -384,7 +491,7 @@ private fun HeroCard(item: LibraryItem, live: Boolean, onOpen: () -> Unit) {
             modifier = Modifier.padding(top = Spacing.s2),
         )
         Text(
-            listOfNotNull(folder?.let(::isolate), edited).joinToString(" · "),
+            listOfNotNull(progress, folder?.let(::isolate), edited).joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium,
             color = ink.onSurfaceMuted,
             maxLines = 1,
@@ -401,7 +508,7 @@ private fun HeroCard(item: LibraryItem, live: Boolean, onOpen: () -> Unit) {
 
 /** Today's note: one tap opens it, or makes it from the daily template. */
 @Composable
-private fun DailyNoteCard(exists: Boolean, onOpen: () -> Unit) {
+private fun DailyNoteCard(exists: Boolean, preview: String?, onOpen: () -> Unit) {
     val ink = LocalInkColors.current
     LumenCard(Modifier.fillMaxWidth()) {
         Row(
@@ -423,7 +530,9 @@ private fun DailyNoteCard(exists: Boolean, onOpen: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.kb_daily_note), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
                 Text(
-                    stringResource(if (exists) R.string.kb_daily_continue else R.string.kb_daily_start),
+                    preview ?: stringResource(if (exists) R.string.kb_daily_continue else R.string.kb_daily_start),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,
                     color = ink.onSurfaceMuted,
                 )
@@ -567,7 +676,7 @@ private fun AgendaRow(time: String, title: String, modifier: Modifier = Modifier
     }
 }
 
-/** Go to a date: a month of daily notes; a day opens its note. */
+/** Go to a date: a month of daily notes; a day selects its week. */
 @Composable
 private fun GoToDateDialog(
     repository: InkRepository,
@@ -598,7 +707,7 @@ private fun GoToDateDialog(
                     InkIconButton(painterResource(R.drawable.ic_chevron_left), stringResource(R.string.kb_previous_month), { month = month.minusMonths(1) })
                     InkIconButton(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.kb_next_month), { month = month.plusMonths(1) })
                 }
-                MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = null, today = today, marked = dates, onPick = onPick)
+                MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = today, today = LocalDate.now(), marked = dates, onPick = onPick)
             }
         },
         confirmButton = {},
@@ -624,3 +733,45 @@ private const val RECENT_LOOKED_AT = 8
 private val WIDE = 840.dp
 
 private val AGENDA_COLUMN = 340.dp
+
+internal fun weekOf(day: LocalDate, locale: Locale): List<LocalDate> {
+    val first = day.with(java.time.temporal.TemporalAdjusters.previousOrSame(WeekFields.of(locale).firstDayOfWeek))
+    return (0L..6L).map { first.plusDays(it) }
+}
+
+internal fun dailySuffix(body: String, line: String): String {
+    val newline = if ("\r\n" in body) "\r\n" else "\n"
+    return (if (body.isEmpty() || body.endsWith('\n')) "" else newline) + line + newline
+}
+
+@Composable
+private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, locale: Locale, pick: (LocalDate) -> Unit) {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(Spacing.s4)
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("todayWeek")) {
+        val width = maxOf(48.dp, maxWidth / 7)
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            week.forEach { date ->
+                val chosen = date == day
+                val hasEntry = date.toString() in marked
+                val description = overLine(date, locale) + if (hasEntry) ", " + stringResource(R.string.daily_marked) else ""
+                val color = if (chosen) ink.onAccent else ink.onSurface
+                Column(
+                    Modifier.width(width).heightIn(min = 56.dp).clip(shape)
+                        .background(if (chosen) ink.accent else Color.Transparent)
+                        .then(if (chosen) Modifier.border(1.dp, ink.accent, shape) else Modifier)
+                        .selectable(chosen, role = Role.RadioButton) { pick(date) }
+                        .padding(vertical = Spacing.s2)
+                        .semantics(mergeDescendants = true) { contentDescription = description }
+                        .testTag("week-$date"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(date.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, locale),
+                        style = MaterialTheme.typography.labelSmall, color = color)
+                    Text(String.format(locale, "%d", date.dayOfMonth), style = MaterialTheme.typography.titleMedium, color = color)
+                    Box(Modifier.size(5.dp).background(if (hasEntry) color else Color.Transparent, CircleShape))
+                }
+            }
+        }
+    }
+}

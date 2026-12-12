@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="daily_check_date">Check the dates and times before adding this task.</string>
+    <string name="daily_marked">Note or event</string>
+    <string name="daily_line">Add a line to the daily note</string>
+    <string name="daily_append">Add line</string>
+    <string name="daily_has_audio">Has audio</string>
+    <string name="daily_mic_denied">Allow microphone access to search by voice.</string>
+    <string name="daily_speech_failed">Could not hear a search. Try again.</string>
+    <string name="daily_speak">Search by voice on this device</string>
+    <string name="daily_finish">Stop listening and search</string>
+</resources>
