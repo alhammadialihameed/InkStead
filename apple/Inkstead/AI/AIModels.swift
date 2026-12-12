@@ -274,7 +274,26 @@ final class AIAskModel {
     }
 
     var engineConfig: AIEngineConfig { service.engineConfig(.ask) }
-    var scopes: [AIScope] { notePath == nil ? [.folder, .library] : AIScope.allCases }
+    @ObservationIgnored var homeLibrary: LibraryBackend?
+    var scopes: [AIScope] {
+        if homeLibrary != nil { return [.library] }
+        return notePath == nil ? [.folder, .library] : AIScope.allCases
+    }
+
+    // Local models can include private material by preference. The library home promises
+    // a narrower scope, so check the actual plan before displaying consent or streaming text.
+    private func permits(_ plan: AIPlanBackend) async -> Bool {
+        guard let library = homeLibrary else { return true }
+        let service = service
+        let paths = Set(plan.passages.map(\.path))
+        return await Task.detached(priority: .userInitiated) {
+            guard service.aiState.shows(.ask), let privacy = try? AIHomePrivacy.read(library, service: service) else { return false }
+            return paths.allSatisfy { path in
+                guard privacy.allows(path), let entry = try? library.item(path) else { return false }
+                return privacy.allows(entry)
+            }
+        }.value
+    }
 
     private var scopePath: String {
         switch scope {
@@ -297,6 +316,10 @@ final class AIAskModel {
             let plan = try await AIWork.run {
                 try service.prepareAsk(chat: chat, question: text, scope: scope, path: path, key: key)
             }
+            guard await permits(plan) else {
+                finishLast(failure: LumenAIStrings.tr("No notes are available for this action."))
+                return
+            }
             notices = plan.notices
             if plan.needsConsent {
                 pendingPlan = plan
@@ -315,6 +338,10 @@ final class AIAskModel {
         consentPlan = nil
         guard let plan = pendingPlan else { return }
         pendingPlan = nil
+        guard await permits(plan) else {
+            finishLast(failure: LumenAIStrings.tr("No notes are available for this action."))
+            return
+        }
         await send(plan)
     }
 

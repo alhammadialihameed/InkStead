@@ -28,6 +28,11 @@ struct AISettingsView: View {
             } else if privacyOnly {
                 if aiState.enabled { privacySection }
             } else if let service {
+                if LumenFlags.shared.ai, !aiState.enabled {
+                    Text(verbatim: LumenAIStrings.tr("AI is off. You can still write, read and search your notes."))
+                        .foregroundStyle(.inkMuted)
+                        .accessibilityIdentifier("ai.home.off")
+                }
                 // AUD-22: one switch first; the engine and the rest only while it is on.
                 AIFeaturesSection(service: service, state: $aiState, asksRemoveModels: $asksRemoveModels, onError: { errorMessage = $0 })
                 if aiState.enabled {
@@ -430,13 +435,14 @@ struct AILogView: View {
 
     var body: some View {
         if let store, let service = libraryAI(store.backend), AppLockController.shared.allowsSensitiveUI {
-            AILogList(service: service).id(LumenAccess(store))
+            AILogList(service: service, library: store.backend).id(LumenAccess(store))
         }
     }
 }
 
 private struct AILogList: View {
     let service: AIService
+    let library: LibraryBackend?
     @State private var entries: [AILogEntry] = []
     @State private var confirmsClear = false
     @State private var loading = true
@@ -520,7 +526,13 @@ private struct AILogList: View {
             if clear {
                 try await AIWork.run { try service.clearLog() }
             }
-            entries = try await AIWork.run { try service.logEntries() }
+            let lumen = LumenFlags.shared.ai
+            entries = try await AIWork.run {
+                let rows = try service.logEntries()
+                guard lumen, let library else { return rows }
+                let privacy = try AIHomePrivacy.read(library, service: service)
+                return rows.map(privacy.redacting)
+            }
         } catch {
             failure = AIL10n.tr("Could not access the AI log.")
         }

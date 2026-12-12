@@ -105,8 +105,10 @@ enum ScanSaver {
     /// The finished pages as JPEG pictures with their pixel sizes. Slow.
     static func finished(_ pages: [ScanPage]) throws -> [(jpeg: Data, size: CGSize)] {
         try pages.map { page in
-            guard let image = ScanImaging.render(page), let jpeg = ScanImaging.jpeg(image) else { throw Failure.unreadable }
-            return (jpeg, CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale))
+            try autoreleasepool {
+                guard let image = ScanImaging.render(page), let jpeg = ScanImaging.jpeg(image) else { throw Failure.unreadable }
+                return (jpeg, CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale))
+            }
         }
     }
 
@@ -118,7 +120,7 @@ enum ScanSaver {
                 let size = ScanRules.pdfPageSize(for: picture.size)
                 context.beginPage(withBounds: CGRect(origin: .zero, size: size), pageInfo: [:])
                 // Drawn from the JPEG, so the PDF keeps it compressed.
-                UIImage(data: picture.jpeg)?.draw(in: CGRect(origin: .zero, size: size))
+                autoreleasepool { UIImage(data: picture.jpeg)?.draw(in: CGRect(origin: .zero, size: size)) }
             }
         }
     }
@@ -210,7 +212,7 @@ enum ScanSaver {
     /// The finished pages' size in bytes, for "4 pages, 2.4 MB". Slow.
     static func estimatedBytes(_ pages: [ScanPage]) -> Int {
         pages.reduce(0) { total, page in
-            total + (ScanImaging.render(page, maxSide: 2400).flatMap(ScanImaging.jpeg)?.count ?? 0)
+            total + autoreleasepool { ScanImaging.render(page, maxSide: 2400).flatMap(ScanImaging.jpeg)?.count ?? 0 }
         }
     }
 }

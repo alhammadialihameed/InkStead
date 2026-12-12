@@ -33,6 +33,7 @@ struct LumenFirstRunView: View {
     @State private var welcomeShown = false
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// iPad and wide windows take the iPad sizes of the board; an iPhone the iPhone ones.
     private var wide: Bool { sizeClass == .regular }
@@ -94,9 +95,10 @@ struct LumenFirstRunView: View {
                         .padding(.top, wide ? 16 : 12)
                         .padding(.bottom, wide ? 4 : 2)
                     Text(LumenFirstRunStrings.tr("Welcome to Inkstead"))
-                        .font(.footnote.weight(.semibold))
+                        .font(wide ? .footnote.weight(.semibold) : .caption2.weight(.semibold))
                         .textCase(.uppercase)
-                        .tracking(0.8)
+                        .tracking(wide ? 0.8 : 0.55)
+                        .multilineTextAlignment(.center)
                         .foregroundStyle(colors.accent)
                         .padding(.top, wide ? 10 : 8)
                         .lumenStagger(1, shown: welcomeShown)
@@ -105,13 +107,16 @@ struct LumenFirstRunView: View {
                         .lumenStagger(2, shown: welcomeShown)
                     promises
                         .padding(.top, wide ? 22 : 18)
-                    buttons
-                        .padding(.top, wide ? 34 : 28)
+                    languageButton
+                        .padding(.top, wide ? 14 : 8)
                         .lumenStagger(4, shown: welcomeShown)
+                    buttons
+                        .padding(.top, wide ? 10 : 6)
+                        .lumenStagger(5, shown: welcomeShown)
                     footer
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { startBottom = $0 }
                         .padding(.top, 14)
-                        .lumenStagger(5, shown: welcomeShown)
+                        .lumenStagger(6, shown: welcomeShown)
                 }
                 .frame(maxWidth: wide ? 720 : 370)
                 .padding(.horizontal, Tokens.Spacing.s6)
@@ -213,37 +218,53 @@ struct LumenFirstRunView: View {
         }
     }
 
-    /// Start: wide and centred on an iPad (at least 220), full width on an iPhone.
     @ViewBuilder private var buttons: some View {
+        if wide && !typeSize.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { welcomeActions(inRow: true) }
+                    .fixedSize(horizontal: true, vertical: false)
+                stackedActions
+            }
+        } else {
+            stackedActions
+        }
+    }
+
+    private var stackedActions: some View {
+        VStack(spacing: 10) { welcomeActions(inRow: false) }
+            .frame(maxWidth: wide ? 460 : .infinity)
+    }
+
+    @ViewBuilder private func welcomeActions(inRow: Bool) -> some View {
         InkButton {
             place = .device
             go(to: .place)
         } label: {
-            Text(LumenFirstRunStrings.tr("Start"))
-                .frame(minWidth: wide ? 220 : nil)
-                .frame(maxWidth: wide ? nil : .infinity)
+            Text(verbatim: LumenFirstRunStrings.tr("Start"))
+                .font(.headline)
+                .frame(minWidth: inRow ? 188 : nil, maxWidth: inRow ? nil : .infinity, minHeight: 52)
         }
+        .shadow(color: contrast == .increased || eink ? .clear : colors.glow, radius: 14, y: 8)
         .accessibilityIdentifier("onboarding.start")
-        InkButton(variant: .quiet) {
+        InkButton(variant: .secondary) {
             place = .pair
             go(to: .hand)
         } label: {
             Text(verbatim: Self.returningTitle(language: AppSettings.shared.language.resolvedCode))
+                .font(.headline)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: inRow ? nil : .infinity, minHeight: 52)
         }
         .accessibilityIdentifier("onboarding.returning")
     }
 
     private var footer: some View {
-        HStack(spacing: Tokens.Spacing.s2) {
-            Text(LumenFirstRunStrings.tr("No account. No tracking."))
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-            Text(verbatim: "·")
-                .font(.footnote)
-                .foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityHidden(true)
-            languageButton
-        }
+        Text(verbatim: LumenFirstRunStrings.tr("No account. No tracking."))
+            .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 7)
+            .accessibilityIdentifier("onboarding.privacy")
     }
 
     /// The languages the app speaks, each in itself.
@@ -258,8 +279,10 @@ struct LumenFirstRunView: View {
     /// A menu on an iPad; on an iPhone a short sheet with the list.
     @ViewBuilder private var languageButton: some View {
         let label = Label { Text(currentLanguage.title) } icon: { Image(systemName: "globe") }
-            .font(.system(size: 13, weight: .semibold))
+            .font(.footnote.weight(.semibold))
             .foregroundStyle(colors.accent)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         if UIDevice.current.userInterfaceIdiom == .pad {
             InkMenuButton {
                 ForEach(languages) { language in
@@ -303,7 +326,7 @@ struct LumenFirstRunView: View {
                             }
                         }
                     }
-                    .presentationDetents([.medium])
+                    .presentationDetents([.medium, .large])
                     .inkThemed()
                 }
         }

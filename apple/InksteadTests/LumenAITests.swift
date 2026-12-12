@@ -16,6 +16,39 @@ final class LumenAITests: XCTestCase {
         XCTAssertFalse(LumenShellPlaces.showsAIHome(lumen: true, state: AIState(enabled: true, managedOff: true)))
     }
 
+    func testHomePrivacyCoversCompanionsAndFolderBoundariesEvenWhenUnlocked() {
+        var info = EncryptionInfo()
+        info.isUnlocked = true
+        info.encryptedFolders = ["Sealed"]
+        info.lockedNotebooks = ["Journal.ink"]
+        let privacy = AIHomePrivacy(rules: AIExcludeRules(folders: ["Work/Private"]), encryption: info,
+                                    tagged: ["Lab.ink.md", "Personal.md"])
+        for path in ["Lab.ink", "Lab.ink.md", "Personal.md", "work/private/A.md", "Sealed/A.md", "Journal.ink", ""] {
+            XCTAssertFalse(privacy.allows(path), path)
+        }
+        XCTAssertTrue(privacy.allows("Work/Private readings/A.md"))
+        XCTAssertTrue(privacy.allows("Lab notes.ink"))
+    }
+
+    func testPrivateNoticeDoesNotDiscloseHowManySourcesWereExcluded() {
+        let one = AINoticeText.text(.excluded(1), summary: false, hidePrivateCount: true)
+        let many = AINoticeText.text(.excluded(19), summary: false, hidePrivateCount: true)
+        XCTAssertFalse(one.isEmpty)
+        XCTAssertEqual(one, many)
+    }
+
+    func testLogHidesTheEntirePromptWhenAnySourceIsNowPrivate() {
+        let privacy = AIHomePrivacy(rules: AIExcludeRules(folders: ["Work"]), encryption: .off, tagged: [])
+        var row = AILogEntry(time: "", timeMs: 0, connection: "Test", url: "", feature: "ask",
+                             sources: ["Open.md", "Work/Hidden.md"], status: "200", content: "private passage")
+        let safe = privacy.redacting(row)
+        XCTAssertNil(safe.content)
+        XCTAssertTrue(safe.sources.isEmpty)
+        XCTAssertEqual(safe.status, row.status)
+        row.sources = ["Open.md"]
+        XCTAssertEqual(privacy.redacting(row).content, row.content)
+    }
+
     func testHomeOmitsUnavailableActions() {
         var state = AIState(enabled: true)
         func actions(notes: Bool = true, live: Bool = true, engine: Bool = true) -> [AIHomeAction] {
@@ -115,6 +148,17 @@ final class LumenAskSheetShotsTests: XCTestCase {
             window.isHidden = true
             previous?.makeKey()
         }
+        // An isolated test library. Opening the dashboard never sends a request.
+        let library = StubLibraryBackend()
+        _ = try library.createNote(in: "", title: "Lab")
+        let homeService = StubAIService(library: library)
+        try homeService.setEngineConfig(nil, AIEngineConfig(engine: .ownServer, name: "Lab",
+                                                          baseURL: "https://example.invalid", model: "test"))
+        let home = AIHome(service: homeService, library: library).environment(LibraryStore(backend: library)).inkThemed()
+        window.rootViewController = UIHostingController(rootView: home)
+        window.makeKeyAndVisible()
+        try await Task.sleep(for: .milliseconds(500))
+        capture(window, name: "ai-home")
         for populated in [false, true] {
             let entry = AIAskModel.Entry(question: arabic ? "ما المطلوب يوم الجمعة؟" : "What is due on Friday?",
                                          streamed: arabic ? "تقرير المختبر." : "The lab report.", running: true)

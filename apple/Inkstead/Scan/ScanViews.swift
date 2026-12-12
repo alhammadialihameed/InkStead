@@ -2,6 +2,7 @@
 
 import SwiftUI
 import UIKit
+import VisionKit
 
 /// The scan, full screen: the system's document camera, then Review scan,
 /// the save sheet over it, or the screen that says the camera is off
@@ -20,19 +21,43 @@ struct ScanFlowView: View {
             switch session.screen {
             case .starting:
                 colors.surfaceSunken.ignoresSafeArea()
+            case .resume:
+                VStack(spacing: 16) {
+                    Image(systemName: "doc.viewfinder").font(.largeTitle).accessibilityHidden(true)
+                    Text(verbatim: LumenScanStrings.tr("Continue your scan?")).font(.title2.bold())
+                    Text(verbatim: LumenScanStrings.tr("Your pages are saved on this device. Continue reviewing them or discard this scan."))
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    InkButton(LumenScanStrings.tr("Continue"), action: session.continueDraft)
+                        .accessibilityIdentifier("scan.resume")
+                    InkButton(Text(scan: "Discard"), variant: .quietDanger) { session.confirmsDiscard = true }
+                    InkButton(Text(scan: "Cancel"), variant: .quiet) { onFinish(nil) }
+                }
+                .multilineTextAlignment(.center).padding(24).frame(maxWidth: 480)
+            case .recoveryError(let message):
+                VStack(spacing: 16) {
+                    Text(verbatim: message)
+                    InkButton(Text(scan: "Cancel")) { onFinish(nil) }
+                }.padding(24)
+            case .processing:
+                ProgressView()
             case .camera:
                 ZStack(alignment: .top) {
                     Group {
                         if session.usesManualCamera {
                             ManualDocumentCameraView { photos in
+                                if session.lumen { session.screen = .processing }
                                 Task { await session.add(photos, findEdges: true); session.screen = .review }
                             } onCancel: {
                                 session.retaking = nil
                                 if session.pages.isEmpty { onFinish(nil) } else { session.screen = .review }
                             }
                         } else {
-                            DocumentScannerView(captureMode: session.captureMode) { photos in
-                                Task { await session.add(photos, findEdges: false); session.screen = .review }
+                            DocumentScannerView(captureMode: session.captureMode) { scan in
+                                if session.lumen { session.screen = .processing }
+                                Task {
+                                    await session.addCaptures(count: scan.pageCount, findEdges: false) { scan.imageOfPage(at: $0) }
+                                    session.screen = .review
+                                }
                             } onCancel: {
                                 session.retaking = nil
                                 if session.pages.isEmpty { onFinish(nil) } else { session.screen = .review }
@@ -67,11 +92,20 @@ struct ScanFlowView: View {
             }
             .inkThemed()
         }
-        .modifier(ScanDiscardQuestion(session: session) { onFinish(nil) })
+        .safeAreaInset(edge: .bottom) {
+            if let warning = session.draftWarning {
+                Text(verbatim: warning).font(.footnote).foregroundStyle(colors.danger).padding()
+            }
+        }
+        .modifier(ScanDiscardQuestion(session: session) { discard() })
+    }
+
+    private func discard() {
+        Task { if await session.discardDraft() { onFinish(nil) } }
     }
 
     private func close() {
-        if session.pages.isEmpty { onFinish(nil) } else { session.confirmsDiscard = true }
+        if session.pages.isEmpty { discard() } else { session.confirmsDiscard = true }
     }
 }
 
@@ -81,14 +115,40 @@ struct ScanReviewView: View {
     @Bindable var session: ScanSession
     let onClose: () -> Void
 
-    /// The Lumen look of Scan (`LumenFlags.scan`, off by default): capsule buttons, the page tools on glass.
-    private var lumen: Bool { LumenFlags.shared.scan }
+    /// The Lumen stage and the classic review share one session and Undo toast.
+    private var lumen: Bool { session.lumen }
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        Group {
+            if lumen {
+                LumenScanReview(session: session, onClose: onClose)
+            } else {
+                classic
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let toast = session.toast {
+                ToastBar(toast: LibraryToast(message: toast,
+                                             actionTitle: session.undoPages == nil ? nil : ScanL10n.tr("Undo"),
+                                             action: session.undoPages == nil ? nil : { session.undo() })) { session.toast = nil }
+                    .padding(.bottom, lumen ? 268 : 120)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .transition(.inkSlide(.bottom))
+            }
+        }
+        .task(id: session.toast) {
+            guard session.toast != nil else { return }
+            await InkMotion.toastHold()
+            guard !Task.isCancelled else { return }
+            withInkExit(Tokens.Motion.toast) { session.toast = nil }
+        }
+    }
+
+    private var classic: some View {
         VStack(spacing: 0) {
             topBar
             Rectangle().fill(colors.outline).frame(height: 1)
@@ -102,24 +162,6 @@ struct ScanReviewView: View {
             }
         }
         .background(colors.surface)
-        .overlay(alignment: .bottom) {
-            if let toast = session.toast {
-                ToastBar(toast: LibraryToast(message: toast,
-                                             actionTitle: session.undoPages == nil ? nil : ScanL10n.tr("Undo"),
-                                             action: session.undoPages == nil ? nil : { session.undo() })) { session.toast = nil }
-                    .padding(.bottom, 120)
-                    .padding(.horizontal, Tokens.Spacing.s4)
-                    .transition(.inkSlide(.bottom))
-            }
-        }
-        .task(id: session.toast) {
-            guard session.toast != nil else { return }
-            await InkMotion.toastHold()
-            // A newer toast cancels this wait, and the wait ends at once then: without this it cleared the newer
-            // toast too (iPad r12: "Page 3 deleted" and its Undo gone the moment they came, after "Page 3 rotated").
-            guard !Task.isCancelled else { return }
-            withInkExit(Tokens.Motion.toast) { session.toast = nil }
-        }
     }
 
     // MARK: Title bar
@@ -216,8 +258,8 @@ struct ScanReviewView: View {
                 VStack(spacing: Tokens.Spacing.s3) {
                     pill(page)
                     Group {
-                        if let draft = session.cropDraft {
-                            ScanCropStage(photo: page.photo, quad: draft, turns: 0) { corner, point in
+                        if let draft = session.cropDraft, let photo = page.source.image(maxSide: 1600) {
+                            ScanCropStage(photo: photo, quad: draft, turns: 0) { corner, point in
                                 session.moveCorner(corner, to: point)
                             }
                         } else if let preview = session.previews[page.id] {
@@ -424,7 +466,7 @@ struct ScanToolBar: View {
     @ViewBuilder
     private var items: some View {
         if session.isCropping {
-            tool("Find edges", "viewfinder", id: "scan.crop.find", action: session.findEdges)
+            tool("Find edges", "viewfinder", id: "scan.crop.find", action: { session.findEdges() })
             tool(ScanRules.wholeKey, "arrow.up.left.and.arrow.down.right", id: "scan.crop.whole", action: session.wholePhoto)
             separator
             tool("Cancel", "xmark", id: "scan.crop.cancel", action: session.cancelCrop)
@@ -558,6 +600,7 @@ struct ScanCropStage: View {
     let photo: UIImage
     let quad: ScanQuad
     let turns: Int
+    var onCommit: (() -> Void)? = nil
     let onMove: (Int, CGPoint) -> Void
 
     @Environment(\.inkColors) private var colors
@@ -592,13 +635,13 @@ struct ScanCropStage: View {
                     Circle()
                         .fill(Color.white) // ink-content: the crop handles, white over the photo in every theme
                         .overlay(Circle().strokeBorder(colors.accent, lineWidth: 3))
-                        .frame(width: 28, height: 28)
+                        .frame(width: onCommit == nil ? 28 : 26, height: onCommit == nil ? 28 : 26)
                         .frame(width: 48, height: 48)
                         .contentShape(Rectangle())
                         .position(points[corner])
                         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("crop")).onChanged { value in
                             onMove(corner, ScanCropGeometry.toPhoto(value.location, in: fit))
-                        })
+                        }.onEnded { _ in onCommit?() })
                         .accessibilityElement()
                         .accessibilityLabel(Text(scan: Self.cornerNames[corner]))
                         .accessibilityHint(Text(scan: ScanCamera.isAvailable ? "Or use Find edges or As scanned" : "Or use Find edges or Whole photo"))
@@ -609,6 +652,7 @@ struct ScanCropStage: View {
                             let outX: CGFloat = corner == 0 || corner == 3 ? -1 : 1
                             let outY: CGFloat = corner < 2 ? -1 : 1
                             onMove(corner, CGPoint(x: p.x + outX * step, y: p.y + outY * step))
+                            onCommit?()
                         }
                         .accessibilityIdentifier("scan.corner.\(corner)")
                 }
@@ -827,13 +871,15 @@ private struct ScanDiscardQuestion: ViewModifier {
             content.confirmationDialog(title, isPresented: $session.confirmsDiscard, titleVisibility: .visible) {
                 choices
             } message: {
-                Text(scan: "They are not saved anywhere yet.")
+                if session.lumen { Text(verbatim: LumenScanStrings.tr("These pages will be removed from this device.")) }
+                else { Text(scan: "They are not saved anywhere yet.") }
             }
         } else {
             content.alert(title, isPresented: $session.confirmsDiscard) {
                 choices
             } message: {
-                Text(scan: "They are not saved anywhere yet.")
+                if session.lumen { Text(verbatim: LumenScanStrings.tr("These pages will be removed from this device.")) }
+                else { Text(scan: "They are not saved anywhere yet.") }
             }
         }
     }
