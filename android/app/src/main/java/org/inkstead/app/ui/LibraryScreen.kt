@@ -423,7 +423,7 @@ fun LibraryScreen(
     BoxWithConstraints(modifier.fillMaxSize().then(if (lumen) Modifier.background(ink.surfaceGrouped) else Modifier)) {
     val compactWidth = WidthClass.of(maxWidth).isCompact
     val margin = org.inkstead.app.lumen.library.LumenLibraryLook.margin()
-    val inlineTools = largeTitle && folder.isEmpty() && !selecting && !list.isNullOrEmpty() &&
+    val inlineTools = largeTitle && folder.isEmpty() && !selecting &&
         (LocalNewInRail.current || fabNew)
     Column(Modifier.fillMaxSize().testTag("library")) {
         if (selecting && lumen) {
@@ -570,6 +570,17 @@ fun LibraryScreen(
                 primary = stringResource(R.string.new_notebook) to { newNotebook() },
                 secondary = stringResource(R.string.import_action) to startImport,
             )
+            // The first-run checklist stays available while the welcome card is enabled.
+            list.isEmpty() && folder.isEmpty() && lumen && !settings.readyCard -> {
+                org.inkstead.app.lumen.library.LumenEmptyBlock(
+                    title = stringResource(R.string.lumen_lib_empty_title),
+                    modifier = Modifier.testTag("emptyLibraryTitle"),
+                    icon = R.drawable.ic_note,
+                    body = stringResource(R.string.lumen_lib_empty_body),
+                    primary = stringResource(R.string.new_notebook) to { newNotebook() },
+                    secondary = stringResource(R.string.imp_banner_title) to startImport,
+                )
+            }
             list.isEmpty() && folder.isEmpty() -> EmptyLibrary(
                 checklist = GetStarted(hasNotes = false, syncOrFolder = repository.syncStatus.isOn || repository.inCloudFolder),
                 place = libraryPlace(repository.inCloudFolder),

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -386,14 +387,23 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                 if (!wide) weekStrip()
                 if (day == today && loaded && study == null && recording == null && preview?.canCreate == true && preview.agenda.isEmpty() &&
                     TodayLumenModel.empty(hero, false, tasks, agendaCount)) {
-                    composer()
                     InkEmptyState(
                         title = stringResource(R.string.lumen_today_empty_title),
                         text = stringResource(R.string.lumen_today_empty_text),
                         primaryLabel = stringResource(R.string.lumen_today_empty_start),
                         onPrimary = { openDaily(today) },
-                        modifier = Modifier.lumenReveal().testTag("todayLumenEmpty"),
+                        quietLabel = stringResource(R.string.kb_open_calendar_txt),
+                        onQuiet = { onOpenPath(calendar, null) },
+                        art = {
+                            Box(Modifier.size(80.dp).background(ink.accentContainer, RoundedCornerShape(28.dp)),
+                                contentAlignment = Alignment.Center) {
+                                Icon(painterResource(R.drawable.ic_today), null, Modifier.size(36.dp), tint = ink.onAccentContainer)
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = 440.dp)
+                            .lumenReveal().testTag("todayLumenEmpty"),
                     )
+                    composer()
                 } else {
                     if (recentRead?.isSuccess != true) {
                         TodayReadStatus(R.string.lumen_today_continue, recentRead == null, "Recent") { recentRetry++ }
