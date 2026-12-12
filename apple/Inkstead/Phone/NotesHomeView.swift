@@ -56,6 +56,15 @@ struct NotesHomeView: View {
                 .accessibilityIdentifier("notes.allNotes")
                 // Tags is a place outside the first Lumen release: hidden under the Lumen shell unless those show.
                 if flags.showsExtraPlaces { row(.tags) }
+                // Knowledge as one place (LumenFlags.knowledge): the board's list, its hero on top.
+                if LumenKnowledge.isOn {
+                    NavigationLink {
+                        LumenKnowledgePlaceView()
+                    } label: {
+                        Label(LumenKnowledgeStrings.tr("Knowledge"), systemImage: "point.3.connected.trianglepath.dotted")
+                    }
+                    .accessibilityIdentifier("notes.knowledge")
+                }
             }
             Section {
                 if folders.isEmpty {
