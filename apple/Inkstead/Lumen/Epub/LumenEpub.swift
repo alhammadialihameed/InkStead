@@ -29,10 +29,6 @@ enum LumenEpub {
     /// The width of the progress bar (board `epbar`): 520 on an iPad, 330 on an iPhone, never wider than there is.
     static func progressWidth(isNarrow: Bool) -> CGFloat { isNarrow ? 330 : 520 }
 
-    /// The iPad title's room in the bar (board `title-pill`): enough for a title and its line, with room left for the
-    /// tools.
-    static let titleWidth: CGFloat = 300
-
     /// The name a book's tile sets on its cover: the file's name without `.epub`.
     static func coverTitle(_ fileName: String) -> String {
         fileName.lowercased().hasSuffix(".epub") ? String(fileName.dropLast(5)) : fileName

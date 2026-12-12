@@ -43,7 +43,6 @@ final class LumenEpubTests: XCTestCase {
         XCTAssertEqual(LumenEpub.coverTitle("Letters from the sea.epub"), "Letters from the sea")
         XCTAssertEqual(LumenEpub.coverTitle("Timekeeping.EPUB"), "Timekeeping")
         XCTAssertEqual(LumenEpub.coverTitle("Notes"), "Notes")
-        XCTAssertEqual(LumenEpub.titleWidth, 300)
         XCTAssertEqual(LumenEpubThemeOrder.themes, [.auto, .light, .sepia, .dark, .black])
         XCTAssertEqual(Set(LumenEpubThemeOrder.themes), Set(EpubTheme.allCases), "every page colour is offered")
     }

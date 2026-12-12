@@ -884,8 +884,8 @@ struct EpubReaderView: View {
         }
     }
 
-    /// The Lumen bars (boards iPad-ePub, iPhone-ePub). iPad: back, Contents and the title together at the leading end,
-    /// then Search, Text and display, Bookmark, Highlights and notes and More. iPhone: back, the title in the middle,
+    /// The Lumen bars (boards iPad-ePub, iPhone-ePub). iPad: back and Contents at the leading end, the title in the
+    /// middle, then Search, Text and display, Bookmark, Highlights and notes and More. iPhone: back, the title in the middle,
     /// Search, Text and display and More at the top; Contents, Bookmark and Highlights and notes in the bottom bar.
     @ToolbarContentBuilder
     private var lumenTitleBarItems: some ToolbarContent {
@@ -893,12 +893,14 @@ struct EpubReaderView: View {
             backButton
             if !isNarrow {
                 contentsButton
-                lumenTitle(centred: false)
-            } else if foldOffset != nil {
+            }
+            if foldOffset != nil {
                 lumenTitle(centred: false).beforeFold()
             }
         }
-        if isNarrow && foldOffset == nil {
+        // The title in the middle on both: the bar's glass button group cuts a two-line label to one row, so the
+        // board's title beside Contents would lose its chapter line.
+        if foldOffset == nil {
             ToolbarItem(placement: .principal) {
                 lumenTitle(centred: true)
             }
@@ -930,10 +932,6 @@ struct EpubReaderView: View {
     private func lumenTitle(centred: Bool) -> some View {
         LumenEpubTitle(title: model.title, subtitle: LumenEpub.subtitle(chapter: model.chapterLine, author: model.author),
                        centred: centred, colors: barColors)
-            // The bar gives a group only what it asks for: on an iPad the title asks for a fixed room to read (board
-            // `title-pill`) at its own height, and is cut at its end past that.
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(width: centred ? nil : LumenEpub.titleWidth, alignment: centred ? .center : .leading)
             .accessibilityIdentifier("epub.title")
     }
 
