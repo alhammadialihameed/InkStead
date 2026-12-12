@@ -122,6 +122,8 @@ import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.Place
 import java.time.LocalDate
+import org.inkstead.inkdesign.InkBanner
+import org.inkstead.inkdesign.InkBannerKind
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkFilterChip
@@ -259,7 +261,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         )
         if (lumen) LumenQuickAdd { addTask(it, today.toString()) }
         if (!notificationsOn && !bannerClosed && settings.bool(KnowledgeSettings.REMIND_HERE) && open.any { it.reminder != null }) {
-            NotificationsOffBanner(onClose = { bannerClosed = true })
+            NotificationsOffBanner(lumen, onClose = { bannerClosed = true })
         }
         FilterRow(
             lumen = lumen,
@@ -576,9 +578,31 @@ private fun TasksHead(
 
 /** Notify A3: reminders cannot ring; the way to the app's notification settings. */
 @Composable
-private fun NotificationsOffBanner(onClose: () -> Unit) {
+private fun NotificationsOffBanner(lumen: Boolean, onClose: () -> Unit) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    val openSettings: () -> Unit = {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+    if (lumen) {
+        InkBanner(
+            title = stringResource(R.string.kb_notifications_off),
+            kind = InkBannerKind.Warning,
+            message = stringResource(R.string.kb_notifications_off_body),
+            actionLabel = stringResource(R.string.kb_open_settings),
+            onAction = openSettings,
+            closeLabel = stringResource(R.string.close),
+            onClose = onClose,
+            modifier = Modifier.padding(bottom = Spacing.s2).testTag("notificationsOff"),
+        )
+        return
+    }
     val shape = RoundedCornerShape(InkTokens.Radius.l)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -597,15 +621,7 @@ private fun NotificationsOffBanner(onClose: () -> Unit) {
             Text(stringResource(R.string.kb_notifications_off), style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
             Text(stringResource(R.string.kb_notifications_off_body), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
-        BarButton(stringResource(R.string.kb_open_settings), null, prominent = false, tag = "openNotificationSettings") {
-            runCatching {
-                context.startActivity(
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
-        }
+        BarButton(stringResource(R.string.kb_open_settings), null, prominent = false, tag = "openNotificationSettings", onClick = openSettings)
         KbIconButton(R.drawable.ic_close, stringResource(R.string.close), tag = "closeNotificationsOff", onClick = onClose)
     }
 }
