@@ -45,10 +45,13 @@ object Templates {
      * The pattern for a template name. A name not in the format's table (for example one written
      * by a newer version) is drawn blank. [rtl] puts the margin of lined paper on the right.
      */
-    fun pattern(name: String, width: Float, height: Float, rtl: Boolean = false): Pattern = when (name) {
-        "lined" -> lined(width, height, rtl)
-        "dotted" -> dots(width, height)
-        "grid" -> grid(width, height)
+    fun pattern(name: String, width: Float, height: Float, rtl: Boolean = false): Pattern = when {
+        // Whiteboard dimensions are bounds for navigation. The renderer draws dots
+        // only in the viewport, even if a synced board has a paper template.
+        width >= 1_000_000f || height >= 1_000_000f -> Empty
+        name == "lined" -> lined(width, height, rtl)
+        name == "dotted" -> dots(width, height)
+        name == "grid" -> grid(width, height)
         else -> Empty
     }
 

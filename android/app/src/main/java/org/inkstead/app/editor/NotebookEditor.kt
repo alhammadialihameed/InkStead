@@ -250,7 +250,6 @@ fun NotebookEditorScreen(
     val flags = LocalAppSettings.current?.lumen
     val isBoard by remember(controller) { androidx.compose.runtime.derivedStateOf { page.summary.isWhiteboard } }
     val lumenBoard = flags?.whiteboard == true && isBoard
-    val blankBoard by remember(controller) { androidx.compose.runtime.derivedStateOf { page.summary.template == "blank" } }
     val lumen = lumenBoard || flags?.notebook == true
     var moreToolsOpen by remember { mutableStateOf(false) }
     var inspectorOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -890,10 +889,7 @@ fun NotebookEditorScreen(
         accent = ink.accent.toArgb(),
         handleFill = ink.surfaceRaised.toArgb(),
         rtl = state.direction == "rtl",
-    ).onPaper(paperColor).let { colors ->
-        // The native whiteboard grid always uses templateLine, even on a blank page.
-        if (lumenBoard && blankBoard) colors.copy(templateLine = colors.page) else colors
-    }
+    ).onPaper(paperColor)
 
     val pageActions = PageActions(
         onOpen = { i -> guarded { controller.goToPage(i) } },
@@ -960,7 +956,7 @@ fun NotebookEditorScreen(
         modifier
             .fillMaxSize()
             .background(ink.surface)
-            .then(if (lumenBoard && !blankBoard) boardBarDots(ink.outlineStrong) else Modifier)
+            .then(if (lumenBoard) boardBarDots(ink.outlineStrong) else Modifier)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .focusRequester(focus)
             .focusable()
