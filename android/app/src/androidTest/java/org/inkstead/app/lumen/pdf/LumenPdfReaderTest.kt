@@ -146,10 +146,10 @@ class LumenPdfReaderTest {
         assertEquals(1, layout.lineCount)
         assertFalse(layout.isLineEllipsized(0))
         assertEquals(layout.layoutInput.text.length, layout.getLineEnd(0, visibleEnd = true))
-        // Check horizontal clipping in either direction, allowing fractional-pixel rounding.
-        val left = layout.getLineLeft(0)
-        val right = layout.getLineRight(0)
-        assertTrue("Bookmarks spans $left..$right in ${layout.size}", left >= -1f && right <= layout.size.width + 1f)
+        // A scrollable row measures text with unbounded width. RTL line coordinates can
+        // be relative to that constraint, so compare the placed node with its measured width.
+        val visible = label.boundsInRoot.width
+        assertTrue("Bookmarks shows $visible of ${layout.size.width} pixels", visible + 1f >= layout.size.width)
         compose.onNodeWithTag("pdf.filter.All").performClick()
         compose.waitForTag("pdf.grid.0")
     }
