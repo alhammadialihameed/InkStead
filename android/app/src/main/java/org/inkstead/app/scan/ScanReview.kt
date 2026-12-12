@@ -515,6 +515,7 @@ private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToas
     val ink = LocalInkColors.current
     val names = mapOf(
         ScanFilter.Original to stringResource(R.string.scan_filter_original),
+        ScanFilter.Colour to stringResource(R.string.lumen_scan_colour),
         ScanFilter.Greyscale to stringResource(R.string.scan_filter_grey),
         ScanFilter.BlackAndWhite to stringResource(R.string.scan_filter_bw),
     )
@@ -557,7 +558,7 @@ private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToas
                 Row(
                     Modifier.clip(RoundedCornerShape(12.dp)).background(ink.surfaceSunken).padding(3.dp).selectableGroup(),
                 ) {
-                    ScanFilter.entries.forEach { f ->
+                    ScanFilter.entries.filterNot { it == ScanFilter.Colour }.forEach { f ->
                         val on = page.filter == f
                         Text(
                             names.getValue(f),

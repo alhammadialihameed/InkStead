@@ -164,10 +164,11 @@ fun ScanHost(
     }
 
     val docSettings = org.inkstead.app.ui.LocalAppSettings.current?.documents
-    val launcher = remember(docSettings) {
+    val smartScan = org.inkstead.app.lumen.scan.lumenScan()
+    val launcher = remember(docSettings, smartScan) {
         ScanLauncher { origin, notebook ->
             val dir = File(context.cacheDir, "scan/${System.currentTimeMillis()}")
-            val f = ScanFlow(origin, dir, notebook)
+            val f = ScanFlow(origin, dir, notebook, smartScan)
             form = SaveForm(
                 destination = if (origin is ScanOrigin.Notebook) ScanDestination.NotebookPages else ScanDestination.Pdf,
                 name = defaultName,
@@ -192,7 +193,7 @@ fun ScanHost(
     // Debug builds and UI tests: start in Review with sample pictures.
     LaunchedEffect(Unit) {
         val samples = ScanSamples.take() ?: return@LaunchedEffect
-        val f = ScanFlow(ScanOrigin.Library(folderNow()), File(context.cacheDir, "scan/samples-${System.currentTimeMillis()}"), null)
+        val f = ScanFlow(ScanOrigin.Library(folderNow()), File(context.cacheDir, "scan/samples-${System.currentTimeMillis()}"), null, smartScan)
         form = SaveForm(ScanDestination.Pdf, defaultName, folderNow(), recognize = OcrBridge.available)
         val pages = withContext(Dispatchers.IO) { f.importPhotos(context, samples.map { Uri.fromFile(it) }) }
         f.add(pages)
