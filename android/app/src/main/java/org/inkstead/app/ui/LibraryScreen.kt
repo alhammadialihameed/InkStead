@@ -423,6 +423,8 @@ fun LibraryScreen(
     BoxWithConstraints(modifier.fillMaxSize().then(if (lumen) Modifier.background(ink.surfaceGrouped) else Modifier)) {
     val compactWidth = WidthClass.of(maxWidth).isCompact
     val margin = org.inkstead.app.lumen.library.LumenLibraryLook.margin()
+    val inlineTools = largeTitle && folder.isEmpty() && !selecting && !list.isNullOrEmpty() &&
+        (LocalNewInRail.current || fabNew)
     Column(Modifier.fillMaxSize().testTag("library")) {
         if (selecting && lumen) {
             LumenSelectToolbar(
@@ -454,6 +456,7 @@ fun LibraryScreen(
             },
             onNewCanvas = { kind -> canvasNew.pick(kind, folder, whiteboardTitle) { block -> mutate(open = true, block = block) } },
             menuRequests = menuRequests,
+            inlineTools = inlineTools,
             lumen = lumen,
         )
         if (!lumen) HorizontalDivider(color = LocalInkColors.current.outline)
@@ -514,10 +517,20 @@ fun LibraryScreen(
         // Lumen: the large title is always the list's first item. Recent and the AI card load later; a title that came
         // with them went in above what the list already showed, so the library opened scrolled past its own title.
         val lumenTitle: (@Composable () -> Unit)? = if (largeTitle) {
-            { org.inkstead.app.lumen.library.LumenLargeTitle(
-                if (folder.isEmpty()) stringResource(R.string.all_notes) else folderLabel(context, folder),
-                pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0),
-            ) }
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    org.inkstead.app.lumen.library.LumenLargeTitle(
+                        if (folder.isEmpty()) stringResource(R.string.all_notes) else folderLabel(context, folder),
+                        pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0),
+                        Modifier.weight(1f),
+                    )
+                    if (inlineTools) {
+                        SelectButton { selection = LibrarySelection(active = true) }
+                        InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action),
+                            startImport, modifier = Modifier.testTag("importButton"))
+                    }
+                }
+            }
         } else {
             null
         }
@@ -532,13 +545,15 @@ fun LibraryScreen(
                 contentPadding = PaddingValues(horizontal = margin, vertical = Spacing.s4),
             ) {
                 item { folderShelf() }
-                item { org.inkstead.app.lumen.library.LumenEmptyBlock(
-                title = stringResource(R.string.all_notes_empty),
-                icon = R.drawable.ic_note,
-                body = stringResource(R.string.all_notes_empty_line),
-                primary = stringResource(R.string.new_notebook) to { newNotebook() },
-                secondary = stringResource(R.string.import_action) to startImport,
-                ) }
+                item {
+                    org.inkstead.app.lumen.library.LumenEmptyBlock(
+                        title = stringResource(R.string.all_notes_empty),
+                        icon = R.drawable.ic_note,
+                        body = stringResource(R.string.all_notes_empty_line),
+                        primary = stringResource(R.string.new_notebook) to { newNotebook() },
+                        secondary = stringResource(R.string.import_action) to startImport,
+                    )
+                }
             }
             list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 -> EmptyState(
                 text = stringResource(R.string.all_notes_empty),
@@ -858,6 +873,7 @@ private fun FolderToolbar(
     onNewCanvas: (org.inkstead.app.canvas.NewCanvasKind) -> Unit = {},
     /** Counts up when the Notes home's FAB menu asked for this menu (More). */
     menuRequests: Int = 0,
+    inlineTools: Boolean = false,
     /** #313: starts Select. */
     onSelect: () -> Unit = {},
     /** Lumen (LumenFlags library): Grid or list and the sort sit over the items; the New menu in the board's order. */
@@ -866,6 +882,15 @@ private fun FolderToolbar(
     val ink = LocalInkColors.current
     var newMenu by remember { mutableStateOf(false) }
     LaunchedEffect(menuRequests) { if (menuRequests > 0) newMenu = true }
+    // More can open the New menu even when the scrolling title has left the viewport.
+    if (inlineTools) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+            InkDropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
+                LumenNewMenuEntries(folder, onDone = { newMenu = false }, onNew = onNew, onNewCanvas = onNewCanvas, onImport = onImport)
+            }
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // On phones Import and New lose their labels and grid or list is one button, so the
         // breadcrumb keeps some room.

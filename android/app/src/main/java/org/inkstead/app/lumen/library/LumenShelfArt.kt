@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -80,7 +79,7 @@ private fun FolderCover(folder: LibraryItem) {
     val ink = LocalInkColors.current
     val mono = LocalEink.current
     val body = if (mono) ink.surfaceRaised else folderTint(folder) ?: ink.accent
-    val front = if (mono) body else lerp(body, Color.White, .08f)
+    val front = if (mono) body else lerp(body, ink.surfaceRaised, .08f)
     val label = if (mono) ink.onSurface else onSwatch(front)
     Box(Modifier.fillMaxWidth().height(104.dp)) {
         Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(99.dp)) {

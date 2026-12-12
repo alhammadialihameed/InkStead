@@ -14,7 +14,10 @@ import org.inkstead.app.library.SortOrder
 
 /** Take one lock snapshot before reading any titles, including paths from history and audio. */
 internal fun InkLibraryHandle.shelfAccess(): ShelfAccess {
-    val status = checkNotNull(EncryptionBridge.support?.service(this)).status()
+    val service = EncryptionBridge.support?.service(this)
+    // An in-memory preview can run alongside native adapters that only accept native handles.
+    if (service == null && this is org.inkstead.app.ink.StubLibrary) return ShelfAccess(EncryptionStatus.NONE)
+    val status = checkNotNull(service).status()
     val locked = checkNotNull(AppLockBridge.support?.locks(this)).lockedPaths()
     return ShelfAccess(status.copy(lockedNotebooks = locked))
 }
@@ -24,8 +27,10 @@ internal class ShelfAccess(status: EncryptionStatus) {
     private val folders = if (unlocked) emptySet() else status.encryptedFolders.toSet()
     private val hidden = status.lockedNotebooks.toSet() + if (unlocked) emptyList() else status.encryptedNotes
 
+    val restricted = folders.isNotEmpty() || hidden.isNotEmpty()
+
     fun allows(path: String): Boolean = path !in hidden &&
-        folders.none { path == it || LibraryPaths.isInside(path, it) }
+        folders.none { LibraryPaths.isInside(path, it) }
 
     fun visible(item: LibraryItem): Boolean =
         !item.titleHidden && (!item.encrypted || unlocked) && allows(item.path)
