@@ -12,6 +12,7 @@ enum DayWords {
 struct LumenTodayWeek: View {
     @Bindable var model: LumenTodayModel
     @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showsCalendar = false
     private var locale: Locale { AppSettings.shared.locale }
 
@@ -50,23 +51,25 @@ struct LumenTodayWeek: View {
     }
 
     private var strip: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             ForEach(LumenTodayModel.week(containing: model.selected), id: \.self) { date in
                 let key = DayString.make(date)
                 let selected = key == model.day
                 let marked = model.snapshot.days.contains { $0.date == key && !$0.items.isEmpty }
                 InkTapArea { model.selected = date } label: {
-                    VStack(spacing: Tokens.Spacing.s1) {
+                    VStack(spacing: 2) {
                         Text(verbatim: date.formatted(.dateTime.weekday(.abbreviated).locale(locale)))
-                            .font(.caption.weight(.medium))
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(selected ? colors.surface : colors.onSurfaceMuted)
                         Text(verbatim: date.formatted(.dateTime.day().locale(locale)))
                             .font(.headline.monospacedDigit())
+                            .foregroundStyle(selected ? colors.surface : (key == DayString.today ? colors.accent : colors.onSurface))
                         Circle().frame(width: 4, height: 4).opacity(marked ? 1 : 0)
                     }
-                    .foregroundStyle(selected ? colors.onAccent : colors.onSurface)
+                    .foregroundStyle(selected ? colors.surface : colors.onSurfaceMuted)
                     .padding(.vertical, Tokens.Spacing.s2)
-                    .frame(minWidth: Tokens.Size.hitTarget, maxWidth: .infinity)
-                    .background { if selected { Capsule().fill(colors.accent) } }
+                    .frame(minWidth: sizeClass == .regular ? 46 : 44, minHeight: 58)
+                    .background { if selected { RoundedRectangle(cornerRadius: 16).fill(colors.onSurface) } }
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text(verbatim: LumenTodayView.overline(date)))
@@ -98,11 +101,11 @@ struct LumenTodayAgenda: View {
                         ForEach(0...model.agenda.count, id: \.self) { index in
                             if model.isToday && slot == index {
                                 HStack {
-                                    Text(verbatim: now).font(.footnote.bold().monospacedDigit())
+                                    Text(verbatim: now).font(.footnote.bold().monospacedDigit()).frame(minWidth: 48, alignment: .leading)
                                     Circle().frame(width: 6, height: 6)
                                     Rectangle().frame(height: 1)
                                 }
-                                .foregroundStyle(colors.accent)
+                                .foregroundStyle(colors.danger)
                                 .accessibilityElement(children: .ignore)
                                 .accessibilityLabel(Text(verbatim: DayWords.tr("Now") + " " + now))
                             }
@@ -140,16 +143,41 @@ struct LumenTodayAgenda: View {
     }
 
     private func row(_ item: AgendaEntry) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s3) {
-            if let start = LumenDay.separateTime(item) {
+        HStack(alignment: .top, spacing: 10) {
+            if let start = item.start {
                 VStack(alignment: .leading) {
-                    Text(verbatim: start).font(.subheadline.bold()).foregroundStyle(colors.accent)
+                    Text(verbatim: start).font(.footnote.bold()).foregroundStyle(colors.onSurface)
                     if let end = item.end { Text(verbatim: end).font(.footnote).foregroundStyle(colors.onSurfaceMuted) }
                 }
+                .frame(minWidth: 48, alignment: .leading)
                 .monospacedDigit()
                 .fixedSize(horizontal: true, vertical: false)
             }
-            Text(verbatim: item.title).font(.body.weight(.semibold)).foregroundStyle(colors.onSurface)
+            Capsule().fill(item.source == "calendar" ? colors.accent : Tokens.Ink.inkOrange)
+                .frame(width: 4, height: 36).accessibilityHidden(true)
+            let title = Self.eventTitle(item)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title).font(.subheadline.weight(.semibold)).foregroundStyle(colors.onSurface)
+                if !item.path.isEmpty {
+                    Text(verbatim: LibraryPath.lastComponent(item.path))
+                        .font(.caption).foregroundStyle(colors.onSurfaceMuted)
+                        .lineLimit(wrappingAtLargeSizes: 1)
+                }
+            }
         }
+        .accessibilityElement(children: .combine)
+    }
+
+    static func eventTitle(_ item: AgendaEntry) -> String {
+        guard let start = item.start, item.title.hasPrefix(start) else { return item.title }
+        var rest = item.title.dropFirst(start.count)
+        if let end = item.end {
+            for dash in ["-", "–", " — "] where rest.hasPrefix(dash + end) {
+                rest = rest.dropFirst(dash.count + end.count)
+                break
+            }
+        }
+        let title = rest.trimmingCharacters(in: .whitespaces)
+        return title.isEmpty ? item.title : title
     }
 }

@@ -50,6 +50,7 @@ final class LumenTodayModel {
         var minutes = 0
         var remote: LibraryEntry?
         var page: Int?
+        var position: LumenReadingPosition?
     }
 
     private(set) var snapshot = Snapshot()
@@ -105,15 +106,20 @@ final class LumenTodayModel {
         let found = await Task.detached(priority: .userInitiated) {
             var result = Snapshot()
             let library = box.value
+            let privacy = LumenLibraryPrivacy(library.encryptionInfo())
             if day == today {
-                result.items = TodayItems.select(TodayItems.candidates(library)).filter { !$0.locked && !$0.titleHidden && !$0.encrypted }
-                if let handoff, let entry = try? library.item(handoff.path), !entry.titleHidden, !entry.locked, !entry.encrypted {
+                result.items = TodayItems.select(TodayItems.candidates(library)).filter { privacy.allows($0) && !$0.encrypted }
+                if let handoff, let entry = try? library.item(handoff.path), privacy.allows(entry), !entry.encrypted {
                     result.remote = entry
                     if let id = entry.notebookID, let page = handoff.pageID,
                        let pages = try? library.openNotebook(id: id).pages(),
                        let index = pages.firstIndex(where: { $0.id == page }) {
                         result.page = index + 1
                     }
+                }
+                if let hero = result.remote ?? result.items.first,
+                   hero.kind == .notebook || DocumentKind(fileName: hero.path) != nil {
+                    result.position = try? LumenReadingPosition.read(library, path: hero.path)
                 }
                 let now = Date.now.studyMs
                 if let study = library.study, let overview = try? study.studyOverview(nowMs: now), overview.waiting > 0 {
@@ -123,9 +129,9 @@ final class LumenTodayModel {
                 }
             }
             guard let knowledge = library.knowledge else { return result }
-            result.tasks = ((try? knowledge.tasks(TaskQuery())) ?? []).filter { Self.matches($0, day: day, today: today) }
-            result.days = (try? knowledge.calendarDays(path, from: week.first ?? day, to: week.last ?? day)) ?? []
-            result.agenda = (try? knowledge.agenda(from: day, to: day)) ?? []
+            result.tasks = ((try? knowledge.tasks(TaskQuery())) ?? []).filter { !privacy.hides($0.path) && Self.matches($0, day: day, today: today) }
+            result.days = privacy.hides(path) ? [] : (try? knowledge.calendarDays(path, from: week.first ?? day, to: week.last ?? day)) ?? []
+            result.agenda = ((try? knowledge.agenda(from: day, to: day)) ?? []).filter { !privacy.hides($0.path) }
             // Agenda scans calendar.txt files. A custom file name can be outside that scan.
             if !result.agenda.contains(where: { $0.path == path && $0.source == "calendar" }),
                let selected = result.days.first(where: { $0.date == day }) {
@@ -136,6 +142,10 @@ final class LumenTodayModel {
             }
             do {
                 let daily = try LumenDay.read(library, date: day)
+                if case .available(let path, _) = daily.note, privacy.hides(path) {
+                    result.daily = LumenDay(note: .locked, tasks: 0, events: 0, agenda: [])
+                    return result
+                }
                 result.daily = daily
                 if case .available(let path, _) = daily.note, let entry = try? library.item(path), entry.modifiedMs > 0 {
                     result.modified = entry.modified
