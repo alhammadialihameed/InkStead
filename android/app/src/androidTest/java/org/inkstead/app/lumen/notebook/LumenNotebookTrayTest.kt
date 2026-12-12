@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.notebook
 
+import android.app.UiAutomation
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,11 +15,17 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
+import org.inkstead.app.lumen.ReadingShot
+import org.inkstead.app.ui.FlowLibrary
+import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.editor.SurfaceTouches
@@ -31,6 +38,8 @@ import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
+import org.junit.AfterClass
+import org.junit.BeforeClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,6 +55,32 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class LumenNotebookTrayTest {
+    companion object {
+        // The review tablet's natural orientation is landscape. Rotate before launching any activity.
+        private val portrait get() = InstrumentationRegistry.getArguments().getString("lumenPortrait") == "true"
+
+        @BeforeClass @JvmStatic
+        fun rotateTablet() {
+            if (portrait) {
+                val runner = InstrumentationRegistry.getInstrumentation()
+                check(runner.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90))
+                runner.waitForIdleSync()
+            }
+        }
+
+        @AfterClass @JvmStatic
+        fun restoreTablet() {
+            if (portrait) {
+                val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+                try {
+                    automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
+                } finally {
+                    automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+                }
+            }
+        }
+    }
+
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -77,10 +112,115 @@ class LumenNotebookTrayTest {
         compose.waitForIdle()
     }
 
+    private var library: FlowLibrary? = null
+    private var reviewResources: android.content.res.Resources? = null
+
+    /** Exercise the native notebook with saved ink and a non-first page in each writing direction. */
+    private fun review(theme: ReadingShot) {
+        val shots = InstrumentationRegistry.getArguments().getString("lumenShots") == "true"
+        val captureHint = shots && theme == ReadingShot.Light
+        if (captureHint) org.inkstead.app.ui.TipSession.app.newOpen()
+        val notes = FlowLibrary("lumen-notebook")
+        library = notes
+        val repo = notes.repository
+        val id = repo.createNotebook("Lecture 14 — Thermodynamics").id
+        val settings = AppSettings.inMemory().apply {
+            lumen.set(LumenArea.Notebook, true)
+            if (!captureHint) tips.turnOff()
+        }
+        compose.runOnIdle {
+            controller = repo.openEditor(id)
+            repeat(11) { controller.addPage("lined") }
+            controller.goToPage(2)
+            controller.selectTool(EditorTool.Fountain)
+            controller.setColor("#1B2547FF")
+            // Pressure-volume curves and the first law, all in page points.
+            fun stroke(points: List<Pair<Float, Float>>) {
+                controller.commitStroke(points.mapIndexed { i, (x, y) -> InkPoint(x, y, .58f, 1.2f, 0f, i * 8) })
+            }
+            fun line(vararg xy: Int) = stroke(xy.toList().chunked(2).map { it[0].toFloat() to it[1].toFloat() })
+            line(54, 57, 68, 32, 75, 57, 54, 57)
+            line(85, 32, 82, 49, 83, 55, 88, 57, 96, 54, 100, 32)
+            line(117, 41, 136, 41)
+            line(116, 49, 135, 49)
+            line(168, 32, 157, 35, 151, 46, 152, 55, 161, 57, 170, 53, 175, 40, 172, 33, 168, 32)
+            line(163, 50, 175, 62)
+            line(189, 45, 205, 45)
+            line(220, 32, 223, 57, 233, 38, 238, 57, 249, 32)
+            line(67, 93, 66, 246, 342, 247)
+            line(60, 101, 67, 91, 73, 101)
+            line(335, 241, 344, 247, 334, 252)
+            line(44, 113, 48, 91, 57, 92, 59, 96, 56, 101, 47, 102)
+            line(326, 260, 331, 278, 343, 259)
+            controller.setColor("#2457C5FF")
+            for (height in listOf(142f, 92f)) {
+                stroke((0..110).map { 87f + it * 2f to 244f - height / (1 + it / 22f) })
+            }
+            controller.setColor("#C8372DFF")
+            line(51, 67, 136, 66, 248, 68)
+            line(87, 102, 103, 176)
+            line(239, 212, 307, 229)
+            controller.setColor("#1B2547FF")
+            controller.saveAll()
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repo) {
+                theme.Theme {
+                    reviewResources = androidx.compose.ui.platform.LocalResources.current
+                    NotebookEditorScreen(controller, onBack = {})
+                }
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(strokes() >= 18)
+        assertEquals(2, compose.runOnIdle { controller.state.currentIndex })
+        fun checkState(name: String) {
+            compose.waitForIdle()
+            if (shots) {
+                // SurfaceView and Compose are separate layers in the system screenshot.
+                android.os.SystemClock.sleep(850)
+                theme.save("notebook", name)
+            }
+        }
+        dockBy(R.string.lumen_nb_dock_bottom)
+        if (captureHint) {
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("writeHint").fetchSemanticsNodes().isNotEmpty() }
+            checkState("hint")
+            compose.runOnIdle { settings.tips.turnOff() }
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("writeHint").fetchSemanticsNodes().isEmpty() }
+        }
+        checkState("bottom")
+        compose.onNodeWithTag("tool-Fountain").performClick()
+        compose.onNodeWithTag("lumen.penCard").assertIsDisplayed()
+        checkState("card")
+        compose.onNodeWithTag("tool-Fountain").performClick()
+        compose.onNodeWithTag("lumen.tray.fold").performClick()
+        compose.onNodeWithTag("lumen.tray.mini").assertIsDisplayed()
+        checkState("folded")
+        compose.onNodeWithTag("lumen.tray.mini").performClick()
+        dockBy(R.string.lumen_nb_dock_left)
+        assertTrue(bounds("lumen.tray").center.x < bounds("inkSurface").center.x)
+        checkState("left")
+        dockBy(R.string.lumen_nb_dock_right)
+        assertTrue(bounds("lumen.tray").center.x > bounds("inkSurface").center.x)
+        checkState("right")
+        dockBy(R.string.lumen_nb_dock_top)
+        assertTrue(bounds("lumen.tray").center.y < bounds("inkSurface").center.y)
+        checkState("top")
+    }
+
+    @Test fun nativeNotebookLight() = review(ReadingShot.Light)
+    @Test fun nativeNotebookDark() = review(ReadingShot.Dark)
+    @Test fun nativeNotebookArabic() = review(ReadingShot.Arabic)
+
     @After
     fun tearDown() {
         LumenTrayBridge.fallback.setPosition(deviceClass, LumenTrayDock.Bottom)
         LumenTrayWrites.inline = false
+        library?.let {
+            if (::controller.isInitialized) compose.runOnUiThread { controller.close() }
+            it.delete()
+        }
     }
 
     private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInWindow
@@ -164,8 +304,8 @@ class LumenNotebookTrayTest {
     @Test
     fun theInspectorOpensWithPenPageAndInfo() {
         open(lumen = true)
-        compose.onNodeWithTag("lumen.titlePill").assertIsDisplayed()
-        // A tablet has the Inspector in its bar; a phone's bar leaves it to More, so the title has its room.
+        compose.onNodeWithTag("lumen.title").assertIsDisplayed()
+        // The inspector remains reachable through More.
         if (compose.onAllNodesWithTag("editor.inspector").fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithTag("editor.inspector").performClick()
         } else {
@@ -184,7 +324,7 @@ class LumenNotebookTrayTest {
     fun withTheFlagOffTheEditorKeepsItsClassicTray() {
         open(lumen = false)
         compose.onNodeWithTag("toolTray").assertIsDisplayed()
-        listOf("lumen.tray", "lumen.titlePill", "editor.inspector").forEach { tag ->
+        listOf("lumen.tray", "lumen.title", "editor.inspector").forEach { tag ->
             assertTrue(tag, compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty())
         }
     }
@@ -194,15 +334,15 @@ class LumenNotebookTrayTest {
     /** Docks the tray through the grip's TalkBack action named by [action] (the same place as a drag there). */
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
     private fun dockBy(action: Int) {
-        val label = compose.activity.getString(action)
+        val label = (reviewResources ?: compose.activity.resources).getString(action)
         compose.onNodeWithTag("lumen.tray.grip").performCustomAccessibilityActionWithLabel(label)
         compose.waitForIdle()
     }
 
     @Test
-    fun thePensStayWholeInsideTheTrayInEveryDock() {
+    fun theTrayCropsBarrelsAtItsOuterEdgeInEveryDock() {
         open(lumen = true, at = LumenTrayDock.Bottom)
-        val inset = 4f * density
+        val depth = 68f * density
         listOf(
             R.string.lumen_nb_dock_bottom to "bottom",
             R.string.lumen_nb_dock_top to "top",
@@ -211,20 +351,33 @@ class LumenNotebookTrayTest {
         ).forEach { (action, name) ->
             dockBy(action)
             val tray = bounds("lumen.tray")
-            val pens = compose.onAllNodesWithTag("lumen.pen", useUnmergedTree = true).fetchSemanticsNodes()
-            assertTrue("$name: the tray has its pens", pens.isNotEmpty())
-            pens.forEach { node ->
-                val pen = node.boundsInWindow
-                // Visible pens (a rail scrolls the rest) end at least 4 dp inside the card on every side.
-                if (pen.top >= tray.top && pen.bottom <= tray.bottom) {
-                    assertTrue(
-                        "$name: pen $pen within $tray",
-                        pen.left >= tray.left + inset && pen.right <= tray.right - inset &&
-                            pen.top >= tray.top + inset && pen.bottom <= tray.bottom - inset,
-                    )
-                }
-            }
+            val vertical = name == "left" || name == "right"
+            assertEquals("depth at $name", depth, if (vertical) tray.width else tray.height, 1f)
+            val slot = bounds("tool-Highlighter")
+            assertEquals("barrel reaches the $name edge", depth, if (vertical) slot.width else slot.height, 1f)
+            assertTrue("48 dp target at $name: $slot", minOf(slot.width, slot.height) >= 48 * density - 1)
+            compose.onNodeWithTag("lumen.tray.fold").performClick()
+            compose.onNodeWithTag("lumen.tray.mini").performClick()
         }
+    }
+
+    @Test
+    fun fullWidthPaperMapsThePenToBothEdges() {
+        open(lumen = true, at = LumenTrayDock.Bottom, blank = true)
+        val surface = bounds("inkSurface")
+        assertEquals(surface.left, pageLeft(), 1f)
+        assertEquals(surface.right, pageRight(), 1f)
+        compose.onNodeWithTag("lumen.pagePill").assertDoesNotExist()
+        val y = surface.top + 60f * density
+        val from = surface.left + 8f * density
+        val to = surface.right - 8f * density
+        penLine(from, y, to, y)
+        val stroke = compose.runOnIdle { controller.scene.strokes().single().bbox }
+        val transform = touches.transform()
+        val tolerance = 4f * density
+        assertEquals(from - surface.left, transform.toScreenX(stroke.x), tolerance)
+        assertEquals(to - surface.left, transform.toScreenX(stroke.right), tolerance)
+        assertEquals(y - surface.top, transform.toScreenY(stroke.y + stroke.height / 2), tolerance)
     }
 
     /** Every system gesture exclusion rect of the window's views, in window pixels. */
@@ -275,13 +428,13 @@ class LumenNotebookTrayTest {
     }
 
     @Test
-    fun theWriteHintStaysClearOfThePagePillAndTheTray() {
+    fun theWriteHintStaysClearOfTheTray() {
         // Earlier tests can already have used the one tip allowed per app session.
         org.inkstead.app.ui.TipSession.app.newOpen()
         open(lumen = true, at = LumenTrayDock.Top)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("writeHint").fetchSemanticsNodes().isNotEmpty() }
         val hint = bounds("writeHint")
-        for (other in listOf("lumen.pagePill", "lumen.tray")) assertFalse("the hint $hint over $other ${bounds(other)}", hint.overlaps(bounds(other)))
+        assertFalse("the hint $hint over the tray", hint.overlaps(bounds("lumen.tray")))
     }
 
     @Test
@@ -299,7 +452,7 @@ class LumenNotebookTrayTest {
             ).forEach { (id, name) -> controller.renamePreset(id, name) }
         }
         // The color wheel at the tray's end opens the pen box: the card beside the tray, a phone's too.
-        compose.onNodeWithTag("openPenBox").performClick()
+        compose.onNodeWithTag("openPenBox").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("lumen.penCard").fetchSemanticsNodes().isNotEmpty() }
         val card = bounds("lumen.penCard")
         val tray = bounds("lumen.tray")

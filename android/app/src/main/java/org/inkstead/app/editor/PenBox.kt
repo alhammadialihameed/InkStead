@@ -140,15 +140,16 @@ fun PenBox(
     showPresets: Boolean = true,
     /** Inside the Lumen inspector's Pen tab (LumenArea.Notebook): no card of its own around it. */
     inPanel: Boolean = false,
-    localizeDefaults: Boolean = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.notebook == true,
+    lumen: Boolean = false,
+    localizeDefaults: Boolean = lumen || org.inkstead.app.ui.LocalAppSettings.current?.lumen?.notebook == true,
 ) {
     val ink = LocalInkColors.current
     val title = stringResource(R.string.pen_box)
     Surface(
         color = ink.surfaceRaised,
-        shape = RoundedCornerShape(22.dp),
-        border = if (inPanel) null else BorderStroke(1.dp, ink.outline),
-        shadowElevation = if (inPanel) 0.dp else 8.dp,
+        shape = RoundedCornerShape(if (lumen) 28.dp else 22.dp),
+        border = if (inPanel || (lumen && !org.inkstead.app.design.LocalEink.current)) null else BorderStroke(1.dp, ink.outline),
+        shadowElevation = if (inPanel || (lumen && org.inkstead.app.design.LocalEink.current)) 0.dp else 8.dp,
         modifier = modifier
             .widthIn(max = 620.dp)
             .semantics { contentDescription = title }
@@ -166,8 +167,17 @@ fun PenBox(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     // One pen box for every pen; with the highlighter in hand it says what the highlighter does
                     // (flow 12, Ali 2026-11-26: "Highlighter · Paints under the ink").
+                    if (lumen) {
+                        org.inkstead.app.lumen.notebook.LumenToolArt(
+                            state.tool, Color(InkColor.toArgb(state.penStyle.color)), Modifier.size(22.dp, 52.dp),
+                        )
+                    }
                     val highlighter = state.tool == EditorTool.Highlighter
-                    val heading = if (highlighter) stringResource(R.string.tool_highlighter) else title
+                    val heading = when {
+                        lumen -> stringResource(state.tool.label)
+                        highlighter -> stringResource(R.string.tool_highlighter)
+                        else -> title
+                    }
                     val hint = stringResource(if (highlighter) R.string.pen_box_highlighter_hint else R.string.pen_box_hint)
                     if (narrow) {
                         Column(Modifier.weight(1f)) {
@@ -213,11 +223,19 @@ fun PenBox(
                     }
                     // No Close: the pen again, Back, or picking a tool puts the box away (A9).
                 }
+                var wheel by remember { mutableStateOf(false) }
+                if (lumen && state.tool != EditorTool.Eraser) {
+                    org.inkstead.app.lumen.notebook.LumenPenControls(state.penStyle, actions) { wheel = true }
+                    if (wheel) ColorWheelDialog(
+                        state.penStyle.color, onDismiss = { wheel = false },
+                        onPick = { wheel = false; actions.onColor(it) },
+                    )
+                }
                 if (showPresets) {
                     PresetRow(state, actions, localizeDefaults)
                     HorizontalDivider(color = ink.outline)
                 }
-                if (state.tool == EditorTool.Eraser) EraserSettings(state, actions) else PenSettings(state, actions, extraPens, narrow)
+                if (state.tool == EditorTool.Eraser) EraserSettings(state, actions) else PenSettings(state, actions, extraPens, narrow, lumen)
             }
         }
     }
@@ -340,7 +358,7 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions, localizeDefaul
 }
 
 @Composable
-private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: Boolean, narrow: Boolean) {
+private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: Boolean, narrow: Boolean, lumen: Boolean) {
     val ink = LocalInkColors.current
     val pen = state.lastPen
     val style = state.styles.getValue(pen)
@@ -358,35 +376,37 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
             modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("penTypes"),
         ) { chips() }
     }
-    // Three widths (width-picker.json), then Opacity beside them (flow 2, Pen settings A2); the board has no width
-    // slider. Where there is no room beside them (a phone at large text), Opacity goes under them.
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val widths = PenDefaults.widthOptions(pen)
-        org.inkstead.inkdesign.InkWidthPicker(
-            // "3 pt", "5 pt", "8 pt", with the width in hand in mm under them (A9).
-            names = widths.map { stringResource(R.string.width_pt, ptLabel(it)) },
-            dots = listOf(6.dp, 10.dp, 16.dp),
-            selected = widths.indexOfFirst { abs(it - style.width) < 0.05f },
-            onSelect = { actions.onWidth(widths[it]) },
-            modifier = Modifier.align(Alignment.CenterVertically).testTag("widthPicker"),
-        )
-        Text(
-            stringResource(R.string.width_mm, mmLabel(style.width)),
-            style = MaterialTheme.typography.bodySmall,
-            color = LocalInkColors.current.onSurfaceMuted,
-            modifier = Modifier.align(Alignment.CenterVertically).testTag("widthMm"),
-        )
-        val opacity = actions.opacity
-        val onOpacity = actions.onOpacity
-        if (opacity != null && onOpacity != null) {
-            org.inkstead.inkdesign.InkSlider(
-                label = stringResource(R.string.pen_opacity),
-                value = opacity,
-                onValue = onOpacity,
-                valueText = stringResource(R.string.nb_percent, Math.round(opacity * 100)),
-                valueRange = 0.1f..1f,
-                modifier = Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically).padding(start = Spacing.s3).testTag("opacitySlider"),
+    if (!lumen) {
+        // Three widths (width-picker.json), then Opacity beside them (flow 2, Pen settings A2); the board has no width
+        // slider. Where there is no room beside them (a phone at large text), Opacity goes under them.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val widths = PenDefaults.widthOptions(pen)
+            org.inkstead.inkdesign.InkWidthPicker(
+                // "3 pt", "5 pt", "8 pt", with the width in hand in mm under them (A9).
+                names = widths.map { stringResource(R.string.width_pt, ptLabel(it)) },
+                dots = listOf(6.dp, 10.dp, 16.dp),
+                selected = widths.indexOfFirst { abs(it - style.width) < 0.05f },
+                onSelect = { actions.onWidth(widths[it]) },
+                modifier = Modifier.align(Alignment.CenterVertically).testTag("widthPicker"),
             )
+            Text(
+                stringResource(R.string.width_mm, mmLabel(style.width)),
+                style = MaterialTheme.typography.bodySmall,
+                color = LocalInkColors.current.onSurfaceMuted,
+                modifier = Modifier.align(Alignment.CenterVertically).testTag("widthMm"),
+            )
+            val opacity = actions.opacity
+            val onOpacity = actions.onOpacity
+            if (opacity != null && onOpacity != null) {
+                org.inkstead.inkdesign.InkSlider(
+                    label = stringResource(R.string.pen_opacity),
+                    value = opacity,
+                    onValue = onOpacity,
+                    valueText = stringResource(R.string.nb_percent, Math.round(opacity * 100)),
+                    valueRange = 0.1f..1f,
+                    modifier = Modifier.weight(1f).widthIn(min = 160.dp).align(Alignment.CenterVertically).padding(start = Spacing.s3).testTag("opacitySlider"),
+                )
+            }
         }
     }
     val onFill = actions.onHighlighterFill
@@ -401,6 +421,7 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
             modifier = Modifier.testTag("watercolorTexture"),
         )
     }
+    if (lumen) return
     val palette = PenDefaults.paletteFor(pen)
     var wheel by remember { mutableStateOf(false) }
     val custom = palette.none { it.equals(style.color, ignoreCase = true) }

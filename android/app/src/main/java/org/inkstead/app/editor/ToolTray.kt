@@ -105,10 +105,6 @@ fun ToolTray(
     moreTools: (@Composable () -> Unit)? = null,
     /** Told which tools of the row did not fit and are in More tools instead (a narrow window; [TrayNarrowMode]). */
     onOverflow: (List<EditorTool>) -> Unit = {},
-    /** The Lumen tray's grip (LumenArea.Notebook), first in the row or the rail; null keeps today's tray. */
-    grip: (@Composable () -> Unit)? = null,
-    /** The Lumen tray's shadow while it is dragged; null keeps today's 6 dp. None in e-ink either way. */
-    shadow: Dp? = null,
 ) {
     val ink = LocalInkColors.current
     val eink = LocalAppSettings.current?.display?.eink == true
@@ -117,15 +113,13 @@ fun ToolTray(
     val current = state.styles.getValue(pen).color
     // The eraser says its mode, which a tap on the active eraser switches (PEN-10).
     val eraserMode = stringResource(if (state.eraserMode == EraserMode.Precise) R.string.eraser_precise else R.string.eraser_whole)
-    // The Lumen tray (it has a grip) holds its shorter pens whole inside the card.
-    val lumen = grip != null
-    val thickness = if (lumen) LumenTrayPens.tray else 86.dp
+    val thickness = 86.dp
     Surface(
         color = ink.surfaceRaised,
         shape = RoundedCornerShape(30.dp),
         border = BorderStroke(if (eink) 2.dp else 1.dp, ink.outline),
         // No shadow on e-ink: gray gradients are what the panel shows worst.
-        shadowElevation = if (eink) 0.dp else shadow ?: 6.dp,
+        shadowElevation = if (eink) 0.dp else 6.dp,
         modifier = modifier
             .then(if (side == null) Modifier.height(thickness) else Modifier.width(thickness))
             .semantics { contentDescription = trayLabel }
@@ -138,15 +132,14 @@ fun ToolTray(
                 verticalArrangement = Arrangement.spacedBy(if (extra != null) 2.dp else 6.dp),
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = if (grip != null) 4.dp else 16.dp),
+                    .padding(vertical = 16.dp),
             ) {
-                grip?.invoke()
                 trayTools(tools, state.tool).forEach { tool ->
                     val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
                     // The tool lies on its side; the whole 86 × 48 dp slot takes the tap (M3 touch target).
                     ToolButton(
                         tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
-                        side = side, lumen = lumen,
+                        side = side,
                     )
                 }
                 extra?.invoke()
@@ -169,7 +162,6 @@ fun ToolTray(
             val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
             ToolButton(
                 tool, selected = !extraSelected && state.tool == tool, color = color, onClick = { onTool(tool) }, mode = eraserMode,
-                lumen = lumen,
                 modifier = if (onToolPlaced == null) Modifier else Modifier.onGloballyPositioned { onToolPlaced(tool, it.boundsInRoot().center.x) },
             )
         }
@@ -203,10 +195,8 @@ fun ToolTray(
                 }
             }
         }
-        val ends = Modifier.padding(start = if (grip != null) 0.dp else if (compact) 12.dp else 20.dp, end = if (compact) 12.dp else 20.dp)
-        // The Lumen grip comes first, outside the row's own fitting and scrolling.
+        val ends = Modifier.padding(start = if (compact) 12.dp else 20.dp, end = if (compact) 12.dp else 20.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-        grip?.invoke()
         if (TrayNarrowMode.current == TrayNarrowMode.More && moreTools != null) {
             // Phase 5 (M3 sizes): every control keeps 48 dp; the last tools that don't fit move into More tools.
             TrayFitRow(rowTools, onOverflow, ends, toolButton, tail)
@@ -307,9 +297,9 @@ fun trayToolsFor(setup: ToolbarSetup?, hasCanvas: Boolean, compact: Boolean): Li
  * its tip, raised while it is in hand.
  */
 @Composable
-fun ExcerptPenButton(selected: Boolean, side: ToolbarPlacement? = null, lumen: Boolean = false, onClick: () -> Unit) {
+fun ExcerptPenButton(selected: Boolean, onClick: () -> Unit) {
     val rise by animateDpAsState(
-        targetValue = if (selected) 2.dp else if (lumen) LumenTrayPens.lowered else 16.dp,
+        targetValue = if (selected) 2.dp else 16.dp,
         animationSpec = Motion.select.spec(),
         label = "excerptRise",
     )
@@ -324,10 +314,6 @@ fun ExcerptPenButton(selected: Boolean, side: ToolbarPlacement? = null, lumen: B
             this.selected = selected
         }
         .testTag("tool-Excerpt")
-    if (lumen) {
-        LumenPenSlot(side, rise, touch, Modifier) { drawExcerptGlyph(look, teal) }
-        return
-    }
     Box(
         modifier = Modifier
             .width(34.dp)
@@ -369,10 +355,9 @@ private fun ToolButton(
     modifier: Modifier = Modifier,
     mode: String? = null,
     side: ToolbarPlacement? = null,
-    lumen: Boolean = false,
 ) {
     val rise by animateDpAsState(
-        targetValue = if (selected) 2.dp else if (lumen) LumenTrayPens.lowered else 16.dp,
+        targetValue = if (selected) 2.dp else 16.dp,
         animationSpec = Motion.select.spec(),
         label = "toolRise",
     )
@@ -389,9 +374,7 @@ private fun ToolButton(
         }
         .testTag("tool-${tool.name}")
     org.inkstead.app.a11y.LargeToolbarLabel(label) {
-        if (lumen) {
-            LumenPenSlot(side, rise, touch, modifier) { drawToolGlyph(tool, color, look) }
-        } else if (side != null) {
+        if (side != null) {
             // In the upright tray beside the page the pen lies on its side, its tip toward the page; the slot
             // around it takes the tap.
             Box(contentAlignment = Alignment.Center, modifier = modifier.size(width = 86.dp, height = 48.dp).then(touch)) {
@@ -419,60 +402,6 @@ private fun ToolButton(
                     }
                 }
             }
-        }
-    }
-}
-
-/**
- * The pens' size in the Lumen tray (board pen.js `tray`, as on the iPad): shorter pens that end inside the card, so
- * none reaches its edge in any dock. The classic tray keeps its 86 dp pens running off its bottom edge.
- */
-internal object LumenTrayPens {
-    /** The row's height, and the side rail's width. */
-    val tray: Dp = 68.dp
-
-    /** A pen's slot along the pen; the room left over in [tray] is above a lowered pen's tip. */
-    val slot: Dp = 60.dp
-
-    /** The pen as drawn, and its length in the slot. */
-    val width: Dp = 26.dp
-    val length: Dp = 52.dp
-
-    /** Between the pen's end and the card's edge. */
-    val inset: Dp = 8.dp
-
-    /** How far a pen not in hand sits lowered. */
-    val lowered: Dp = 12.dp
-}
-
-/**
- * One pen in the Lumen tray: [LumenTrayPens.width] wide, [LumenTrayPens.length] long and rounded at its end, inside a
- * slot that takes the tap. In a side rail ([side]) the pen lies on its side, its tip toward the page.
- */
-@Composable
-private fun LumenPenSlot(side: ToolbarPlacement?, rise: Dp, touch: Modifier, modifier: Modifier, glyph: DrawScope.() -> Unit) {
-    val pen = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 8.dp, bottomEnd = 8.dp)
-    val drawn: @Composable () -> Unit = {
-        Canvas(Modifier.offset(y = rise).size(width = LumenTrayPens.width, height = LumenTrayPens.width * (100f / 34f))) {
-            scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { glyph() }
-        }
-    }
-    if (side != null) {
-        Box(contentAlignment = Alignment.Center, modifier = modifier.size(width = LumenTrayPens.tray, height = InkTokens.Size.hitTarget).then(touch)) {
-            Box(
-                Modifier
-                    .requiredSize(width = LumenTrayPens.width, height = LumenTrayPens.length)
-                    .rotate(if (side == ToolbarPlacement.Left) 90f else -90f)
-                    .clip(pen)
-                    .testTag("lumen.pen"),
-            ) { drawn() }
-        }
-    } else {
-        Box(
-            contentAlignment = Alignment.BottomCenter,
-            modifier = modifier.width(InkTokens.Size.hitTarget).height(LumenTrayPens.slot).then(touch).padding(bottom = LumenTrayPens.inset),
-        ) {
-            Box(Modifier.size(width = LumenTrayPens.width, height = LumenTrayPens.length).clip(pen).testTag("lumen.pen")) { drawn() }
         }
     }
 }

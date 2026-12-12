@@ -116,6 +116,8 @@ private fun MoreToolsContent(
     val canvas = screen.canvas
     val editor = canvas.editor
     val current = editor.state.tool
+    val flags = org.inkstead.app.ui.LocalAppSettings.current?.lumen
+    val lumen = flags?.notebook == true || (flags?.whiteboard == true && editor.state.currentPage.isWhiteboard)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     fun pick(tool: EditorTool) {
         onDismiss()
@@ -134,11 +136,11 @@ private fun MoreToolsContent(
         // The tray's own tools a narrow window had no room for, first (as on the iPad).
         if (overflow.isNotEmpty()) Group(R.string.cv_on_the_toolbar) {
             // Drawn as on the tray (the eraser and lasso too).
-            overflow.forEach { tool -> PenTile(tool, selected = current == tool) { pick(tool) } }
+            overflow.forEach { tool -> PenTile(tool, selected = current == tool, lumen = lumen) { pick(tool) } }
         }
         val pens = listOf(EditorTool.Calligraphy, EditorTool.SoftPaint, EditorTool.Brush, EditorTool.Watercolor, EditorTool.Tape).filter { it !in trayTools }
         if (pens.isNotEmpty()) Group(R.string.cv_more_pens) {
-            pens.forEach { tool -> PenTile(tool, selected = current == tool) { pick(tool) } }
+            pens.forEach { tool -> PenTile(tool, selected = current == tool, lumen = lumen) { pick(tool) } }
         }
         val tools = listOf(EditorTool.Shapes, EditorTool.Text, EditorTool.Space, EditorTool.Laser, EditorTool.Measure).filter { it !in trayTools }
         if (tools.isNotEmpty()) Group(R.string.tools) {
@@ -273,11 +275,13 @@ private fun Tile(icon: Int, label: Int, tag: String, selected: Boolean = false, 
 
 /** A pen tile with the pen's own drawing, as in the tray. */
 @Composable
-private fun PenTile(tool: EditorTool, selected: Boolean, onClick: () -> Unit) {
+private fun PenTile(tool: EditorTool, selected: Boolean, lumen: Boolean, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val look = trayLook(ink)
     TileFrame(tool.label, "moreTool-${tool.name}", selected, onClick) {
-        Canvas(Modifier.size(width = 12.dp, height = 32.dp)) {
+        if (lumen) {
+            org.inkstead.app.lumen.notebook.LumenToolArt(tool, ink.accent, Modifier.size(18.dp, 42.dp))
+        } else Canvas(Modifier.size(width = 12.dp, height = 32.dp)) {
             scale(size.width / 34f, size.height / 100f, pivot = Offset.Zero) { drawToolGlyph(tool, ink.accent, look) }
         }
     }
@@ -294,9 +298,13 @@ private fun toolIcon(tool: EditorTool): Int = when (tool) {
 
 /** The ⋯ at the end of the tray (`e2-moretools`): raised while a tool from More tools is in hand. */
 @Composable
-internal fun MoreToolsButton(selected: Boolean, vertical: Boolean, onClick: () -> Unit) {
+internal fun MoreToolsButton(selected: Boolean, vertical: Boolean, lumen: Boolean = false, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val label = stringResource(R.string.more_tools)
+    if (lumen) {
+        BarButton(R.drawable.ic_more, R.string.more_tools, pressed = selected, tag = "tool-More", onClick = onClick)
+        return
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

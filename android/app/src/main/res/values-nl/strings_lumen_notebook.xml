@@ -28,4 +28,8 @@
     <string name="lumen_nb_change_paper">Papier wijzigen…</string>
     <string name="lumen_nb_add_page">Pagina toevoegen</string>
     <string name="lumen_nb_overview">Paginaoverzicht</string>
+    <string name="lumen_nb_hint">Schrijf met de pen, scrol met je vinger</string>
+    <string name="lumen_nb_finger_on">Teken met één vinger, scrol met twee</string>
+    <string name="lumen_nb_pen_hint">Tik opnieuw op de actieve pen voor de instellingen.</string>
+    <string name="lumen_nb_gestures">Tik met twee vingers om ongedaan te maken en met drie om opnieuw uit te voeren. Tik opnieuw op de actieve pen voor de instellingen.</string>
 </resources>

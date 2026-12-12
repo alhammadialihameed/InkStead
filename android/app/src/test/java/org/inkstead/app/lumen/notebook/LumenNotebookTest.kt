@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import org.inkstead.app.display.ToolbarPlacement
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.inkstead.inkdesign.LumenMotionMode
@@ -24,6 +25,16 @@ import org.junit.Test
  * layout of each dock, the place kept per device class, the landing spring's start and the Settings choices.
  */
 class LumenNotebookTest {
+    @Test
+    fun defaultToolsFollowTheWindowAndAvailableCanvas() {
+        val phone = listOf(EditorTool.Fountain, EditorTool.Highlighter, EditorTool.Eraser, EditorTool.Lasso)
+        assertEquals(phone, lumenTools(true, true, EditorTool.Eraser))
+        assertEquals(EditorTool.Pencil, lumenTools(true, true, EditorTool.Pencil).first())
+        val tablet = listOf(EditorTool.Fountain, EditorTool.Ballpoint, EditorTool.Pencil, EditorTool.Highlighter, EditorTool.Eraser, EditorTool.Lasso)
+        assertEquals(tablet, lumenTools(false, false, EditorTool.Fountain))
+        assertEquals(tablet + EditorTool.Shapes, lumenTools(false, true, EditorTool.Fountain))
+    }
+
     /** Stands in for the core: says what it was asked and answers [answer]. */
     private class FakeCore(var answer: LumenTrayDock = LumenTrayDock.Bottom) : LumenTrayCore {
         val asked = mutableListOf<List<Double>>()

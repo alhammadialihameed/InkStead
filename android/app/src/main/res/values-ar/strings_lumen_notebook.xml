@@ -28,4 +28,8 @@
     <string name="lumen_nb_change_paper">تغيير الورق…</string>
     <string name="lumen_nb_add_page">إضافة صفحة</string>
     <string name="lumen_nb_overview">نظرة عامة على الصفحات</string>
+    <string name="lumen_nb_hint">ارسم بالقلم ومرّر بإصبعك</string>
+    <string name="lumen_nb_finger_on">ارسم بإصبع واحد ومرّر بإصبعين</string>
+    <string name="lumen_nb_pen_hint">اضغط على القلم النشط مرة أخرى لفتح إعداداته.</string>
+    <string name="lumen_nb_gestures">اضغط بإصبعين للتراجع وبثلاثة أصابع للإعادة. اضغط على القلم النشط مرة أخرى لفتح إعداداته.</string>
 </resources>
