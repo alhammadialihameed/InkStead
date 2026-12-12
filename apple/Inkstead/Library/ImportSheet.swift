@@ -1321,12 +1321,20 @@ private struct ImportDuplicateSheet: View {
     }
 }
 
-/// The import sheet's header: the shared Lumen sheet header (`lumenSolidHeader`) in Lumen (LumenFlags.importer), on the
-/// sheet's raised surface; as before otherwise.
+/// The import sheet's header in Lumen (LumenFlags.importer): the shared Lumen sheet header (`lumenSolidHeader`) and, on
+/// every iOS, the bar on the sheet's raised surface. On iOS 26 the hard scroll edge alone still showed the top row
+/// through the bar behind Close (design review 2, import must-fix 3). As before otherwise.
 private struct LumenImportHeader: ViewModifier {
     @Environment(\.inkColors) private var colors
 
     func body(content: Content) -> some View {
-        content.lumenSolidHeader(LumenImport.isOn, background: colors.surfaceRaised)
+        if LumenImport.isOn {
+            content
+                .lumenSolidHeader(true, background: colors.surfaceRaised)
+                .toolbarBackground(colors.surfaceRaised, for: .navigationBar)
+                .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        } else {
+            content
+        }
     }
 }
