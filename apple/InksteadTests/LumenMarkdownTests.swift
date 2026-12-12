@@ -225,6 +225,57 @@ final class LumenMarkdownTests: XCTestCase {
                        NSRange(location: 4, length: 8))
     }
 
+    func testLiveSelectionAndUndoKeepTheOriginalSource() throws {
+        let library = StubLibraryBackend()
+        let entry = try library.createNote(in: "", title: "Live")
+        let note = try library.openNote(entry.path)
+        let original = "# عنوان\nSee [[Plan]] 𐐷\n- [ ] Keep"
+        try note.setText(original)
+        try note.save()
+        let model = try MarkdownEditorModel(library: library, path: entry.path)
+        let coordinator = MarkdownTextView.Coordinator(model: model)
+        let view = MarkdownUITextView(usingTextLayoutManager: true)
+        view.text = original
+        view.textLayoutManager?.delegate = coordinator.layoutDelegate
+        coordinator.textView = view
+        var theme = MarkdownTheme(colors: Tokens.light)
+        theme.lumen = true
+        coordinator.configure(mode: .live, theme: theme, onOpenLink: { _ in })
+        let link = (original as NSString).range(of: "[[Plan]]")
+        view.selectedRange = link
+        coordinator.restyle()
+        XCTAssertEqual(view.selectedRange, link)
+        XCTAssertEqual(view.text(in: try XCTUnwrap(view.selectedTextRange)), "[[Plan]]")
+        XCTAssertEqual(view.textStorage.string, original)
+        XCTAssertEqual(try library.openNote(entry.path).text(), original)
+
+        let at = NSMaxRange(link) - 2
+        let insertion = NSRange(location: at, length: 0)
+        XCTAssertTrue(coordinator.textView(view, shouldChangeTextIn: insertion, replacementText: "s"))
+        view.textStorage.replaceCharacters(in: insertion, with: "s")
+        view.selectedRange = NSRange(location: at + 1, length: 0)
+        coordinator.textViewDidChange(view)
+        XCTAssertEqual(model.selection, view.selectedRange)
+        XCTAssertEqual(model.text, original.replacingOccurrences(of: "Plan", with: "Plans"))
+        coordinator.runCommand(.undo)
+        XCTAssertEqual(view.textStorage.string, original)
+        XCTAssertEqual(view.selectedRange, insertion)
+        coordinator.runCommand(.redo)
+        XCTAssertEqual(view.selectedRange, NSRange(location: at + 1, length: 0))
+        model.saveNow()
+        XCTAssertEqual(try library.openNote(entry.path).text(), view.textStorage.string)
+    }
+
+    func testLiveNewlineAndCRLFDeletionRestyleBothSidesOfTheBreak() {
+        let split = LumenLiveEdit(replaced: NSRange(location: 3, length: 0), inserted: 1)
+        XCTAssertEqual(split.affected(in: "one\ntwo\nthree", previous: [], current: [], oldBlocks: [], blocks: []),
+                       NSRange(location: 0, length: 8))
+        let join = LumenLiveEdit(replaced: NSRange(location: 3, length: 2), inserted: 0)
+        XCTAssertEqual(join.affected(in: "onetwo\r\nthree", previous: [], current: [], oldBlocks: [], blocks: []),
+                       NSRange(location: 0, length: 8))
+        XCTAssertEqual(join.shifted(NSRange(location: 5, length: 3)), NSRange(location: 3, length: 3))
+    }
+
     func testItsStringsAreInEnglishDutchAndArabic() throws {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
