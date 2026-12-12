@@ -5,21 +5,27 @@ import SwiftUI
 struct LumenNotebookTitle: View {
     let model: NotebookEditorModel
     let compact: Bool
+    var pagePillVisible = false
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         let index = (model.visiblePageIndex ?? model.currentIndex) + 1
         let page = LumenNotebookStrings.tr("Page \(index) of \(model.pages.count)")
+        let parent = LibraryPath.parent(model.notebookPath)
+        let subtitle = pagePillVisible ? (parent.isEmpty ? "" : LibraryPath.lastComponent(parent)) :
+            (compact && model.strokeReplay == nil ? page : model.contextLine)
         VStack(alignment: compact ? .center : .leading, spacing: 1) {
             Text(model.title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
                 .accessibilityIdentifier("editor.title")
-            Text(verbatim: compact && model.strokeReplay == nil ? page : model.contextLine)
-                .font(.caption.weight(.medium))
-                .monospacedDigit()
-                .foregroundStyle(colors.onSurfaceMuted)
-                .accessibilityIdentifier("editor.pageNumber")
+            if !subtitle.isEmpty {
+                Text(verbatim: subtitle)
+                    .font(.caption.weight(.medium))
+                    .monospacedDigit()
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier(pagePillVisible ? "editor.folder" : "editor.pageNumber")
+            }
         }
         .lineLimit(1)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

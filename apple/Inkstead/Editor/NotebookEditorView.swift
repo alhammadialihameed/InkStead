@@ -191,6 +191,7 @@ struct NotebookEditorView: View {
                 onFind: { withInkAnimation(Tokens.Motion.bar) { model.toggleFind() } },
                 onNotebookSettings: { showsNotebookSettings = true },
                 lumen: lumen,
+                pagePillVisible: showsPageNavigation,
                 inspectorOpen: showsInspector,
                 onInspector: { withInkAnimation(Tokens.Motion.panel) { showsInspector.toggle() } }
             )
@@ -637,6 +638,12 @@ struct NotebookEditorView: View {
         return isCompact ? 48 : 52
     }
 
+    private var showsPageNavigation: Bool {
+        guard showsLumenTray, !isCompact, !model.currentPageIsWhiteboard, model.hasCanvas, !focused,
+              !floatingInspector, let tray = lumenTray, tray.dock == .bottom else { return false }
+        return LumenTrayLayout.counterFits(width: deskWidth - lumenInspectorRoom - 48, tray: tray.traySize.width, counter: 156)
+    }
+
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
             InkCanvas(model: model, inspectorInset: LumenTrayLayout.inspectorScrollRoom(
@@ -787,9 +794,7 @@ struct NotebookEditorView: View {
             .inkAnimation(Tokens.Motion.bar, value: model.isReadOnly)
             .inkAnimation(Tokens.Motion.toast, value: model.toast)
             // On narrow pages the title already gives the page number.
-            if lumen, !isCompact, !model.currentPageIsWhiteboard, model.hasCanvas, !focused,
-               !floatingInspector, lumenTray?.dock == .bottom,
-               LumenTrayLayout.counterFits(width: deskWidth - lumenInspectorRoom - 48, tray: lumenTray?.traySize.width ?? 0, counter: 156) {
+            if showsPageNavigation {
                 LumenPageNavigation(model: model, onTap: openOverview)
                     .padding(.trailing, 24)
                     .padding(.bottom, 24)
@@ -1003,6 +1008,7 @@ private struct EditorTitleBar: View {
     /// Lumen (LumenFlags.notebook): the bar 52 pt on an iPad and 48 on an iPhone, the title in its pill and the
     /// buttons in a glass group, and the Inspector button. Off, the bar is as it was.
     var lumen = false
+    var pagePillVisible = false
     var inspectorOpen = false
     var onInspector: (() -> Void)?
 
@@ -1045,7 +1051,10 @@ private struct EditorTitleBar: View {
             }
             .frame(height: barHeight)
             if recordingOnPhone {
-                EditorTitleLines(model: model, compact: true)
+                Group {
+                    if lumen { LumenNotebookTitle(model: model, compact: true) }
+                    else { EditorTitleLines(model: model, compact: true) }
+                }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Tokens.Spacing.s4)
                     .padding(.bottom, Tokens.Spacing.s2)
@@ -1056,8 +1065,43 @@ private struct EditorTitleBar: View {
 
     private var content: some View {
         HStack(spacing: Tokens.Spacing.s1) {
-            // Back, Pages and the title; on the open Duo they end before the hinge.
-            HStack(spacing: Tokens.Spacing.s1) {
+            titleGroup
+                .modifier(LumenBarGroup(isOn: lumen, compact: isCompact))
+                .beforeFold()
+                .layoutPriority(1)
+
+            Spacer(minLength: Tokens.Spacing.s2)
+
+            if lumen, !isCompact, !model.isReadOnly {
+                HStack(spacing: 0) { writingButtons }
+                    .modifier(LumenBarGroup(isOn: true))
+            }
+
+            PresenceBar(path: model.notebookPath)
+                .padding(.trailing, Tokens.Spacing.s2)
+
+            actionGroup
+                .modifier(LumenBarGroup(isOn: lumen, compact: isCompact))
+        }
+        .padding(.horizontal, Tokens.Spacing.s3)
+        .frame(height: barHeight)
+        // Lumen: the pills stand on the page's own backdrop, without a line under the bar.
+        .background(lumen ? Color.clear : colors.surface)
+        .overlay(alignment: .bottom) {
+            if !lumen { Rectangle().fill(colors.outline).frame(height: 1) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("editor.titleBar")
+        .readsAIState(aiService, into: $aiState)
+        // AUD-25: a recording here feeds the live transcript while Ask can be shown and the setting is on.
+        .onChange(of: wantsLiveTranscript, initial: true) { _, wanted in
+            recorder.updateLiveTranscript(wanted, speech: model.speechLibrary)
+        }
+    }
+
+    private var titleGroup: some View {
+        // Back, Pages and the title; on the open Duo they end before the hinge.
+        HStack(spacing: Tokens.Spacing.s1) {
             BarButton(text: backTitle, id: "editor.back", action: onBack) {
                 // Points the way back, so to the right in Arabic (UI-08).
                 Image(systemName: "chevron.backward").font(.body.weight(.semibold))
@@ -1088,7 +1132,7 @@ private struct EditorTitleBar: View {
                                                                 rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
                 }
                 Group {
-                    if lumen { LumenNotebookTitle(model: model, compact: false) }
+                    if lumen { LumenNotebookTitle(model: model, compact: false, pagePillVisible: pagePillVisible) }
                     else { EditorTitleLines(model: model) }
                 }
                     .padding(.leading, Tokens.Spacing.s1)
@@ -1098,185 +1142,158 @@ private struct EditorTitleBar: View {
                     .frame(minWidth: lumen && !isCompact && !narrow ? Self.lumenTitleWidth : nil, alignment: .leading)
                     .layoutPriority(1)
             }
+        }
+    }
+
+    private var actionGroup: some View {
+        HStack(spacing: lumen ? 0 : Tokens.Spacing.s1) {
+            if model.hasAudio, recorder.isRecording(in: model.notebookID) {
+                RecordingCapsule(recorder: recorder, isOpen: model.audio.showsRecordingCard) { model.audio.showsRecordingCard.toggle() }
+                    .transition(.inkSlide(.top))
+                    .popover(isPresented: $model.audio.showsRecordingCard) {
+                        RecordingCard(
+                            recorder: recorder,
+                            onMark: model.recordingMarked,
+                            onRename: { model.nameMark($0, number: $1) },
+                            onStop: { Task { await model.stopRecording() } },
+                            onClose: { model.audio.showsRecordingCard = false },
+                            onAsk: askRecordingAllowed.map { service -> () -> Void in {
+                                model.audio.showsRecordingCard = false
+                                onAskRecording(service)
+                            } }
+                        )
+                        .presentationCompactAdaptation(.popover)
+                        .inkThemed()
+                    }
+                    .padding(.trailing, Tokens.Spacing.s1)
+            } else if model.hasAudio, model.playerRecording != nil, !model.audio.panelOpen {
+                // The hidden player comes back from the same place in the title bar (flow 5 R3).
+                ShowPlayerCapsule(player: .shared) { model.openAudioPanel() }
+                    .transition(.inkSlide(.top))
+                    .padding(.trailing, Tokens.Spacing.s1)
             }
-            .modifier(LumenBarGroup(isOn: lumen, compact: isCompact))
-            .beforeFold()
-            .layoutPriority(1)
 
-            Spacer(minLength: Tokens.Spacing.s2)
-
-            if lumen, !isCompact, !model.isReadOnly {
-                HStack(spacing: 0) { writingButtons }
-                    .modifier(LumenBarGroup(isOn: true))
+            if model.readMode {
+                // Read mode: the pens are off, so the writing buttons go (e2-read).
+                Text("Read only")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .padding(.horizontal, Tokens.Spacing.s2)
+                    .padding(.vertical, Tokens.Spacing.s1)
+                    .background(Capsule().fill(colors.surfaceSunken))
+                    .accessibilityIdentifier("editor.readOnly")
+            } else if !lumen {
+                writingButtons
+            } else if isCompact {
+                if width >= 380 && !recordingOnPhone { writingButtons }
+                if model.hasAudio && !model.isRecordingHere && width >= 380 { recordButton }
+            } else {
+                if let page = model.currentPage, width >= 850 {
+                    BarButton(label: "Bookmark this page", id: "editor.bookmark", isOn: page.bookmarked,
+                              action: { model.toggleBookmark(page.id) }) {
+                        Image(systemName: page.bookmarked ? "bookmark.fill" : "bookmark")
+                    }
+                }
+                if model.hasCanvas { insertMenu }
+                if model.hasAudio && !model.isRecordingHere { recordButton }
             }
-
-            PresenceBar(path: model.notebookPath)
-                .padding(.trailing, Tokens.Spacing.s2)
-
-            HStack(spacing: lumen ? 0 : Tokens.Spacing.s1) {
-                if model.hasAudio, recorder.isRecording(in: model.notebookID) {
-                    RecordingCapsule(recorder: recorder, isOpen: model.audio.showsRecordingCard) { model.audio.showsRecordingCard.toggle() }
-                        .transition(.inkSlide(.top))
-                        .popover(isPresented: $model.audio.showsRecordingCard) {
-                            RecordingCard(
-                                recorder: recorder,
-                                onMark: model.recordingMarked,
-                                onRename: { model.nameMark($0, number: $1) },
-                                onStop: { Task { await model.stopRecording() } },
-                                onClose: { model.audio.showsRecordingCard = false },
-                                onAsk: askRecordingAllowed.map { service -> () -> Void in {
-                                    model.audio.showsRecordingCard = false
-                                    onAskRecording(service)
-                                } }
-                            )
+            // What goes onto the page, grouped on a sunken track (flow 2, Writing):
+            // text box, shapes and image in notebooks with the canvas, and the
+            // microphone. On a phone they live in the tray and More (M9).
+            // Find and Info are in More (Ali, 2026-11-26).
+            if !lumen, !isCompact, !model.readMode, model.hasCanvas || model.hasAudio {
+                divider
+                if model.hasCanvas || !model.isRecordingHere { insertGroup }
+                if model.hasAudio {
+                    // Audio opens the notebook's recordings (flow 5 `recordings`); a row plays in the player.
+                    BarButton(text: Text(audio: "Audio"), id: "editor.audio", isOn: model.audio.showsRecordings, action: model.showRecordings) {
+                        Image(systemName: "waveform")
+                    }
+                    .popover(isPresented: Binding(get: { model.audio.showsRecordings && !isCompact },
+                                                  set: { if !$0 { model.audio.showsRecordings = false } })) {
+                        RecordingsList(model: model, player: .shared) { model.audio.showsRecordings = false }
                             .presentationCompactAdaptation(.popover)
                             .inkThemed()
-                        }
-                        .padding(.trailing, Tokens.Spacing.s1)
-                } else if model.hasAudio, model.playerRecording != nil, !model.audio.panelOpen {
-                    // The hidden player comes back from the same place in the title bar (flow 5 R3).
-                    ShowPlayerCapsule(player: .shared) { model.openAudioPanel() }
-                        .transition(.inkSlide(.top))
-                        .padding(.trailing, Tokens.Spacing.s1)
-                }
-
-                if model.readMode {
-                    // Read mode: the pens are off, so the writing buttons go (e2-read).
-                    Text("Read only")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .padding(.horizontal, Tokens.Spacing.s2)
-                        .padding(.vertical, Tokens.Spacing.s1)
-                        .background(Capsule().fill(colors.surfaceSunken))
-                        .accessibilityIdentifier("editor.readOnly")
-                } else if !lumen {
-                    writingButtons
-                } else if isCompact {
-                    if width >= 380 && !recordingOnPhone { writingButtons }
-                    if model.hasAudio && !model.isRecordingHere && width >= 380 { recordButton }
-                } else {
-                    if let page = model.currentPage, width >= 850 {
-                        BarButton(label: "Bookmark this page", id: "editor.bookmark", isOn: page.bookmarked,
-                                  action: { model.toggleBookmark(page.id) }) {
-                            Image(systemName: page.bookmarked ? "bookmark.fill" : "bookmark")
+                    }
+                    // The transcript beside the page (flow 5, Transcript).
+                    if model.speechLibrary != nil {
+                        BarButton(text: Text(speech: "Transcript"), id: "editor.transcript", isOn: model.audio.showsTranscript, action: model.toggleTranscript) {
+                            Image(systemName: "text.quote")
                         }
                     }
-                    if model.hasCanvas { insertMenu }
-                    if model.hasAudio && !model.isRecordingHere { recordButton }
                 }
-                // What goes onto the page, grouped on a sunken track (flow 2, Writing):
-                // text box, shapes and image in notebooks with the canvas, and the
-                // microphone. On a phone they live in the tray and More (M9).
-                // Find and Info are in More (Ali, 2026-11-26).
-                if !lumen, !isCompact, !model.readMode, model.hasCanvas || model.hasAudio {
-                    divider
-                    if model.hasCanvas || !model.isRecordingHere { insertGroup }
-                    if model.hasAudio {
-                        // Audio opens the notebook's recordings (flow 5 `recordings`); a row plays in the player.
-                        BarButton(text: Text(audio: "Audio"), id: "editor.audio", isOn: model.audio.showsRecordings, action: model.showRecordings) {
-                            Image(systemName: "waveform")
-                        }
-                        .popover(isPresented: Binding(get: { model.audio.showsRecordings && !isCompact },
-                                                      set: { if !$0 { model.audio.showsRecordings = false } })) {
-                            RecordingsList(model: model, player: .shared) { model.audio.showsRecordings = false }
-                                .presentationCompactAdaptation(.popover)
-                                .inkThemed()
-                        }
-                        // The transcript beside the page (flow 5, Transcript).
-                        if model.speechLibrary != nil {
-                            BarButton(text: Text(speech: "Transcript"), id: "editor.transcript", isOn: model.audio.showsTranscript, action: model.toggleTranscript) {
-                                Image(systemName: "text.quote")
-                            }
-                        }
+                divider
+            }
+            // Flow 6: cards from this page (Make A1, Tape A2).
+            if !lumen, !isCompact, model.hasCanvas, model.library.study != nil, !model.isReadOnly {
+                StudyBarPill(key: "Lasso picks cards", systemImage: "lasso", id: "editor.lassoCards", isOn: model.lassoPicksCards, tint: .accent, iconOnly: narrow) {
+                    model.toggleLassoCards()
+                }
+            }
+            if model.tapeStrips > 0, model.library.study != nil, !lumen {
+                StudyBarPill(key: "Tape", systemImage: "bandage", id: "editor.tape", isOn: model.showsTapeCard, tint: .tape, iconOnly: narrow) {
+                    model.toggleTapeCard()
+                }
+            }
+            if model.hasCanvas, !isCompact, !narrow {
+                InkMenuButton {
+                    InkMenuItemButton(action: onShare) {
+                        Label("Share", systemImage: "square.and.arrow.up")
                     }
-                    divider
-                }
-                // Flow 6: cards from this page (Make A1, Tape A2).
-                if !lumen, !isCompact, model.hasCanvas, model.library.study != nil, !model.isReadOnly {
-                    StudyBarPill(key: "Lasso picks cards", systemImage: "lasso", id: "editor.lassoCards", isOn: model.lassoPicksCards, tint: .accent, iconOnly: narrow) {
-                        model.toggleLassoCards()
-                    }
-                }
-                if model.tapeStrips > 0, model.library.study != nil, !lumen {
-                    StudyBarPill(key: "Tape", systemImage: "bandage", id: "editor.tape", isOn: model.showsTapeCard, tint: .tape, iconOnly: narrow) {
-                        model.toggleTapeCard()
-                    }
-                }
-                if model.hasCanvas, !isCompact, !narrow {
-                    InkMenuButton {
-                        InkMenuItemButton(action: onShare) {
-                            Label("Share", systemImage: "square.and.arrow.up")
+                    .accessibilityIdentifier("editor.share.file")
+                    InkMenuItemButton {
+                        if ItemLink.copy(path: model.notebookPath, page: model.currentPage?.id) != nil {
+                            model.toast = EditorToast(message: L10n.tr("Link copied"))
                         }
-                        .accessibilityIdentifier("editor.share.file")
-                        InkMenuItemButton {
-                            if ItemLink.copy(path: model.notebookPath, page: model.currentPage?.id) != nil {
-                                model.toast = EditorToast(message: L10n.tr("Link copied"))
-                            }
-                        } label: {
-                            Label("Copy link to this item", systemImage: "link")
-                        }
-                        .accessibilityIdentifier("editor.share.copyLink")
-                        InkMenuItemButton {
-                            model.canvasSheet = .exportPage
-                        } label: {
-                            Label { pageExportTitle } icon: { Image(systemName: "doc.badge.arrow.up") }
-                        }
-                        .accessibilityIdentifier("editor.share.exportPage")
-                        InkMenuItemButton {
-                            model.canvasSheet = .export
-                        } label: {
-                            Label("Export…", systemImage: "arrow.up.doc")
-                        }
-                        .accessibilityIdentifier("editor.share.export")
                     } label: {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(colors.onSurface)
-                            .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                            .contentShape(Rectangle())
+                        Label("Copy link to this item", systemImage: "link")
                     }
-                    .accessibilityLabel(Text("Share"))
-                    .accessibilityIdentifier("editor.share")
-                }
-                if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty, !lumen {
-                    // Flow 14 (AUD-23): the note's views beside the page; on a phone between Undo and More.
-                    BarButton(text: Text(verbatim: AIL10n.tr("Views")), id: "editor.views", isOn: viewsOpen, action: onViews) {
-                        Image(systemName: "rectangle.stack").font(.body.weight(.medium))
+                    .accessibilityIdentifier("editor.share.copyLink")
+                    InkMenuItemButton {
+                        model.canvasSheet = .exportPage
+                    } label: {
+                        Label { pageExportTitle } icon: { Image(systemName: "doc.badge.arrow.up") }
                     }
-                }
-                if lumen, LumenFlags.shared.math, model.hasInkTools, !model.isReadOnly {
-                    LumenMathModeControl(model: model, segmented: !isCompact && width >= 1000)
-                }
-                if lumen, let onInspector {
-                    // Lumen: Pen, Page and Info in one inspector.
-                    BarButton(text: Text(verbatim: LumenNotebookStrings.tr("Inspector")), id: "editor.inspector", isOn: inspectorOpen,
-                              action: onInspector) {
-                        Image(systemName: "sidebar.right").font(.body.weight(.medium))
+                    .accessibilityIdentifier("editor.share.exportPage")
+                    InkMenuItemButton {
+                        model.canvasSheet = .export
+                    } label: {
+                        Label("Export…", systemImage: "arrow.up.doc")
                     }
+                    .accessibilityIdentifier("editor.share.export")
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(colors.onSurface)
+                        .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
                 }
-                moreMenu
-                    // Notebook info opens from More (e2-more; Ali 2026-11-26: Find and Info in More only).
-                    .popover(isPresented: $showsInfo, arrowEdge: .top) {
-                        NotebookInfoPanel(model: model)
-                            .presentationCompactAdaptation(.popover)
-                            .inkThemed()
-                    }
+                .accessibilityLabel(Text("Share"))
+                .accessibilityIdentifier("editor.share")
             }
-            .modifier(LumenBarGroup(isOn: lumen, compact: isCompact))
-        }
-        .padding(.horizontal, Tokens.Spacing.s3)
-        .frame(height: barHeight)
-        // Lumen: the pills stand on the page's own backdrop, without a line under the bar.
-        .background(lumen ? Color.clear : colors.surface)
-        .overlay(alignment: .bottom) {
-            if !lumen { Rectangle().fill(colors.outline).frame(height: 1) }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("editor.titleBar")
-        .readsAIState(aiService, into: $aiState)
-        // AUD-25: a recording here feeds the live transcript while Ask can be shown and the setting is on.
-        .onChange(of: wantsLiveTranscript, initial: true) { _, wanted in
-            recorder.updateLiveTranscript(wanted, speech: model.speechLibrary)
+            if aiService != nil, AIEntryRules.showsViews(aiState), !model.notebookPath.isEmpty, !lumen {
+                // Flow 14 (AUD-23): the note's views beside the page; on a phone between Undo and More.
+                BarButton(text: Text(verbatim: AIL10n.tr("Views")), id: "editor.views", isOn: viewsOpen, action: onViews) {
+                    Image(systemName: "rectangle.stack").font(.body.weight(.medium))
+                }
+            }
+            if lumen, LumenFlags.shared.math, model.hasInkTools, !model.isReadOnly {
+                LumenMathModeControl(model: model, segmented: !isCompact && width >= 1000)
+            }
+            if lumen, let onInspector {
+                // Lumen: Pen, Page and Info in one inspector.
+                BarButton(text: Text(verbatim: LumenNotebookStrings.tr("Inspector")), id: "editor.inspector", isOn: inspectorOpen,
+                          action: onInspector) {
+                    Image(systemName: "sidebar.right").font(.body.weight(.medium))
+                }
+            }
+            moreMenu
+                // Notebook info opens from More (e2-more; Ali 2026-11-26: Find and Info in More only).
+                .popover(isPresented: $showsInfo, arrowEdge: .top) {
+                    NotebookInfoPanel(model: model)
+                        .presentationCompactAdaptation(.popover)
+                        .inkThemed()
+                }
         }
     }
 
