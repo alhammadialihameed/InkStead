@@ -11,6 +11,13 @@ import InksteadCore
 /// has, each with its own tile; the Lumen files run no importer and reach no backend.
 @MainActor
 final class LumenImportTests: XCTestCase {
+    func testColumnsRequireAWidePadWithRoomForText() {
+        XCTAssertTrue(LumenImport.usesColumns(width: 680, pad: true, accessibilitySize: false))
+        XCTAssertFalse(LumenImport.usesColumns(width: 679, pad: true, accessibilitySize: false))
+        XCTAssertFalse(LumenImport.usesColumns(width: 900, pad: false, accessibilitySize: false))
+        XCTAssertFalse(LumenImport.usesColumns(width: 900, pad: true, accessibilitySize: true))
+    }
+
     private let suiteName = "LumenImportTests"
 
     override func tearDown() {
@@ -26,6 +33,14 @@ final class LumenImportTests: XCTestCase {
         XCTAssertTrue(flags.importer)
         XCTAssertEqual(LumenArea.importer.key, "lumen.import")
         XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).importer)
+    }
+
+    func testPlainPDFDefaultsToOpeningAndOffersOnlyTheNotebookCopy() {
+        XCTAssertEqual(PDFImportChoice.choices(recoverable: false), [.original, .notebook])
+    }
+
+    func testRecoverablePDFOffersEditableInkAndNoFlattenedNotebook() {
+        XCTAssertEqual(PDFImportChoice.choices(recoverable: true), [.ink, .original])
     }
 
     func testFirstSourcesKeepEveryExistingImporterReachable() {
@@ -64,6 +79,27 @@ final class LumenImportTests: XCTestCase {
         let report = try reopened.library.importRunReport(id: id)
         XCTAssertEqual(report.run.state, "undone")
         XCTAssertEqual(report.outcomes["moved"], 1)
+    }
+
+    nonisolated func testPDFNotebookKeepsOriginalAndRecordsUndo() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let backend = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let source = temp.appending(path: "Lecture.pdf")
+        let data = StubPDF.blankDocument()
+        try data.write(to: source)
+        let path = source.path(percentEncoded: false)
+        XCTAssertFalse(try PDFImportChoice.recoverable(at: path))
+        let report = try PDFImportChoice.notebook.convert(path: path, parent: "", library: backend, choices: ImportChoices())
+        XCTAssertGreaterThan(report.images, 0)
+        XCTAssertTrue(report.issues.isEmpty)
+        let run = try XCTUnwrap(backend.library.listImportRuns(offset: 0, limit: 1).first)
+        XCTAssertEqual(run.source, "pdf-notebook")
+        XCTAssertEqual(try backend.library.undoImport(id: run.id).moved, 1)
+        XCTAssertEqual(try Data(contentsOf: source), data)
     }
 
     nonisolated func testUndoReportsTheActualResultAfterARename() throws {
@@ -115,6 +151,7 @@ final class LumenImportTests: XCTestCase {
     #endif
 
     func testHistoryLabelsDoNotExposeRawCodes() {
+        XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.source("pdf-notebook")), LumenImportStrings.tr("Notebook from PDF"))
         XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.source("encrypted_archive")), LumenImportStrings.tr("Encrypted archive"))
         XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.state("interrupted")), LumenImportStrings.tr("Interrupted"))
         XCTAssertEqual(LumenImportStrings.tr(ImportHistoryLabels.issue("MissingAttachment")), LumenImportStrings.tr("Missing attachments"))

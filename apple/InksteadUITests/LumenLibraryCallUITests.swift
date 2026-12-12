@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+@MainActor
+final class LumenLibraryCallUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let env = ProcessInfo.processInfo.environment
+    private var language: String { env["SCREENSHOT_LANGUAGE"] ?? "en" }
+    private var theme: String { env["SCREENSHOT_THEME"] ?? "light" }
+    private var any: XCUIElementQuery { app.descendants(matching: .any) }
+
+    private func launch(tablet: String, phone: String) {
+        continueAfterFailure = false
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-demo.seed", "-lumen.all", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let wide = PhoneLibrary.usesTabletShell(app)
+        if wide { LibraryTestSteps.showSidebar(app) } else { PhoneLibrary.showNotes(app) }
+        element(wide ? tablet : phone).tap()
+    }
+
+    private func element(_ id: String) -> XCUIElement {
+        let match = any[id].firstMatch
+        XCTAssertTrue(match.waitForExistence(timeout: 15), id)
+        return match
+    }
+
+    private func capture(_ name: String) throws {
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let folder = URL(fileURLWithPath: dir, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let device = PhoneLibrary.usesTabletShell(app) ? "ipad" : "iphone"
+            try shot.pngRepresentation.write(to: folder.appendingPathComponent("\(device)-\(theme)-\(language)-\(name).png"))
+        }
+    }
+
+    func testTagRemovalShot() throws {
+        launch(tablet: "sidebar.tags", phone: "notes.tags")
+        element("tags.tag").press(forDuration: 1)
+        element("tags.removeEverywhere").tap()
+        element("tags.includeNested").tap()
+        _ = element("tags.preview")
+        try capture("tag-removal")
+        let confirm = element("tags.confirmRemoval")
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.tap()
+        _ = element("tags.outcome")
+    }
+
+    func testDatabaseViewsShot() throws {
+        launch(tablet: "sidebar.knowledge.hub", phone: "notes.knowledge")
+        if PhoneLibrary.usesTabletShell(app) {
+            _ = element("knowledge.tabs")
+            app.buttons[language == "ar" ? "قواعد البيانات" : "Databases"].firstMatch.tap()
+        }
+        _ = element("knowledge.base")
+        let board = app.buttons.matching(NSPredicate(format: "label == %@", "Kanban")).firstMatch
+        XCTAssertTrue(board.waitForExistence(timeout: 10))
+        if !board.isHittable { app.swipeUp() }
+        try capture("database-views")
+        board.tap()
+        _ = element("base.back")
+    }
+
+    func testDayPreviewShot() throws {
+        launch(tablet: "sidebar.knowledge.hub", phone: "notes.knowledge")
+        if PhoneLibrary.usesTabletShell(app) {
+            _ = element("knowledge.tabs")
+            let title = ["nl": "Dagnotities", "ar": "الملاحظات اليومية"][language] ?? "Daily notes"
+            app.buttons[title].firstMatch.tap()
+        } else {
+            element("knowledge.go.daily").tap()
+        }
+        let day = element("knowledge.day")
+        if !day.isHittable { app.swipeUp() }
+        day.tap()
+        let create = element("knowledge.openDay")
+        if !create.isHittable { app.swipeUp() }
+        XCTAssertTrue(element("knowledge.calendar").descendants(matching: .any)["knowledge.counts"].exists)
+        try capture("day-preview")
+        create.tap()
+        _ = element("markdown.title")
+    }
+
+    func testReadingPositionShot() throws {
+        continueAfterFailure = false
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-demo.seed", "-lumen.all", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let wide = PhoneLibrary.usesTabletShell(app)
+        if !wide {
+            PhoneLibrary.showNotes(app)
+            element("notes.allNotes").tap()
+        }
+        element("library.notebook").tap()
+        _ = element("editor.canvas")
+        element("editor.back").tap()
+        if wide { LibraryTestSteps.showSidebar(app) } else { PhoneLibrary.showNotes(app) }
+        element(wide ? "sidebar.recent" : "notes.recent").tap()
+        let row = element("recent.item")
+        let page = ["nl": "Pagina", "ar": "الصفحة"][language] ?? "Page"
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", page), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 10), .completed)
+        try capture("reading-position")
+    }
+}

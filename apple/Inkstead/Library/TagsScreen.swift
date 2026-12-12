@@ -127,6 +127,7 @@ struct TagsScreen: View {
 
     @State private var renamingTag: String?
     @State private var renameText = ""
+    @State private var removingTag: TagActionTarget?
     @State private var mergingTag: TagActionTarget?
 
     var body: some View {
@@ -179,6 +180,12 @@ struct TagsScreen: View {
                     .accessibilityIdentifier("tags.renameField")
             )
         )
+        .sheet(item: $removingTag) { target in
+            let access = LumenAccess(store)
+            if !access.locked {
+                LumenTagRemoval(tag: target.tag).id(access).environment(store).inkThemed()
+            }
+        }
         .sheet(item: $mergingTag) { target in
             MergeTagSheet(sourceTag: target.tag) { destination in
                 store.mergeTags(from: target.tag, into: destination)
@@ -215,7 +222,15 @@ extension TagsScreen {
                 let lines = LumenTagLine.lines(tree)
                 ForEach(Array(lines.enumerated()), id: \.element.id) { index, line in
                     InkTapArea { navigator.push(.tag(line.node.tag)) } label: { LumenTagRow(line: line) }
-                        .contextMenu { tagMenu(line.node) }
+                        .contextMenu {
+                            tagMenu(line.node)
+                            InkMenuItemButton(role: .destructive) {
+                                removingTag = TagActionTarget(tag: line.node.tag)
+                            } label: {
+                                Label(LumenKnowledgeStrings.tr("Remove tag…"), systemImage: "tag.slash")
+                            }
+                            .accessibilityIdentifier("tags.removeEverywhere")
+                        }
                         .accessibilityIdentifier("tags.tag")
                     if index < lines.count - 1 {
                         Rectangle().fill(colors.outline).frame(height: 0.5)

@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+@testable import Inkstead
+
+#if canImport(InksteadCore)
+final class LumenLibraryCallTests: XCTestCase {
+    private func library() throws -> CoreLibraryBackend {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        return try CoreLibraryBackend(path: root.appending(path: "notes").path(percentEncoded: false),
+                                      appDataDir: root.appending(path: "private").path(percentEncoded: false),
+                                      deviceID: "d-library-tests")
+    }
+
+    func testTagPreviewAndApply() throws {
+        let backend = try library()
+        let entry = try backend.createNote(in: "", title: "Optics")
+        let note = try backend.openNote(entry.path)
+        try note.setText("#lab/light #labels")
+        try note.save()
+        let exact = try LumenTagReport.scan(backend, tag: "lab", nested: false, preview: true)
+        XCTAssertFalse(exact.canRemove)
+        let nested = try LumenTagReport.scan(backend, tag: "lab", nested: true, preview: true)
+        XCTAssertTrue(nested.canRemove)
+        XCTAssertEqual(nested.matched, 1)
+        XCTAssertEqual(nested.pending, [entry.path])
+        XCTAssertEqual(note.text(), "#lab/light #labels")
+        let applied = try LumenTagReport.scan(backend, tag: "lab", nested: true, preview: false)
+        XCTAssertEqual(applied.changed, [entry.path])
+        XCTAssertTrue(applied.locked.isEmpty && applied.failed.isEmpty)
+        XCTAssertEqual(note.text(), "#labels")
+    }
+
+    func testDatabaseBlocksKeepTheirQuerySourceAndTextPath() throws {
+        let backend = try library()
+        let entry = try backend.createNote(in: "", title: "Lab")
+        let note = try backend.openNote(entry.path)
+        try note.setText("```base\nviews: [{type: list, name: Books}]\n```\n\n```base\n[\n```")
+        try note.save()
+        let list = try LumenDatabaseList.read(backend)
+        XCTAssertFalse(list.hasSkipped)
+        XCTAssertEqual(list.sources.map(\.id), [entry.path + "#0", entry.path + "#1"])
+        XCTAssertEqual(list.sources.map(\.views), [["Books"], []])
+        XCTAssertEqual(list.sources.last?.path, entry.path)
+    }
+
+    func testDatabaseSkipSummary() {
+        XCTAssertTrue(LumenDatabaseList(sources: [], locked: 1, unreadable: 0).hasSkipped)
+        XCTAssertTrue(LumenDatabaseList(sources: [], locked: 0, unreadable: 1).hasSkipped)
+        XCTAssertEqual(LumenDatabaseList.Source(id: "A#1.base", views: []).path, "A#1.base")
+    }
+
+    func testMissingDayKeepsAgendaUntilCreation() throws {
+        let backend = try library()
+        let knowledge = try XCTUnwrap(backend.knowledge)
+        let date = "2026-03-01"
+        try knowledge.calendarAdd("calendar.txt", date: date, text: "09:00 Seminar")
+        let empty = try LumenDay.read(backend, date: date)
+        XCTAssertEqual(empty.note, .missing)
+        XCTAssertEqual(empty.events, 1)
+        let event = try XCTUnwrap(empty.agenda.first)
+        XCTAssertEqual(event.title, "09:00 Seminar")
+        XCTAssertNil(LumenDay.separateTime(event))
+        XCTAssertTrue(try knowledge.dailyNoteDates(month: "2026-03").isEmpty)
+        let entry = try knowledge.dailyNote(date: date)
+        let note = try backend.openNote(entry.path)
+        try note.setText(String(repeating: "a", count: 170))
+        try note.save()
+        let filled = try LumenDay.read(backend, date: date)
+        XCTAssertEqual(filled.note, .available(entry.path, String(repeating: "a", count: 160)))
+    }
+
+    func testLockTakesPrecedenceOverMissingOrCachedText() {
+        XCTAssertEqual(LumenDay.Note(locked: true, path: nil, excerpt: ""), .locked)
+        XCTAssertEqual(LumenDay.Note(locked: true, path: "day.md", excerpt: "old"), .locked)
+    }
+
+    func testReadingPositionRequiresSavedProgress() {
+        XCTAssertNil(LumenReadingPosition(index: nil, total: nil, fraction: nil))
+        XCTAssertNil(LumenReadingPosition(index: nil, total: nil, fraction: .nan))
+        let pdf = LumenReadingPosition(index: 0, total: nil, fraction: 0.25)
+        XCTAssertEqual(pdf?.page, 1)
+        XCTAssertEqual(pdf?.fraction, 0.25)
+        let epub = LumenReadingPosition(index: nil, total: nil, fraction: 0.75)
+        XCTAssertNil(epub?.page)
+        XCTAssertEqual(epub?.fraction, 0.75)
+    }
+
+    func testNotebookProgressTracksLivePage() throws {
+        let backend = try library()
+        let entry = try backend.createNotebook(in: "", title: "Optics")
+        XCTAssertNil(try LumenReadingPosition.read(backend, path: entry.path))
+        let book = try backend.openNotebook(id: XCTUnwrap(entry.notebookID))
+        let page = try book.addPage(at: 1, template: "blank")
+        backend.setPosition(path: entry.path, pageID: page.id)
+        let position = try XCTUnwrap(LumenReadingPosition.read(backend, path: entry.path))
+        XCTAssertEqual(position.page, 2)
+        XCTAssertEqual(position.total, 2)
+        try book.deletePage(id: page.id)
+        XCTAssertNil(try LumenReadingPosition.read(backend, path: entry.path))
+    }
+
+    func testLockedLibraryHidesContentButKeepsCounts() throws {
+        let backend = try library()
+        let knowledge = try XCTUnwrap(backend.knowledge)
+        let date = "2026-03-01"
+        try knowledge.calendarAdd("calendar.txt", date: date, text: "09:00 Seminar")
+        let entry = try knowledge.dailyNote(date: date)
+        do {
+            let note = try backend.openNote(entry.path)
+            try note.setText("#lab\n```base\nviews: [{type: list, name: Books}]\n```")
+            try note.save()
+        }
+        _ = try backend.setUpEncryption(password: UUID().uuidString, recoveryCode: false)
+        let sealed = try backend.encrypt(entry.path)
+        try backend.lockEncryption()
+        let day = try LumenDay.read(backend, date: date)
+        XCTAssertEqual(day.note, .locked)
+        XCTAssertEqual(day.events, 1)
+        XCTAssertEqual(day.agenda.count, 1)
+        let databases = try LumenDatabaseList.read(backend)
+        XCTAssertTrue(databases.sources.isEmpty)
+        XCTAssertEqual(databases.locked, 1)
+        let report = try LumenTagReport.scan(backend, tag: "lab", nested: false, preview: true)
+        XCTAssertFalse(report.canRemove)
+        XCTAssertEqual(report.locked, [sealed.path])
+    }
+}
+#endif
