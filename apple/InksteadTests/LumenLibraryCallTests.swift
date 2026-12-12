@@ -58,6 +58,28 @@ final class LumenLibraryCallTests: XCTestCase {
         XCTAssertEqual(list.sources.last?.path, entry.path)
     }
 
+    func testProtectedGraphNodesDoNotContributeToLabelsOrLinkCounts() {
+        func node(_ path: String, locked: Bool = false) -> NoteGraphNode {
+            NoteGraphNode(path: path, title: path, kind: .note, depth: 1, encrypted: false,
+                          locked: locked, links: 2, position: .zero)
+        }
+        let edge = NoteGraphEdge(from: 0, to: 1, both: false)
+        let graph = NoteGraph(nodes: [node("A"), node("Private", locked: true), node("B")],
+                              edges: [edge, NoteGraphEdge(from: 0, to: 2, both: false)], hidden: 1)
+        let shown = graph.lumenVisibleGraph
+        XCTAssertEqual(shown.nodes.map(\.title), ["A", "B"])
+        XCTAssertEqual(shown.nodes.map(\.links), [1, 1])
+        XCTAssertEqual(shown.edges, [edge])
+        XCTAssertEqual(shown.hidden, 0)
+    }
+
+    func testDatabaseWarningDoesNotRevealLockedCounts() {
+        XCTAssertNil(LumenDatabaseList(sources: [], locked: 7, unreadable: 0).warning)
+        let warning = LumenDatabaseList(sources: [], locked: 0, unreadable: 1).warning
+        XCTAssertNotNil(warning)
+        XCTAssertEqual(LumenDatabaseList(sources: [], locked: 7, unreadable: 1).warning, warning)
+    }
+
     func testDatabaseSkipSummary() {
         XCTAssertTrue(LumenDatabaseList(sources: [], locked: 1, unreadable: 0).hasSkipped)
         XCTAssertTrue(LumenDatabaseList(sources: [], locked: 0, unreadable: 1).hasSkipped)

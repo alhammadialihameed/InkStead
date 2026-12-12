@@ -67,7 +67,7 @@ struct NoteGraphPanel: View {
             }
             .padding(.horizontal, Tokens.Spacing.s1)
         }
-        .padding(Tokens.Spacing.s3)
+        .padding(.bottom, Tokens.Spacing.s3)
         .task(id: "\(path)|\(store.revision)|\(options.depth)|\(options.showMissing)|\(options.showDailyNotes)|\(options.showHandwritingPages)|\(options.showPDFsAndFiles)|\(options.tags)|\(options.folders)") {
             await load()
         }
@@ -127,7 +127,8 @@ struct NoteGraphPanel: View {
             zoom = 1
             pan = .zero
         }
-        graph = result ?? NoteGraph()
+        let loaded = result ?? NoteGraph()
+        graph = lumen ? loaded.lumenVisibleGraph : loaded
     }
 
     private func setOptions(_ change: (inout NoteGraphOptions) -> Void) {

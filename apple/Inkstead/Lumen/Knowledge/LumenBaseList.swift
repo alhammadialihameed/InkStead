@@ -18,6 +18,8 @@ struct LumenDatabaseList {
     let locked, unreadable: Int
     var hasSkipped: Bool { locked > 0 || unreadable > 0 }
 
+    var warning: String? { unreadable > 0 ? LumenKnowledgeStrings.tr("Some databases could not be read.") : nil }
+
     static func read(_ backend: LibraryBackend) throws -> Self {
         #if canImport(InksteadCore)
         if let core = backend as? CoreLibraryBackend {
@@ -45,16 +47,14 @@ struct LumenBaseList: View {
 
     var body: some View {
         LumenLibraryRead(load: LumenDatabaseList.read) { list in
-            if list.hasSkipped {
-                Text(verbatim: tr("Skipped: \(L10n.number(list.locked)) locked, \(L10n.number(list.unreadable)) unreadable"))
+            if let warning = list.warning {
+                Text(verbatim: warning)
                     .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
             }
             if list.sources.isEmpty {
                 Text(verbatim: tr("No databases yet")).foregroundStyle(colors.onSurfaceMuted)
             }
             ForEach(list.sources) { source in
-                Text(verbatim: source.id)
-                    .font(.headline).accessibilityAddTraits(.isHeader)
                 if source.views.isEmpty {
                     row(source, view: nil)
                 } else {
@@ -95,11 +95,18 @@ struct LumenBaseList: View {
 
     private func row(_ source: LumenDatabaseList.Source, view: String?) -> some View {
         InkTapArea { selection = Selection(source: source, view: view, access: LumenAccess(store)) } label: {
-            Label(view ?? tr("Open as text"), systemImage: view == nil ? "doc.text" : "tablecells")
+            HStack(spacing: 12) {
+                LumenSettingsTile(view == nil ? "doc.text" : "tablecells", hue: .cobalt)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: view ?? tr("Open as text")).foregroundStyle(colors.onSurface)
+                    Text(verbatim: source.id).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward").font(.footnote).foregroundStyle(colors.onSurfaceMuted).accessibilityHidden(true)
+            }
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .contentShape(Rectangle())
         }
-        .accessibilityHint(Text(verbatim: source.id))
         .accessibilityIdentifier(view == nil ? "knowledge.base.text" : "knowledge.base")
     }
 }
