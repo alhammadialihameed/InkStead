@@ -71,6 +71,25 @@ struct LumenToolRow: View {
         }
     }
 
+    /// How many whole 44 pt tools fit on the phone tray beside its grip, separator, More, the pen box and two quick
+    /// colors (the PDF tray's rule). The rest go behind More: a scroll view here lost every swipe to the tools'
+    /// hold-for-fan gesture, so tools past the edge could not be reached.
+    static func phoneToolCount(vertical: Bool) -> Int {
+        let length: CGFloat = vertical ? 388 : 376
+        let room = length - endPadding(compact: true, vertical: vertical) * 2 - Tokens.Size.hitTarget - 9
+        return max(0, Int(room / Tokens.Size.hitTarget) - 4)
+    }
+
+    /// The tools on the tray itself; on a phone the favorites that fit, in order.
+    private var shownTools: [String] {
+        compact ? Array(tools.prefix(Self.phoneToolCount(vertical: vertical))) : tools
+    }
+
+    /// Favorites that did not fit on the phone tray, offered first in More tools.
+    private var overflowTools: [ToolbarTool] {
+        compact ? tools.dropFirst(Self.phoneToolCount(vertical: vertical)).map(ToolbarTool.init(id:)) : []
+    }
+
     static func swatches(current: String, recent: [String], highlighter: Bool) -> [String] {
         let base = highlighter ? ["#FFE24D", "#68D391", "#FF9CCB", "#8CCBFF"]
                                : ["#C8372D", "#2457C5", "#0E7C74", "#111114", "#2F7A3B"]
@@ -101,17 +120,19 @@ struct LumenToolRow: View {
         let inset = Self.endPadding(compact: compact, vertical: vertical) * 2
         let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         layout {
-            ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
-                layout {
-                    ForEach(tools, id: \.self) { id in
-                        if id == "ruler" {
-                            tool(.measure, color: colors.accent, selected: model.ruler?.kind == "ruler",
-                                 title: CanvasL10n.tr("Ruler"), id: "aid.ruler") { model.toggleRuler() }
-                        } else {
-                            toolButton(ToolbarTool(id: id))
-                        }
-                    }
-                    if !compact {
+            if compact {
+                // Whole tools only, no scrolling: what does not fit is behind More (board: five tools, More and the
+                // colors in one row).
+                layout { toolButtons }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("phoneTray")
+                separator
+                more
+                palette
+            } else {
+                ScrollView(vertical ? .vertical : .horizontal, showsIndicators: false) {
+                    layout {
+                        toolButtons
                         separator
                         if model.hasCanvas { shapes }
                         more
@@ -120,13 +141,8 @@ struct LumenToolRow: View {
                         fold
                     }
                 }
-            }
-            .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
-            .accessibilityIdentifier(compact ? "phoneTray" : "lumen.tools")
-            if compact {
-                separator
-                more
-                palette
+                .scrollBounceBehavior(.basedOnSize, axes: vertical ? .vertical : .horizontal)
+                .accessibilityIdentifier("lumen.tools")
             }
         }
         .frame(width: vertical ? thickness : nil, height: vertical ? nil : thickness)
@@ -135,6 +151,17 @@ struct LumenToolRow: View {
             NavigationStack { ToolbarCustomizeView() }.inkThemed()
         }
         .onDisappear { tray.fan = nil; tray.hover = nil }
+    }
+
+    @ViewBuilder private var toolButtons: some View {
+        ForEach(shownTools, id: \.self) { id in
+            if id == "ruler" {
+                tool(.measure, color: colors.accent, selected: model.ruler?.kind == "ruler",
+                     title: CanvasL10n.tr("Ruler"), id: "aid.ruler") { model.toggleRuler() }
+            } else {
+                toolButton(ToolbarTool(id: id))
+            }
+        }
     }
 
     private func toolButton(_ item: ToolbarTool) -> some View {
@@ -219,7 +246,7 @@ struct LumenToolRow: View {
             }
         }
         .popover(isPresented: $model.showsMoreTools) {
-            MoreToolsView(model: model, lumen: true, onCustomize: {
+            MoreToolsView(model: model, lumen: true, trayOverflow: overflowTools, onCustomize: {
                 model.showsMoreTools = false
                 customize = true
             }) { model.showsMoreTools = false }
