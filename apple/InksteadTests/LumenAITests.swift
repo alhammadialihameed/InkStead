@@ -8,6 +8,29 @@ import XCTest
 /// no AI service, model, engine, prompt, consent, network, key or Keychain API; the fixtures hold invented text only.
 @MainActor
 final class LumenAITests: XCTestCase {
+    func testHomeRequiresBothSwitchesAndHonorsManagedOff() {
+        let on = AIState(enabled: true)
+        XCTAssertTrue(LumenShellPlaces.showsAIHome(lumen: true, state: on))
+        XCTAssertFalse(LumenShellPlaces.showsAIHome(lumen: false, state: on))
+        XCTAssertFalse(LumenShellPlaces.showsAIHome(lumen: true, state: AIState()))
+        XCTAssertFalse(LumenShellPlaces.showsAIHome(lumen: true, state: AIState(enabled: true, managedOff: true)))
+    }
+
+    func testHomeOmitsUnavailableActions() {
+        var state = AIState(enabled: true)
+        func actions(notes: Bool = true, live: Bool = true, engine: Bool = true) -> [AIHomeAction] {
+            AIHomeAction.available(state: state, notes: notes, recording: live, ask: engine,
+                                   summary: engine, cards: engine, views: true)
+        }
+        XCTAssertEqual(actions(), [.ask, .summary, .views, .cards, .listen, .recording])
+        XCTAssertEqual(actions(notes: false, live: false), [.ask])
+        XCTAssertEqual(actions(engine: false), [.views, .listen])
+        state.features[.noteViews] = false
+        XCTAssertEqual(actions(live: false), [.ask, .summary, .cards, .listen])
+        state.enabled = false
+        XCTAssertTrue(actions().isEmpty)
+    }
+
     func testTheAIFlagIsOffByDefaultAndOnWithAll() {
         let suite = UserDefaults(suiteName: "LumenAITests")!
         suite.removePersistentDomain(forName: "LumenAITests")

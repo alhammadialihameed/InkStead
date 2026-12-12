@@ -18,6 +18,10 @@ enum LumenShellStrings {
 /// builds unless `extraPlaces` is on, so a tester sees what the release will show. Without the Lumen shell nothing is
 /// hidden (`LumenFlags.showsExtraPlaces`).
 enum LumenShellPlaces {
+    static func showsAIHome(lumen: Bool, state: AIState) -> Bool {
+        lumen && state.enabled && !state.managedOff
+    }
+
     /// The sidebar's first group: Search, Today, then the library's own places.
     static let topGroup: [LibrarySection] = [.search, .today, .recent, .pinned, .allNotes]
 

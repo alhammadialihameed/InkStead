@@ -350,6 +350,14 @@ private struct LibraryChrome: ViewModifier {
                     .inkThemed()
             }
             .importSheet(store, inDetail: importInDetail)
+            .sheet(isPresented: $store.showsAIHome) {
+                if let library = store.backend, let service = libraryAI(library),
+                   LumenShellPlaces.showsAIHome(lumen: LumenFlags.shared.ai, state: service.aiState) {
+                    AIHome(service: service, library: library)
+                        .environment(store)
+                        .inkThemed()
+                }
+            }
             // DOC-16 / Flow 13 from Share: the link opens "Save this web page" (or is saved at once with a remembered choice).
             .sheet(item: $sharedPage, onDismiss: {
                 if let entry = savedShared {

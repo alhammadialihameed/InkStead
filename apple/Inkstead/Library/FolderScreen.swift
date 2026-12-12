@@ -310,6 +310,9 @@ struct FolderScreen: View {
             }
             .modifier(CanvasLibrarySheets(path: path))
             .readsAIState(libraryAI(store.backend), into: $aiState)
+            .onChange(of: store.backend.map(ObjectIdentifier.init)) {
+                if LumenFlags.shared.ai { aiState = libraryAI(store.backend)?.aiState ?? AIState() }
+            }
             .sheet(isPresented: $showsAISettings) {
                 NavigationStack {
                     AISettingsView()
@@ -788,7 +791,15 @@ struct FolderScreen: View {
     /// Ask about the notes here (AUD-17), when AI is on.
     @ViewBuilder
     private var askButton: some View {
-        if let service = libraryAI(store.backend), service.isOn {
+        if LumenFlags.shared.ai, path.isEmpty {
+            if LumenShellPlaces.showsAIHome(lumen: true, state: aiState) {
+                InkMenuItemButton { store.showsAIHome = true } label: {
+                    Label(LumenAIStrings.tr("AI"), systemImage: "sparkles")
+                }
+                .accessibilityIdentifier("library.aiHome")
+            }
+        } else if let service = libraryAI(store.backend), service.isOn,
+                  !LumenFlags.shared.ai || (aiState.shows(.ask) && service.engineConfig(.ask).engine != .off) {
             InkMenuItemButton {
                 asking = .ask(AIAskModel(service: service, notePath: nil, folderPath: path, scope: path.isEmpty ? .library : .folder))
             } label: {
