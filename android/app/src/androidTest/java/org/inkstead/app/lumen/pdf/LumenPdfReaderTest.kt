@@ -141,7 +141,7 @@ class LumenPdfReaderTest {
             if (gone("tool-Excerpt")) {
                 compose.onNodeWithTag("tool-More").performClick()
                 compose.waitForTag("more-Excerpt")
-                androidx.test.espresso.Espresso.pressBack()
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 compose.waitForIdle()
             } else {
                 assertTrue("the excerpt pen in the $name tray", bounds("tool-Excerpt").let { it.width > 0f && it.height > 0f })
