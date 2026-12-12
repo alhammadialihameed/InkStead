@@ -199,12 +199,14 @@ extension LumenTrayLayout {
     /// tray keeps none: only a floating tray may overlap the page. A layout offset only; the kept position stays.
     static func reserved(by dock: LumenTrayDock, tray: CGSize, margin: CGFloat, folded: Bool) -> (top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat) {
         guard !folded, tray.width > 0, tray.height > 0 else { return (0, 0, 0, 0) }
-        let across = margin + pageGap
+        // The dock changes one layout before the new measurement arrives. Reserving the
+        // old length as thickness would briefly collapse the page to a narrow strip.
+        let across = min(tray.width, tray.height) + margin + pageGap
         switch dock {
-        case .top: return (tray.height + across, 0, 0, 0)
-        case .bottom: return (0, 0, tray.height + across, 0)
-        case .left: return (0, tray.width + across, 0, 0)
-        case .right: return (0, 0, 0, tray.width + across)
+        case .top: return (across, 0, 0, 0)
+        case .bottom: return (0, 0, across, 0)
+        case .left: return (0, across, 0, 0)
+        case .right: return (0, 0, 0, across)
         case .floating: return (0, 0, 0, 0)
         }
     }

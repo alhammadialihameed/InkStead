@@ -155,7 +155,13 @@ enum LumenNotebook {
     /// The part of the page on screen: the canvas element is the whole page, taller than the window.
     @MainActor
     static func area(_ app: XCUIApplication, _ canvas: XCUIElement) -> CGRect {
-        canvas.frame.intersection(app.windows.firstMatch.frame)
+        let window = app.windows.firstMatch.frame
+        let visible = canvas.frame.intersection(window)
+        guard !visible.isEmpty else {
+            XCTFail("Canvas \(canvas.frame) is outside the window \(window)")
+            return window
+        }
+        return visible
     }
 
     /// A point 8 pt inside the screen's edge, `toward` (0...1 each way; 0.5 the middle of the visible page): a tray

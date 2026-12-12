@@ -55,6 +55,14 @@ final class LumenNotebookPDFReviewTests: XCTestCase {
 
     // MARK: A docked tray keeps its edge (notebook must-fix 2)
 
+    func testChangingEdgesUsesTheThicknessBeforeTheTrayIsMeasuredAgain() {
+        let bar = CGSize(width: 650, height: 60)
+        let rail = CGSize(width: 60, height: 650)
+        let room = 60 + 16 + LumenTrayLayout.pageGap
+        XCTAssertEqual(LumenTrayLayout.reserved(by: .left, tray: bar, margin: 16, folded: false).left, room)
+        XCTAssertEqual(LumenTrayLayout.reserved(by: .top, tray: rail, margin: 16, folded: false).top, room)
+    }
+
     func testADockedTrayKeepsItsEdge() {
         let tray = CGSize(width: 520, height: 64)
         let margin: CGFloat = 16
