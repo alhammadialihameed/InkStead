@@ -182,7 +182,7 @@ struct LumenTodayView: View {
     @ViewBuilder
     private var hero: some View {
         if let entry = model.hero {
-            LumenGlowCard(isLive: isLive) {
+            LumenGlowCard(isLive: isLive, leadingLight: sizeClass == .regular) {
                 HStack(alignment: .center, spacing: 16) {
                     heroDetails(entry)
                     if sizeClass == .regular && !typeSize.isAccessibilitySize, let page = heroPage {

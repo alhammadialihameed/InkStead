@@ -11,6 +11,7 @@ import SwiftUI
 /// Hidden from VoiceOver; it never takes a touch.
 public struct LumenGlow: View {
     private let isLive: Bool
+    private let leadingLight: Bool
 
     @Environment(\.inkColors) private var colors
     @Environment(\.inkEInk) private var eink
@@ -20,8 +21,9 @@ public struct LumenGlow: View {
     @Environment(\.self) private var environment
 
     /// - Parameter isLive: something is syncing, recording or working: the light breathes.
-    public init(isLive: Bool = false) {
+    public init(isLive: Bool = false, leadingLight: Bool = false) {
         self.isLive = isLive
+        self.leadingLight = leadingLight
     }
 
     /// Whether the light shows at all.
@@ -41,7 +43,25 @@ public struct LumenGlow: View {
         }
     }
 
-    private var lights: some View {
+    @ViewBuilder private var lights: some View {
+        if leadingLight {
+            // The wide Today card has a single ellipse. Keep the trailing page area clear.
+            GeometryReader { proxy in
+                EllipticalGradient(stops: [
+                    .init(color: colors.glow, location: 0),
+                    .init(color: colors.glow.opacity(0.38), location: 0.55),
+                    .init(color: colors.glow.opacity(0), location: 1)
+                ])
+                .frame(width: proxy.size.width * 0.78, height: proxy.size.height * 2.3)
+                .position(x: proxy.size.width * 0.17, y: proxy.size.height * 0.45)
+            }
+            .clipped()
+        } else {
+            twinLights
+        }
+    }
+
+    private var twinLights: some View {
         GeometryReader { proxy in
             let size = max(proxy.size.width, proxy.size.height)
             let rightToLeft = layoutDirection == .rightToLeft
@@ -58,12 +78,14 @@ public struct LumenGlow: View {
 /// A hero card with the glow inside it, clipped to its corners: the card in `glow-card` with the card radius.
 public struct LumenGlowCard<Content: View>: View {
     private let isLive: Bool
+    private let leadingLight: Bool
     private let content: Content
 
     @Environment(\.inkColors) private var colors
 
-    public init(isLive: Bool = false, @ViewBuilder content: () -> Content) {
+    public init(isLive: Bool = false, leadingLight: Bool = false, @ViewBuilder content: () -> Content) {
         self.isLive = isLive
+        self.leadingLight = leadingLight
         self.content = content()
     }
 
@@ -73,7 +95,7 @@ public struct LumenGlowCard<Content: View>: View {
             .foregroundStyle(GlowTokens.title(colors), GlowTokens.text(colors))
             .padding(Tokens.Spacing.s5)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { LumenGlow(isLive: isLive) }
+            .background { LumenGlow(isLive: isLive, leadingLight: leadingLight) }
             .background(GlowTokens.card(colors))
             .clipShape(shape)
             .lumenCardShadow(in: shape)

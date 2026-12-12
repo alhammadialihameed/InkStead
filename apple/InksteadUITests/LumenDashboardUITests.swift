@@ -90,12 +90,9 @@ final class LumenDashboardUITests: XCTestCase {
             LibraryTestSteps.showSidebar(app)
             SidebarList.row(app, "sidebar.voiceNotes").tap()
         } else {
-            // Voice may be in the system's More tab. Restore it through the real saved-tab route.
-            app.terminate()
-            if let index = arguments.firstIndex(of: "-lumen.phone.lastTab") { arguments[index + 1] = "voice" }
-            app.launchArguments = arguments
-            app.launch()
+            element("lumen.tab.voice").tap()
         }
+        _ = element("voice.recordings")
         let row = element("voice.conversation")
         if !empty { _ = element("voice.recording") }
         if !pad && empty { row.tap() }
@@ -105,8 +102,16 @@ final class LumenDashboardUITests: XCTestCase {
             row.tap()
             _ = element("voice.text")
             shot("Voice", state: "thread")
-            element("voice.back").tap()
+            XCTAssertFalse(app.buttons["voice.back"].exists)
+            let bar = app.navigationBars.firstMatch
+            XCTAssertTrue(bar.buttons["voice.speechSettings"].exists)
+            XCTAssertTrue(bar.staticTexts.firstMatch.exists, "no conversation title in the navigation bar")
+            let rtl = language == "ar"
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: rtl ? 0.995 : 0.005, dy: 0.45))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: rtl ? 0.10 : 0.90, dy: 0.45))
+            start.press(forDuration: 0.1, thenDragTo: end)
             _ = element("voice.conversation")
+            _ = element("voice.recordings")
         }
     }
 }

@@ -18,6 +18,17 @@ final class LumenShellTests: XCTestCase {
 
     // MARK: Flag off: the old shell, as it was
 
+    func testLumenEdgesFollowContrastAndNonColourCues() {
+        for increased in [true, false] {
+            for differentiate in [true, false] {
+                for eink in [true, false] {
+                    XCTAssertEqual(LumenControlContrast.requiresEdge(increased: increased, differentiate: differentiate, eink: eink),
+                                   increased || differentiate || eink)
+                }
+            }
+        }
+    }
+
     func testTheShellFlagIsOffByDefault() {
         let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenShellTests")!, savedValues: [:], allOn: false, launched: [])
         XCTAssertFalse(flags.shell)

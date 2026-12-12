@@ -24,11 +24,28 @@ private struct VoiceNotesContent: View {
     @Environment(\.inkColors) private var colors
     @State private var model: VoiceNotesModel?
     @State private var loadedAccess: LumenAccess?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var showsThread = false
+    @State private var focusedMessage: String?
 
     var body: some View {
         Group {
             if let model, !LumenVoice.isOn || loadedAccess == LumenAccess(store) {
-                VoiceConversationView(model: model)
+                let browser = VoiceConversationView(model: model, showsThread: $showsThread, focusedMessage: $focusedMessage)
+                if LumenVoice.isOn, sizeClass == .compact {
+                    browser.navigationDestination(isPresented: $showsThread) {
+                        if loadedAccess == LumenAccess(store) {
+                            let title = model.currentConversation.map { $0.isInbox ? SpeechL10n.tr("Inbox") : $0.title }
+                            VoiceConversationView(model: model, showsThread: $showsThread,
+                                                  focusedMessage: $focusedMessage, isDestination: true)
+                                .navigationTitle(Text(verbatim: title ?? LumenVoiceStrings.tr("Voice")))
+                                .navigationBarTitleDisplayMode(.inline)
+                                .background(colors.surfaceSunken)
+                        }
+                    }
+                } else {
+                    browser
+                }
             } else {
                 PlaceholderScreen(section: .voiceNotes)
             }
@@ -41,25 +58,33 @@ private struct VoiceNotesContent: View {
         .task(id: LumenAccess(store)) {
             let access = LumenAccess(store)
             guard !access.locked else { model = nil; return }
-            let next = VoiceNotesModel(backend: store.backend)
+            // Popping a conversation brings the same browser back, including its search and drafts.
+            let previous = LumenVoice.isOn && loadedAccess == access ? model : nil
+            let next = previous ?? VoiceNotesModel(backend: store.backend)
             model = next
             loadedAccess = access
             await next?.load()
-            if LumenVoice.isOn, let path = VoiceNoteRecorder.shared.conversation {
+            guard LumenVoice.isOn, !Task.isCancelled, access == LumenAccess(store) else { return }
+            if previous == nil, let path = VoiceNoteRecorder.shared.conversation {
                 await next?.select(path)
+                showsThread = true
             }
+            if VoiceNotesRequest.recordOnOpen { showsThread = true }
         }
 
     }
 }
 
 private struct VoiceConversationView: View {
+    var controlContrast = LumenControlContrast()
     @Bindable var model: VoiceNotesModel
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @State private var recordings = false
-    @State private var focusedMessage: String?
+    @Binding var showsThread: Bool
+    @Binding var focusedMessage: String?
+    var isDestination = false
     @State private var showsNewConversation = false
     @State private var newTitle = ""
     @State private var editing: InkVoiceMessage?
@@ -68,15 +93,20 @@ private struct VoiceConversationView: View {
     @State private var moving: InkVoiceMessage?
     @State private var deleting: InkVoiceMessage?
     @State private var showsSpeechSettings = false
-    @State private var showsThread = VoiceNotesRequest.recordOnOpen || VoiceNoteRecorder.shared.isRecording
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var behindThread: Bool {
+        LumenVoice.isOn && phoneSizeClass == .compact && showsThread && !isDestination
+    }
 
     private var queue: SpeechQueue { .shared }
     private var recorder: VoiceNoteRecorder { .shared }
 
     var body: some View {
         Group {
-            if LumenVoice.isOn {
+            if isDestination {
+                thread(split: false)
+            } else if LumenVoice.isOn {
                 #if canImport(InksteadCore)
                 if recordings {
                     LumenRecordings(model: model) { id in
@@ -96,21 +126,23 @@ private struct VoiceConversationView: View {
                 classic
             }
         }
-        .onChange(of: queue.revision) { _, _ in Task { await model.load() } }
+        .onChange(of: queue.revision) { _, _ in
+            if !behindThread { Task { await model.load() } }
+        }
         .onChange(of: model.notice) { _, notice in
-            guard let notice else { return }
+            guard !behindThread, let notice else { return }
             model.notice = nil
             store.show(notice)
         }
         .onChange(of: queue.notice) { _, notice in
-            guard let notice else { return }
+            guard !behindThread, let notice else { return }
             queue.notice = nil
             store.show(notice)
         }
         .onDisappear { VoicePlayer.shared.stop() }
         .toolbar {
             #if canImport(InksteadCore)
-            if LumenVoice.isOn, model.isLoaded {
+            if LumenVoice.isOn, model.isLoaded, !isDestination {
                 ToolbarItem(placement: .topBarTrailing) {
                     InkBarButton { recordings.toggle() } label: {
                         Label(recordings ? LumenVoiceStrings.tr("Conversations") : LumenVoiceStrings.tr("Recordings"),
@@ -188,9 +220,10 @@ private struct VoiceConversationView: View {
 
     private var browser: some View {
         GeometryReader { proxy in
-            let split = proxy.size.width >= 680 && !typeSize.isAccessibilitySize
+            let pushed = phoneSizeClass == .compact
+            let split = !pushed && proxy.size.width >= 680 && !typeSize.isAccessibilitySize
             HStack(spacing: 0) {
-                if split || !showsThread {
+                if pushed || split || !showsThread {
                     LumenVoiceBrowser(model: model, split: split, create: {
                         newTitle = ""
                         showsNewConversation = true
@@ -203,16 +236,13 @@ private struct VoiceConversationView: View {
                     .frame(width: split ? min(330, proxy.size.width * 0.39) : nil)
                     if split { Divider() }
                 }
-                if split || showsThread {
+                if !pushed && (split || showsThread) {
                     thread(split: split)
                 }
             }
             .background(colors.surfaceSunken)
         }
         .task(id: store.revision) { await model.loadRecordings() }
-        .onAppear {
-            if VoiceNotesRequest.recordOnOpen || recorder.isRecording { showsThread = true }
-        }
     }
 
     private var classic: some View {
@@ -238,27 +268,29 @@ private struct VoiceConversationView: View {
 
     private func thread(split: Bool) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                if !split {
-                    InkIconButton(LumenVoiceStrings.tr("Conversations"), systemImage: "chevron.backward") {
-                        VoicePlayer.shared.stop()
-                        showsThread = false
+            if !isDestination {
+                HStack(spacing: 8) {
+                    if !split {
+                        InkIconButton(LumenVoiceStrings.tr("Conversations"), systemImage: "chevron.backward") {
+                            VoicePlayer.shared.stop()
+                            showsThread = false
+                        }
+                        .disabled(recorder.isRecording)
+                        .accessibilityIdentifier("voice.back")
                     }
-                    .disabled(recorder.isRecording)
-                    .accessibilityIdentifier("voice.back")
+                    if let conversation = model.currentConversation {
+                        Text(verbatim: conversation.isInbox ? SpeechL10n.tr("Inbox") : conversation.title)
+                            .font(.title2.bold()).lineLimit(wrappingAtLargeSizes: 2)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    Spacer(minLength: 0)
                 }
-                if let conversation = model.currentConversation {
-                    Text(verbatim: conversation.isInbox ? SpeechL10n.tr("Inbox") : conversation.title)
-                        .font(.title2.bold()).lineLimit(wrappingAtLargeSizes: 2)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                Spacer(minLength: 0)
+                .padding(.horizontal, 12)
             }
-            .padding(.horizontal, 12)
             if let current = model.currentConversation {
                 if !split && !model.trimmedSearchQuery.isEmpty {
                     InkSearchField(Text(speech: "Search voice notes"), text: $model.searchQuery,
-                                   cancelLabel: Text("Cancel"), fieldIdentifier: "voice.search")
+                                   cancelLabel: Text("Cancel"), fieldIdentifier: "voice.search", softFill: !controlContrast.needsEdge)
                         .padding(.horizontal, 16)
                 }
                 messageList.id(current.path)

@@ -235,6 +235,7 @@ struct SidebarFolderList: View {
 }
 
 private struct SidebarFolderRow: View {
+    var controlContrast = LumenControlContrast()
     let folder: LibraryEntry
     let depth: Int
     let selection: SidebarSelection
@@ -340,11 +341,11 @@ private struct SidebarFolderRow: View {
                 .accessibilityIdentifier("sidebar.folder")
             }
             .padding(.leading, CGFloat(depth) * Tokens.Spacing.s4)
-            // A drop target shows the selected look: fill and accent edge (DS-1). In the Lumen sidebar the chosen
-            // folder has it too (sidebar.json: chosen row fill and mark).
+            // A drop target always keeps the edge, including over the current folder.
             .inkSelected(isTargeted || (lumen && isSelected), in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
                          unselectedFill: isSelected && !lumen ? colors.surfaceRaised : Color.clear,
-                         selectedFill: lumen && isSelected && !isTargeted ? colors.tintSoft : nil)
+                         selectedFill: lumen && isSelected && !isTargeted ? colors.tintSoft : nil,
+                         edgeWidth: isTargeted ? 1.5 : controlContrast.edgeWidth)
             // Dropping items on a sidebar folder moves them (UI-01).
             .dropDestination(for: String.self) { paths, _ in
                 var moved = false
@@ -364,6 +365,7 @@ private struct SidebarFolderRow: View {
 }
 
 struct SidebarTagRow: View {
+    var controlContrast = LumenControlContrast()
     let node: TagNode
     let depth: Int
     let selection: SidebarSelection
@@ -413,10 +415,9 @@ struct SidebarTagRow: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
             .padding(.leading, CGFloat(depth + 1) * Tokens.Spacing.s3)
-            // The Lumen sidebar marks the chosen tag with the selection pill's fill and edge (sidebar.json).
             .inkSelected(lumen && isSelected, in: RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous),
                          unselectedFill: isSelected && !lumen ? colors.surfaceRaised : Color.clear,
-                         selectedFill: colors.tintSoft)
+                         selectedFill: colors.tintSoft, edgeWidth: controlContrast.edgeWidth)
             if isExpanded, let children = node.children {
                 ForEach(children) { child in
                     SidebarTagRow(node: child, depth: depth + 1, selection: selection, onSelect: onSelect)

@@ -31,7 +31,7 @@ public struct InkSelectedLook<S: InsettableShape>: ViewModifier {
         content
             .background(shape.fill(isSelected ? selectedFill ?? ToolButtonTokens.selectedFill(colors) : unselectedFill))
             .overlay {
-                if isSelected {
+                if isSelected && edgeWidth > 0 {
                     shape.strokeBorder(ToolButtonTokens.selectedEdge(colors), lineWidth: edgeWidth)
                 }
             }
@@ -39,8 +39,8 @@ public struct InkSelectedLook<S: InsettableShape>: ViewModifier {
 }
 
 public extension View {
-    /// The selected look: accent-container fill with a 1.5 pt accent edge in `shape` while `isSelected`, else
-    /// `unselectedFill`. Use this rather than an accent-container fill alone.
+    /// The default edge distinguishes selectable controls. A navigation row with a separate
+    /// selection cue can opt out with zero width when contrast settings allow it.
     func inkSelected<S: InsettableShape>(_ isSelected: Bool, in shape: S, unselectedFill: Color = .clear,
                                          selectedFill: Color? = nil, edgeWidth: CGFloat = 1.5) -> some View {
         modifier(InkSelectedLook(isSelected, in: shape, unselectedFill: unselectedFill, selectedFill: selectedFill,

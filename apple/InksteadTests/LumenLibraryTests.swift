@@ -25,6 +25,31 @@ final class LumenLibraryTests: XCTestCase {
         return entry
     }
 
+    func testFolderCaptionHasContrastAgainstEveryStoredTint() {
+        var environment = EnvironmentValues()
+        for scheme in [ColorScheme.light, .dark] {
+            environment.colorScheme = scheme
+            for color in FolderColor.allCases {
+                let tint = LumenFolderTile.captionTint(color.color.resolve(in: environment))
+                let luminance = 0.2126 * tint.linearRed + 0.7152 * tint.linearGreen + 0.0722 * tint.linearBlue
+                XCTAssertGreaterThanOrEqual(1.05 / (luminance + 0.05), 4.5, "\(color) in \(scheme)")
+            }
+        }
+    }
+
+    func testWelcomePageUsesTheDirectionOfEachLineAtThumbnailScale() throws {
+        let svg = #"<text x="525.25" y="95" direction="rtl">أهلاً بك في Inkstead</text><text x="70" y="145">Welcome</text>"#
+        let lines = SamplePageArt.texts(in: svg)
+        XCTAssertEqual(lines.count, 2)
+        let arabic = try XCTUnwrap(lines.first)
+        let english = try XCTUnwrap(lines.last)
+        for scale: CGFloat in [0.25, 0.5, 1] {
+            let width = 300 * scale
+            XCTAssertEqual(arabic.left(scale: scale, width: width) + width, 525.25 * scale)
+            XCTAssertEqual(english.left(scale: scale, width: width), 70 * scale)
+        }
+    }
+
     func testShelfHidesProtectedDescendantsEvenForStaleRecents() {
         var info = EncryptionInfo()
         info.encryptedFolders = ["School/Private"]
