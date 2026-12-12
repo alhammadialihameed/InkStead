@@ -17,8 +17,16 @@
     <string name="step_keep_nested">هل تريد إزالة «%1$s»؟ ستبقى أي أسطر متداخلة تحت هذه الخطوة في الملاحظة.</string>
     <string name="task_steps_changed">تغيّرت الملاحظة. جارٍ إعادة تحميل الخطوات. لم يُطبّق تعديلك.</string>
     <string name="step_invalid">أدخل خطوة في سطر واحد.</string>
-    <string name="lumen_tasks_shortcuts">اختصارات</string>
+    <string name="lumen_tasks_shortcuts">ملفات نصية</string>
     <string name="lumen_tasks_reminders">التذكيرات</string>
     <string name="lumen_tasks_week">هذا الأسبوع</string>
     <string name="lumen_tasks_day">%1$s · المهام المفتوحة: %2$s</string>
+    <string name="lumen_tasks_root">جذر المكتبة</string>
+    <string name="lumen_tasks_weekly">%1$d هذا الأسبوع</string>
+    <string name="lumen_tasks_muted_notice">الإشعارات متوقفة، لذا لن ترن التذكيرات.</string>
+    <string name="lumen_tasks_turn_on">تفعيل</string>
+    <string name="lumen_tasks_destination">الحفظ في %1$s</string>
+    <string name="lumen_tasks_sources">المصادر</string>
+    <string name="lumen_tasks_sort_date">الترتيب حسب التاريخ</string>
+    <string name="lumen_tasks_sort_priority">الترتيب حسب الأولوية</string>
 </resources>

@@ -3,7 +3,10 @@
 package org.inkstead.app.lumen.tasks
 
 import java.time.LocalDate
+import org.inkstead.app.knowledge.TaskFilter
 import org.inkstead.app.knowledge.TaskItem
+import org.inkstead.app.tasks.TaskGroups
+import org.inkstead.app.tasks.TaskViews
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,5 +50,44 @@ class TaskSummaryTest {
         val reminder = task.copy(reminder = "2026-12-12T10:00")
         assertEquals(listOf(reminder), listOf(task, task.copy(reminder = ""), reminder, reminder.copy(done = true))
             .filter(TaskShortcut.Reminders::includes))
+    }
+
+    @Test fun savedScopesRestoreRelativeAndFixedDaysWithoutLosingFilters() {
+        val scopes = TaskSummary.entries.map { TaskScope(it) } +
+            listOf(TaskScope(shortcut = TaskShortcut.Day(today)), TaskScope(shortcut = TaskShortcut.Reminders))
+        val views = scopes.map { TaskGroups.SavedView(it.key!!, TaskFilter(query = "Read"), scope = it.key) }
+        val restored = TaskGroups.decode(TaskGroups.encode(views))
+        assertEquals(views, restored)
+        assertEquals(scopes, restored.map { TaskScope.from(it.scope) })
+        val tomorrow = task.copy(due = today.plusDays(1).toString())
+        assertEquals(true, TaskScope.from("Today").includes(tomorrow, today.plusDays(1), false))
+        assertEquals(false, TaskScope.from(today.toString()).includes(tomorrow, today.plusDays(1), false))
+        assertEquals(TaskScope(), TaskScope.from("invalid"))
+    }
+
+    @Test fun largeListsKeepAllStableIdsAndMatchingTileCounts() {
+        val tasks = List(5_000) { i ->
+            task.copy(id = "task-$i", due = today.plusDays((i % 5).toLong()).toString(), done = i % 4 == 0)
+        }
+        val counts = taskCounts(tasks, today)
+        assertEquals(750, counts[TaskSummary.Today])
+        assertEquals(3000, counts[TaskSummary.Upcoming])
+        assertEquals(1250, counts[TaskSummary.Done])
+        val rows = TaskGroups.group(tasks, today).flatMap { it.second }
+        assertEquals(tasks.size, rows.size)
+        assertEquals(tasks.map { it.id }.toSet(), rows.map { it.id }.toSet())
+    }
+
+    @Test fun savedViewCountsRespectBothTheScopeAndTheFilter() {
+        val tasks = listOf(task.copy(due = today.toString()), task.copy(done = true),
+            task.copy(due = today.toString(), text = "Other"), task.copy(due = today.plusDays(1).toString()))
+        val views = listOf(
+            TaskGroups.SavedView("Now", TaskFilter(query = "Read"), scope = "Today"),
+            TaskGroups.SavedView("Finished", TaskFilter(), scope = "Done"),
+            TaskGroups.SavedView("Everything", TaskFilter(includeDone = true)),
+            TaskGroups.SavedView("Notes", TaskFilter(), sources = listOf("markdown")),
+        )
+        assertEquals(mapOf("Now" to 1, "Finished" to 1, "Everything" to 4, "Notes" to 0),
+            TaskViews.viewCounts(views, tasks, today))
     }
 }

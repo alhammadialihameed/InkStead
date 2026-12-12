@@ -32,7 +32,6 @@ import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.app.tasks.TaskGroups
-import org.inkstead.inkdesign.InkSectionHeader
 
 internal sealed interface TaskShortcut : java.io.Serializable {
     data class Day(val date: LocalDate) : TaskShortcut
@@ -62,7 +61,6 @@ internal fun TaskWeek(today: LocalDate, tasks: List<TaskItem>, active: TaskShort
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(InkTokens.Radius.m)
     val week = taskWeek(today, locale, tasks)
-    InkSectionHeader(stringResource(R.string.lumen_tasks_week))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Keep the entire week visible, including when large text needs a second row.
         val minimum = maxOf(InkTokens.Size.hitTarget, 36.dp * LocalDensity.current.fontScale)
