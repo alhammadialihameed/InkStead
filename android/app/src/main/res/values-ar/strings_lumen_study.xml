@@ -41,4 +41,5 @@
     <string name="deck_retention_count">نسبة التذكر %1$d٪ · عدد المراجعات خلال آخر ٣٠ يومًا: %2$d</string>
     <string name="deck_no_reviews">لا توجد مراجعات خلال آخر ٣٠ يومًا</string>
     <string name="deck_retention_failed">تعذّر تحميل نسبة التذكر</string>
+    <string name="lumen_study_progress">%1$d من %2$d</string>
 </resources>

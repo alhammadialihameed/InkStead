@@ -62,13 +62,25 @@ class LumenStudyContentTest {
             ) {
                 InksteadTheme(darkTheme = dark) {
                     LumenStudy(
-                        home, showStreak = true, onStart = { action = "start" }, onPractice = {},
+                        home, showStreak = true, onStart = { action = "start" }, onPractice = { action = "practice" },
                         onDeck = { action = it.deck }, onSettings = {}, onStatistics = {}, onTimer = {},
                         onQuiz = {}, onNewDeck = {}, onMakeCards = {}, onFromNote = { action = "note" },
                     )
                 }
             }
         }
+        compose.onNodeWithTag("studyGoal").assertIsDisplayed()
+        compose.onNodeWithTag("studyStreak").assertIsDisplayed()
+        if (InstrumentationRegistry.getArguments().getString("lumenShots") == "true" && language != "nl") {
+            val shot = when {
+                dark -> org.inkstead.app.lumen.ReadingShot.Dark
+                language == "ar" -> org.inkstead.app.lumen.ReadingShot.Arabic
+                else -> org.inkstead.app.lumen.ReadingShot.Light
+            }
+            shot.save("study", "overview")
+        }
+        compose.onNodeWithTag("studyPractice").performClick()
+        compose.runOnIdle { assertEquals("practice", action) }
         compose.onNodeWithTag("studyStart").assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals("start", action) }
         compose.onNodeWithTag("studyCardsFromNote").performScrollTo().performClick()
