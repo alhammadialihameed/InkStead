@@ -40,6 +40,7 @@ struct MathSheet: View {
     ]
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.colorScheme) private var scheme
     @Environment(\.inkColors) private var colors
 
@@ -75,8 +76,12 @@ struct MathSheet: View {
         return false
     }
 
+    /// The end of the answer or the solution, scrolled to when it comes (Lumen).
+    static let outcomeEnd = "math.outcome.end"
+
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             Form {
                 if reading {
                     Section {
@@ -104,6 +109,16 @@ struct MathSheet: View {
                     actionsSection
                     settingsSection
                 }
+            }
+            // Lumen: the whole result card above the keyboard when the answer or the solution comes (the solution
+            // card was half under it on an iPhone).
+            .onChange(of: outcome) { _, new in
+                guard lumen, new != nil else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    withAnimation(InkMotion.movement(Tokens.Motion.scroll)) { proxy.scrollTo(Self.outcomeEnd, anchor: .bottom) }
+                }
+            }
             }
             .navigationTitle(MathL10n.tr("Formula"))
             .navigationBarTitleDisplayMode(.inline)
@@ -143,6 +158,9 @@ struct MathSheet: View {
                 .font(.body.monospaced())
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
+                // Lumen: the left-to-right field laid out left to right too, so its inset is the same as in English
+                // (in Arabic the first character touched the edge).
+                .environment(\.layoutDirection, lumen ? .leftToRight : layoutDirection)
                 .accessibilityIdentifier("math.formula")
             symbolKeys
             if let preview {
@@ -245,6 +263,7 @@ struct MathSheet: View {
                 if lumen {
                     // Lumen: the core's answer as a card, "= 7.5" left to right in every language.
                     LumenMathAnswer(caption: MathL10n.tr("Answer"), formula: "= " + text)
+                        .id(Self.outcomeEnd)
                 } else {
                     resultRow(MathL10n.tr("Answer"), value: text)
                 }
@@ -276,6 +295,7 @@ struct MathSheet: View {
                     Text(verbatim: MathL10n.format("Solve works with one unknown; here it is %@.", variable))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
+                        .id(exact ? Self.outcomeEnd : "math.outcome.note")
                     if !exact {
                         Text(verbatim: MathL10n.format(
                             "Found numerically between %@ and %@.",
@@ -284,10 +304,12 @@ struct MathSheet: View {
                         ))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
+                        .id(Self.outcomeEnd)
                     }
                 }
             case .failure(let message):
                 Text(verbatim: message).foregroundStyle(colors.danger)
+                    .id(Self.outcomeEnd)
             }
         }
     }
