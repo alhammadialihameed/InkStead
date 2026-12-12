@@ -379,6 +379,7 @@ struct PDFReaderView: View {
                 // Lumen: a docked tray keeps its edge, so it never lies on the page's text; the pages fit the width
                 // that is left (review 2, notebook must-fix 2, PDF must-fixes 2 and 4).
                 .padding(lumenPageInsets)
+                .padding(.trailing, lumen && showsInspector && !isNarrow ? LumenNotebookInspector.width + 2 * Tokens.Spacing.s4 : 0)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
                 // P1: a tap in the middle of the page, while reading, hides the bars (or brings them back).
