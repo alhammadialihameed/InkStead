@@ -26,6 +26,7 @@ import org.inkstead.app.knowledge.know
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.tasks.TasksScreen
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,18 @@ class LumenTasksTest {
         compose.onNodeWithTag("quickTaskText").assertDoesNotExist()
         compose.onNodeWithTag("newButton").performClick()
         compose.waitForTag("newTaskText")
+    }
+
+    @Test
+    fun filtersFitWithoutHorizontalScrolling() {
+        show(true)
+        compose.waitForTag("lumenTasksEmpty")
+        val pane = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+        for (tag in listOf("filterSource", "filterFolder", "filterTag", "filterPriority", "showDone", "taskSort")) {
+            val chip = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+            val left = chip.positionInRoot.x
+            assertTrue(tag, left >= pane.left && left + chip.size.width <= pane.right)
+        }
     }
 
     @Test

@@ -631,74 +631,66 @@ private fun FilterRow(
     val ink = LocalInkColors.current
     val res = LocalContext.current.resources
     val filtered = TaskFilters.active(filter, sources)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-        modifier = Modifier.fillMaxWidth().padding(start = if (lumen) 0.dp else Spacing.s6, end = if (lumen) 0.dp else Spacing.s4, bottom = Spacing.s2),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-        ) {
-            val sourceNames = mapOf("notebook" to stringResource(R.string.kb_source_notebooks), "markdown" to stringResource(R.string.kb_source_markdown), "todotxt" to stringResource(R.string.kb_source_todo))
-            InkFilterMenuChip(
-                name = stringResource(R.string.kb_all_sources),
-                values = (TaskFilters.sources.map { s -> MenuItem(sourceNames.getValue(s), s in sources, tasks.count { it.source == s }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
-                onToggle = { i -> val s = TaskFilters.sources[i]; onChange(filter, if (s in sources) sources - s else sources + s) },
-                onClear = { onChange(filter, emptyList()) },
-                clearLabel = stringResource(R.string.kb_remove_filter),
-                shown = TaskFilters.chipLabel(sources.map { sourceNames.getValue(it) }, stringResource(R.string.kb_all_sources), { res.getString(R.string.kb_from_source, it) }, { res.getQuantityString(R.plurals.kb_n_sources, it, it) }).takeIf { sources.isNotEmpty() },
-                modifier = Modifier.testTag("filterSource"),
+    val chips: @Composable () -> Unit = {
+        val sourceNames = mapOf("notebook" to stringResource(R.string.kb_source_notebooks), "markdown" to stringResource(R.string.kb_source_markdown), "todotxt" to stringResource(R.string.kb_source_todo))
+        InkFilterMenuChip(
+            name = stringResource(R.string.kb_all_sources),
+            values = (TaskFilters.sources.map { s -> MenuItem(sourceNames.getValue(s), s in sources, tasks.count { it.source == s }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+            onToggle = { i -> val s = TaskFilters.sources[i]; onChange(filter, if (s in sources) sources - s else sources + s) },
+            onClear = { onChange(filter, emptyList()) },
+            clearLabel = stringResource(R.string.kb_remove_filter),
+            shown = TaskFilters.chipLabel(sources.map { sourceNames.getValue(it) }, stringResource(R.string.kb_all_sources), { res.getString(R.string.kb_from_source, it) }, { res.getQuantityString(R.plurals.kb_n_sources, it, it) }).takeIf { sources.isNotEmpty() },
+            modifier = Modifier.testTag("filterSource"),
+        )
+        val folders = TaskFilters.folders(tasks)
+        InkFilterMenuChip(
+            name = stringResource(R.string.kb_folder),
+            values = (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+            onToggle = { i -> val f = folders[i]; onChange(filter.copy(folders = if (f in filter.folders) filter.folders - f else filter.folders + f), sources) },
+            onClear = { onChange(filter.copy(folders = emptyList()), sources) },
+            clearLabel = stringResource(R.string.kb_remove_filter),
+            shown = TaskFilters.shown(stringResource(R.string.kb_folder), (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+            modifier = Modifier.testTag("filterFolder"),
+        )
+        val tags = TaskFilters.tagKeys(tasks)
+        val picked = TaskFilters.pickedTags(filter)
+        InkFilterMenuChip(
+            name = stringResource(R.string.kb_tags_and_projects),
+            values = (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+            onToggle = { i -> onChange(TaskFilters.toggleTag(filter, tags[i]), sources) },
+            onClear = { onChange(filter.copy(tags = emptyList(), projects = emptyList(), contexts = emptyList()), sources) },
+            clearLabel = stringResource(R.string.kb_remove_filter),
+            shown = TaskFilters.shown(stringResource(R.string.kb_tags_and_projects), (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+            modifier = Modifier.testTag("filterTag"),
+        )
+        val bandNames = mapOf(
+            TaskFilters.Band.High to stringResource(R.string.kb_priority_a),
+            TaskFilters.Band.Medium to stringResource(R.string.kb_priority_b),
+            TaskFilters.Band.Low to stringResource(R.string.kb_priority_c),
+            TaskFilters.Band.None to stringResource(R.string.kb_none),
+        )
+        val bands = TaskFilters.bands(filter)
+        val flags = mapOf(TaskFilters.Band.High to 2, TaskFilters.Band.Medium to 3, TaskFilters.Band.Low to 4).mapValues { priorityColorOf(it.value) }
+        InkFilterMenuChip(
+            name = stringResource(R.string.kb_priority),
+            values = (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
+            onToggle = { i -> onChange(TaskFilters.toggle(filter, TaskFilters.Band.entries[i]), sources) },
+            onClear = { onChange(filter.copy(priorities = emptyList()), sources) },
+            clearLabel = stringResource(R.string.kb_remove_filter),
+            shown = TaskFilters.shown(stringResource(R.string.kb_priority), (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
+            modifier = Modifier.testTag("filterPriority"),
+        )
+        if (lumen) {
+            InkFilterChip(
+                stringResource(R.string.kb_show_done), filter.includeDone,
+                { onChange(filter.copy(includeDone = it), sources) },
+                modifier = Modifier.testTag("showDone"),
             )
-            val folders = TaskFilters.folders(tasks)
-            InkFilterMenuChip(
-                name = stringResource(R.string.kb_folder),
-                values = (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
-                onToggle = { i -> val f = folders[i]; onChange(filter.copy(folders = if (f in filter.folders) filter.folders - f else filter.folders + f), sources) },
-                onClear = { onChange(filter.copy(folders = emptyList()), sources) },
-                clearLabel = stringResource(R.string.kb_remove_filter),
-                shown = TaskFilters.shown(stringResource(R.string.kb_folder), (folders.map { f -> MenuItem(isolate(f), f in filter.folders, tasks.count { TaskFilters.folderOf(it) == f }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
-                modifier = Modifier.testTag("filterFolder"),
-            )
-            val tags = TaskFilters.tagKeys(tasks)
-            val picked = TaskFilters.pickedTags(filter)
-            InkFilterMenuChip(
-                name = stringResource(R.string.kb_tags_and_projects),
-                values = (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
-                onToggle = { i -> onChange(TaskFilters.toggleTag(filter, tags[i]), sources) },
-                onClear = { onChange(filter.copy(tags = emptyList(), projects = emptyList(), contexts = emptyList()), sources) },
-                clearLabel = stringResource(R.string.kb_remove_filter),
-                shown = TaskFilters.shown(stringResource(R.string.kb_tags_and_projects), (tags.map { k -> MenuItem(isolate(k), k in picked, tasks.count { k in TaskFilters.tagKeys(it) }) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
-                modifier = Modifier.testTag("filterTag"),
-            )
-            val bandNames = mapOf(
-                TaskFilters.Band.High to stringResource(R.string.kb_priority_a),
-                TaskFilters.Band.Medium to stringResource(R.string.kb_priority_b),
-                TaskFilters.Band.Low to stringResource(R.string.kb_priority_c),
-                TaskFilters.Band.None to stringResource(R.string.kb_none),
-            )
-            val bands = TaskFilters.bands(filter)
-            val flags = mapOf(TaskFilters.Band.High to 2, TaskFilters.Band.Medium to 3, TaskFilters.Band.Low to 4).mapValues { priorityColorOf(it.value) }
-            InkFilterMenuChip(
-                name = stringResource(R.string.kb_priority),
-                values = (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).map { InkFilterValue(it.label, it.count.toString(), it.on) },
-                onToggle = { i -> onChange(TaskFilters.toggle(filter, TaskFilters.Band.entries[i]), sources) },
-                onClear = { onChange(filter.copy(priorities = emptyList()), sources) },
-                clearLabel = stringResource(R.string.kb_remove_filter),
-                shown = TaskFilters.shown(stringResource(R.string.kb_priority), (TaskFilters.Band.entries.map { b -> MenuItem(bandNames.getValue(b), b in bands, tasks.count { TaskFilters.bandOf(it.priority) == b }, flags[b]) }).filter { it.on }.map { it.label }, { n, v -> res.getString(R.string.kb_filter_shown, n, v) }, { s1, k -> res.getString(R.string.kb_filter_more, s1, k) }),
-                modifier = Modifier.testTag("filterPriority"),
-            )
-            if (lumen) {
-                InkFilterChip(
-                    stringResource(R.string.kb_show_done), filter.includeDone,
-                    { onChange(filter.copy(includeDone = it), sources) },
-                    modifier = Modifier.testTag("showDone"),
-                )
-            } else {
-                KbChip(stringResource(R.string.kb_show_done), selected = filter.includeDone, tag = "showDone") { onChange(filter.copy(includeDone = !filter.includeDone), sources) }
-            }
+        } else {
+            KbChip(stringResource(R.string.kb_show_done), selected = filter.includeDone, tag = "showDone") { onChange(filter.copy(includeDone = !filter.includeDone), sources) }
         }
+    }
+    val controls: @Composable () -> Unit = {
         if (filtered) {
             InkButton(stringResource(R.string.kb_clear), { onChange(TaskFilter(includeDone = filter.includeDone), emptyList()) }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("clearFilters"))
             Text(
@@ -723,6 +715,30 @@ private fun FilterRow(
                 tag = "taskSort",
                 onClick = onSort,
             )
+        }
+    }
+    if (lumen) {
+        // Wrap whole chips, including the sort control, instead of leaving half a label at the edge.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.s2),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            chips()
+            controls()
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            modifier = Modifier.fillMaxWidth().padding(start = Spacing.s6, end = Spacing.s4, bottom = Spacing.s2),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            ) { chips() }
+            controls()
         }
     }
 }
