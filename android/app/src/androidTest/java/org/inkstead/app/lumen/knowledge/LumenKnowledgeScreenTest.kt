@@ -83,8 +83,15 @@ class LumenKnowledgeScreenTest {
         for ((name, tag) in listOf("Book" to "reading", "Lecture" to "reading", "Paper" to "reading/research")) {
             places.library.openNote(places.library.createNote("", name).path).apply { setText("#$tag"); save() }
         }
+        places.library.markOpened(places.library.createNotebookIn("", "Unread").path)
+        val book = places.library.createNotebookIn("", "Optics")
+        val page = places.library.openNotebook(requireNotNull(book.notebookId)).addPage(1, "blank")
+        places.library.setPosition(book.path, page.id)
+        places.library.markOpened(book.path)
+        places.library.markOpened("Waves.md")
         places.knowledge.calendarAdd("calendar.txt", java.time.LocalDate.now().toString(), "09:00 Seminar")
         val settings = AppSettings.inMemory().apply {
+            lumen.set(LumenArea.Library, enabled)
             lumen.set(LumenArea.Knowledge, enabled)
             lumen.set(LumenArea.Extras, enabled)
         }
@@ -100,6 +107,8 @@ class LumenKnowledgeScreenTest {
                 InksteadTheme(darkTheme = dark) {
                     if (destination.value == "graph") {
                         org.inkstead.app.graph.GraphPanel(repository, "Waves.md", onOpen = {}, modifier = Modifier.fillMaxSize())
+                    } else if (destination.value == "recent") {
+                        org.inkstead.app.ui.RecentScreen(places, onOpen = {})
                     } else if (destination.value == "tags") {
                         org.inkstead.app.ui.TagsScreen(places, onTag = {})
                     } else {
@@ -180,6 +189,14 @@ class LumenKnowledgeScreenTest {
         val link = compose.onNodeWithTag("graphNode-Frequency").fetchSemanticsNode().boundsInRoot
         assertTrue(link.center.x > centre.center.x)
         capture("", language, dark)
+        compose.runOnIdle { destination.value = "recent" }
+        val progress = localizedString(language, org.inkstead.app.R.string.doc_page_of, 2, 2)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(progress, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Unread", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("0%", useUnmergedTree = true).assertDoesNotExist()
+        capture("reading-position-", language, dark)
         compose.runOnIdle { destination.value = "tags" }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("tagActions-reading").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("tagActions-reading").performClick()
@@ -226,9 +243,9 @@ class LumenKnowledgeScreenTest {
         }
     }
 
-    private fun localizedString(language: String, id: Int): String {
+    private fun localizedString(language: String, id: Int, vararg args: Any): String {
         val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
-        return context.createConfigurationContext(config).getString(id)
+        return context.createConfigurationContext(config).getString(id, *args)
     }
 
     private fun capture(prefix: String, language: String, dark: Boolean, dialog: Boolean = false) {

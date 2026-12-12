@@ -31,11 +31,17 @@ data class DailyPreview(
     val canCreate get() = !locked && path == null
 }
 
+data class ReadingPlace(val page: Int?, val total: Int?, val fraction: Double?) {
+    val pageNumber get() = page?.takeIf { it >= 0 && (total == null || it < total) }?.plus(1)
+    val progress get() = fraction?.takeIf { it in 0.0..1.0 }
+}
+
 interface LibraryOverview {
-    fun dayPreview(date: String): org.inkstead.app.library.DailyPreview = error("Library overview unavailable")
+    fun readingPosition(path: String): ReadingPlace? = null
 
-    fun baseSources(): org.inkstead.app.library.DatabaseList = error("Library overview unavailable")
+    fun dayPreview(date: String): DailyPreview = error("Library overview unavailable")
 
-    fun removeTagEverywhere(tag: String, subtree: Boolean, preview: Boolean): org.inkstead.app.library.TagChanges = error("Library overview unavailable")
+    fun baseSources(): DatabaseList = error("Library overview unavailable")
 
+    fun removeTagEverywhere(tag: String, subtree: Boolean, preview: Boolean): TagChanges = error("Library overview unavailable")
 }

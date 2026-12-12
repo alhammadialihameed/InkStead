@@ -372,6 +372,11 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle, I
             )
         }
 
+    override fun readingPosition(path: String): org.inkstead.app.library.ReadingPlace? =
+        lib.readingPosition(path)?.let {
+            org.inkstead.app.library.ReadingPlace(it.page?.toInt(), it.total?.toInt(), it.fraction)
+        }
+
     override fun renameTag(oldTag: String, newTag: String): TagOperationReport =
         lib.renameTag(oldTag, newTag).toApp()
 

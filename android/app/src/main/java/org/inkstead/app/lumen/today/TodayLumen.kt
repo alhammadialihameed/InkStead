@@ -26,7 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.saveable.rememberSaveable
-import org.inkstead.app.core.DocumentBridge
+import org.inkstead.app.lumen.library.readingLabel
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -154,7 +154,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     val toasts = remember { LumenToastState() }
 
     var loaded by remember(day) { mutableStateOf(false) }
-    var hero by remember { mutableStateOf<LibraryItem?>(null) }
+    var hero by remember(repository, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf<LibraryItem?>(null) }
     var tasks by remember(day) { mutableStateOf<List<TaskItem>>(emptyList()) }
     var struck by remember(day) { mutableStateOf<Set<String>>(emptySet()) }
     var agenda by remember(day) { mutableStateOf<List<AgendaItem>>(emptyList()) }
@@ -181,7 +181,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             (dates + events).toSet()
         }
     }
-    LaunchedEffect(repository.revision, revision, day) {
+    LaunchedEffect(repository.librarySwitches, repository.revision, repository.recentRevision, repository.encryptionRevision, revision, day) {
         val read = runCatching {
             val known = repository.know {
                 val calendar = settings[KnowledgeSettings.CALENDAR_PATH]
@@ -450,27 +450,7 @@ private fun TodayTitle(
 private fun HeroCard(repository: InkRepository, item: LibraryItem, live: Boolean, onOpen: () -> Unit) {
     val ink = LocalInkColors.current
     val now = remember(item.path) { System.currentTimeMillis() }
-    val resources = LocalContext.current.resources
-    val locale = LocalConfiguration.current.locales[0]
-    var progress by remember(item.path, locale) { mutableStateOf<String?>(null) }
-    LaunchedEffect(item.path, repository.recentRevision, locale) {
-        val pdf = item.path.endsWith(".pdf", true)
-        if (!pdf && !item.path.endsWith(".epub", true)) return@LaunchedEffect
-        progress = runCatching {
-            repository.io {
-                val doc = DocumentBridge.documents.openDocument(this, item.path)
-                if (pdf) {
-                    val page = doc.readingPage() ?: return@io null
-                    val count = doc.pageCount()
-                    if (page in 0 until count) resources.getString(R.string.doc_page_of, page + 1, count) else null
-                } else {
-                    doc.epubPosition()?.progression?.takeIf { it in 0f..1f }?.let {
-                        java.text.NumberFormat.getPercentInstance(locale).format(it.toDouble())
-                    }
-                }
-            }
-        }.getOrNull()
-    }
+    val progress = readingLabel(repository, item)
     val folder = item.parent.takeIf { it.isNotEmpty() }?.let { LibraryPaths.fileName(it) }
     val edited = stringResource(R.string.lumen_today_edited, relativeTime(item.modifiedMs, now))
     LumenGlow(live = live, modifier = Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")) {

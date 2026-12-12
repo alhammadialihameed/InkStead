@@ -31,4 +31,5 @@
     <string name="lk_text">Open as text</string>
     <string name="lk_day_counts">Tasks %1$d · Events %2$d</string>
     <string name="lk_day_locked">Daily note locked</string>
+    <string name="lk_position_failed">Reading position unavailable</string>
 </resources>

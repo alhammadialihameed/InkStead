@@ -7,6 +7,7 @@ import org.inkstead.app.knowledge.BaseCsv
 import org.inkstead.app.knowledge.BaseLook
 import org.inkstead.app.knowledge.BaseRow
 import org.inkstead.app.library.DailyPreview
+import org.inkstead.app.library.ReadingPlace
 import org.inkstead.app.library.TagChanges
 import org.inkstead.app.library.DatabaseList
 import org.inkstead.app.library.DatabaseSource
@@ -14,6 +15,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class KnowledgeActionsTest {
+    @Test fun noFractionIsNotZeroAndPagesStartAtOne() {
+        val notebook = ReadingPlace(0, 3, null)
+        assertEquals(1, notebook.pageNumber)
+        assertNull(notebook.progress)
+        assertNull(notebook.copy(page = 3).pageNumber)
+        assertEquals(0.25, ReadingPlace(null, null, 0.25).progress!!, 0.0)
+    }
+
     @Test fun onlyAnUnlockedMissingDayCanBeCreated() {
         val missing = DailyPreview(null, false, "", 2, 1, listOf("Seminar"))
         assertTrue(missing.canCreate)

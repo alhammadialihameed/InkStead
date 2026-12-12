@@ -100,7 +100,7 @@ fun RecentScreen(
     if (items == null) return
     // Lumen (LumenFlags library): the same items on the grouped canvas.
     if (LocalAppSettings.current?.lumen?.library == true) {
-        org.inkstead.app.lumen.library.LumenRecentScreen(items, onOpen, clearRecent, onAllNotes, modifier)
+        org.inkstead.app.lumen.library.LumenRecentScreen(repository, items, onOpen, clearRecent, onAllNotes, modifier)
         return
     }
     if (items.isEmpty()) {
