@@ -70,7 +70,7 @@ final class TasksModel {
     }
 
     /// The date a task is sorted by: due, then scheduled, then start.
-    static func day(_ task: TaskEntry) -> String? {
+    nonisolated static func day(_ task: TaskEntry) -> String? {
         task.due ?? task.scheduled ?? task.start
     }
 

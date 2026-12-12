@@ -94,6 +94,43 @@ final class LumenImportUITests: XCTestCase {
     }
 
     @MainActor
+    func testLockDismissesPendingPDFChoice() throws {
+        let app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh() + [
+            "-lumen.importer", "-import.localPDF",
+            "-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":false}""#,
+            "-applock.fakeAuth", "YES", "-applock.skipAutomaticPrompt"
+        ]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let unlock = app.buttons["applock.unlock"].firstMatch
+        func enter() {
+            XCTAssertTrue(unlock.waitForExistence(timeout: 15))
+            XCTAssertTrue(unlock.wait(for: \.isHittable, toEqual: true, timeout: 10))
+            unlock.tap()
+            XCTAssertTrue(unlock.waitForNonExistence(timeout: 10))
+        }
+        enter()
+        LibraryTestSteps.openImport(app)
+        for id in ["import.app.appleNotes", "import.choose", "import.start"] {
+            let item = app.buttons[id].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 10), id)
+            item.tap()
+        }
+        let choice = app.buttons["import.pdf.notebook"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 10))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) ||
+                      app.wait(for: .runningBackgroundSuspended, timeout: 5))
+        app.activate()
+        XCTAssertTrue(unlock.waitForExistence(timeout: 15))
+        XCTAssertFalse(choice.exists)
+        enter()
+        XCTAssertFalse(choice.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["report.title"].firstMatch.exists)
+    }
+
+    @MainActor
     func testReopenEarlierImportReport() throws {
         let env = ProcessInfo.processInfo.environment
         let theme = env["SCREENSHOT_THEME"] ?? "light"
