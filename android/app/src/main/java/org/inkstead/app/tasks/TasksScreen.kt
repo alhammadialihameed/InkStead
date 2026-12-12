@@ -49,7 +49,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import org.inkstead.app.lumen.tasks.TaskSummary
+import org.inkstead.app.lumen.tasks.TaskTiles
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -154,6 +157,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
     val view = TaskViews.view(TaskViews.current)
     var filter by remember { mutableStateOf(view?.filter ?: TaskFilter()) }
     var sources by remember { mutableStateOf(view?.sources ?: emptyList()) }
+    var summary by rememberSaveable(lumen, TaskViews.current, TaskViews.resets) { mutableStateOf<TaskSummary?>(null) }
     var everything by remember { mutableStateOf<List<TaskItem>?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     var picking by remember { mutableStateOf<Pair<TaskItem, IntRect?>?>(null) }
@@ -183,13 +187,19 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(filter.includeDone, revision, repository.revision) {
-        val all = runCatching { repository.know { tasks(TaskFilter(includeDone = filter.includeDone)) } }.getOrNull() ?: emptyList()
+    val includeDone = lumen || filter.includeDone
+    LaunchedEffect(includeDone, revision, repository.revision) {
+        val all = runCatching { repository.know { tasks(TaskFilter(includeDone = includeDone)) } }.getOrNull() ?: emptyList()
         everything = all
         TaskViews.update(all)
     }
     val all = everything
-    val shown = all?.filter { TaskFilters.matches(it, filter, sources) }
+    val candidates = if (lumen) {
+        val both = filter.copy(includeDone = true)
+        all?.filter { TaskFilters.matches(it, both, sources) }
+    } else null
+    val shown = if (lumen) candidates?.filter { summary?.includes(it, today) ?: (filter.includeDone || !it.done) }
+        else all?.filter { TaskFilters.matches(it, filter, sources) }
     val open = all.orEmpty().filter { !it.done }
     val filtered = TaskFilters.active(filter, sources)
     val checkedOff = stringResource(R.string.kb_checked_off)
@@ -198,6 +208,7 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
 
     // Any change by hand leaves the saved view.
     fun change(f: TaskFilter = filter, s: List<String> = sources) {
+        if (f.includeDone != filter.includeDone) summary = null
         filter = f
         sources = s
         TaskViews.current = null
@@ -266,6 +277,12 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
             onOpenView = { v -> TaskViews.current = v?.name },
             onAdd = { adding = true },
         )
+        if (candidates != null) {
+            TaskTiles(candidates, today, summary ?: TaskSummary.All.takeUnless { filter.includeDone }) {
+                summary = it
+                folded = emptySet()
+            }
+        }
         if (lumen) LumenQuickAdd { task, done -> addTask(task.line, task.reminder != null, done) }
         if (!notificationsOn && !bannerClosed && settings.bool(KnowledgeSettings.REMIND_HERE) && open.any { it.reminder != null }) {
             NotificationsOffBanner(lumen, onClose = { bannerClosed = true })
@@ -303,7 +320,12 @@ fun TasksScreen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, m
                 ) {
                     if (lumen) item(key = "tasksHead") { Header() }
                     if (list != null && list.isEmpty()) {
-                        item { LumenTasksEmpty(filtered) { change(TaskFilter(includeDone = filter.includeDone), emptyList()) } }
+                        item {
+                            LumenTasksEmpty(filtered || summary != null) {
+                                summary = null
+                                change(TaskFilter(), emptyList())
+                            }
+                        }
                     }
                     TaskGroups.group(list.orEmpty(), today, byPriority).forEach { (group, tasks) ->
                         val isFolded = group in folded

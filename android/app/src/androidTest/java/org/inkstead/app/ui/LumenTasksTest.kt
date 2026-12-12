@@ -2,7 +2,18 @@
 
 package org.inkstead.app.ui
 
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.Locale
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -39,11 +50,19 @@ class LumenTasksTest {
     @After
     fun cleanUp() = library.delete()
 
-    private fun show(lumen: Boolean) {
+    private fun show(lumen: Boolean, language: String? = null, dark: Boolean = false) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val config = Configuration(context.resources.configuration)
+        if (language != null) config.setLocale(Locale.forLanguageTag(language))
+        val resources = context.createConfigurationContext(config).resources
         val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Tasks, lumen) }
         compose.setContent {
-            CompositionLocalProvider(LocalAppSettings provides settings, LocalNewAsFab provides true) {
-                InksteadTheme { TasksScreen(library.repository, onOpenPath = { _, _ -> }) }
+            CompositionLocalProvider(
+                LocalAppSettings provides settings, LocalNewAsFab provides true,
+                LocalConfiguration provides config, LocalResources provides resources,
+                LocalLayoutDirection provides if (config.layoutDirection == 1) LayoutDirection.Rtl else LayoutDirection.Ltr,
+            ) {
+                InksteadTheme(darkTheme = dark) { TasksScreen(library.repository, onOpenPath = { _, _ -> }) }
             }
         }
         compose.waitForTag("tasksScreen")
@@ -97,5 +116,37 @@ class LumenTasksTest {
         compose.waitForTag("editTask")
         compose.onNodeWithTag("editTask").assertTextContains(text(R.string.kb_overdue), substring = true).performScrollTo().performClick()
         compose.waitForTag("taskPicker")
+    }
+
+    @Test fun lightEnglish() = review("en", false)
+    @Test fun darkEnglish() = review("en", true)
+    @Test fun lightArabic() = review("ar", false)
+
+    private fun review(language: String, dark: Boolean) {
+        val today = LocalDate.now()
+        runBlocking {
+            library.repository.know {
+                todoAdd("todo.txt", "(A) Review notes due:$today")
+                todoAdd("todo.txt", "Read chapter due:${today.plusDays(1)}")
+            }
+        }
+        show(true, language, dark)
+        compose.waitForTag("taskTileToday")
+        fun capture(name: String) {
+            if (InstrumentationRegistry.getArguments().getString("lumenShots") != "true") return
+            compose.waitForIdle()
+            val device = InstrumentationRegistry.getInstrumentation()
+            val folder = File(device.targetContext.filesDir, "lumen-review/tasks").apply { mkdirs() }
+            val mode = if (dark) "dark" else "light"
+            File(folder, "$name-$mode-$language.png").outputStream().use {
+                assertTrue(requireNotNull(device.uiAutomation.takeScreenshot()).compress(Bitmap.CompressFormat.PNG, 100, it))
+            }
+        }
+        compose.onNodeWithTag("taskTileAll").assertTextContains("2")
+        capture("summary")
+        compose.onNodeWithTag("taskTileUpcoming").assertTextContains("1").performScrollTo().performClick()
+        compose.onNodeWithTag("taskTileUpcoming").assertIsSelected()
+        compose.onNodeWithText("Read chapter", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Review notes", substring = true).assertDoesNotExist()
     }
 }
