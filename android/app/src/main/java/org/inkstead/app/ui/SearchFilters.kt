@@ -76,6 +76,8 @@ fun SearchFilters(
     shownCount: Int,
     inlineMenus: Boolean = false,
     knownFolders: Set<String> = emptySet(),
+    soft: Boolean = false,
+    extraFilters: (@Composable () -> Unit)? = null,
 ) {
     val all = hits.orEmpty()
     var customDateDialog by remember { mutableStateOf(false) }
@@ -213,12 +215,14 @@ fun SearchFilters(
         if (inlineMenus || maxWidth >= 600.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = row) {
                 filters.forEach { f ->
+                    if (f.key == "color") extraFilters?.invoke()
                     if (f.key == "titles") {
                         InkFilterChip(
                             stringResource(R.string.search_titles_only),
                             titlesOnly,
                             { onQuery(SearchSyntax.withTitlesOnly(query, !titlesOnly)) },
                             modifier = Modifier.testTag("filter-titles"),
+                            soft = soft,
                         )
                     } else {
                         InkFilterMenuChip(
@@ -229,6 +233,7 @@ fun SearchFilters(
                             clearLabel = stringResource(R.string.search_clear_filter),
                             shown = if (f.isSet) stringResource(R.string.search_filter_shown, f.name, f.values[f.selected].first) else null,
                             modifier = Modifier.testTag("filter-${f.key}"),
+                            soft = soft,
                         )
                     }
                 }

@@ -85,6 +85,16 @@ class LumenStudyTest {
         }
     }
 
+    @Test fun activityHasFiveDistinctStepsAndTodayStandsOut() {
+        for (ink in listOf(InkTokens.light, InkTokens.dark)) {
+            val colors = softActivityColors(ink)
+            assertEquals(5, colors.distinct().size)
+            assertEquals(ink.accent, colors.last())
+            assertTrue(contrastRatio(forecastTint(ink), ink.surfaceRaised) > 1.15f)
+            assertTrue(contrastRatio(forecastTint(ink), ink.accent) > 1.5f)
+        }
+    }
+
     @Test
     fun overviewOnlyRendersLoadedData() {
         val source = File("src/main/java/org/inkstead/app/lumen/study/LumenStudy.kt").readText()

@@ -81,7 +81,9 @@ internal fun DayCard(repository: InkRepository, date: LocalDate, open: (String) 
                             }
                         }, enabled = !creating, modifier = Modifier.testTag("dailyCreate"))
                     } else if (!day.locked && day.path != null) {
-                        InkButton(stringResource(R.string.handoff_open), { open(day.path) }, modifier = Modifier.testTag("dailyOpen"))
+                        if (step != null && org.inkstead.app.lumen.knowledge.knowledgeOn) {
+                            org.inkstead.inkdesign.LumenTonalAction(stringResource(R.string.kb_open_note), { open(day.path) }, Modifier.testTag("dailyOpen"))
+                        } else InkButton(stringResource(R.string.handoff_open), { open(day.path) }, modifier = Modifier.testTag("dailyOpen"))
                     }
                 }
             }
