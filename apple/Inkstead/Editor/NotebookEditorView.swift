@@ -909,12 +909,19 @@ struct InkCanvas: UIViewRepresentable {
 /// The title bar's two lines: "School · Page 2 of 5" and the notebook's title.
 private struct EditorTitleLines: View {
     let model: NotebookEditorModel
+    var compact = false
+
+    private var context: String {
+        guard compact, model.strokeReplay == nil, !model.pages.isEmpty else { return model.contextLine }
+        let page = (model.visiblePageIndex ?? model.currentIndex) + 1
+        return LumenNotebookStrings.tr("Page \(page) of \(model.pages.count)")
+    }
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: model.contextLine)
+            Text(verbatim: context)
                 .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(colors.onSurfaceMuted)
@@ -923,7 +930,7 @@ private struct EditorTitleLines: View {
             // The bar doesn't grow: a long title ends in "…", and
             // VoiceOver reads it whole.
             Text(model.title)
-                .font(.reading(.headline))
+                .font(.reading(compact ? .subheadline : .headline))
                 .foregroundStyle(colors.onSurface)
                 .lineLimit(1)
                 .accessibilityIdentifier("editor.title")
@@ -1019,18 +1026,28 @@ private struct EditorTitleBar: View {
                 // Points the way back, so to the right in Arabic (UI-08).
                 Image(systemName: "chevron.backward").font(.body.weight(.semibold))
             }
-            BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
-                // The bar in the icon on the side the panel opens: that comes from the writing hand, not the
-                // language (HandLayout); the drawn icon has its bar on the left.
-                InkIconView(icon: .sidebar, size: 20)
-                    .scaleEffect(x: HandLayout.panelOnRight(hand: WritingHandSetting.shared.hand,
-                                                            rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
-            }
-            // Its own view: while the flow scrolls, the page line changes at each page (#180), and only these two
-            // lines are drawn again, not the whole bar (its layout was 21 to 23 ms of a frame, budgets.md).
-            // Lumen on an iPhone: the tab above already names the notebook and the page pill its page, so the bar
-            // keeps its buttons whole instead of two cut lines ("Page 1… / Wel…", review 2, notebook must-fix 3).
-            if !(lumen && isCompact && pane != nil) {
+            if lumen && isCompact {
+                // The title opens Pages so the sidebar icon does not take another tap target.
+                InkTapArea(action: onPanel) {
+                    HStack(spacing: Tokens.Spacing.s1) {
+                        EditorTitleLines(model: model, compact: true)
+                        Image(systemName: "chevron.down").font(.caption2)
+                    }
+                    .padding(.trailing, Tokens.Spacing.s2)
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityHint(Text("Pages"))
+                .accessibilityIdentifier("editor.pages")
+                .layoutPriority(1)
+            } else {
+                BarButton(label: "Pages", id: "editor.pages", isOn: showsPanel, action: onPanel) {
+                    // The bar in the icon on the side the panel opens: that comes from the writing hand, not the
+                    // language (HandLayout); the drawn icon has its bar on the left.
+                    InkIconView(icon: .sidebar, size: 20)
+                        .scaleEffect(x: HandLayout.panelOnRight(hand: WritingHandSetting.shared.hand,
+                                                                rightToLeft: titleDirection == .rightToLeft) ? -1 : 1, y: 1)
+                }
                 EditorTitleLines(model: model)
                     .padding(.leading, Tokens.Spacing.s1)
                     .padding(.trailing, lumen ? Tokens.Spacing.s3 : 0)
@@ -1085,7 +1102,7 @@ private struct EditorTitleBar: View {
                         .padding(.vertical, Tokens.Spacing.s1)
                         .background(Capsule().fill(colors.surfaceSunken))
                         .accessibilityIdentifier("editor.readOnly")
-                } else {
+                } else if !(lumen && isCompact) {
                     writingButtons
                 }
                 // What goes onto the page, grouped on a sunken track (flow 2, Writing):
@@ -1405,6 +1422,12 @@ private struct EditorTitleBar: View {
 
     private var moreGroups: [[MoreRow]] {
         var page: [MoreRow] = []
+        if lumen, isCompact, !model.readMode {
+            page.append(MoreRow(id: "editor.undo", title: Text("Undo"), symbol: "arrow.uturn.backward",
+                                enabled: model.canUndo, kind: .action(model.undo)))
+            page.append(MoreRow(id: "editor.redo", title: Text("Redo"), symbol: "arrow.uturn.forward",
+                                enabled: model.canRedo, kind: .action(model.redo)))
+        }
         if isCompact, model.hasCanvas, model.isPlanner {
             page.append(MoreRow(id: "editor.today", title: Text(verbatim: CanvasL10n.tr("Today")), symbol: "calendar",
                                 kind: .action { model.goToToday() }))
