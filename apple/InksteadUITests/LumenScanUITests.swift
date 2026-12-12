@@ -22,26 +22,26 @@ final class LumenScanUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 20), "Review scan not shown")
         XCTAssertEqual(save.label, "Save 3 pages")
         XCTAssertTrue(app.buttons["scan.rotate"].firstMatch.exists, "no page tools")
-        // On an iPhone the filters and Use for all pages are in the Filter menu (it says the page's filter).
-        let menu = app.buttons["scan.filter.menu"].firstMatch
-        let compact = menu.exists
-        if compact {
-            XCTAssertEqual(menu.value as? String, "Original")
-            menu.tap()
-            XCTAssertTrue(app.buttons["scan.filter.all"].firstMatch.waitForExistence(timeout: 5), "no Use for all pages in the menu")
-        }
-        // The bar shows "Gray"; VoiceOver keeps the full name.
+        let corner = app.descendants(matching: .any)["scan.corner.0"].firstMatch
+        XCTAssertTrue(corner.waitForExistence(timeout: 10), "crop handles must be present on entry")
+        XCTAssertGreaterThanOrEqual(corner.frame.width, 44)
+        let second = app.buttons["scan.thumb.2"].firstMatch
+        XCTAssertTrue(second.isHittable)
+        second.tap()
+        XCTAssertTrue(second.isSelected)
+        app.buttons["scan.rotate"].firstMatch.tap()
+        app.buttons["scan.rotate.right"].firstMatch.tap()
         let gray = app.buttons["scan.filter.greyscale"].firstMatch
-        XCTAssertTrue(gray.waitForExistence(timeout: 5), "no Grayscale")
+        XCTAssertTrue(gray.waitForExistence(timeout: 5))
         XCTAssertEqual(gray.label, "Grayscale")
         gray.tap()
-        if compact {
-            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == %@ AND value == %@", "scan.filter.menu", "Grayscale"))
-                .firstMatch.waitForExistence(timeout: 5), "the filter did not change")
-            XCTAssertTrue(app.buttons["scan.delete"].firstMatch.isHittable, "the bar does not fit: Delete is off screen")
-        } else {
-            XCTAssertTrue(gray.isSelected, "the filter did not change")
-        }
+        XCTAssertTrue(gray.isSelected)
+        XCTAssertTrue(app.buttons["scan.filter.all"].firstMatch.isEnabled)
+        XCTAssertTrue(app.buttons["scan.delete"].firstMatch.isHittable)
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        XCTAssertTrue(second.isSelected)
+        XCTAssertTrue(gray.isSelected)
         save.tap()
         for choice in ["pdf", "notebook", "attachment"] {
             XCTAssertTrue(app.buttons["scan.save.\(choice)"].firstMatch.waitForExistence(timeout: 5), "no \(choice) choice")
@@ -118,15 +118,18 @@ final class LumenScanShotsUITests: XCTestCase {
     @MainActor
     func testCaptureScan() throws {
         let app = LumenScan.open(language: language, extra: ["-ui.theme", theme])
-        // Portrait for the picture: a landscape iPad's screenshot comes out turned and cut (ScreenshotUITests).
-        for turn in [UIDeviceOrientation.landscapeRight, .landscapeLeft, .portrait] {
-            XCUIDevice.shared.orientation = turn
-            Thread.sleep(forTimeInterval: 0.6)
-        }
         let save = app.buttons["scan.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 20))
-        Thread.sleep(forTimeInterval: 1.5)
+        let corner = app.descendants(matching: .any)["scan.corner.0"].firstMatch
+        XCTAssertTrue(corner.waitForExistence(timeout: 10))
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            try capture("review-landscape", app)
+            XCUIDevice.shared.orientation = .portrait
+            XCTAssertTrue(corner.waitForExistence(timeout: 10))
+        }
         try capture("review", app)
+        app.buttons["scan.filter.blackAndWhite"].firstMatch.tap()
+        try capture("filtered", app)
         save.tap()
         XCTAssertTrue(app.buttons["scan.save.pdf"].firstMatch.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)

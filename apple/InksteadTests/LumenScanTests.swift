@@ -8,6 +8,15 @@ import XCTest
 /// Lumen file reaches no scan, camera, VisionKit, OCR or Keychain API.
 @MainActor
 final class LumenScanTests: XCTestCase {
+    func testEveryRotationReturnsTheDisplayedCropToTheSamePhotoCorners() {
+        let quad = ScanQuad.whole.moving(0, to: CGPoint(x: 0.125, y: 0.25))
+        XCTAssertEqual(quad.turned(1).points[1], CGPoint(x: 0.75, y: 0.125))
+        for turns in 0..<4 {
+            XCTAssertEqual(quad.turned(turns).turned(4 - turns), quad)
+            XCTAssertTrue(quad.turned(turns).isConvex)
+        }
+    }
+
     func testTwentyPagesKeepCompressedSourcesAndBoundedThumbnails() async throws {
         let session = ScanSession(origin: .library(folder: ""), library: StubLibraryBackend(), lumen: true)
         let sample = ScanSamples.photo(title: "Page", lines: ["Test"], tilt: 0)

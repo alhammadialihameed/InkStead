@@ -97,6 +97,32 @@ struct ScanReviewView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        Group {
+            if lumen {
+                LumenScanReview(session: session, onClose: onClose)
+            } else {
+                classic
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let toast = session.toast {
+                ToastBar(toast: LibraryToast(message: toast,
+                                             actionTitle: session.undoPages == nil ? nil : ScanL10n.tr("Undo"),
+                                             action: session.undoPages == nil ? nil : { session.undo() })) { session.toast = nil }
+                    .padding(.bottom, lumen ? 150 : 120)
+                    .padding(.horizontal, Tokens.Spacing.s4)
+                    .transition(.inkSlide(.bottom))
+            }
+        }
+        .task(id: session.toast) {
+            guard session.toast != nil else { return }
+            await InkMotion.toastHold()
+            guard !Task.isCancelled else { return }
+            withInkExit(Tokens.Motion.toast) { session.toast = nil }
+        }
+    }
+
+    private var classic: some View {
         VStack(spacing: 0) {
             topBar
             Rectangle().fill(colors.outline).frame(height: 1)
@@ -110,24 +136,6 @@ struct ScanReviewView: View {
             }
         }
         .background(colors.surface)
-        .overlay(alignment: .bottom) {
-            if let toast = session.toast {
-                ToastBar(toast: LibraryToast(message: toast,
-                                             actionTitle: session.undoPages == nil ? nil : ScanL10n.tr("Undo"),
-                                             action: session.undoPages == nil ? nil : { session.undo() })) { session.toast = nil }
-                    .padding(.bottom, 120)
-                    .padding(.horizontal, Tokens.Spacing.s4)
-                    .transition(.inkSlide(.bottom))
-            }
-        }
-        .task(id: session.toast) {
-            guard session.toast != nil else { return }
-            await InkMotion.toastHold()
-            // A newer toast cancels this wait, and the wait ends at once then: without this it cleared the newer
-            // toast too (iPad r12: "Page 3 deleted" and its Undo gone the moment they came, after "Page 3 rotated").
-            guard !Task.isCancelled else { return }
-            withInkExit(Tokens.Motion.toast) { session.toast = nil }
-        }
     }
 
     // MARK: Title bar
@@ -432,7 +440,7 @@ struct ScanToolBar: View {
     @ViewBuilder
     private var items: some View {
         if session.isCropping {
-            tool("Find edges", "viewfinder", id: "scan.crop.find", action: session.findEdges)
+            tool("Find edges", "viewfinder", id: "scan.crop.find", action: { session.findEdges() })
             tool(ScanRules.wholeKey, "arrow.up.left.and.arrow.down.right", id: "scan.crop.whole", action: session.wholePhoto)
             separator
             tool("Cancel", "xmark", id: "scan.crop.cancel", action: session.cancelCrop)
@@ -566,6 +574,7 @@ struct ScanCropStage: View {
     let photo: UIImage
     let quad: ScanQuad
     let turns: Int
+    var onCommit: (() -> Void)? = nil
     let onMove: (Int, CGPoint) -> Void
 
     @Environment(\.inkColors) private var colors
@@ -600,13 +609,13 @@ struct ScanCropStage: View {
                     Circle()
                         .fill(Color.white) // ink-content: the crop handles, white over the photo in every theme
                         .overlay(Circle().strokeBorder(colors.accent, lineWidth: 3))
-                        .frame(width: 28, height: 28)
+                        .frame(width: onCommit == nil ? 28 : 26, height: onCommit == nil ? 28 : 26)
                         .frame(width: 48, height: 48)
                         .contentShape(Rectangle())
                         .position(points[corner])
                         .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("crop")).onChanged { value in
                             onMove(corner, ScanCropGeometry.toPhoto(value.location, in: fit))
-                        })
+                        }.onEnded { _ in onCommit?() })
                         .accessibilityElement()
                         .accessibilityLabel(Text(scan: Self.cornerNames[corner]))
                         .accessibilityHint(Text(scan: ScanCamera.isAvailable ? "Or use Find edges or As scanned" : "Or use Find edges or Whole photo"))
@@ -617,6 +626,7 @@ struct ScanCropStage: View {
                             let outX: CGFloat = corner == 0 || corner == 3 ? -1 : 1
                             let outY: CGFloat = corner < 2 ? -1 : 1
                             onMove(corner, CGPoint(x: p.x + outX * step, y: p.y + outY * step))
+                            onCommit?()
                         }
                         .accessibilityIdentifier("scan.corner.\(corner)")
                 }

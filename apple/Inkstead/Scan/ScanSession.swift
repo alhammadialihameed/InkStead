@@ -204,6 +204,12 @@ final class ScanSession {
         say(ScanL10n.format("Page %lld rotated", selected + 1), undo: true)
     }
 
+    func rotateRight() {
+        remember()
+        update { $0.turns = ($0.turns + 1) % 4 }
+        say(ScanL10n.format("Page %lld rotated", selected + 1), undo: true)
+    }
+
     func setFilter(_ filter: ScanFilter) {
         update { $0.filter = filter }
     }
@@ -283,10 +289,11 @@ final class ScanSession {
     }
 
     /// Find edges: the corners found on their own, or found again.
-    func findEdges() {
+    func findEdges(commit: Bool = false) {
         guard let page = current else { return }
-        if let found = page.found {
+        if let found = page.found, !commit || !found.isWhole {
             cropDraft = found
+            if commit { finishCrop() }
             return
         }
         let draft = cropDraft
@@ -297,7 +304,9 @@ final class ScanSession {
             guard page.id == current?.id, cropDraft == draft else { return }
             if let found {
                 cropDraft = found
+                if commit { finishCrop() }
             } else {
+                if commit { cancelCrop() }
                 say(ScanL10n.tr("No page edges found. Drag the corners instead."), undo: false)
             }
         }
