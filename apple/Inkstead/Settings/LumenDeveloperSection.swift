@@ -4,7 +4,8 @@ import SwiftUI
 
 #if DEBUG
 /// Settings › About › Developer (Debug builds only): the Lumen flags, one switch per area, on this device.
-/// `-lumen.all` turns them all on for one start, and the switches then show that.
+/// `-lumen.all` turns every design area on for one start, and those switches then show that; Extra places keeps its
+/// own switch, as testers see the app without the places outside the first release.
 struct LumenDeveloperSection: View {
     @State private var flags = LumenFlags.shared
 
@@ -14,14 +15,15 @@ struct LumenDeveloperSection: View {
                 InkToggle(isOn: Binding(get: { flags.isOn(area) }, set: { flags.set(area, $0) })) {
                     Text(verbatim: area.title)
                 }
-                .disabled(flags.allOn)
+                // Held on by a launch argument for this start: the switch shows that and can't turn it off.
+                .disabled(flags.isForced(area))
                 .accessibilityIdentifier("developer.lumen.\(area.rawValue)")
             }
         } header: {
             Text(verbatim: LumenStrings.tr("Developer"))
         } footer: {
             Text(verbatim: flags.allOn
-                ? LumenStrings.tr("Every Lumen area is on for this start (-lumen.all).")
+                ? LumenStrings.tr("Every design area is on for this start (-lumen.all). Extra places follows its own switch.")
                 : LumenStrings.tr("Turns on the new design one area at a time, on this device only. Places outside the first release stay hidden under the Lumen shell until you turn them on."))
         }
     }
