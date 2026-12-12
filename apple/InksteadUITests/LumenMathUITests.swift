@@ -162,10 +162,37 @@ final class LumenMathShotsUITests: XCTestCase {
                 NSPredicate(format: "label ENDSWITH %@", $0)
             })).firstMatch
         XCTAssertTrue(answer.waitForExistence(timeout: 60), "Handwriting recognition did not solve the demo line")
+        let dismiss = app.buttons["math.hint.dismiss"].firstMatch
+        if dismiss.exists {
+            try capture("live-hint", app)
+            dismiss.tap()
+            XCTAssertTrue(dismiss.waitForNonExistence(timeout: 5))
+        }
         try capture("live", app)
         answer.tap()
         XCTAssertTrue(app.descendants(matching: .any)["livemath.card"].firstMatch.waitForExistence(timeout: 5))
         try capture("live-card", app)
+        let formula = app.buttons["livemath.formula"].firstMatch
+        XCTAssertTrue(formula.waitForExistence(timeout: 5))
+        formula.tap()
+        XCTAssertTrue(app.images["math.handwriting"].firstMatch.waitForExistence(timeout: 20))
+        try capture("handwriting", app)
+        let change = app.buttons["math.switchInput"].firstMatch
+        if change.exists {
+            change.tap()
+            let typed = LumenMath.field(app)
+            XCTAssertTrue(typed.waitForExistence(timeout: 5))
+            typed.tap()
+            typed.typeText("x+2")
+            try capture("typed-instead", app)
+            change.tap()
+            XCTAssertTrue(app.buttons["math.correctReading"].firstMatch.waitForExistence(timeout: 5))
+            app.buttons["math.correctReading"].firstMatch.tap()
+            XCTAssertTrue(LumenMath.field(app).exists)
+            try capture("correct-reading", app)
+        } else {
+            XCTAssertTrue(app.descendants(matching: .any)["math.readFailed"].firstMatch.exists)
+        }
     }
 
     @MainActor

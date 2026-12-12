@@ -449,6 +449,7 @@ struct LiveMathCard: View {
     var done: () -> Void = {}
     /// Opens the formula sheet to type a line that can't be read.
     var typeInstead: () -> Void = {}
+    var readFormula: (() -> Void)? = nil
     /// Where this answer is among the page's answers (0-based) and how many there are; nil for one answer alone.
     var position: (index: Int, count: Int)? = nil
     /// Moves the card to the previous (-1) or next (+1) answer on the page.
@@ -509,11 +510,18 @@ struct LiveMathCard: View {
                     .font(.system(.title3, design: .serif).italic())
                     .frame(maxWidth: .infinity, alignment: .center)
                     .environment(\.layoutDirection, .leftToRight)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(math: "Read as").font(.caption.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
-                    Text(line.latex).font(.system(.footnote, design: .monospaced))
-                        .environment(\.layoutDirection, .leftToRight)
-                        .textSelection(.enabled)
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(math: "Read as").font(.caption.weight(.semibold)).foregroundStyle(colors.onSurfaceMuted)
+                        Text(line.latex).font(.system(.footnote, design: .monospaced))
+                            .environment(\.layoutDirection, .leftToRight)
+                            .textSelection(.enabled)
+                    }
+                    if let readFormula {
+                        Spacer(minLength: 0)
+                        InkIconButton(Text(math: "Formula"), systemImage: "function", action: readFormula)
+                            .accessibilityIdentifier("livemath.formula")
+                    }
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -542,7 +550,7 @@ struct LiveMathCard: View {
                                         }
                                         .foregroundStyle(colors.onSurface)
                                         .padding(.horizontal, 10)
-                                        .frame(minHeight: 34)
+                                        .frame(minHeight: LumenFlags.shared.math ? 44 : 34)
                                         .inkSelected(isEditing, in: Capsule(), unselectedFill: colors.surfaceSunken)
                                         .contentShape(Capsule())
                                     }

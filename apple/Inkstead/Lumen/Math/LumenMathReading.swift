@@ -103,3 +103,18 @@ struct LumenMathOperations: View {
         .accessibilityIdentifier(id)
     }
 }
+
+/// The answer card is hosted over the canvas. Keep its actions reachable with large type and in landscape.
+struct LumenMathCard: View {
+    let card: LiveMathCard
+    let availableHeight: CGFloat
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            card.fixedSize(horizontal: false, vertical: true)
+            ScrollView { card }
+                .scrollBounceBehavior(.basedOnSize)
+        }
+        .frame(maxHeight: max(120, availableHeight))
+    }
+}
