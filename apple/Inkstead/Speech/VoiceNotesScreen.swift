@@ -9,6 +9,18 @@ import UniformTypeIdentifiers
 /// the Voice tab on iPhone.
 struct VoiceNotesScreen: View {
     @Environment(LibraryStore.self) private var store
+    var body: some View {
+        if LumenVoice.isOn {
+            let access = LumenAccess(store)
+            if !access.locked { VoiceNotesContent().id(access) }
+        } else {
+            VoiceNotesContent()
+        }
+    }
+}
+
+private struct VoiceNotesContent: View {
+    @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @State private var model: VoiceNotesModel?
 
@@ -37,6 +49,8 @@ private struct VoiceConversationView: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
+    @State private var recordings = false
+    @State private var focusedMessage: String?
     @State private var showsNewConversation = false
     @State private var newTitle = ""
     @State private var editing: InkVoiceMessage?
@@ -50,6 +64,45 @@ private struct VoiceConversationView: View {
     private var recorder: VoiceNoteRecorder { .shared }
 
     var body: some View {
+        VStack(spacing: 0) {
+            #if canImport(InksteadCore)
+            if LumenVoice.isOn, model.isLoaded {
+                InkButton(Text(verbatim: recordings ? LumenVoiceStrings.tr("Conversations") : LumenVoiceStrings.tr("Recordings")),
+                          variant: .secondary) {
+                    recordings.toggle()
+                }
+                .accessibilityIdentifier("voice.recordings")
+                .padding(.vertical, Tokens.Spacing.s2)
+            }
+            if recordings {
+                LumenRecordings(model: model) { id in
+                    focusedMessage = id
+                    recordings = false
+                }
+                .id(store.revision)
+                .id(model.current)
+            } else {
+                conversation
+            }
+            #else
+            conversation
+            #endif
+        }
+        .onChange(of: queue.revision) { _, _ in Task { await model.load() } }
+        .onChange(of: model.notice) { _, notice in
+            guard let notice else { return }
+            model.notice = nil
+            store.show(notice)
+        }
+        .onChange(of: queue.notice) { _, notice in
+            guard let notice else { return }
+            queue.notice = nil
+            store.show(notice)
+        }
+        .onDisappear { VoicePlayer.shared.stop() }
+    }
+
+    private var conversation: some View {
         VStack(spacing: 0) {
             // The title is in the navigation bar (flow 5 `voice`): no header of its own.
             InkSearchField(
@@ -130,18 +183,6 @@ private struct VoiceConversationView: View {
             .environment(store)
             .inkThemed()
         }
-        .onChange(of: queue.revision) { _, _ in Task { await model.load() } }
-        .onChange(of: model.notice) { _, notice in
-            guard let notice else { return }
-            model.notice = nil
-            store.show(notice)
-        }
-        .onChange(of: queue.notice) { _, notice in
-            guard let notice else { return }
-            queue.notice = nil
-            store.show(notice)
-        }
-        .onDisappear { VoicePlayer.shared.stop() }
     }
 
     // MARK: Chips
@@ -257,7 +298,14 @@ private struct VoiceConversationView: View {
                 }
             }
             .onChange(of: model.current) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
-            .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
+            .onAppear {
+                if let focusedMessage {
+                    proxy.scrollTo(focusedMessage, anchor: .center)
+                    self.focusedMessage = nil
+                } else {
+                    proxy.scrollTo("bottom", anchor: .bottom)
+                }
+            }
         }
     }
 

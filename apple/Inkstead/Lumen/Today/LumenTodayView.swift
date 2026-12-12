@@ -55,12 +55,12 @@ struct LumenTodayView: View {
                                 tasksSection
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            LumenTodayAgenda(model: model).frame(maxWidth: 330)
+                            LumenTodayAgenda(model: model, retry: retry).frame(maxWidth: 330)
                         }
                     } else {
                         dailyAndStudy
                         tasksSection
-                        LumenTodayAgenda(model: model)
+                        LumenTodayAgenda(model: model, retry: retry)
                     }
                     openedSection
                     if model.isEmpty {
@@ -349,14 +349,20 @@ struct LumenTodayView: View {
                 sectionHeader(model.isToday ? LumenTodayStrings.tr("Tasks for today") : DayWords.tr("Tasks"))
                 Spacer(minLength: 0)
                 // Count roll: the number of open tasks rolls as they are ticked off.
-                Text(model.openCount, format: .number.locale(AppSettings.shared.locale))
+                if model.isLoaded && model.snapshot.taskError == nil {
+                    Text(model.openCount, format: .number.locale(AppSettings.shared.locale))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(colors.onSurfaceMuted)
                     .inkRollingCount(model.openCount, lumen: true)
                     .accessibilityIdentifier("lumen.today.taskCount")
+                }
             }
             VStack(spacing: 0) {
-                if model.tasks.isEmpty {
+                if !model.isLoaded {
+                    ProgressView(DayWords.tr("Loading tasks")).padding()
+                } else if let error = model.snapshot.taskError {
+                    TodayReadFailure(message: error, retry: retry).padding()
+                } else if model.tasks.isEmpty {
                     Text(verbatim: model.isToday ? LumenTodayStrings.tr("Nothing due today.") : DayWords.tr("Nothing due."))
                         .font(.body)
                         .foregroundStyle(colors.onSurfaceMuted)
@@ -374,30 +380,13 @@ struct LumenTodayView: View {
         }
     }
 
-    /// Ticks `task` off: the strike first, the file after the settle, Undo in the toast either way.
-    private func tick(_ task: TaskEntry) {
-        guard !model.struck.contains(task.id) else { return undo(task) }
-        guard let library = store.backend else { return }
-        model.strike(task)
-        store.toast = LibraryToast(message: LumenTodayStrings.tr("Task done"), actionTitle: LumenTodayStrings.tr("Undo")) {
-            if store.backend === library { undo(task) }
-        }
-        Task {
-            try? await Task.sleep(for: LumenTodayModel.settle)
-            guard model.struck.contains(task.id), store.backend === library else { return }
-            _ = try? NotebookTasks.setDone(task, true, library: library)
-            model.markWritten(task)
-            activityRevision += 1
-        }
+    private func retry() {
+        model.retry()
+        activityRevision += 1
     }
 
-    /// Takes a tick back: before it was written only the strike goes; after, the task is opened again in its file.
-    private func undo(_ task: TaskEntry) {
-        let write = model.undoNeedsWrite(task)
-        model.unstrike(task)
-        guard write, let library = store.backend else { return }
-        _ = try? NotebookTasks.setDone(task, false, library: library)
-        activityRevision += 1
+    private func tick(_ task: TaskEntry) {
+        model.tick(task, store: store)
     }
 
     // MARK: Opened today

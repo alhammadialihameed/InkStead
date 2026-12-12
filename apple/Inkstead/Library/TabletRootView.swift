@@ -6,7 +6,14 @@ import SwiftUI
 /// With the automatic split style the sidebar shows in landscape and slides
 /// over in portrait (Q-UI-12).
 struct TabletRootView: View {
-    @State private var store = LibraryStore()
+    @State private var store: LibraryStore
+    private let importInDetail: Bool
+
+    init(library: LibraryStore? = nil, importInDetail: Bool = false) {
+        _store = State(initialValue: library ?? LibraryStore())
+        self.importInDetail = importInDetail
+    }
+
     @State private var selection: SidebarSelection = .section(.allNotes)
     /// Bumped when the selected place is chosen again: its stack goes back to its top, as in Files.
     @State private var reselected = 0
@@ -55,6 +62,10 @@ struct TabletRootView: View {
     }
 
     private func select(_ selected: SidebarSelection) {
+        if importInDetail, store.importSheet != nil {
+            guard store.importRun?.requiresForeground != true || store.importRun?.isFinished == true else { return }
+            store.importSheet = nil
+        }
         // The place already shown, chosen again: back to its top (HIG: Sidebars; Files does the same).
         if selected == selection { reselected += 1 }
         selection = selected
@@ -66,11 +77,18 @@ struct TabletRootView: View {
         settingsSheet = SettingsSheet(page: .sync)
     }
 
-    private var detail: some View {
-        DetailStack(selection: selection) { folder in
-            selection = .folder(folder)
+    @ViewBuilder private var detail: some View {
+        if importInDetail, let request = store.importSheet {
+            ImportSheet(request: request, inDetail: true)
+                .id(request.id)
+                .environment(store)
+                .inkThemed()
+        } else {
+            DetailStack(selection: selection) { folder in
+                selection = .folder(folder)
+            }
+            .id([AnyHashable(selection), AnyHashable(reselected)])
         }
-        .id([AnyHashable(selection), AnyHashable(reselected)])
     }
 
     var body: some View {
@@ -105,8 +123,10 @@ struct TabletRootView: View {
                 // The split view writes the portrait state (sidebar hidden) back into the binding, and that kept the
                 // sidebar hidden after turning to landscape (batch 3b: "Show Sidebar" at 1180 x 820). Turning to
                 // landscape gives the system its own choice again, which there shows the sidebar (HIG).
-                .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape in
-                    if landscape { columnVisibility = .automatic }
+                // The keyboard can make a portrait window wider than its remaining height.
+                // Resetting the sidebar then dismisses the inspector editing the task step.
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { old, new in
+                    if old.width != new.width, new.width > new.height { columnVisibility = .automatic }
                 }
             }
         }
@@ -117,7 +137,7 @@ struct TabletRootView: View {
         // squeezed out). The selection and the sheets live outside and stay.
         .id(AppSettings.shared.isRightToLeft)
         .libraryToast(store)
-        .libraryChrome(store)
+        .libraryChrome(store, importInDetail: importInDetail)
         .modifier(CollabSheetModifier(store: store))
         // Above the bars, not over them (HIG: Layout).
         .safeAreaInset(edge: .top, spacing: 0) { JoinRequestBanner().environment(store).clearOfFold() }

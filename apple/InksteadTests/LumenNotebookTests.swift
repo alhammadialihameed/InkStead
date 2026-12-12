@@ -11,6 +11,14 @@ import InksteadCore
 /// classic toolbar's place carried over the first time.
 @MainActor
 final class LumenNotebookTests: XCTestCase {
+    func testReadOnlyInspectorKeepsPageNavigation() {
+        XCTAssertTrue(InspectorPageAction.overview.enabled(readOnly: true))
+        for action in [InspectorPageAction.paper, .addPage] {
+            XCTAssertFalse(action.enabled(readOnly: true))
+            XCTAssertTrue(action.enabled(readOnly: false))
+        }
+    }
+
     func testTheNotebookFlagIsOffByDefault() {
         let suite = UserDefaults(suiteName: "LumenNotebookTests")!
         suite.removePersistentDomain(forName: "LumenNotebookTests")

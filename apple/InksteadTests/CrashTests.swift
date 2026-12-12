@@ -133,9 +133,11 @@ final class CrashTests: XCTestCase {
 
     func testSafeModeLeavesTheAIOut() {
         let backend = StubLibraryBackend.shared
+        let previous = SafeMode.active
+        defer { SafeMode.active = previous }
+        SafeMode.active = false
         XCTAssertNotNil(libraryAI(backend))
         SafeMode.active = true
-        defer { SafeMode.active = false }
         XCTAssertNil(libraryAI(backend))
     }
 }

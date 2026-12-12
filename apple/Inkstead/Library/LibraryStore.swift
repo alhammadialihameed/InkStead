@@ -71,8 +71,12 @@ final class LibraryStore {
     private(set) var savedSearches: [SavedSearchEntry] = []
     private(set) var isLoaded = false
 
+    var lumenRecording: (access: LumenAccess, owner: String, id: String)?
     var presented: PresentedItem? {
-        didSet { if presented == nil { presentedAtLaunch = false } }
+        didSet {
+            lumenRecording = nil
+            if presented == nil { presentedAtLaunch = false }
+        }
     }
     /// The name of the place `presented` was opened from ("Physics", "#lab",
     /// "Recent"); the editor's Back button shows it.
@@ -111,6 +115,7 @@ final class LibraryStore {
     /// Flow 13: "Free up space" storage sheet (Inkstead's cache, Largest items).
     var showsStorageSheet = false
     private(set) var storageSheetAfterClose = false
+    var showsAIHome = false
     /// The import sheet of flow 1, while it shows.
     var importSheet: ImportSheetRequest?
     /// The import the sheet started; it keeps running when the sheet closes.
@@ -172,6 +177,7 @@ final class LibraryStore {
     var presentedPath: String?
     /// A page to open once the notebook editor is up (from "Continue").
     var requestedPageID: String?
+    var requestedTextLine: Int?
     /// Words to box on that page, in page points (from search, AUD-14).
     var requestedSearchBoxes: [CGRect] = []
     /// True while the library is being replaced by a joined or recovered one.
@@ -297,6 +303,11 @@ final class LibraryStore {
                     // The notes' own editor choices go with them (batch 11: MarkdownModes red, a new
                     // "Untitled.md" opened in Advanced).
                     MarkdownEditorModel.forgetAllStoredModes()
+                    // A classic test profile switching to Lumen for the first time
+                    // must not inherit another test's last tab after relaunch.
+                    if TestSwitches.has("-lumen.fresh"), !LumenFlags.shared.shell {
+                        UserDefaults.standard.removeObject(forKey: LumenPhoneTab.lastKey)
+                    }
                 }
                 #endif
                 folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
@@ -657,6 +668,7 @@ final class LibraryStore {
             presentedOrigin = origin
             presentedPath = entry.path
             requestedPageID = pageID
+            requestedTextLine = nil
             requestedSearchBoxes = searchBoxes
             notePosition(path: entry.path)
             dismissHandoff()

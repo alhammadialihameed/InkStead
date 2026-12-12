@@ -16,6 +16,17 @@ final class LumenStudyUITests: XCTestCase {
     }
 
     @MainActor
+    func testNewDeckHasNoReviewPercentage() {
+        let app = LumenStudy.open()
+        let deck = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier BEGINSWITH 'study.deck.' AND label CONTAINS 'No reviews'"
+        )).firstMatch
+        LumenStudy.scroll(app, to: deck)
+        XCTAssertTrue(deck.waitForExistence(timeout: 5))
+        XCTAssertFalse(deck.label.contains("%"))
+    }
+
+    @MainActor
     func testTodaysCardStartsASessionAndADeckRowStartsItsOwn() throws {
         let app = LumenStudy.open()
         XCTAssertTrue(app.descendants(matching: .any)["study.hero"].firstMatch.waitForExistence(timeout: 10), "no today card")
@@ -88,7 +99,7 @@ enum LumenStudy {
     static func open(language: String = "en", extra: [String] = []) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
-        app.launchArguments += ["-demo.seed", "-lumen.study"] + extra + UITestLaunch.fresh(language: language)
+        app.launchArguments += ["-lumen.fresh", "-demo.seed", "-lumen.study"] + extra + UITestLaunch.fresh(language: language)
         UITestLaunch.silenceLogs(app)
         app.launch()
         if PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showSidebar(app) }
@@ -98,7 +109,12 @@ enum LumenStudy {
             XCTAssertTrue(study.waitForExistence(timeout: 5), "Study not in the sidebar")
             study.tap()
         } else {
-            PhoneTabs.tab(app, 2).tap()
+            let study = PhoneTabs.tab(app, 2)
+            study.tap()
+            // The first tap can be lost while the launch overlay disappears.
+            // Never scroll the Notes list looking for a deck.
+            if !study.wait(for: \.isSelected, toEqual: true, timeout: 2), study.isHittable { study.tap() }
+            XCTAssertTrue(study.wait(for: \.isSelected, toEqual: true, timeout: 3))
         }
         return app
     }
@@ -158,6 +174,8 @@ final class LumenStudyShotsUITests: XCTestCase {
         LumenStudy.scroll(app, to: deck)
         Thread.sleep(forTimeInterval: 0.5)
         try capture("decks", app)
+        app.swipeUp()
+        try capture("retention", app)
     }
 
     @MainActor

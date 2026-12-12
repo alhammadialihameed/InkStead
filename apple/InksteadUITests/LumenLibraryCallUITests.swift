@@ -119,6 +119,14 @@ final class LumenLibraryCallUITests: XCTestCase {
         let page = ["nl": "Pagina", "ar": "الصفحة"][language] ?? "Page"
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", page), object: row)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 10), .completed)
+        XCTAssertEqual(row.elementType, .button)
+        XCTAssertTrue(row.label.contains("Sketchbook"))
+        // XCTest also exposes the drawing's text descendants. Check the actionable
+        // element and its combined label, including the position exactly once.
+        XCTAssertEqual(row.label.components(separatedBy: page).count, 2)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(
+            format: "label CONTAINS %@ AND label CONTAINS %@", "Sketchbook", page
+        )).count, 1)
         try capture("reading-position")
     }
 }

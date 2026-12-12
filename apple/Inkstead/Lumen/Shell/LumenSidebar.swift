@@ -26,6 +26,7 @@ struct LumenSidebar: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var aiState = AIState()
     @State private var showsTags = true
     @State private var counts: [LibrarySection: Int] = [:]
     @State private var viewCounts: [String: Int] = [:]
@@ -52,6 +53,10 @@ struct LumenSidebar: View {
             ToolbarItem(placement: .topBarLeading) { SidebarCollabBlock(lumenHeader: true) }
         }
         .modifier(LumenSidebarPane())
+        .readsAIState(LumenFlags.shared.ai ? libraryAI(store.backend) : nil, into: $aiState)
+        .onChange(of: store.backend.map(ObjectIdentifier.init)) {
+            if LumenFlags.shared.ai { aiState = libraryAI(store.backend)?.aiState ?? AIState() }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("lumen.sidebar")
@@ -98,6 +103,10 @@ struct LumenSidebar: View {
                                         isSelected: selection == .knowledge(LumenKnowledge.place)) {
                         onSelect(.knowledge(LumenKnowledge.place))
                     })
+                }
+                if LumenShellPlaces.showsAIHome(lumen: LumenFlags.shared.ai, state: aiState) {
+                    row(LumenSidebarRow(title: Text(verbatim: LumenAIStrings.tr("AI")), systemImage: "sparkles",
+                                        identifier: "sidebar.ai", isSelected: false) { store.showsAIHome = true })
                 }
                 ForEach(LumenShellPlaces.moreGroup(showsExtraPlaces: showsExtraPlaces)) { row(placeRow($0)) }
                 if LumenShellPlaces.showsKnowledge(showsExtraPlaces: showsExtraPlaces) {

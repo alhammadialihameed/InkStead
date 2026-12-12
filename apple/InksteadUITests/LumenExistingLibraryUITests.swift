@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+/// Only the classic launch prepares a synthetic library. The following launches
+/// must use the profile the user just left, including its workspace and welcome.
+@MainActor
+final class LumenExistingLibraryUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let switches = ["-lumen.all", "-lumen.extraPlaces"]
+
+    override func setUpWithError() throws { continueAfterFailure = false }
+
+    private func element(_ id: String) -> XCUIElement {
+        let item = app.descendants(matching: .any)[id].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 15), id)
+        return item
+    }
+
+    private func classic() {
+        UITestLaunch.silenceLogs(app)
+        app.launchArguments = UITestLaunch.fresh(firstRunDone: false) + [
+            "-lumen.fresh", "-ui.onboarding.completed", "NO", "-pen.writingHand", ""
+        ]
+        app.launch()
+        for id in ["onboarding.start", "onboarding.next", "onboarding.skip", "onboarding.notNow"] {
+            element(id).tap()
+        }
+        XCTAssertTrue(app.buttons["onboarding.start"].firstMatch.waitForNonExistence(timeout: 10))
+        _ = element(PhoneLibrary.usesTabletShell(app) ? "library.new" : "notes.allNotes")
+    }
+
+    private func resume(_ extra: [String] = []) {
+        app.terminate()
+        app.launchArguments = switches + extra
+        app.launch()
+        XCTAssertFalse(app.buttons["onboarding.start"].firstMatch.waitForExistence(timeout: 2))
+    }
+
+    func testSwitchKeepsTheWelcomeAndTheFrontNotebook() {
+        classic()
+        PhoneLibrary.openNotebook(app)
+        let title = element("editor.title").label
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        defer { XCUIDevice.shared.orientation = .portrait }
+        resume(pad ? ["-ui.windowWidth", "700"] : [])
+        _ = element("editor.canvas")
+        if pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            _ = element("editor.canvas")
+        }
+        XCTAssertEqual(element("editor.title").label, title)
+    }
+
+    func testCrashPromptKeepsTheOpenDraftAvailable() throws {
+        classic()
+        LibraryTestSteps.showAllNotes(app)
+        LibraryTestSteps.newItem(app, "new.note").tap()
+        let marker = "Optics lab draft"
+        let text = element("markdown.text")
+        text.tap()
+        app.typeText(marker)
+        XCTAssertTrue((text.value as? String)?.contains(marker) == true)
+        // Leave with a dirty editor. Backgrounding runs the app's normal save
+        // before the launch crash. Killing the process here bypasses that save.
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        app.terminate()
+
+        // Crash the next launch using the existing signal-handler test switch.
+        // Never send a report. A single crash should preserve the normal workspace.
+        // The asynchronous crash report can otherwise stop the test at the
+        // next interaction before the draft assertion runs.
+        continueAfterFailure = true
+        let expected = XCTExpectedFailure.Options()
+        expected.isStrict = false
+        expected.issueMatcher = { $0.compactDescription.hasSuffix("org.inkstead.app crashed") }
+        XCTExpectFailure("Intentional launch crash before recovering the draft", options: expected)
+        app.launchArguments = switches + ["-privacy.crashReports", "ask", "-crash.injectAtLaunch"]
+        app.launch()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
+        app.launchArguments = switches + ["-privacy.crashReports", "ask"]
+        app.launch()
+        let later = element("crash.notNow")
+        XCTAssertFalse(app.buttons["onboarding.start"].exists)
+        later.tap()
+        let pill = app.buttons["workspace.pill"].firstMatch
+        if pill.waitForExistence(timeout: 3) { pill.tap() }
+        let recovered = element("markdown.text")
+        XCTAssertTrue((recovered.value as? String)?.contains(marker) == true)
+    }
+
+    func testFirstPhoneSwitchAndSubsequentTabRestoration() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Only the phone shell has a Voice tab")
+        classic()
+        resume()
+        _ = element("notes.allNotes")
+        // With the system More tab the selected button may expose only its
+        // title. Scope the lookup to the tab bar, away from the Notes heading.
+        let notes = app.tabBars.buttons["Notes"].firstMatch
+        XCTAssertTrue(notes.waitForExistence(timeout: 5))
+        XCTAssertTrue(notes.isSelected)
+        let more = app.tabBars.buttons["More"].firstMatch
+        if more.exists {
+            more.tap()
+            element("Voice").tap()
+        } else {
+            element("lumen.tab.voice").tap()
+        }
+        _ = element("voice.mic")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
+        resume()
+        _ = element("voice.mic")
+        XCTAssertTrue(more.exists ? more.isSelected : element("lumen.tab.voice").isSelected)
+        app.open(try XCTUnwrap(URL(string: "inkstead://tasks")))
+        _ = element("tasks.list.all")
+        XCTAssertTrue(more.exists ? more.isSelected : element("lumen.tab.tasks").isSelected)
+        element("settings.open").tap()
+        element("settings.done").tap()
+        _ = element("tasks.list.all")
+        notes.tap()
+        _ = element("notes.allNotes")
+    }
+
+    func testNarrowTabletRetainsTheFrontTabThroughRotation() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The sidebar belongs to the tablet shell")
+        defer { XCUIDevice.shared.orientation = .portrait }
+        classic()
+        PhoneLibrary.openNotebook(app)
+        // Back closes the current tab. Library keeps it while the second document opens.
+        element("workspace.library").tap()
+        LibraryTestSteps.newItem(app, "new.note").tap()
+        _ = element("markdown.title")
+        XCTAssertEqual(app.buttons.matching(identifier: "workspace.tab").count, 2)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        resume(["-ui.windowWidth", "700"])
+        _ = element("markdown.title")
+        XCTAssertEqual(app.windows.firstMatch.frame.width, 700, accuracy: 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "workspace.tab").count, 2)
+        XCUIDevice.shared.orientation = .portrait
+        _ = element("markdown.title")
+        XCTAssertEqual(app.buttons.matching(identifier: "workspace.tab").count, 2)
+        element("workspace.library").tap()
+        LibraryTestSteps.showSidebar(app)
+        XCTAssertTrue(element("sidebar.allNotes").isSelected)
+    }
+}

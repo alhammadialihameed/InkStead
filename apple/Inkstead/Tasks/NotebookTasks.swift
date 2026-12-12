@@ -11,15 +11,20 @@ enum NotebookTasks {
     @discardableResult
     static func setDone(_ task: TaskEntry, _ done: Bool, library: LibraryBackend) throws -> TaskEntry? {
         guard task.source == .notebook else {
-            return try library.knowledge?.setTaskDone(task.id, done: done)
+            guard let knowledge = library.knowledge else { throw CocoaError(.featureUnsupported) }
+            return try knowledge.setTaskDone(task.id, done: done)
         }
-        guard task.done != done else { return nil }
         guard let objectID = task.objectID, let pageID = task.pageID,
               let notebookID = try library.item(task.path).notebookID else {
             throw CocoaError(.featureUnsupported)
         }
         let page = try library.openNotebook(id: notebookID).openPage(id: pageID)
         guard let canvas = page as? CanvasPageBackend else { throw CocoaError(.featureUnsupported) }
+        guard let box = try canvas.objects().first(where: { $0.id == objectID && $0.kind == .checkbox }) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        // Undo holds the original task even after the tick was saved.
+        guard (box.bool("checked") ?? false) != done else { return nil }
         _ = try canvas.toggleCheckbox(objectID)
         try page.save()
         return nil

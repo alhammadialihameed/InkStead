@@ -69,7 +69,7 @@ final class LumenPDFTests: XCTestCase {
         XCTAssertEqual(model.readingOrder.compactMap(\.inkPage), inserted)
     }
 
-    func testPageFiltersKeepTheReadingOrder() throws {
+    func testPageFiltersKeepTheReadingOrder() async throws {
         let model = try stubReader()
         model.insertPage(after: 0, paper: "grid")
         XCTAssertEqual(LumenPageFilter.all.entries(in: model), model.pageEntries)
@@ -79,14 +79,32 @@ final class LumenPDFTests: XCTestCase {
         model.toggleBookmark(page: 0)
         XCTAssertTrue(LumenPageFilter.bookmarked.entries(in: model).isEmpty)
         let id = try XCTUnwrap(model.insertedPageShown)
+        model.insertPage(after: 0, paper: "blank")
+        let empty = try XCTUnwrap(model.insertedPageShown)
+        XCTAssertNotEqual(id, empty)
+        func filtered() async throws -> [ReaderPageEntry] {
+            var marks = try await LumenPageMarks.read(model.backend, inserted: [id, empty])
+            marks.pdf.insert(0)
+            return LumenPageFilter.annotated.entries(in: model, annotated: marks)
+        }
         let key = model.inkKey(inserted: id)
         let style = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 2)
         XCTAssertNotNil(model.commitStroke(page: key, style: style, points: [
             InkSample(x: 2, y: 3, pressure: 0.5, altitude: 1, azimuth: 0, tMs: 0),
             InkSample(x: 12, y: 13, pressure: 0.5, altitude: 1, azimuth: 0, tMs: 10)
         ]))
-        XCTAssertTrue(LumenPageFilter.annotated.entries(in: model).isEmpty)
-        XCTAssertEqual(LumenPageFilter.annotated.entries(in: model, annotated: [0]), [.pdf(0)])
+        let marked = try await filtered()
+        XCTAssertEqual(marked, [.pdf(0), .inserted(id: id, after: 0, number: 1)])
+        let beforeUndo = model.annotationRevision
+        model.undo()
+        XCTAssertGreaterThan(model.annotationRevision, beforeUndo)
+        let undone = try await filtered()
+        XCTAssertEqual(undone, [.pdf(0)])
+        let beforeRedo = model.annotationRevision
+        model.redo()
+        XCTAssertGreaterThan(model.annotationRevision, beforeRedo)
+        let redone = try await filtered()
+        XCTAssertEqual(redone, marked)
     }
 
     func testAnnotationQueryRefreshesAfterRemoteChanges() throws {
@@ -110,7 +128,7 @@ final class LumenPDFTests: XCTestCase {
     }
 
     #if canImport(InksteadCore)
-    nonisolated func testCoreFindsInkOnAnUnvisitedPageAfterReopening() throws {
+    nonisolated func testCoreFindsInkOnAnUnvisitedPageAfterReopening() async throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }
         try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
@@ -121,6 +139,8 @@ final class LumenPDFTests: XCTestCase {
         try StubPDF.blankDocument().write(to: source)
         let entry = try library.importFile(at: source.path(percentEncoded: false), into: "")
         let documents = try XCTUnwrap((library as LibraryBackend).documents)
+        let inked: String
+        let empty: String
         do {
             let document = try documents.openDocument(entry.path)
             let ink = try document.openInkPage(1)
@@ -128,11 +148,19 @@ final class LumenPDFTests: XCTestCase {
                                                  altitude: -1, azimuth: .nan, tMs: UInt32($0 * 16)) }
             _ = try ink.addStroke(style: InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4), points: points)
             try ink.save()
+            inked = try document.insertPageAfter(0, paper: "lined")
+            empty = try document.insertPageAfter(0, paper: "blank")
+            let inserted = try document.openInsertedPage(inked)
+            _ = try inserted.addStroke(style: InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 1.4), points: points)
+            try inserted.save()
             try document.save()
             try document.close()
         }
         let reopened = try XCTUnwrap(documents.openDocument(entry.path) as? CoreDocumentBackend)
         XCTAssertEqual(try reopened.document.annotatedPages(), [1])
+        let marks = try await LumenPageMarks.read(reopened, inserted: [inked, empty])
+        XCTAssertEqual(marks.pdf, [1])
+        XCTAssertEqual(marks.inserted, [inked])
     }
 
     /// A tray docked in a notebook is docked there in a PDF of the same library too, and back.
