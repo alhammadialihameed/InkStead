@@ -38,7 +38,7 @@ final class LumenDashboardUITests: XCTestCase {
         }
         func shot(_ area: String, state: String? = nil) {
             func capture(_ device: String) {
-                let image = XCTAttachment(screenshot: app.screenshot())
+                let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
                 image.name = [device, theme, language, area, state ?? (empty ? "empty" : "filled")].joined(separator: "-")
                 image.lifetime = .keepAlways
                 add(image)
