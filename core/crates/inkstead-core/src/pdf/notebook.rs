@@ -41,6 +41,13 @@ pub struct PdfOptions {
     pub tape: bool,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct BoardRegion<'a> {
+    pub editor: &'a crate::edit::PageEditor,
+    pub area: [f64; 4],
+    pub background: bool,
+}
+
 struct Writer {
     out: Vec<u8>,
     offsets: Vec<usize>,
@@ -1420,11 +1427,18 @@ impl Ctx<'_> {
         &mut self,
         id: &PageId,
         opts: &PdfOptions,
-        region: Option<([f64; 4], bool)>,
+        region: Option<BoardRegion<'_>>,
     ) -> Result<PageOut> {
         let summary = self.book.page_summary(id)?;
-        let editor = self.book.open_editor(id)?;
-        let ed = editor.lock().unwrap_or_else(|e| e.into_inner());
+        let editor;
+        let guard;
+        let ed = if let Some(board) = region {
+            board.editor
+        } else {
+            editor = self.book.open_editor(id)?;
+            guard = editor.lock().unwrap_or_else(|e| e.into_inner());
+            &*guard
+        };
         let wanted: Option<HashSet<String>> =
             (!opts.layers.is_empty()).then(|| opts.layers.iter().map(|l| l.to_string()).collect());
         let layer_ok = |layer: &str| {
@@ -1453,7 +1467,10 @@ impl Ctx<'_> {
             .filter(|o| layer_ok(&o.layer))
             .collect();
         let board = summary.kind == crate::whiteboard::SIZE;
-        let (origin, width, height) = if let Some(([x, y, w, h], _)) = region {
+        let (origin, width, height) = if let Some(BoardRegion {
+            area: [x, y, w, h], ..
+        }) = region
+        {
             ((x, y), w, h)
         } else if board {
             let mut b: Option<[f64; 4]> = None;
@@ -1494,7 +1511,12 @@ impl Ctx<'_> {
             num(-origin.0),
             num(height + origin.1)
         );
-        if let Some(([x, y, w, h], true)) = region {
+        if let Some(BoardRegion {
+            area: [x, y, w, h],
+            background: true,
+            ..
+        }) = region
+        {
             c.rect(
                 x,
                 y,
@@ -1581,7 +1603,7 @@ impl Notebook {
     pub(crate) fn pdf_region(
         &self,
         opts: &PdfOptions,
-        region: Option<([f64; 4], bool)>,
+        region: Option<BoardRegion<'_>>,
     ) -> Result<Vec<u8>> {
         let live: Vec<PageId> = self.pages().into_iter().map(|p| p.id).collect();
         let pages: Vec<PageId> = if opts.pages.is_empty() {

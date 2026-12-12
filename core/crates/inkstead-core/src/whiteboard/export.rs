@@ -26,7 +26,21 @@ impl Notebook {
         if self.page_summary(id)?.kind != SIZE {
             return Err(Error::InvalidArgument("expected a whiteboard".into()));
         }
-        let editor = self.open_editor(id)?;
+        let editor = if let Some(editor) = self.cached_editor(id) {
+            editor
+        } else {
+            let (_, entry) = self.live_entry(id)?;
+            let page =
+                crate::doc::page::Page::snapshot(self.log.clone(), id.clone(), self.page_path(id))?;
+            let mut editor = PageEditor::new(
+                page,
+                entry.template.as_deref().unwrap_or("blank"),
+                self.is_rtl(),
+            );
+            editor.set_layers(self.layer_states(id));
+            editor.set_paper_color(crate::paper::color_of(&entry));
+            std::sync::Arc::new(std::sync::Mutex::new(editor))
+        };
         let ed = editor.lock().unwrap_or_else(|e| e.into_inner());
         let rect = area.unwrap_or_else(|| {
             let [x, y, r, b] = ed.content_bounds().unwrap_or([0., 0., 595.28, 841.89]);
@@ -44,17 +58,18 @@ impl Notebook {
             return Err(Error::InvalidArgument("invalid whiteboard area".into()));
         }
         match format {
-            "pdf" => {
-                drop(ed);
-                self.pdf_region(
-                    &PdfOptions {
-                        pages: vec![id.clone()],
-                        tape: true,
-                        ..Default::default()
-                    },
-                    Some((rect, background)),
-                )
-            }
+            "pdf" => self.pdf_region(
+                &PdfOptions {
+                    pages: vec![id.clone()],
+                    tape: true,
+                    ..Default::default()
+                },
+                Some(crate::pdf::notebook::BoardRegion {
+                    editor: &ed,
+                    area: rect,
+                    background,
+                }),
+            ),
             "png" => {
                 let mut out = format!(
                     r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="{x} {y} {w} {h}">"#
