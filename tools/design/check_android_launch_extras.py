@@ -165,6 +165,15 @@ def helper_problems(text: str) -> list:
     return []
 
 
+def is_name(match: re.Match) -> bool:
+    """A package path or a plain dotted string such as "lumen.extras" is not a property access."""
+    text, at = match.string, match.start()
+    prefix = text[text.rfind("\n", 0, at) + 1:at]
+    if re.fullmatch(r"\s*(?:package|import)\s+(?:\w+\.)+", prefix):
+        return True
+    return text.startswith('"', match.end()) and bool(re.search(r'"(?:\w+\.)+$', prefix))
+
+
 def source_problems(files: dict) -> list:
     found = []
     for path, raw in sorted(files.items()):
@@ -189,7 +198,7 @@ def source_problems(files: dict) -> list:
             continue
         allowed = READS.get(path, set())
         reads = [(m.start(), first_argument(text, m.end())) for m in EXTRA.finditer(text)]
-        reads += [(m.start(), next(g for g in m.groups() if g)) for m in PART.finditer(text)]
+        reads += [(m.start(), next(g for g in m.groups() if g)) for m in PART.finditer(text) if not is_name(m)]
         reads += [(m.start(), "function reference") for m in REFERENCE.finditer(text)]
         reads += [(m.start(), "parts, without their names") for m in SCOPE.finditer(text)]
         for at, what in sorted(reads):

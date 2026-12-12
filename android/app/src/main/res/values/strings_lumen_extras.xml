@@ -1,0 +1,6 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_extras">Extras</string>
+    <string name="lumen_extras_empty_tags">No tags yet</string>
+    <string name="lumen_extras_empty_trash">Trash is empty</string>
+</resources>

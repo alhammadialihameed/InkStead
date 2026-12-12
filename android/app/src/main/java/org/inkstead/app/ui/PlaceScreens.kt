@@ -2,6 +2,8 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.app.lumen.extras.LumenTrash
+import org.inkstead.app.lumen.extras.extrasOn
 import org.inkstead.app.lumen.library.LumenEmptyBlock
 import org.inkstead.app.lumen.library.lumenSegment
 import androidx.compose.foundation.layout.PaddingValues
@@ -243,9 +245,9 @@ fun TagsScreen(
     snackbar: SnackbarHostState? = null,
 ) {
     val tags = rememberLoaded<TagCount>(repository) { repository.io { tags() } } ?: return
-    val lumenTags = LocalAppSettings.current?.lumen?.knowledge == true
+    val lumenTags = LocalAppSettings.current?.lumen?.knowledge == true || extrasOn
     if (tags.isEmpty()) {
-        if (lumenTags) LumenEmptyBlock(stringResource(R.string.tags), modifier, R.drawable.ic_tag, stringResource(R.string.tags_intro))
+        if (lumenTags) LumenEmptyBlock(stringResource(if (extrasOn) R.string.lumen_extras_empty_tags else R.string.tags), modifier, R.drawable.ic_tag, stringResource(R.string.tags_intro))
         else EmptyState(stringResource(R.string.empty_tags), modifier, icon = R.drawable.ic_tag)
         return
     }
@@ -577,11 +579,25 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
         }
     }
 
+    fun restore(entry: TrashEntry) {
+        perform {
+            val item = repository.io { restoreTrash(entry.id) }
+            uiResources.getString(R.string.toast_restored, isolate(item.name), isolate(folderLabel(context, item.parent)))
+        }
+    }
+
     if (entries.isEmpty()) {
-        EmptyState(stringResource(R.string.empty_trash), modifier, icon = R.drawable.ic_trash)
+        if (extrasOn) {
+            LumenEmptyBlock(
+                stringResource(R.string.lumen_extras_empty_trash), modifier.background(ink.surfaceGrouped),
+                R.drawable.ic_trash, stringResource(R.string.trash_hint),
+            )
+        } else EmptyState(stringResource(R.string.empty_trash), modifier, icon = R.drawable.ic_trash)
         return
     }
-    Column(modifier.fillMaxSize().testTag("trash")) {
+    if (extrasOn) {
+        LumenTrash(entries, modifier, ::restore, onRequestDelete = { confirmDelete = it }, onRequestEmpty = { confirmEmpty = true })
+    } else Column(modifier.fillMaxSize().testTag("trash")) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -601,12 +617,7 @@ fun TrashScreen(repository: InkRepository, snackbar: SnackbarHostState, modifier
             items(entries, key = { it.id }) { e ->
                 TrashRow(
                     entry = e,
-                    onRestore = {
-                        perform {
-                            val item = repository.io { restoreTrash(e.id) }
-                            uiResources.getString(R.string.toast_restored, isolate(item.name), isolate(folderLabel(context, item.parent)))
-                        }
-                    },
+                    onRestore = { restore(e) },
                     onDelete = { confirmDelete = e },
                 )
                 HorizontalDivider(color = ink.outline, modifier = Modifier.padding(start = 56.dp))
