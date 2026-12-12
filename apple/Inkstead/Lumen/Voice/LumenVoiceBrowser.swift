@@ -28,6 +28,7 @@ struct LumenRecording: Identifiable {
 }
 
 struct LumenVoiceBrowser: View {
+    var controlContrast = LumenControlContrast()
     @Bindable var model: VoiceNotesModel
     let split: Bool
     let create: () -> Void
@@ -44,7 +45,7 @@ struct LumenVoiceBrowser: View {
                 .font(.largeTitle.bold())
                 .accessibilityAddTraits(.isHeader)
             InkSearchField(Text(speech: "Search voice notes"), text: $model.searchQuery,
-                           cancelLabel: Text("Cancel"), fieldIdentifier: "voice.search")
+                           cancelLabel: Text("Cancel"), fieldIdentifier: "voice.search", softFill: !controlContrast.needsEdge)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {

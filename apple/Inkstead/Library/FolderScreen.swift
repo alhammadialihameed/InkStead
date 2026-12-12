@@ -79,6 +79,7 @@ enum ImportTypes {
 /// One folder of the library: breadcrumb, grid or list, sort, the New menu,
 /// Import, and the item actions (UI-01, ORG-03, ORG-04).
 struct FolderScreen: View {
+    private var controlContrast = LumenControlContrast()
     let path: String
 
     @Environment(LibraryStore.self) private var store
@@ -205,7 +206,7 @@ struct FolderScreen: View {
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if isLumen, path.isEmpty, sizeClass == .regular {
                     InkSearchField(Text("Search notes, notebooks and files"), text: $libraryQuery,
-                                   cancelLabel: Text("Cancel"), fieldIdentifier: "library.search") {
+                                   cancelLabel: Text("Cancel"), fieldIdentifier: "library.search", softFill: !controlContrast.needsEdge) {
                         store.openSearch(query: libraryQuery)
                         libraryQuery = ""
                     }

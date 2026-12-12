@@ -54,6 +54,7 @@ private struct VoiceNotesContent: View {
 }
 
 private struct VoiceConversationView: View {
+    var controlContrast = LumenControlContrast()
     @Bindable var model: VoiceNotesModel
 
     @Environment(LibraryStore.self) private var store
@@ -258,7 +259,7 @@ private struct VoiceConversationView: View {
             if let current = model.currentConversation {
                 if !split && !model.trimmedSearchQuery.isEmpty {
                     InkSearchField(Text(speech: "Search voice notes"), text: $model.searchQuery,
-                                   cancelLabel: Text("Cancel"), fieldIdentifier: "voice.search")
+                                   cancelLabel: Text("Cancel"), fieldIdentifier: "voice.search", softFill: !controlContrast.needsEdge)
                         .padding(.horizontal, 16)
                 }
                 messageList.id(current.path)

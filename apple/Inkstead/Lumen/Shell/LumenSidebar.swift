@@ -2,9 +2,26 @@
 
 import SwiftUI
 
+/// The selected label also changes weight. Keep the extra shape cue where colour alone is insufficient.
+struct LumenControlContrast: DynamicProperty {
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiate
+    @Environment(\.inkEInk) private var eink
+
+    var needsEdge: Bool {
+        Self.requiresEdge(increased: DisplaySettings.shared.contrast.resolve(system: contrast == .increased),
+                          differentiate: differentiate, eink: eink)
+    }
+
+    var edgeWidth: CGFloat { needsEdge ? 1.5 : 0 }
+
+    static func requiresEdge(increased: Bool, differentiate: Bool, eink: Bool) -> Bool {
+        increased || differentiate || eink
+    }
+}
+
 extension EnvironmentValues {
-    /// The sidebar's folder and tag rows draw the Lumen look: the chosen row with the selection pill's fill and edge
-    /// and its label in on-accent-container (design/elements/sidebar.json). Off in the old sidebar.
+    /// The folder and tag rows share the selected place's appearance.
     @Entry var lumenSidebarRows = false
 }
 
@@ -12,7 +29,7 @@ extension EnvironmentValues {
 /// Search, Today, Recent, Pinned and All notes, the folders, Trash under More, and the sync row at the foot. The places
 /// outside the first release (Tags, Voice notes, Study, Tasks, the task views, the knowledge places) only show with
 /// `extraPlaces` on (LumenShellPlaces). Rows are 40 pt with 12 pt corners; the chosen row is tint-soft with its label,
-/// icon and count in the accent, semibold, and the 1.5 pt accent edge (check_selected_edge). The pane is the system's
+/// icon and count in the accent, semibold, with an edge for additional contrast. The pane is the system's
 /// floating glass sidebar on iOS 26 and the raised surface with its edge otherwise.
 struct LumenSidebar: View {
     let selection: SidebarSelection
@@ -217,11 +234,12 @@ struct LumenSidebar: View {
 
 /// A place in the Lumen sidebar: a 22 pt icon in the label colour, the name (medium 15) and the count (medium 14,
 /// digits of equal width), 40 pt high with 12 pt corners (board shell.js `sb-row`). The chosen row is tint-soft with icon, name and count
-/// in the accent, semibold, and the accent edge; the fill crossfades in `quick`, at once in e-ink mode.
+/// in the accent, semibold. The fill crossfades except in e-ink mode.
 struct LumenSidebarRow: View {
     let title: Text
     let systemImage: String
     let identifier: String
+    private var controlContrast = LumenControlContrast()
     private var drawing: LumenShellIcon?
     let isSelected: Bool
     var count: Int?
@@ -275,7 +293,7 @@ struct LumenSidebarRow: View {
             .padding(.leading, Tokens.Spacing.s3)
             .padding(.trailing, 14)
             .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
-            .inkSelected(isSelected, in: shape, selectedFill: colors.tintSoft)
+            .inkSelected(isSelected, in: shape, selectedFill: colors.tintSoft, edgeWidth: controlContrast.edgeWidth)
             .frame(minHeight: Tokens.Size.hitTarget)
             .contentShape(shape)
             .inkAnimation(Tokens.Motion.quick.named, value: isSelected)
