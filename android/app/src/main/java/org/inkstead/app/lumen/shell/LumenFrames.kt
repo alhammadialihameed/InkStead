@@ -184,7 +184,8 @@ fun LumenPhoneFrame(
     val tabs = LumenShell.phoneTabs(extraPlaces)
     var chosen by rememberSaveable { mutableStateOf(LumenShell.startTab(settings.phoneTab, tabs)) }
     // Notes when the extra places were turned off while one of them was open.
-    val selected = chosen.takeIf { it in tabs } ?: LumenShell.START
+    val selected = LumenShell.phoneSelection(chosen, place, tabs)
+    val temporarySearch = selected == LumenTab.Search && selected !in tabs
     // Ali 2026-11-26: the phone opens on Notes for a new or empty library, then on the last tab used.
     var startChecked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -199,7 +200,7 @@ fun LumenPhoneFrame(
     LaunchedEffect(selected) { if (selected != LumenTab.Search) settings.phoneTab = selected.name }
     // Where Notes is: the frame's place, unless that is another tab's place.
     val routed = LumenShell.tabOf(place, tabs)
-    val inNotes = routed == null || routed == LumenTab.Notes
+    val inNotes = !temporarySearch && (routed == null || routed == LumenTab.Notes)
     var notesCode by rememberSaveable { mutableStateOf(if (inNotes) place.encode() else root.encode()) }
     SideEffect { if (inNotes) notesCode = place.encode() }
     val notesPlace = if (inNotes) place else Place.decode(notesCode)
@@ -223,7 +224,11 @@ fun LumenPhoneFrame(
                     title = if (notes) title(notesPlace) else stringResource(selected.label),
                     modifier = titles.bar,
                     titleShown = !ownsTitle(barPlace) || titles.of(shown).inBar,
-                    onBack = if (notes) ({ onPlace(LumenShell.up(notesPlace, root)) }) else null,
+                    onBack = when {
+                        temporarySearch -> ({ onPlace(notesPlace) })
+                        notes -> ({ onPlace(LumenShell.up(notesPlace, root)) })
+                        else -> null
+                    },
                     onQuickOpen = onQuickOpen,
                     onSearch = if (selected == LumenTab.Search) null else ({ onPlace(Place.Search) }),
                     // Settings sits in the top app bar of every place but Notes (`f9_today_phone`).
@@ -241,6 +246,7 @@ fun LumenPhoneFrame(
                 LumenNavigationBar(tabs, selected, onSelect = { tab ->
                     // Notes again goes back to its home (M3: reselecting a destination).
                     if (tab == LumenTab.Notes && selected == LumenTab.Notes) onPlace(root)
+                    if (temporarySearch) onPlace(notesPlace)
                     chosen = tab
                 })
             }
@@ -259,7 +265,7 @@ fun LumenPhoneFrame(
                         onBack = {
                             when (val to = LumenShell.back(notesPlace, root, selected)) {
                                 is LumenShell.Back.Up -> onPlace(to.place)
-                                LumenShell.Back.ToNotes -> chosen = LumenTab.Notes
+                                LumenShell.Back.ToNotes -> if (temporarySearch) onPlace(notesPlace) else chosen = LumenTab.Notes
                                 LumenShell.Back.System -> Unit
                             }
                         },
