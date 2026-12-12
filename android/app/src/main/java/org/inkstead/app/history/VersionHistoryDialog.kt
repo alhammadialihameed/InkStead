@@ -92,7 +92,8 @@ fun VersionHistoryDialog(
     onRestored: (NoteVersion) -> Unit,
     onClose: () -> Unit,
     onCopied: ((LibraryItem) -> Unit)? = null,
-) = VersionHistoryDialog(NoteVersionSource(history, path), onRestored, onClose, onCopied)
+    initialVersion: String? = null,
+) = VersionHistoryDialog(NoteVersionSource(history, path), onRestored, onClose, onCopied, initialVersion)
 
 /**
  * Version history of a note, a notebook or a PDF (ORG-12): a timeline grouped by day, a read-only
@@ -107,11 +108,12 @@ fun VersionHistoryDialog(
     onRestored: (NoteVersion) -> Unit,
     onClose: () -> Unit,
     onCopied: ((LibraryItem) -> Unit)? = null,
+    initialVersion: String? = null,
 ) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     var versions by remember { mutableStateOf<List<NoteVersion>?>(null) }
-    var selected by remember { mutableStateOf<String?>(null) }
+    var selected by remember { mutableStateOf(initialVersion) }
     var failure by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
@@ -291,7 +293,7 @@ private fun deviceText(version: NoteVersion): String = when {
 }
 
 @Composable
-private fun Timeline(versions: List<NoteVersion>, selected: String?, onSelect: (String) -> Unit, modifier: Modifier) {
+internal fun Timeline(versions: List<NoteVersion>, selected: String?, onSelect: (String) -> Unit, modifier: Modifier) {
     val ink = LocalInkColors.current
     val days = remember(versions) { groupByDay(versions) }
     LazyColumn(modifier.testTag("historyTimeline")) {

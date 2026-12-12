@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="shell_versions">Versies</string>
+    <string name="shell_check">Dagelijkse synccontrole</string>
+    <string name="shell_scheduled">Gepland</string>
+    <string name="shell_unscheduled">Niet gepland</string>
+    <string name="shell_battery">Batterijoptimalisatie</string>
+    <string name="shell_exempt">Uitgezonderd</string>
+    <string name="shell_optimized">Actief</string>
+    <string name="shell_finger_auto">Automatisch tekenen met vinger</string>
+    <string name="shell_finger_always">Tekenen met vinger</string>
+    <string name="shell_finger_never">Alleen pen</string>
+    <string name="shell_queued">Wacht op transcriptie</string>
+    <string name="shell_transcribed">Getranscribeerd</string>
+    <plurals name="shell_devices">
+        <item quantity="one">%d apparaat</item>
+        <item quantity="other">%d apparaten</item>
+    </plurals>
+</resources>

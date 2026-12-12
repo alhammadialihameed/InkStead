@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
  * same rule SyncStopWatcher applies in front (changes waiting for a day without a sync), told once per stop.
  */
 object SyncStopWork {
-    private const val WORK = "inkstead.sync.stopCheck"
+    internal const val WORK = "inkstead.sync.stopCheck"
 
     /** Starts the daily check once; it reads the switch itself, so turning it off needs no change here. */
     fun schedule(context: Context) {

@@ -186,19 +186,19 @@ fun OutlinePanel(headings: List<MarkdownEditing.Heading>, onJump: (Int) -> Unit,
     }
 }
 
-/** The info panel's tabs: the note's info, the links to and from it, and its local graph (MD-22, M9, `f3_md_links`). */
-enum class InfoTab { Info, Links, Graph }
+/** In Lumen the local graph moves to the header to make room for Versions. */
+enum class InfoTab { Info, Links, Graph, Versions }
 
-/** "Note info" (or "Graph") and the close button, then the two tabs on a sunken track. */
+/** The same inspector navigation appears in the side pane and the phone sheet. */
 @Composable
-fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = null) {
+fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = null, lumen: Boolean = false) {
     val ink = LocalInkColors.current
     Column(Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s2, bottom = Spacing.s3)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(if (tab == InfoTab.Graph) R.string.graph else R.string.note_info),
                 // Lumen: the panel's head in bold 18, as on the board.
-                style = if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) {
+                style = if (lumen) {
                     MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 } else {
                     MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
@@ -206,12 +206,20 @@ fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = nu
                 color = ink.onSurface,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
+            if (lumen) {
+                InkIconButton(painterResource(R.drawable.ic_graph), stringResource(R.string.graph), { onTab(if (tab == InfoTab.Graph) InfoTab.Info else InfoTab.Graph) },
+                    modifier = Modifier.testTag("infoTab-Graph").semantics { selected = tab == InfoTab.Graph }, tint = if (tab == InfoTab.Graph) ink.accent else ink.onSurface)
+            }
             if (onClose != null) {
                 InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("infoClose"), tint = ink.onSurface)
             }
         }
-        // Info, Links and Graph as a full-width Material 3 segmented button (`f3_md_info`).
-        val tabs = listOf(InfoTab.Info to R.string.graph_info_tab, InfoTab.Links to R.string.md_links_tab, InfoTab.Graph to R.string.graph)
+        if (lumen && tab == InfoTab.Graph) {
+            org.inkstead.inkdesign.InkButton(stringResource(R.string.note_info), { onTab(InfoTab.Info) }, style = org.inkstead.inkdesign.InkButtonStyle.Quiet)
+            return@Column
+        }
+        val third = if (lumen) InfoTab.Versions to R.string.shell_versions else InfoTab.Graph to R.string.graph
+        val tabs = listOf(InfoTab.Info to R.string.graph_info_tab, InfoTab.Links to R.string.md_links_tab, third)
         Box(Modifier.padding(top = Spacing.s2).fillMaxWidth().testTag("infoTabs")) {
             org.inkstead.inkdesign.InkSegmented(
                 options = tabs.map { (_, label) -> stringResource(label) },
@@ -608,4 +616,28 @@ private fun EmptyLine(text: String) {
         color = LocalInkColors.current.onSurfaceMuted,
         modifier = Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
     )
+}
+
+/** Reuse the history timeline. Selection opens the same preview, copy and restore actions as the editor menu. */
+@Composable
+internal fun InspectorVersions(
+    repository: org.inkstead.app.editor.InkRepository,
+    path: String,
+    previewOpen: Boolean,
+    onSelect: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val result = androidx.compose.runtime.produceState<Result<List<org.inkstead.app.history.NoteVersion>>?>(
+        null, repository, path, previewOpen,
+    ) {
+        if (!previewOpen) value = runCatching { repository.io { org.inkstead.app.history.HistoryBridge.of(this).noteVersions(path) } }
+    }.value
+    val versions = result?.getOrNull()
+    when {
+        result == null -> Box(modifier)
+        versions.isNullOrEmpty() -> Box(modifier.fillMaxWidth().padding(Spacing.s4)) {
+            Text(stringResource(if (result.isFailure) R.string.history_failed else R.string.history_empty), color = LocalInkColors.current.onSurfaceMuted)
+        }
+        else -> org.inkstead.app.history.Timeline(versions, null, onSelect, modifier)
+    }
 }
