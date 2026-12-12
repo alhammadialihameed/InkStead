@@ -38,6 +38,17 @@ final class LumenTaskStepTests: XCTestCase {
         XCTAssertEqual(try read().steps.map(\.text), ["Send"])
     }
 
+    @MainActor
+    func testInvalidStepShowsTheTranslatedExplanation() throws {
+        let (backend, parent) = try makeTask()
+        let previous = try backend.library.taskSteps(path: parent.path, taskId: parent.id)
+        XCTAssertThrowsError(try backend.library.editTaskStep(path: parent.path, taskId: parent.id,
+                                                            revision: previous.revision, edit: .add(text: "Review [due:: 2026-01-01]"))) { error in
+            XCTAssertEqual(LumenTaskSteps.editMessage(error), LumenTasksStrings.tr("Use a single line without task fields."))
+        }
+        XCTAssertEqual(try backend.library.taskSteps(path: parent.path, taskId: parent.id).revision, previous.revision)
+    }
+
     func testStaleEditCannotOverwriteANote() throws {
         let (backend, parent) = try makeTask()
         let old = try backend.library.taskSteps(path: parent.path, taskId: parent.id)

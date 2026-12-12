@@ -9,6 +9,23 @@ struct LumenTaskSteps: View {
     let model: TasksModel
     @Environment(LibraryStore.self) private var store
 
+    static func editMessage(_ error: Error) -> String {
+        guard let core = error as? InksteadError, case .InvalidArgument(let detail) = core else {
+            return error.userMessage
+        }
+        // The FFI detail includes the error kind on current core builds.
+        let prefix = "invalid argument: "
+        let reason = detail.hasPrefix(prefix) ? String(detail.dropFirst(prefix.count)) : detail
+        switch reason {
+        case "step text cannot include task fields", "expected a single line of step text":
+            return LumenTasksStrings.tr("Use a single line without task fields.")
+        case "cannot append a visible step here":
+            return LumenTasksStrings.tr("Open the note to add a step here.")
+        default:
+            return error.userMessage
+        }
+    }
+
     var body: some View {
         let access = LumenAccess(store)
         if !access.locked, store.backend === model.library, let backend = model.library as? CoreLibraryBackend {
@@ -136,33 +153,29 @@ private struct StepEditor: View {
         pending = nil
         working = true
         let (error, read) = await Task.detached(priority: .userInitiated) {
-            var errorMessage: String?
+            var editError: Error?
             if let edit, let revision {
                 do {
                     try library.editTaskStep(path: path, taskId: id, revision: revision, edit: edit)
                 } catch {
-                    errorMessage = error.userMessage
+                    editError = error
                 }
             }
             // Renaming a child can change its id. Never patch or replay a stale snapshot.
-            return (errorMessage, Result { try library.taskSteps(path: path, taskId: id) })
+            return (editError, Result { try library.taskSteps(path: path, taskId: id) })
         }.value
         guard !Task.isCancelled, access == LumenAccess(store) else { return }
         working = false
-        failure = error
+        failure = error.map { LumenTaskSteps.editMessage($0) }
         switch read {
         case .success(let value): snapshot = value
         case .failure(let problem):
             snapshot = nil
             failure = problem.userMessage
         }
-        if error?.contains("note changed") == true || failure?.contains("note changed") == true {
+        if error?.userMessage.contains("note changed") == true || failure?.contains("note changed") == true {
             failure = LumenTasksStrings.tr("The note changed. Check the latest steps before editing again.")
             resetDraft()
-        } else if error == "step text cannot include task fields" || error == "expected a single line of step text" {
-            failure = LumenTasksStrings.tr("Use a single line without task fields.")
-        } else if error == "cannot append a visible step here" {
-            failure = LumenTasksStrings.tr("Open the note to add a step here.")
         } else if error == nil, let edit {
             switch edit {
             case .add, .rename: resetDraft()
