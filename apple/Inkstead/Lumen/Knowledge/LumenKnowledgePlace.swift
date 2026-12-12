@@ -125,7 +125,11 @@ struct LumenKnowledgePlaceView: View {
             switch tab {
             case .graph: LumenKnowledgeGraphTab(data: data)
             case .daily:
-                ScrollView { LumenDotCalendar(data: data, showsHero: true) }
+                GeometryReader { area in
+                    ScrollView {
+                        LumenDotCalendar(data: data, showsHero: true, allowsColumns: area.size.width >= 680)
+                    }
+                }
             case .bases:
                 ScrollView { LumenBaseList().lumenCard().frame(maxWidth: 640, alignment: .leading) }
             }
@@ -285,6 +289,7 @@ struct LumenDotCalendar: View {
     @Environment(\.inkColors) private var colors
 
     var showsHero = false
+    var allowsColumns = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var selected: String { data.selected }
 
@@ -295,7 +300,7 @@ struct LumenDotCalendar: View {
     }
 
     var body: some View {
-        let sideBySide = showsHero && !typeSize.isAccessibilitySize
+        let sideBySide = allowsColumns && !typeSize.isAccessibilitySize
         let layout = sideBySide
             ? AnyLayout(HStackLayout(alignment: .top, spacing: Tokens.Spacing.s6))
             : AnyLayout(VStackLayout(spacing: Tokens.Spacing.s4))

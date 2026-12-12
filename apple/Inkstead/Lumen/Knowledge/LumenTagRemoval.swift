@@ -50,13 +50,15 @@ struct LumenTagRemoval: View {
                     LumenLibraryRead(load: { try LumenTagReport.scan($0, tag: tag, nested: scope, preview: true) }) { report in
                         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                             summary(report)
-                            InkButton(variant: .secondary, role: .destructive) { applying = true } label: {
+                            InkButton(variant: .danger, role: .destructive) { applying = true } label: {
                                 Text(verbatim: tr("Remove tag"))
                             }
                             .disabled(!report.canRemove)
                             .accessibilityIdentifier("tags.confirmRemoval")
                         }
-                        paths(report.pending, title: "#" + tag)
+                        ForEach(report.pending, id: \.self) { path in
+                            Text(verbatim: path).font(.subheadline)
+                        }
                         paths(report.locked, title: tr("Locked"))
                         paths(report.failed, title: tr("Failed"))
                     }

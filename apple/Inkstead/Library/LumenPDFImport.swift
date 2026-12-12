@@ -111,6 +111,7 @@ struct PDFImportPrompt: View {
             .padding(Tokens.Spacing.s4)
             .frame(maxWidth: 680)
         }
+        .frame(maxWidth: .infinity)
         .background(colors.surfaceSunken)
     }
 

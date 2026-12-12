@@ -1074,10 +1074,10 @@ struct ImportReportView: View {
                     VStack(spacing: 0) {
                         top
                         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                            let columns = typeSize.isAccessibilitySize ? 1 : 3
+                            let columns = typeSize.isAccessibilitySize ? 1 : (summary.copiedPDFPages ? min(3, summary.tiles.count) : 3)
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: columns), alignment: .leading, spacing: 10) {
                                 ForEach(summary.tiles) { tile in
-                                    ImportCountTile(value: tile.value, label: tile.label, large: true)
+                                    ImportCountTile(value: tile.value, label: tile.label, large: true, history: LumenImport.isOn)
                                 }
                             }
                             issues
@@ -1149,11 +1149,16 @@ struct ImportReportView: View {
 
     @ViewBuilder
     private var issues: some View {
-        if summary.issues.isEmpty {
+        if let notice = summary.copyNotice {
+            Label(notice, systemImage: "doc.on.doc")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+        }
+        if summary.issues.isEmpty && !summary.copiedPDFPages {
             Label("Everything came over. Nothing needs a look.", systemImage: "checkmark.circle")
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
-        } else {
+        } else if !summary.issues.isEmpty {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                 Text(verbatim: summary.issuesTitle)
                     .font(.subheadline.weight(.semibold))

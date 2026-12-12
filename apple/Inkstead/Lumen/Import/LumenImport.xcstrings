@@ -47,6 +47,29 @@
         }
       }
     },
+    "PDF pages were copied as images. The original PDF is unchanged." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نُسخت صفحات ملف PDF كصور. لم يتغير الملف الأصلي."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF pages were copied as images. The original PDF is unchanged."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pdf-pagina’s zijn als afbeeldingen gekopieerd. De oorspronkelijke pdf is ongewijzigd."
+          }
+        }
+      }
+    },
     "Keep the text and links in the PDF." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -289,6 +289,11 @@ struct ImportSummary: Identifiable {
     var count: Int
     var tiles: [Tile]
     var issues: [Issue]
+    var copiedPDFPages = false
+
+    var copyNotice: String? {
+        copiedPDFPages ? LumenImportStrings.tr("PDF pages were copied as images. The original PDF is unchanged.") : nil
+    }
 
     var folderName: String { folder.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(folder) }
 
@@ -330,6 +335,7 @@ struct ImportSummary: Identifiable {
     var reportText: String {
         var lines = [headline, subtitle, ""]
         lines += tiles.map { "\($0.label): \($0.value)" }
+        if let copyNotice { lines.append(copyNotice) }
         for issue in issues {
             lines.append("")
             lines += issue.lines
@@ -371,12 +377,13 @@ struct ImportSummary: Identifiable {
             count = notebookCount + fileCount + notes + exchangeNotebooks
         }
 
+        let copied = notebooks.contains { $0.format == "pdf-notebook" }
         if notebookCount > 0 {
             let label = failed.isEmpty || fileCount > 0
                 ? L10n.tr("notebooks")
                 : L10n.tr("notebooks, \(failed.count) skipped")
-            tiles.append(Tile(value: notebookCount, label: label))
-            let copied = notebooks.contains { $0.format == "pdf-notebook" }
+            let unit = notebookCount == 1 ? LumenImportStrings.tr("Notebook") : LumenImportStrings.tr("Notebooks")
+            tiles.append(Tile(value: notebookCount, label: copied && failed.isEmpty ? unit : label))
             tiles.append(Tile(value: pages, label: copied ? LumenImportStrings.tr("Pages") : L10n.tr("pages, ink kept as strokes")))
         }
         if fileCount > 0 {
@@ -448,7 +455,7 @@ struct ImportSummary: Identifiable {
         let into = exchange.first?.folder ?? folder
         return ImportSummary(
             appName: app == .other ? nil : app.name, folder: into, noun: noun, count: count,
-            tiles: tiles, issues: issues
+            tiles: tiles, issues: issues, copiedPDFPages: copied
         )
     }
 

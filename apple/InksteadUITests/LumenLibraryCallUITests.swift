@@ -101,7 +101,17 @@ final class LumenLibraryCallUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         let wide = PhoneLibrary.usesTabletShell(app)
-        PhoneLibrary.openNotebook(app, titled: "Sketchbook")
+        // The last tile in the unfiltered grid can sit under the floating search field.
+        if !wide {
+            PhoneLibrary.showNotes(app)
+            element("notes.allNotes").tap()
+        }
+        element("library.kind.notebooks").tap()
+        let notebook = app.buttons.matching(identifier: "library.notebook")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Sketchbook")).firstMatch
+        XCTAssertTrue(notebook.waitForExistence(timeout: 10))
+        notebook.tap()
+        _ = element("editor.canvas")
         element("editor.back").tap()
         if wide { LibraryTestSteps.showSidebar(app) } else { PhoneLibrary.showNotes(app) }
         element(wide ? "sidebar.recent" : "notes.recent").tap()
