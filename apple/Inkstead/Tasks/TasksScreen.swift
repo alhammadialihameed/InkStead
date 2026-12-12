@@ -321,7 +321,7 @@ struct TasksScreen: View {
                         let beside = sizeClass != .compact && proxy.size.width >= 760
                         HStack(spacing: 0) {
                             if beside || !showingList {
-                                LumenTaskLists(model: model, selected: beside && model.chosenView == nil ? model.list : nil) { list, view in
+                                LumenTaskLists(model: model, selected: model.chosenView == nil ? model.list : nil) { list, view in
                                     model.list = list
                                     model.chosenView = view
                                     model.filters = view.map(TaskFilters.init(view:)) ?? TaskFilters()
@@ -330,7 +330,7 @@ struct TasksScreen: View {
                                     folded = list == .all ? [.later, .noDate] : []
                                     showingList = true
                                 } open: { taskFile = $0 }
-                                .frame(width: beside ? 264 : nil)
+                                .frame(width: beside ? 296 : nil)
                             }
                             if beside || showingList {
                                 content(model, back: !beside)
@@ -493,7 +493,7 @@ struct TasksScreen: View {
                             .listRowSeparator(lumen ? .visible : .hidden)
                             .listRowSeparatorTint(TaskRowTokens.divider(colors))
                             .listRowInsets(lumen
-                                ? EdgeInsets(top: 0, leading: Tokens.Spacing.s2, bottom: 0, trailing: Tokens.Spacing.s2)
+                                ? EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12)
                                 : EdgeInsets(top: 3, leading: Tokens.Spacing.s6, bottom: 3, trailing: Tokens.Spacing.s6))
                     }
                 } header: {
@@ -1176,7 +1176,7 @@ struct TaskRow: View {
         .padding(.trailing, Tokens.Spacing.s3)
         .frame(minHeight: lumen ? 62 : 60)
         // Lumen: the list's card is the row's ground; the chosen row still shows the selected look.
-        .inkSelected(isSelected, in: shape, unselectedFill: lumen ? .clear : colors.surfaceRaised)
+        .inkSelected(isSelected, in: shape, unselectedFill: lumen ? .clear : colors.surfaceRaised, edgeWidth: lumen ? 2 : 1.5)
         .accessibilityElement(children: .combine)
         // Lumen: the row says whether the task is done (the combined row leaves the checkbox's words out).
         .accessibilityValue(lumen ? Text(k: task.done ? "Done" : "Not done") : Text(verbatim: ""))
