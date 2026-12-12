@@ -12,4 +12,8 @@
     <string name="lumen_ai_ask">إجابات من ملاحظاتك مع المصادر</string>
     <string name="lumen_ai_summary">عرض أهم نقاط هذه الملاحظة</string>
     <string name="lumen_ai_views">استعرض هذه الملاحظة بصيغ أخرى</string>
+    <string name="lumen_ai_ask_title">اسأل عن ملاحظاتك</string>
+    <string name="lumen_ai_summary_title">لخّص ملاحظة</string>
+    <string name="lumen_ai_intro">تأتي الإجابات من ملاحظاتك مع المصادر. كل شيء يعمل من دون الذكاء الاصطناعي.</string>
+    <string name="lumen_ai_place_views">استكشف ملاحظة بصيغ أخرى</string>
 </resources>
