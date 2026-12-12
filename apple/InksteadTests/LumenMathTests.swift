@@ -17,7 +17,6 @@ final class LumenMathTests: XCTestCase {
         XCTAssertEqual(LumenFlags.argument(for: .math), "-lumen.math")
     }
 
-    /// "= 7.5" between a left-to-right isolate and its end, so it stays whole in an Arabic line.
     func testTypingLeavesCorrectedInkAndItsSourceIntact() {
         let source = MathSource.strokes(["first", "second"])
         var draft = MathReadingDraft()
@@ -37,6 +36,7 @@ final class LumenMathTests: XCTestCase {
         XCTAssertTrue(MathReadingDraft.choices([], current: "").isEmpty)
     }
 
+    /// "= 7.5" between a left-to-right isolate and its end, so it stays whole in an Arabic line.
     func testAFormulaIsIsolatedLeftToRight() {
         let text = LumenMathText.isolated("= 7.5")
         XCTAssertEqual(text.unicodeScalars.first?.value, 0x2066)
