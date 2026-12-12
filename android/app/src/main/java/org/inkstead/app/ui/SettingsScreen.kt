@@ -533,6 +533,7 @@ private fun GroupContent(
                     ThemeCards(settings.theme, pick)
                 }
             }
+            if (lumen) org.inkstead.app.lumen.settings.LumenAppIconPicker()
             SettingsSectionHeader(stringResource(R.string.settings_dark_theme))
             Card(mark(SettingsTarget.DarkPages)) {
                 val pages = listOf(DarkPages.Paper, DarkPages.Tinted)

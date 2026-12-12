@@ -109,6 +109,7 @@ class LumenSettingsScreenTest {
         waitForTag("settingsGroup-Appearance")
         compose.onNodeWithTag("settingsGroup-Appearance").performScrollTo().performClick()
         waitForTag("lumenTheme-Dark")
+        compose.onNodeWithTag("lumenAppIcons").assertExists()
         compose.onNodeWithTag("lumenTheme-Dark").performClick()
         compose.waitUntil(5_000) { settings.theme == ThemeChoice.Dark }
         compose.onNodeWithTag("lumenTheme-Light").performClick()
