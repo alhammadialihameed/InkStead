@@ -663,6 +663,14 @@ private struct GroupSections: View {
         } header: {
             SettingsSectionHeader("Text and display")
         }
+        if lumen && UIApplication.shared.supportsAlternateIcons {
+            Section {
+                LumenAppIconPicker()
+                    .settingsRow("settings.appIcon")
+            } header: {
+                Text(verbatim: LumenSettingsStrings.tr("App Icon"))
+            }
+        }
         // UI-27: the fonts this library keeps, and the catalog.
         FontsInLibrarySection(library: store.backend)
     }

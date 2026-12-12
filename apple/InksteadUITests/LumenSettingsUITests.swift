@@ -199,6 +199,17 @@ final class LumenSettingsShotsUITests: XCTestCase {
         XCTAssertTrue(keepLight.exists && paper.exists)
         XCTAssertLessThan(keepLight.frame.minY, paper.frame.minY)
         try capture("appearance", app)
+        let icons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'settings.icon.'"))
+        let last = app.buttons["settings.icon.OneStroke"].firstMatch
+        let detail = app.collectionViews.containing(.any, identifier: "settings.theme.segments").firstMatch
+        if detail.exists {
+            for _ in 0..<4 where !last.isHittable { detail.swipeUp(velocity: .slow) }
+        }
+        if last.isHittable {
+            XCTAssertEqual(icons.count, 5)
+            XCTAssertEqual(icons.allElementsBoundByIndex.filter { $0.isSelected }.count, 1)
+            try capture("app-icons", app)
+        }
         back(app, pad: pad)
 
         open(app, "settings.group.audio")

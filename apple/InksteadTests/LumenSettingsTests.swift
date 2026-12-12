@@ -8,6 +8,33 @@ import XCTest
 /// settings under the same keys as the classic rows, and the lock cover still covering everything with the flag on.
 @MainActor
 final class LumenSettingsTests: XCTestCase {
+    func testIconCatalogAndPreviewsMatchTheSystemNames() throws {
+        let icons = try XCTUnwrap(Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any])
+        let alternates = try XCTUnwrap(icons["CFBundleAlternateIcons"] as? [String: Any])
+        XCTAssertEqual(Set(alternates.keys), Set(LumenAppIcon.allCases.compactMap(\.alternateName)))
+        XCTAssertNil(LumenAppIcon.arch.alternateName)
+        for icon in LumenAppIcon.allCases {
+            XCTAssertNotNil(UIImage(named: icon.preview))
+            XCTAssertFalse(icon.title.isEmpty)
+        }
+    }
+
+    func testFailedIconChangeKeepsSelectionAndDefaultUsesNil() async {
+        let selection = LumenIconSelection(current: "PaperArch")
+        await selection.choose(.paper) { _ in XCTFail("Already selected") }
+        await selection.choose(.light) { name in
+            XCTAssertEqual(name, "LightOn")
+            XCTAssertEqual(selection.current, "PaperArch")
+            throw CocoaError(.userCancelled)
+        }
+        XCTAssertEqual(selection.current, "PaperArch")
+        XCTAssertTrue(selection.failed)
+        XCTAssertFalse(selection.busy)
+        await selection.choose(.arch) { name in XCTAssertNil(name) }
+        XCTAssertFalse(selection.failed)
+        XCTAssertNil(selection.current)
+    }
+
     private var suites: [String] = []
 
     // The test host can retain the language used for the last review screenshot.
