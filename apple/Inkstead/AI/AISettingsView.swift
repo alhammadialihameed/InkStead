@@ -28,6 +28,11 @@ struct AISettingsView: View {
             } else if privacyOnly {
                 if aiState.enabled { privacySection }
             } else if let service {
+                if LumenFlags.shared.ai, !aiState.enabled {
+                    Text(verbatim: LumenAIStrings.tr("AI is off. You can still write, read and search your notes."))
+                        .foregroundStyle(.inkMuted)
+                        .accessibilityIdentifier("ai.home.off")
+                }
                 // AUD-22: one switch first; the engine and the rest only while it is on.
                 AIFeaturesSection(service: service, state: $aiState, asksRemoveModels: $asksRemoveModels, onError: { errorMessage = $0 })
                 if aiState.enabled {

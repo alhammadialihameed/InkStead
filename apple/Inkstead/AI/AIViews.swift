@@ -273,8 +273,14 @@ struct AIConsentSheet: View {
                             .font(.footnote)
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
-                    ForEach(plan.excluded, id: \.path) { item in
-                        AIBanner(tone: .info, text: AIL10n.format("%@ stays on this device.", LibraryPath.stem(item.path)))
+                    if lumen {
+                        if !plan.excluded.isEmpty {
+                            AIBanner(tone: .info, text: LumenAIStrings.tr("Private sources were left out."))
+                        }
+                    } else {
+                        ForEach(plan.excluded, id: \.path) { item in
+                            AIBanner(tone: .info, text: AIL10n.format("%@ stays on this device.", LibraryPath.stem(item.path)))
+                        }
                     }
                     if plan.passages.count > 1 {
                         if lumen {
@@ -671,10 +677,24 @@ struct AIAskSheet: View {
                                     actionTitle: AIL10n.tr("Open settings"), action: { openSettings = true }
                                 )
                             } else if model.entries.isEmpty {
-                                Text(ai: "Ask about your notes. Answers come only from your notes and show where they come from.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(colors.onSurfaceMuted)
-                                if lumen, model.question.isEmpty { suggestions }
+                                if lumen {
+                                    VStack(spacing: 10) {
+                                        Image(systemName: "questionmark.bubble").font(.title2).foregroundStyle(colors.ai)
+                                            .frame(width: 56, height: 56)
+                                            .background(colors.aiContainer, in: RoundedRectangle(cornerRadius: 18))
+                                            .accessibilityHidden(true)
+                                        Text(verbatim: LumenAIStrings.tr("Ask about your notes")).font(.title3.bold())
+                                            .accessibilityAddTraits(.isHeader)
+                                        Text(verbatim: LumenAIStrings.tr("Answers from your notes, with sources"))
+                                            .foregroundStyle(colors.onSurfaceMuted)
+                                    }
+                                    .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 32)
+                                    if model.question.isEmpty { suggestions }
+                                } else {
+                                    Text(ai: "Ask about your notes. Answers come only from your notes and show where they come from.")
+                                        .font(.subheadline)
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                }
                             }
                             ForEach(model.notices, id: \.self) { notice in
                                 let text = AINoticeText.text(notice, summary: false)
@@ -787,11 +807,16 @@ struct AIAskSheet: View {
     }
 
     @ViewBuilder private var contextControls: some View {
-        InkPicker(selection: $model.scope) {
-            ForEach(model.scopes, id: \.self) { scope in Text(verbatim: scope.title).tag(scope) }
-        } label: { Text(ai: "Scope") }
-        .accessibilityIdentifier("ai.ask.scope")
-        .disabled(model.busy)
+        if model.scopes.count == 1 {
+            Label(model.scope.title, systemImage: "doc.on.doc").font(.subheadline)
+                .accessibilityIdentifier("ai.ask.scope")
+        } else {
+            InkPicker(selection: $model.scope) {
+                ForEach(model.scopes, id: \.self) { scope in Text(verbatim: scope.title).tag(scope) }
+            } label: { Text(ai: "Scope") }
+            .accessibilityIdentifier("ai.ask.scope")
+            .disabled(model.busy)
+        }
         AIEngineBadge(engine: nil, config: model.engineConfig)
     }
 
