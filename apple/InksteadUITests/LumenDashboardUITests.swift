@@ -46,7 +46,9 @@ final class LumenDashboardUITests: XCTestCase {
             capture(pad ? "ipad" : "iphone")
             if pad {
                 XCUIDevice.shared.orientation = .portrait
-                _ = app.wait(for: .runningForeground, timeout: 5)
+                // XCTest can report portrait while the compositor is still rotating the previous frame.
+                XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 5))
+                Thread.sleep(forTimeInterval: 1)
                 capture("ipad-portrait")
                 XCUIDevice.shared.orientation = .landscapeLeft
             }
