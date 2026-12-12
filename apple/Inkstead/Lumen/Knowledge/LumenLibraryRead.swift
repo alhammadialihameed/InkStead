@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import SwiftUI
+
+/// Discard the whole subtree, including already displayed results, on a library or access change.
+struct LumenAccess: Hashable {
+    let library: ObjectIdentifier?
+    let unlocked: Bool
+    let locked: Bool
+    let presented: String?
+
+    @MainActor init(_ store: LibraryStore) {
+        library = store.backend.map(ObjectIdentifier.init)
+        unlocked = store.encryption.isUnlocked
+        locked = AppLockController.shared.isLockedNow
+        presented = store.presented?.id
+    }
+}
+
+struct LumenLibraryRead<Value, Content: View>: View {
+    let load: (LibraryBackend) throws -> Value
+    @ViewBuilder let content: (Value) -> Content
+    @Environment(LibraryStore.self) private var store
+
+    var body: some View {
+        let access = LumenAccess(store)
+        if !access.locked {
+            ReadResult(load: load, content: content)
+                .id(store.revision)
+                .id(access)
+        }
+    }
+
+    private struct ReadResult: View {
+        let load: (LibraryBackend) throws -> Value
+        let content: (Value) -> Content
+        @Environment(LibraryStore.self) private var store
+        @State private var result: Result<Value, Error>?
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                switch result {
+                case .success(let value): content(value)
+                case .failure(let error): Text(verbatim: error.userMessage).font(.footnote)
+                case nil: ProgressView()
+                }
+            }
+            .task {
+                guard let backend = store.backend else { return }
+                let read = load
+                let value = await Task.detached(priority: .userInitiated) { Result { try read(backend) } }.value
+                if !Task.isCancelled { result = value }
+            }
+        }
+    }
+}
+
+enum LumenReadError: LocalizedError {
+    case unavailable
+    var errorDescription: String? { LumenKnowledgeStrings.tr("Library unavailable") }
+}

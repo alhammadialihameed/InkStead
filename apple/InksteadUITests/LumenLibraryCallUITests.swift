@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+import XCTest
+
+@MainActor
+final class LumenLibraryCallUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let env = ProcessInfo.processInfo.environment
+    private var language: String { env["SCREENSHOT_LANGUAGE"] ?? "en" }
+    private var theme: String { env["SCREENSHOT_THEME"] ?? "light" }
+    private var any: XCUIElementQuery { app.descendants(matching: .any) }
+
+    private func launch(tablet: String, phone: String) {
+        continueAfterFailure = false
+        app.launchArguments += UITestLaunch.fresh(language: language) + ["-demo.seed", "-lumen.all", "-ui.theme", theme]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let wide = PhoneLibrary.usesTabletShell(app)
+        if wide { LibraryTestSteps.showSidebar(app) } else { PhoneLibrary.showNotes(app) }
+        element(wide ? tablet : phone).tap()
+    }
+
+    private func element(_ id: String) -> XCUIElement {
+        let match = any[id].firstMatch
+        XCTAssertTrue(match.waitForExistence(timeout: 15), id)
+        return match
+    }
+
+    private func capture(_ name: String) throws {
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let folder = URL(fileURLWithPath: dir, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let device = PhoneLibrary.usesTabletShell(app) ? "ipad" : "iphone"
+            try shot.pngRepresentation.write(to: folder.appendingPathComponent("\(device)-\(theme)-\(language)-\(name).png"))
+        }
+    }
+
+    func testTagRemovalShot() throws {
+        launch(tablet: "sidebar.tags", phone: "notes.tags")
+        element("tags.tag").press(forDuration: 1)
+        element("tags.removeEverywhere").tap()
+        element("tags.includeNested").tap()
+        _ = element("tags.preview")
+        try capture("tag-removal")
+        let confirm = element("tags.confirmRemoval")
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.tap()
+        _ = element("tags.outcome")
+    }
+}
