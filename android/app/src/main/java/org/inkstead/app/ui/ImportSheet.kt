@@ -110,6 +110,9 @@ import org.inkstead.app.lumen.importer.LumenChooseExport
 import org.inkstead.app.lumen.importer.LumenImportHeader
 import org.inkstead.app.lumen.importer.LumenImportProgress
 import org.inkstead.app.lumen.importer.LumenImportResult
+import org.inkstead.app.lumen.importer.ImportHistory
+import org.inkstead.app.lumen.importer.ImportJournal
+import org.inkstead.app.lumen.importer.LumenImportHistory
 import org.inkstead.app.lumen.importer.LumenImportSources
 import org.inkstead.app.lumen.importer.importCounts
 import org.inkstead.app.lumen.importer.importLtr
@@ -238,6 +241,7 @@ class ImportFlow internal constructor(
     private val scope: CoroutineScope,
     internal var snackbar: SnackbarHostState,
 ) {
+    internal val history = ImportHistory(scope, { repository.library as ImportJournal }, repository::changed)
     var open by mutableStateOf(false)
         private set
     var step by mutableStateOf(ImportStep.Pick)
@@ -649,6 +653,7 @@ class ImportFlow internal constructor(
      * goes on and the toast comes when it is done (Continue in background).
      */
     fun close() {
+        history.close()
         open = false
         syncBanner()
         if (step == ImportStep.Importing) return
@@ -1367,8 +1372,9 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     if (!flow.open) return
     val lumen = LocalAppSettings.current?.lumen?.importer == true
     val ink = LocalInkColors.current
+    val history = if (lumen && flow.step == ImportStep.Pick) flow.history.page else null
     InkDialog(
-        onDismissRequest = { flow.close() },
+        onDismissRequest = { if (history != null) flow.history.back() else flow.close() },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         BoxWithConstraints(Modifier.padding(Spacing.s4), contentAlignment = Alignment.Center) {
@@ -1382,7 +1388,9 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
                     .heightIn(max = minOf(maxHeight, 720.dp))
                     .testTag("importSheet"),
             ) {
-                Column {
+                if (history != null) {
+                    LumenImportHistory(flow.history, history, flow::close)
+                } else Column {
                     if (flow.step != ImportStep.Report) SheetHeader(flow, lumen)
                     when (flow.step) {
                         ImportStep.Pick -> PickStep(flow, onExportLibrary, lumen)
@@ -1607,6 +1615,11 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?, lumen: Bo
     ) {
         if (lumen) {
             ImportAvailability()
+            InkButton(
+                stringResource(R.string.ih_title), flow.history::open,
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("importHistory"),
+                style = InkButtonStyle.Secondary,
+            )
             Text(stringResource(R.string.lumen_import_hint), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
         } else Banner()
         SearchBox(flow.query, onChange = { flow.query = it }, lumen = lumen)
