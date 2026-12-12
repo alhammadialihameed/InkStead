@@ -299,6 +299,29 @@
           }
         }
       }
+    },
+    "Weekly planner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekly planner"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weekplanner"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المخطط الأسبوعي"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

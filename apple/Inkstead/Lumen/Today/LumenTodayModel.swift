@@ -32,12 +32,13 @@ final class LumenTodayModel {
     var isEmpty: Bool { isLoaded && snapshot.taskError == nil && snapshot.agendaError == nil && snapshot.dailyError == nil && isToday && hero == nil && tasks.isEmpty && agenda.isEmpty && snapshot.study == nil && snapshot.modified == nil }
 
     /// How long a ticked task stays struck through before it leaves, so the strike can be seen and undone.
-    static let settle: Duration = .milliseconds(900)
+    nonisolated static let settle: Duration = .milliseconds(900)
 
     struct Snapshot {
         var items: [LibraryEntry] = []
         var tasks: [TaskEntry] = []
         var agenda: [AgendaEntry] = []
+        var planner: (path: String, page: String)?
         var days: [CalendarDayEntry] = []
         var daily: LumenDay?
         var taskError: String?
@@ -73,6 +74,34 @@ final class LumenTodayModel {
     nonisolated static func week(containing date: Date, calendar: Calendar = .current) -> [Date] {
         let start = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    nonisolated static func weeklyPlanner(in library: LibraryBackend, entries: [LibraryEntry], day: String)
+        -> (path: String, page: String)? {
+        guard let date = PlannerDates.parse(day) else { return nil }
+        // A Saturday or Sunday start can put the selected date in the next ISO week.
+        let keys = [0, 7].compactMap { PlannerDates.iso.date(byAdding: .day, value: $0, to: date) }.map(PlannerDates.week)
+        var seen = Set<String>()
+        for entry in entries where !entry.locked && !entry.encrypted && !entry.titleHidden {
+            guard let id = entry.notebookID, seen.insert(id).inserted,
+                  let book = try? library.openNotebook(id: id) as? CanvasNotebookBackend else { continue }
+            for key in keys {
+                // A missing week can resolve to a month or year. Only a week has seven day slots.
+                guard let page = book.plannerPage(date: key), let slots = book.templateArt(pageID: page)?.slots,
+                      slots.count == 7, slots.contains(where: { $0.date == day }) else { continue }
+                return (entry.path, page)
+            }
+        }
+        return nil
+    }
+
+    func openSource(_ item: AgendaEntry, store: LibraryStore) {
+        guard access == LumenAccess(store) else { return }
+        let page = tasks.first { $0.path == item.path && $0.line == item.line && $0.text == item.title }?.pageID
+        store.open(path: item.path, line: item.line, pageID: page)
+        if case .knowledge(let path) = store.presented, path == item.path {
+            store.requestedTextLine = item.line
+        }
     }
 
     nonisolated static func marker(in agenda: [AgendaEntry], time: String) -> Int {
@@ -115,8 +144,9 @@ final class LumenTodayModel {
         let found = await Task.detached(priority: .userInitiated) {
             var result = Snapshot()
             let library = box.value
+            let entries = TodayItems.candidates(library)
             if day == today {
-                result.items = TodayItems.select(TodayItems.candidates(library))
+                result.items = TodayItems.select(entries)
                 if let handoff, let entry = try? library.item(handoff.path), !entry.titleHidden, !entry.locked, !entry.encrypted {
                     result.remote = entry
                     if let id = entry.notebookID, let page = handoff.pageID,
@@ -132,6 +162,7 @@ final class LumenTodayModel {
                     result.minutes = StudyModel.minutes(waiting: overview.waiting, msPerCard: Double(stats?.msPerCard ?? 0))
                 }
             }
+            result.planner = Self.weeklyPlanner(in: library, entries: entries, day: day)
             guard let knowledge = library.knowledge else {
                 result.taskError = LumenReadError.unavailable.userMessage
                 result.agendaError = result.taskError

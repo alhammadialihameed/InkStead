@@ -130,12 +130,31 @@ struct LumenTodayAgenda: View {
                                     .accessibilityLabel(Text(verbatim: DayWords.tr("Now") + " " + now))
                                 }
                                 if index < model.agenda.count {
-                                    row(model.agenda[index])
+                                    let item = model.agenda[index]
+                                    InkTapArea { model.openSource(item, store: store) } label: {
+                                        row(item)
+                                            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .accessibilityIdentifier("today.agenda.source")
                                     Divider()
                                 }
                             }
                         }
                     }
+                }
+                if let planner = model.snapshot.planner {
+                    InkTapArea {
+                        guard model.access == LumenAccess(store) else { return }
+                        store.open(path: planner.path, pageID: planner.page)
+                    } label: {
+                        Label(DayWords.tr("Weekly planner"), systemImage: "calendar.day.timeline.left")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(colors.accent)
+                            .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("today.agenda.planner")
                 }
                 let addLabel = DayWords.addLabel(path: KnowledgeSettings.shared.calendarPath)
                 InkTapArea { adding = true } label: {
