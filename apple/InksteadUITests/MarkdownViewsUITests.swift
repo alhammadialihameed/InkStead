@@ -19,6 +19,7 @@ final class MarkdownViewsUITests: XCTestCase {
     func testViewsOpenFromAMarkdownNote() {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()
