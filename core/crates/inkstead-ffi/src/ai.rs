@@ -1351,6 +1351,16 @@ impl AiAssistant {
         self.inner.log_entries().into_iter().map(log_of).collect()
     }
 
+    /// Like log_entries, but reports errors reading the log.
+    pub fn try_log_entries(&self) -> Result<Vec<AiLogEntry>, AiError> {
+        Ok(self
+            .inner
+            .try_log_entries()?
+            .into_iter()
+            .map(log_of)
+            .collect())
+    }
+
     pub fn clear_log(&self) -> Result<(), AiError> {
         Ok(self.inner.clear_log()?)
     }

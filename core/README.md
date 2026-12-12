@@ -354,7 +354,8 @@ AUD-15 to AUD-17 and AUD-20. Format: [ai-format.md](../docs/formats/ai-format.md
 | `run(plan, decision, observer?, cancel)` | Streams to `AiStreamObserver.on_text`; returns `AiOutcome` with the lines, their checked source numbers and the cited passages. A question's answer joins its `AiChat`. Blocking. |
 | `AiPlan.passages`, `set_included`, `preview`, `tokens_to_send`, `notices`, `excluded`, `summary_markdown(title, links)` | The consent sheet; the callout "Insert" writes. |
 | `insert_summary(plan, note_path, title)`, `summary_note(plan, source_path, title)`, `save_chat(chat, title, not_found)` | Insert, Insert as new note, save a chat in `AI chats/`. |
-| `log_entries`, `clear_log`, `log_download(url, bytes, status)` | `.inkstead/ai/log-<device-id>.jsonl`. |
+| `try_log_entries`, `log_entries` | Newest first within the retention period. Both treat a missing log as empty and skip malformed JSON lines. On other read errors (including invalid UTF-8), `try_log_entries` reports `AiError::Library` and `log_entries` returns an empty list. |
+| `clear_log`, `log_download(url, bytes, status)` | `.inkstead/ai/log-<device-id>.jsonl`. |
 | `update_index(cancel)` | The question index in `vectors.sqlite`, for the background. |
 | `local_models(ram_bytes) -> [AiLocalModel]`, `refresh_model_list(base_url?)` | Local answer (`llm`) and embedding (`embed`) models from the signed model list, with size, licence, class, whether they fit, the catalog default, installed and a newer version. |
 | `download_local_model(id, ram_bytes, base_url?)`, `local_model_download(id)`, `stop_local_model_download(id)`, `delete_local_model(id)` | As the speech models, into `<app data>/models/llm/` and `models/embed/`. Blocking. |
