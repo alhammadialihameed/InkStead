@@ -44,6 +44,11 @@ struct LumenPhoneRootView: View {
                 } else {
                     Tab(value: item) {
                         content(item).libraryToast(store)
+                            .onAppear {
+                                // Opening an overflow row can leave the tab binding
+                                // on Notes even while Voice or Tasks is visible.
+                                if item == .voice || item == .tasks, tab != item { tab = item }
+                            }
                     } label: {
                         Label(item.title, systemImage: item.systemImage)
                     }

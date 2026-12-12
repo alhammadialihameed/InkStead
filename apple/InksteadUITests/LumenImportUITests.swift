@@ -129,8 +129,15 @@ final class LumenImportUITests: XCTestCase {
         func enter() {
             XCTAssertTrue(unlock.waitForExistence(timeout: 15))
             XCTAssertTrue(unlock.wait(for: \.isHittable, toEqual: true, timeout: 10))
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
             unlock.tap()
-            XCTAssertTrue(unlock.waitForNonExistence(timeout: 10))
+            // The launch cover can still be settling when XCTest first reports
+            // the button as hittable. Retry only on the same visible lock screen.
+            if !unlock.waitForNonExistence(timeout: 3), unlock.isHittable,
+               app.otherElements["applock.screen"].firstMatch.exists {
+                unlock.tap()
+            }
+            XCTAssertTrue(unlock.waitForNonExistence(timeout: 7))
         }
         enter()
         LibraryTestSteps.openImport(app)

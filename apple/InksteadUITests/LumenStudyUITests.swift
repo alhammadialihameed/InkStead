@@ -109,7 +109,12 @@ enum LumenStudy {
             XCTAssertTrue(study.waitForExistence(timeout: 5), "Study not in the sidebar")
             study.tap()
         } else {
-            PhoneTabs.tab(app, 2).tap()
+            let study = PhoneTabs.tab(app, 2)
+            study.tap()
+            // The first tap can be lost while the launch overlay disappears.
+            // Never scroll the Notes list looking for a deck.
+            if !study.wait(for: \.isSelected, toEqual: true, timeout: 2), study.isHittable { study.tap() }
+            XCTAssertTrue(study.wait(for: \.isSelected, toEqual: true, timeout: 3))
         }
         return app
     }

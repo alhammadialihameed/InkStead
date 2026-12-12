@@ -134,8 +134,9 @@ final class LumenSettingsUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 3)
         for _ in 0..<8 where !(element.exists && element.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            // A short swipe starting on General can activate that row instead.
+            let list = app.collectionViews["lumen.settings.list"].firstMatch
+            if list.exists { list.swipeUp() } else { app.swipeUp() }
             _ = element.waitForExistence(timeout: 1)
         }
     }
@@ -270,8 +271,9 @@ final class LumenSettingsShotsUITests: XCTestCase {
     private func open(_ app: XCUIApplication, _ id: String) {
         let group = app.buttons[id].firstMatch
         for _ in 0..<8 where !(group.exists && group.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            // A short swipe starting on General can activate that row instead.
+            let list = app.collectionViews["lumen.settings.list"].firstMatch
+            if list.exists { list.swipeUp() } else { app.swipeUp() }
             _ = group.waitForExistence(timeout: 1)
         }
         group.tap()

@@ -95,7 +95,11 @@ final class LumenExistingLibraryUITests: XCTestCase {
         classic()
         resume()
         _ = element("notes.allNotes")
-        XCTAssertTrue(element("lumen.tab.notes").isSelected)
+        // With the system More tab the selected button may expose only its
+        // title. Scope the lookup to the tab bar, away from the Notes heading.
+        let notes = app.tabBars.buttons["Notes"].firstMatch
+        XCTAssertTrue(notes.waitForExistence(timeout: 5))
+        XCTAssertTrue(notes.isSelected)
         let more = app.tabBars.buttons["More"].firstMatch
         if more.exists {
             more.tap()
@@ -104,6 +108,8 @@ final class LumenExistingLibraryUITests: XCTestCase {
             element("lumen.tab.voice").tap()
         }
         _ = element("voice.mic")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10))
         resume()
         _ = element("voice.mic")
         XCTAssertTrue(more.exists ? more.isSelected : element("lumen.tab.voice").isSelected)
@@ -113,7 +119,7 @@ final class LumenExistingLibraryUITests: XCTestCase {
         element("settings.open").tap()
         element("settings.done").tap()
         _ = element("tasks.list.all")
-        element("lumen.tab.notes").tap()
+        notes.tap()
         _ = element("notes.allNotes")
     }
 
