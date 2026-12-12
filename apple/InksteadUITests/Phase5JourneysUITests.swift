@@ -359,22 +359,9 @@ final class Phase5JourneysUITests: XCTestCase {
             _ = group.waitForExistence(timeout: 1)
         }
         group.tap()
-        let ai = app.buttons["settings.ai"].firstMatch
-        for _ in 0..<6 where !(ai.exists && ai.isHittable) {
-            // On a row of the list that is on screen: settings.speech can be off screen too, and the window's middle
-            // on the open Duo is the hinge, where a swipe moves nothing (M12e Duo: Audio and AI never scrolled).
-            // The rows' middle is the hinge too, the list being centred on the window (M12f Duo: x 475 of 951, the
-            // last row's middle below the window): a drag inside the list, a fifth in from its leading side.
-            let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'audio.settings.'")).firstMatch
-            if list.exists {
-                list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.75))
-                    .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)))
-            } else {
-                app.swipeUp(velocity: .slow)
-            }
-            _ = ai.waitForExistence(timeout: 1)
-        }
-        ai.tap()
+        // The shared step (as MarkdownViewsUITests): it drags the Audio and AI page itself. This test's own drag, a
+        // fifth in from the leading side, landed on the Settings sidebar on an iPad and never scrolled the page to AI.
+        LibraryTestSteps.openAISettings(app)
         let toggle = app.descendants(matching: .any)["ai.settings.enabled"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch")
         let isOn = { (toggle.value as? String) == "1" || (toggle.value as? NSNumber) == 1 }
