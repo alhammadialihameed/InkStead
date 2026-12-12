@@ -18,6 +18,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -136,6 +138,11 @@ class LumenPdfReaderTest {
         compose.waitForTag("pdf.grid.1")
         compose.onNodeWithTag("pdf.grid.0").assertDoesNotExist()
         compose.onNodeWithTag("pdf.grid.2").assertDoesNotExist()
+        val label = compose.onNodeWithTag("pdfLabel-Bookmarks", useUnmergedTree = true).fetchSemanticsNode()
+        val layouts = mutableListOf<TextLayoutResult>()
+        label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        assertEquals(1, layouts.single().lineCount)
+        assertFalse(layouts.single().hasVisualOverflow)
         pdfShot("$variant-annotated")
         compose.onNodeWithTag("pdf.filter.All").performClick()
         compose.waitForTag("pdf.grid.0")

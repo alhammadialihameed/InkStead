@@ -102,6 +102,8 @@ class LumenImportHistoryTest {
         compose.waitForIdle()
         val device = if (context.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"
         val output = File(context.filesDir, "lumen-review/import-history").apply { mkdirs() }
+        // Let the window compositor present the new frame before taking a device screenshot.
+        android.os.SystemClock.sleep(450)
         val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         try {
             File(output, "$device-$variant-$screen.png").outputStream().use {

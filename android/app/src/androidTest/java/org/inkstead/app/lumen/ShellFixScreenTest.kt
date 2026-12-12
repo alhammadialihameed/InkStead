@@ -82,6 +82,8 @@ class ShellFixScreenTest {
         }
         fun save(name: String) {
             compose.waitForIdle()
+            // Let the window compositor present the new frame before taking a device screenshot.
+            android.os.SystemClock.sleep(450)
             shot.save("shell-fixes", name)
         }
         compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.hasTestTag("readyImport")).fetchSemanticsNodes().isNotEmpty() }

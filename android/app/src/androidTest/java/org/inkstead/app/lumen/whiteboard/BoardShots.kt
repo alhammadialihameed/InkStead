@@ -14,6 +14,8 @@ internal fun boardShot(variant: String) {
     val device = if (context.resources.configuration.smallestScreenWidthDp >= 600) "tablet" else "phone"
     val dir = File(context.filesDir, "lumen-review/whiteboard").apply { mkdirs() }
     instrumentation.waitForIdleSync()
+    // Let the window compositor present the new frame before taking a device screenshot.
+    android.os.SystemClock.sleep(450)
     val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
     try {
         File(dir, "$device-$variant.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }

@@ -22,11 +22,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -123,7 +126,9 @@ internal fun PdfSidebar(
     val ink = LocalInkColors.current
     Surface(color = ink.surface, modifier = modifier.fillMaxHeight().testTag("pdfSidebar")) {
         Column {
-            UnderlineTabs(
+            if (org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true) {
+                PdfPanelTabs(tab, onTab)
+            } else UnderlineTabs(
                 tabs = PdfPanel.entries,
                 selected = tab,
                 label = { stringResource(it.label()) },
@@ -147,6 +152,35 @@ internal fun PdfSidebar(
             }
         }
     }
+}
+
+/** Give longer labels their natural width. Large text can scroll without splitting a word. */
+@Composable
+private fun PdfPanelTabs(selected: PdfPanel, onSelect: (PdfPanel) -> Unit) {
+    val ink = LocalInkColors.current
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        for (panel in PdfPanel.entries) {
+            val active = panel == selected
+            Box(
+                Modifier.testTag("tab-$panel").sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    .selectable(active, role = Role.Tab) { onSelect(panel) }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(panel.label()), Modifier.testTag("pdfLabel-$panel"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (active) ink.accent else ink.onSurfaceMuted,
+                    maxLines = 1,
+                )
+                if (active) Box(Modifier.align(Alignment.BottomCenter).size(28.dp, 3.dp).background(ink.accent, RoundedCornerShape(2.dp)))
+            }
+        }
+    }
+    HorizontalDivider(color = ink.outline)
 }
 
 /** What the page menu of the page grid does (Nav A2). */
