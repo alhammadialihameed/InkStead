@@ -29,6 +29,8 @@ final class LumenImportUITests: XCTestCase {
         let signIn = app.buttons["import.onenote.signIn"].firstMatch
         XCTAssertTrue(signIn.waitForExistence(timeout: 5))
         XCTAssertTrue(source.isSelected)
+        XCTAssertFalse(app.sheets.firstMatch.exists)
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.isHittable)
         XCTAssertTrue(source.frame.maxX <= signIn.frame.minX || signIn.frame.maxX <= source.frame.minX)
         if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
             let file = URL(fileURLWithPath: dir).appendingPathComponent("ipad-\(theme)-\(language)-import-columns.png")
@@ -67,6 +69,11 @@ final class LumenImportUITests: XCTestCase {
             let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-pdf-choice.png")
             try app.screenshot().pngRepresentation.write(to: file)
         }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            XCTAssertTrue(app.buttons["import.pdf.notebook"].firstMatch.waitForExistence(timeout: 5))
+        }
+        defer { XCUIDevice.shared.orientation = .portrait }
         tap("import.pdf.notebook")
         let title = app.staticTexts["report.title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 30))

@@ -37,7 +37,11 @@ enum PhoneSectionRoute {
 /// Notes tab starts with the sidebar's places as a list (design/app-frame.md);
 /// folders, notes and editors push over it.
 struct PhoneRootView: View {
-    @State private var store = LibraryStore()
+    @State private var store: LibraryStore
+    init(library: LibraryStore? = nil) {
+        _store = State(initialValue: library ?? LibraryStore())
+    }
+
     @State private var tab: PhoneTab = .start
     @State private var showsSettings = false
     @State private var settingsPage: SettingsPage?
