@@ -73,6 +73,35 @@ final class LumenNotebookPDFReviewTests: XCTestCase {
         }
     }
 
+    func testFloatingInspectorLeavesTheRailAndPageOnTheSameFreeEdge() {
+        let insets = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
+        let visible = LumenTrayLayout.visibleInsets(insets, floatingInspector: true)
+        XCTAssertEqual(visible.leading, 84)
+        XCTAssertEqual(visible.trailing, 0)
+        XCTAssertEqual(LumenTrayLayout.visibleInsets(insets, floatingInspector: false), insets)
+        XCTAssertEqual(LumenTrayLayout.visibleDock(.right, floatingInspector: true, direction: .leftToRight), .left)
+        XCTAssertEqual(LumenTrayLayout.visibleDock(.left, floatingInspector: true, direction: .rightToLeft), .right)
+        XCTAssertEqual(LumenTrayLayout.visibleDock(.right, floatingInspector: false, direction: .leftToRight), .right)
+        XCTAssertEqual(LumenTrayLayout.visibleDock(.top, floatingInspector: true, direction: .leftToRight), .top)
+    }
+
+    func testBottomTrayFitsBesideEitherEdgeOfTheInspector() throws {
+        let desk = CGRect(x: 129, y: 120, width: 691, height: 900)
+        XCTAssertNil(LumenTrayLayout.rowLimit(desk: desk, inspector: nil, margin: 16))
+        for x in [141, 468] {
+            let panel = CGRect(x: CGFloat(x), y: 132, width: 340, height: 876)
+            let width = try XCTUnwrap(LumenTrayLayout.rowLimit(desk: desk, inspector: panel, margin: 16))
+            XCTAssertEqual(width, 307)
+            let size = CGSize(width: width, height: 80)
+            let centre = LumenTrayLayout.centre(of: .bottom, area: desk.size, tray: size, margin: 16)
+            let shift = LumenTrayLayout.clearing(panel.offsetBy(dx: -desk.minX, dy: -desk.minY),
+                                                 centre: centre, tray: size, area: desk.size, margin: 16)
+            let row = CGRect(x: desk.minX + centre.x + shift - width / 2, y: desk.maxY - 96, width: width, height: 80)
+            XCTAssertTrue(desk.contains(row))
+            XCTAssertFalse(row.intersects(panel))
+        }
+    }
+
     func testADockedTrayKeepsItsEdge() {
         let tray = CGSize(width: 520, height: 64)
         let margin: CGFloat = 16
