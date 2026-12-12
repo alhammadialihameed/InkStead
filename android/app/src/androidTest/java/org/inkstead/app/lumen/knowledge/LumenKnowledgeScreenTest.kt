@@ -174,7 +174,7 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
         compose.runOnIdle { destination.value = "knowledge" }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("knowledgeHome").fetchSemanticsNodes().isNotEmpty() }
         if (compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()) {
-            compose.onNodeWithTag("knowledgeBases").performScrollTo().performClick()
+            compose.onNodeWithTag("knowledgeBases").assertIsDisplayed().performClick()
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("databaseList").fetchSemanticsNodes().isNotEmpty() }
         val text = "databaseText-Waves.md#1"
@@ -265,7 +265,7 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
             capture("$view-", language, dark)
             if (view == "knowledge") {
                 val tablet = compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()
-                if (tablet) compose.onNodeWithTag("knowledgeBases").performScrollTo().performClick()
+                if (tablet) compose.onNodeWithTag("knowledgeBases").assertIsDisplayed().performClick()
                 else {
                     for ((tab, loaded) in listOf("Graph" to "graphCenter", "Mentions" to "knowledgeReference")) {
                         compose.onNodeWithTag("knowledge$tab").performScrollTo().performClick()
@@ -283,7 +283,10 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
                 compose.onNodeWithTag(view).performClick()
                 compose.onNodeWithTag("baseScreen").assertIsDisplayed()
                 compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-                compose.onNodeWithTag("knowledgeDaily").performScrollTo().performClick()
+                val daily = compose.onNodeWithTag("knowledgeDaily")
+                // On tablets Daily is a fixed tab. On phones it is a row in Explore.
+                if (!tablet) daily.performScrollTo()
+                daily.assertIsDisplayed().performClick()
                 compose.onNodeWithTag("knowledgeMonth").assertIsDisplayed()
                 compose.onNodeWithText(localizedString(language, org.inkstead.app.R.string.kb_action_failed)).assertDoesNotExist()
                 capture("daily-", language, dark)
