@@ -7,6 +7,21 @@ import XCTest
 /// presentation: the export calls and the app lock's gates on the share sheets stay where they were.
 @MainActor
 final class LumenShareTests: XCTestCase {
+    func testCopyPickerExcludesProtectedEntriesAndTheirContainingFolders() {
+        var encryption = EncryptionInfo()
+        encryption.lockedNotebooks = ["School/Book.ink"]
+        encryption.encryptedFolders = ["Private"]
+        func eligible(_ path: String, _ kind: EntryKind) -> Bool {
+            let item = LibraryEntry(path: path, name: "Item", kind: kind, parent: "", modifiedMs: 0, createdMs: 0, size: 0, childCount: 0)
+            return LumenSharingHome.permitted(item, encryption: encryption)
+        }
+        XCTAssertFalse(eligible("School", .folder))
+        XCTAssertFalse(eligible("School/Book.ink", .notebook))
+        XCTAssertFalse(eligible("Private/Plan.md", .note))
+        XCTAssertTrue(eligible("School/Public.md", .note))
+        XCTAssertTrue(eligible("Private reading", .folder))
+    }
+
     func testTheShareFlagIsOffByDefault() {
         let suite = UserDefaults(suiteName: "LumenShareTests")!
         suite.removePersistentDomain(forName: "LumenShareTests")
