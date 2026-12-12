@@ -11,6 +11,10 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    /// An area of the new design. `extraPlaces` is not one: it shows places outside the first release, so
+    /// `-lumen.all` leaves it off and shows what testers will see.
+    var isDesignArea: Bool { self != .extraPlaces }
+
     /// The saved setting (AppSettings.swift, `LumenFlagKey`).
     var key: String {
         switch self {
@@ -67,7 +71,7 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
 ///
 /// A flag is read from what the app saved itself, never from a launch argument: UserDefaults answers from launch
 /// arguments first, and a Release build must not let `-lumen.shell YES` change what the app shows around the app lock
-/// and the library. Debug builds have switches of their own through `TestSwitches`: `-lumen.all` turns every area on,
+/// and the library. Debug builds have switches of their own through `TestSwitches`: `-lumen.all` turns every design area on (not extraPlaces),
 /// and `-lumen.<area>` one area (`-lumen.shell -lumen.extraPlaces`), for one start; Settings › Developer (Debug
 /// builds) turns single areas on and off and saves them.
 @Observable
@@ -80,7 +84,7 @@ final class LumenFlags {
     private let defaults: UserDefaults
     /// The areas turned on and saved.
     private(set) var saved: Set<LumenArea>
-    /// `-lumen.all` (Debug builds only).
+    /// `-lumen.all` (Debug builds only): every design area on, `extraPlaces` as saved.
     let allOn: Bool
     /// The areas a `-lumen.<area>` argument turned on for this start (Debug builds only).
     let launched: Set<LumenArea>
@@ -99,7 +103,13 @@ final class LumenFlags {
 
     /// Whether `area` shows its Lumen screens.
     func isOn(_ area: LumenArea) -> Bool {
-        allOn || launched.contains(area) || saved.contains(area)
+        (allOn && area.isDesignArea) || launched.contains(area) || saved.contains(area)
+    }
+
+    /// Whether a launch argument holds `area` on for this start (`-lumen.all` for a design area, or `-lumen.<area>`),
+    /// so its saved switch can't turn it off until the next start.
+    func isForced(_ area: LumenArea) -> Bool {
+        (allOn && area.isDesignArea) || launched.contains(area)
     }
 
     /// The Debug launch argument that turns `area` on for one start: `-lumen.shell`, `-lumen.extraPlaces`.
