@@ -20,6 +20,7 @@ pub struct TagOperationReport {
 }
 
 struct TagEdit {
+    descendants: bool,
     source: String,
     // Removing a tag from one note matches the exact tag. Replacing a
     // tag in the library also moves the tags below it.
@@ -33,7 +34,9 @@ impl TagEdit {
         let suffix = if key == self.source {
             ""
         } else {
-            self.target.as_ref()?;
+            if self.target.is_none() && !self.descendants {
+                return None;
+            }
             key.strip_prefix(&self.source)?.strip_prefix('/')?;
             // Use the spelling in the note, since NFC and case folding can
             // change byte offsets.
@@ -155,6 +158,7 @@ impl Library {
             return Ok(report);
         }
         let edit = TagEdit {
+            descendants: false,
             source,
             target: Some(target),
         };
@@ -186,6 +190,7 @@ impl Library {
     pub fn remove_tag_from_note(&self, path: &str, tag: &str) -> Result<bool> {
         let path = paths::normalize(path)?;
         let edit = TagEdit {
+            descendants: false,
             source: source_key(tag)?,
             target: None,
         };
@@ -209,7 +214,7 @@ impl Library {
         self.edit_note_tag(id, path, &edit)
     }
 
-    fn edit_note_tag(&self, id: &ItemId, path: &str, edit: &TagEdit) -> Result<bool> {
+    fn check_note_access(&self, id: &ItemId, path: &str) -> Result<()> {
         let encrypted = vault::is_encrypted_path(path);
         let log = self.log();
         let protection = log.protection(&note_doc_id(id), true)?;
@@ -219,12 +224,26 @@ impl Library {
         {
             return Err(Error::Locked);
         }
+        Ok(())
+    }
+    fn edit_note_tag(&self, id: &ItemId, path: &str, edit: &TagEdit) -> Result<bool> {
+        self.check_note_access(id, path)?;
+        let encrypted = vault::is_encrypted_path(path);
+        let log = self.log();
         let note = self.open_note(path)?;
         let changed = note.edit_text(|text| {
             if encrypted && !log.vault().is_unlocked() {
                 return Err(Error::Locked);
             }
-            edit.edits(text)
+            let edits = edit.edits(text)?;
+            if !edits.is_empty() {
+                self.history.checkpoint(
+                    &note_doc_id(id),
+                    text,
+                    crate::VersionReason::BeforeChange,
+                )?;
+            }
+            Ok(edits)
         })?;
         if changed {
             note.save()?;
@@ -233,6 +252,8 @@ impl Library {
     }
 }
 
+mod removal;
+pub use removal::*;
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,6 +261,7 @@ mod tests {
     #[test]
     fn tag_replacement_matches_normalized_hierarchies() {
         let edit = TagEdit {
+            descendants: false,
             source: source_key("CAFE\u{301}/Bio").unwrap(),
             target: Some("study".into()),
         };
@@ -252,6 +274,7 @@ mod tests {
     #[test]
     fn tag_edit_does_not_change_other_yaml_fields_or_markdown_code() {
         let edit = TagEdit {
+            descendants: false,
             source: source_key("old").unwrap(),
             target: Some("new".into()),
         };
@@ -280,6 +303,7 @@ mod tests {
     #[test]
     fn tag_edit_refuses_to_change_unrelated_alias_values() {
         let edit = TagEdit {
+            descendants: false,
             source: source_key("old").unwrap(),
             target: None,
         };
