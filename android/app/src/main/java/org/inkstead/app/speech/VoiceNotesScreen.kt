@@ -111,6 +111,8 @@ import org.inkstead.app.design.InkTokens.Radius
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.lumen.voice.*
+import org.inkstead.inkdesign.lumenCard
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.knowledge.KnowledgeBridge
@@ -237,72 +239,9 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
     val rows = days.sumOf { it.second.size + 1 } + if (recordingHere) 1 else 0
     LaunchedEffect(rows, state.current) { if (rows > 0 && searchQuery.isBlank()) listState.scrollToItem(rows - 1) }
 
-    Column(Modifier.fillMaxSize().background(ink.surface).imePadding().testTag("voiceNotes")) {
-        // Header: the conversation and what it is.
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s2)) {
-            Column(Modifier.weight(1f)) {
-                val conv = state.conversations.firstOrNull { it.path == state.current }
-                Text(
-                    if (conv == null || conv.isInbox) stringResource(R.string.voice_inbox) else conv.title,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = (-0.3).sp),
-                    color = ink.onSurface,
-                )
-                Text(
-                    listOf(
-                        pluralStringResource(R.plurals.voice_message_count, state.messages.size, state.messages.size),
-                        stringResource(R.string.voice_markdown_file),
-                        stringResource(R.string.voice_on_device),
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ink.onSurfaceMuted,
-                )
-            }
-            InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.voice_new_conversation), { newConversation = true }, modifier = Modifier.testTag("voiceNewConversation"), tint = ink.onSurface)
-        }
-        // Conversation chips, Inbox first.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.s4, vertical = Spacing.s2),
-        ) {
-            // Flow 5: each conversation a pill with its icon, name and count; the open one raised
-            // and ringed in the accent.
-            state.conversations.forEach { c ->
-                val selected = c.path == state.current
-                Surface(
-                    onClick = { if (!selected) { VoicePlayer.stop(); state.current = c.path } },
-                    shape = RoundedCornerShape(Radius.full),
-                    color = if (selected) ink.surfaceRaised else Color.Transparent,
-                    border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) ink.accent else ink.outline),
-                    modifier = Modifier.heightIn(min = 34.dp).semantics { this.selected = selected }.testTag("voiceConversation"),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
-                        Icon(
-                            painterResource(if (c.isInbox) R.drawable.ic_kb_inbox else R.drawable.ic_waveform),
-                            contentDescription = null,
-                            tint = if (selected) ink.accent else ink.onSurface,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            if (c.isInbox) stringResource(R.string.voice_inbox) else c.title,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (selected) ink.accent else ink.onSurface,
-                        )
-                        Text(c.messages.toString(), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
-                    }
-                }
-            }
-        }
-        // Search voice notes (flow 5 `5:voice`): live filter on transcript, date/heading, and conversation.
-        org.inkstead.inkdesign.InkSearchField(
-            searchQuery,
-            { searchQuery = it },
-            stringResource(R.string.voice_search_placeholder),
-            stringResource(R.string.clear_search),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s2),
-            fieldModifier = Modifier.testTag("voiceSearchField"),
-        )
-        androidx.compose.material3.HorizontalDivider(color = ink.outline)
-        Box(Modifier.weight(1f).fillMaxWidth().background(ink.surfaceSunken)) {
+    val lumen = voiceEnabled()
+    val conversation: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        Box(Modifier.weight(1f).fillMaxWidth().background(if (lumen) ink.surfaceGrouped else ink.surfaceSunken)) {
             if (state.loaded && searchQuery.isNotBlank() && filteredMessages.isEmpty()) {
                 org.inkstead.inkdesign.InkEmptyState(
                     title = stringResource(R.string.voice_search_empty_title),
@@ -349,6 +288,84 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit) {
             }
         }
         Composer(state, show)
+    }
+
+    Column(Modifier.fillMaxSize().background(ink.surface).imePadding().testTag("voiceNotes")) {
+        if (lumen) {
+            LumenVoice(
+                state.conversations, state.current, convTitle, searchQuery,
+                onQuery = { searchQuery = it },
+                onNew = { newConversation = true },
+                onPick = { VoicePlayer.stop(); state.current = it },
+                conversation = conversation,
+            )
+        } else {
+            // Header: the conversation and what it is.
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s2)) {
+                Column(Modifier.weight(1f)) {
+                    val conv = state.conversations.firstOrNull { it.path == state.current }
+                    Text(
+                        if (conv == null || conv.isInbox) stringResource(R.string.voice_inbox) else conv.title,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp, letterSpacing = (-0.3).sp),
+                        color = ink.onSurface,
+                    )
+                    Text(
+                        listOf(
+                            pluralStringResource(R.plurals.voice_message_count, state.messages.size, state.messages.size),
+                            stringResource(R.string.voice_markdown_file),
+                            stringResource(R.string.voice_on_device),
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ink.onSurfaceMuted,
+                    )
+                }
+                InkIconButton(painterResource(R.drawable.ic_plus), stringResource(R.string.voice_new_conversation), { newConversation = true }, modifier = Modifier.testTag("voiceNewConversation"), tint = ink.onSurface)
+            }
+            // Conversation chips, Inbox first.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+            ) {
+                // Flow 5: each conversation a pill with its icon, name and count; the open one raised
+                // and ringed in the accent.
+                state.conversations.forEach { c ->
+                    val selected = c.path == state.current
+                    Surface(
+                        onClick = { if (!selected) { VoicePlayer.stop(); state.current = c.path } },
+                        shape = RoundedCornerShape(Radius.full),
+                        color = if (selected) ink.surfaceRaised else Color.Transparent,
+                        border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) ink.accent else ink.outline),
+                        modifier = Modifier.heightIn(min = 34.dp).semantics { this.selected = selected }.testTag("voiceConversation"),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp)) {
+                            Icon(
+                                painterResource(if (c.isInbox) R.drawable.ic_kb_inbox else R.drawable.ic_waveform),
+                                contentDescription = null,
+                                tint = if (selected) ink.accent else ink.onSurface,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                if (c.isInbox) stringResource(R.string.voice_inbox) else c.title,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (selected) ink.accent else ink.onSurface,
+                            )
+                            Text(c.messages.toString(), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
+                        }
+                    }
+                }
+            }
+            // Search voice notes (flow 5 `5:voice`): live filter on transcript, date/heading, and conversation.
+            org.inkstead.inkdesign.InkSearchField(
+                searchQuery,
+                { searchQuery = it },
+                stringResource(R.string.voice_search_placeholder),
+                stringResource(R.string.clear_search),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4).padding(bottom = Spacing.s2),
+                fieldModifier = Modifier.testTag("voiceSearchField"),
+            )
+            androidx.compose.material3.HorizontalDivider(color = ink.outline)
+            conversation()
+        }
     }
 
     if (newConversation) {
@@ -463,24 +480,30 @@ private fun MessageRow(
     var menu by remember { mutableStateOf(false) }
     // Flow 5: every message starts at the leading edge, as in the prototype; voice notes are
     // 520 wide cards, typed ones a tinted bubble with the time after the text.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+    val lumen = voiceEnabled()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (lumen) Arrangement.End else Arrangement.Start) {
         Box {
             val shape = RoundedCornerShape(18.dp)
             val voice = message.kind == VoiceMessageKind.Voice
             Column(
                 verticalArrangement = Arrangement.spacedBy(Spacing.s2),
                 modifier = Modifier
-                    .then(if (voice) Modifier.widthIn(max = 520.dp).fillMaxWidth() else Modifier.widthIn(max = 520.dp))
-                    .clip(shape)
-                    .background(if (message.kind == VoiceMessageKind.Text) AssistantMessagesTokens.mine(ink) else ink.surfaceRaised)
-                    .then(if (message.kind == VoiceMessageKind.Text) Modifier else Modifier.border(1.dp, ink.outline, shape))
+                    .then(if (lumen) {
+                        Modifier.widthIn(max = 440.dp).fillMaxWidth(0.86f).lumenCard()
+                    } else {
+                        Modifier
+                            .then(if (voice) Modifier.widthIn(max = 520.dp).fillMaxWidth() else Modifier.widthIn(max = 520.dp))
+                            .clip(shape)
+                            .background(if (message.kind == VoiceMessageKind.Text) AssistantMessagesTokens.mine(ink) else ink.surfaceRaised)
+                            .then(if (message.kind == VoiceMessageKind.Text) Modifier else Modifier.border(1.dp, ink.outline, shape))
+                    })
                     .combinedClickable(onClick = {}, onLongClick = { menu = true }, onLongClickLabel = stringResource(R.string.voice_more))
                     .padding(start = if (voice) 12.dp else 16.dp, end = 16.dp, top = if (voice) 12.dp else 10.dp, bottom = if (voice) 12.dp else 10.dp)
                     .testTag("voiceMessage"),
             ) {
                 when (message.kind) {
                     VoiceMessageKind.Text -> {
-                        val time = timeOf(message.atMs)
+                        val time = voiceTime(timeOf(message.atMs))
                         Text(
                             buildAnnotatedString {
                                 append(message.text)
@@ -503,7 +526,7 @@ private fun MessageRow(
                             Text(stringResource(R.string.voice_photo_missing), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                         }
                         if (message.text.isNotEmpty()) Text(message.text, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont), color = ink.onSurface)
-                        Text(timeOf(message.atMs), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
+                        Text(voiceTime(timeOf(message.atMs)), style = MaterialTheme.typography.labelSmall, color = ink.onSurfaceMuted)
                     }
                     VoiceMessageKind.Voice -> VoiceBubble(state, message, onMore = { menu = true })
                 }
@@ -624,39 +647,46 @@ private fun VoiceBubble(state: VoiceNotesState, message: VoiceMessage, onMore: (
     val current = player?.messageId == message.id
     val playing = current && player?.playing == true
     val position = if (current) player?.positionMs ?: 0 else 0
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(
-            onClick = {
-                val f = file ?: return@Surface
-                message.audioPath?.let { scope.launch { state.reloadTranscript(it) } }
-                VoicePlayer.toggle(message.id, f.path)
-            },
-            enabled = file != null,
-            shape = CircleShape,
-            color = when {
-                file == null -> ink.surfaceSunken
-                playing -> ink.accent
-                else -> AssistantMessagesTokens.mine(ink)
-            },
-            contentColor = if (playing) ink.onAccent else if (file != null) ink.accent else ink.onSurfaceMuted,
-            modifier = Modifier.size(Size.hitTarget).padding(5.dp).testTag("voicePlay"),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
-                    contentDescription = stringResource(if (playing) R.string.voice_pause else R.string.voice_play),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+    val toggle: () -> Unit = {
+        file?.let { f ->
+            message.audioPath?.let { scope.launch { state.reloadTranscript(it) } }
+            VoicePlayer.toggle(message.id, f.path)
         }
-        Bars(progress = if (current && message.durationMs > 0) position.toFloat() / message.durationMs else 0f, seed = message.id.hashCode(), modifier = Modifier.weight(1f, fill = false))
-        Spacer(Modifier.weight(1f))
-        Text(
-            if (current && position > 0) "${AudioTime.format(position)} / ${AudioTime.format(message.durationMs)}" else AudioTime.format(message.durationMs),
-            style = MaterialTheme.typography.labelLarge,
-            color = ink.onSurfaceMuted,
-        )
-        InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.voice_more), onMore, modifier = Modifier.size(Size.hitTarget).testTag("voiceMore"), tint = ink.onSurfaceMuted, iconModifier = Modifier.size(20.dp))
+    }
+    val time = if (current && position > 0) "${AudioTime.format(position)} / ${AudioTime.format(message.durationMs)}" else AudioTime.format(message.durationMs)
+    if (voiceEnabled()) {
+        LumenVoicePlayback(playing, file != null, org.inkstead.app.audio.AudioTimeline.fraction(position, message.durationMs), time, toggle, onMore)
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(
+                onClick = toggle,
+                enabled = file != null,
+                shape = CircleShape,
+                color = when {
+                    file == null -> ink.surfaceSunken
+                    playing -> ink.accent
+                    else -> AssistantMessagesTokens.mine(ink)
+                },
+                contentColor = if (playing) ink.onAccent else if (file != null) ink.accent else ink.onSurfaceMuted,
+                modifier = Modifier.size(Size.hitTarget).padding(5.dp).testTag("voicePlay"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
+                        contentDescription = stringResource(if (playing) R.string.voice_pause else R.string.voice_play),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Bars(progress = if (current && message.durationMs > 0) position.toFloat() / message.durationMs else 0f, seed = message.id.hashCode(), modifier = Modifier.weight(1f, fill = false))
+            Spacer(Modifier.weight(1f))
+            Text(
+                time,
+                style = MaterialTheme.typography.labelLarge,
+                color = ink.onSurfaceMuted,
+            )
+            InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.voice_more), onMore, modifier = Modifier.size(Size.hitTarget).testTag("voiceMore"), tint = ink.onSurfaceMuted, iconModifier = Modifier.size(20.dp))
+        }
     }
     val waiting = message.transcript == TranscriptState.WaitingModel
     when (message.transcript) {
@@ -688,7 +718,7 @@ private fun VoiceBubble(state: VoiceNotesState, message: VoiceMessage, onMore: (
         }
     }
     val meta = buildList {
-        add(timeOf(message.atMs))
+        add(voiceTime(timeOf(message.atMs)))
         if (waiting) add(stringResource(R.string.voice_not_transcribed)) else if (message.lang.isNotEmpty()) add(languageName(message.lang))
         add(stringResource(R.string.voice_meta_on_device))
     }
@@ -698,7 +728,7 @@ private fun VoiceBubble(state: VoiceNotesState, message: VoiceMessage, onMore: (
 /** A small dot that fades in and out while something runs; still when animations are off. */
 @Composable
 private fun PulseDot(color: Color, size: androidx.compose.ui.unit.Dp = 8.dp) {
-    val pulse = org.inkstead.app.display.EinkMotion.scaleFactor > 0f
+    val pulse = !voiceStill() && org.inkstead.app.display.EinkMotion.scaleFactor > 0f
     var on by remember { mutableStateOf(true) }
     LaunchedEffect(pulse) {
         while (pulse) {
@@ -758,14 +788,14 @@ private fun LiveCard(live: LiveTranscript?) {
             .fillMaxWidth()
             .clip(shape)
             .background(ink.surfaceRaised)
-            .border(1.5.dp, ink.accent, shape)
+            .then(if (voiceEnabled()) Modifier else Modifier.border(1.5.dp, ink.accent, shape))
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .semantics(mergeDescendants = true) { contentDescription = label }
             .testTag("voiceLive"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PulseDot(ink.accent)
-            Text(stringResource(R.string.voice_live_header, clock), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.accent)
+            Text(stringResource(R.string.voice_live_header, voiceTime(clock)), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = ink.accent)
         }
         if (live != null) LiveTranscriptText(live) else Text(stringResource(R.string.voice_live_listening), style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp), color = ink.onSurfaceMuted)
     }
@@ -784,29 +814,37 @@ fun TranscriptWords(cues: List<TranscriptCue>, positionMs: Long?, onSeek: (Long)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
         SpeechLogic.paragraphs(cues).forEach { range ->
             val rtl = SpeechLogic.isRtl(cues[range.first].text)
-            androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    for (c in range) {
-                        cues[c].words.forEachIndexed { w, word ->
-                            val here = now?.first == c && now.second == w
-                            Text(
-                                word.text,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    fontFamily = ReadingFont,
-                                    fontSize = 17.sp,
-                                    lineHeight = 27.sp,
-                                    textDecoration = if (word.lowConfidence) TextDecoration.Underline else null,
-                                ),
-                                color = if (here) ink.onAccent else ink.onSurface,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(if (here) ink.accent else Color.Transparent)
-                                    .clickable(role = Role.Button) { onSeek(word.atMs) }
-                                    .padding(horizontal = if (here) 3.dp else 1.dp),
-                            )
+            val words: @Composable () -> Unit = {
+                androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        for (c in range) {
+                            cues[c].words.forEachIndexed { w, word ->
+                                val here = now?.first == c && now.second == w
+                                Text(
+                                    word.text,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = ReadingFont,
+                                        fontSize = 17.sp,
+                                        lineHeight = 27.sp,
+                                        textDecoration = if (word.lowConfidence) TextDecoration.Underline else null,
+                                    ),
+                                    color = if (here) ink.onAccent else ink.onSurface,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(if (here) ink.accent else Color.Transparent)
+                                        .clickable(role = Role.Button) { onSeek(word.atMs) }
+                                        .padding(horizontal = if (here) 3.dp else 1.dp),
+                                )
+                            }
                         }
                     }
                 }
+            }
+            if (voiceEnabled()) {
+                val start = cues[range.first].startMs
+                LumenCue(AudioTime.format(start), now?.first?.let { it in range } == true, { onSeek(start) }, words)
+            } else {
+                words()
             }
         }
     }
@@ -911,7 +949,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
     // the same place in the tree, so the finger that holds it keeps its gesture.
     val locked = live?.locked == true
     Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().background(if (recordingHere) ink.surfaceRaised else ink.surfaceSunken)) {
+        Column(Modifier.fillMaxWidth().background(if (recordingHere) ink.surfaceRaised else if (voiceEnabled()) ink.surfaceGrouped else ink.surfaceSunken)) {
             if (recordingHere) HorizontalRule()
             if (!recordingHere) {
                 Text(
@@ -971,7 +1009,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                 shape = RoundedCornerShape(29.dp),
                 color = ink.surfaceRaised,
                 border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
-                shadowElevation = 6.dp,
+                shadowElevation = if (voiceEnabled()) voiceShadow() else 6.dp,
                 modifier = Modifier.align(Alignment.TopEnd).padding(end = 27.dp).offset(y = (-116).dp).width(58.dp).heightIn(min = 108.dp).testTag("voiceLock"),
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 12.dp, bottom = 12.dp)) {
@@ -1049,8 +1087,13 @@ private fun RecordingBar(live: VoiceNoteRecorder.Live, level: Float, onCancel: (
             delay(200)
         }
     }
-    val levels = remember { mutableStateOf(List(48) { 0f }) }
-    LaunchedEffect(level) { levels.value = levels.value.drop(1) + level }
+    val lumen = voiceEnabled()
+    val levels = remember { mutableStateOf(if (lumen) emptyList<Float>() else List(48) { 0f }) }
+    LaunchedEffect(level) { levels.value = levels.value.takeLast(47) + level }
+    if (lumen) {
+        LumenRecordingBar(AudioTime.format(elapsed), levels.value, live.locked, onCancel)
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -1105,8 +1148,9 @@ private fun MicButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(64.dp)
-            .clip(CircleShape)
+            .size(if (voiceEnabled()) 56.dp else 64.dp)
+            .recordingLight(voiceEnabled() && recording)
+            .clip(if (voiceEnabled()) RoundedCornerShape(18.dp) else CircleShape)
             .background(ink.accent)
             .semantics {
                 contentDescription = label
