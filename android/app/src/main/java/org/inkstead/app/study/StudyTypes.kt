@@ -151,6 +151,7 @@ data class StudyStatsInfo(
     val youngCards: Int = 0,
     val matureCards: Int = 0,
     val suspendedCards: Int = 0,
+    val reviewsPeriod: Int = 0,
 )
 
 /** A preset's training result, for the note under the statistics. */

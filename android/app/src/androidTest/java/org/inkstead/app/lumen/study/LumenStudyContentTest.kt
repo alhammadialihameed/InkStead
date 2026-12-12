@@ -34,6 +34,7 @@ class LumenStudyContentTest {
     val compose = createComposeRule()
 
     private val home = StudyHome(
+        retention = mapOf("Biology" to DeckRetention(84, 6), "Organic chemistry" to DeckRetention(null, 0)),
         overview = StudyOverviewInfo(
             decks = listOf(
                 DeckInfo("Biology", "Biology", 0, 4, 0, 0, 5, ""),
@@ -73,6 +74,11 @@ class LumenStudyContentTest {
         compose.onNodeWithTag("studyCardsFromNote").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("note", action) }
         compose.onNodeWithText(firstDeck, useUnmergedTree = true).assertExists()
+        if (language == "en" && !dark) {
+            compose.onNodeWithText("No reviews in the last 30 days", useUnmergedTree = true).assertExists()
+            compose.onNodeWithText("Retention 84% · Reviews in the last 30 days: 6", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+            org.inkstead.app.lumen.ReadingShot.Light.save("study", "deck-retention")
+        }
         compose.onNodeWithTag("studyDeck:Biology").performScrollTo().performClick()
         compose.runOnIdle { assertEquals("Biology", action) }
     }

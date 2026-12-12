@@ -38,4 +38,7 @@
     <string name="lumen_study_handwriting">حدّد السؤال وجوابه بالحبل</string>
     <string name="lumen_study_quiz">اختيار، صح أو خطأ، كتابة، مطابقة</string>
     <string name="lumen_study_timer">تركيز ثم استراحة</string>
+    <string name="deck_retention_count">نسبة التذكر %1$d٪ · عدد المراجعات خلال آخر ٣٠ يومًا: %2$d</string>
+    <string name="deck_no_reviews">لا توجد مراجعات خلال آخر ٣٠ يومًا</string>
+    <string name="deck_retention_failed">تعذّر تحميل نسبة التذكر</string>
 </resources>
