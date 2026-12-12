@@ -89,6 +89,8 @@ final class LumenTodayModel {
         if self.access != access {
             snapshot = Snapshot()
             isLoaded = false
+            struck.removeAll()
+            written.removeAll()
             self.access = access
         }
         generation += 1
@@ -104,7 +106,7 @@ final class LumenTodayModel {
             var result = Snapshot()
             let library = box.value
             if day == today {
-                result.items = TodayItems.select(TodayItems.candidates(library))
+                result.items = TodayItems.select(TodayItems.candidates(library)).filter { !$0.locked && !$0.titleHidden && !$0.encrypted }
                 if let handoff, let entry = try? library.item(handoff.path), !entry.titleHidden, !entry.locked, !entry.encrypted {
                     result.remote = entry
                     if let id = entry.notebookID, let page = handoff.pageID,

@@ -45,7 +45,9 @@ struct LumenRecentScreen: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var items: [LibraryEntry] = []
+    @State private var loadedAccess: LumenAccess?
+    @State private var recents: [LibraryEntry] = []
+    private var items: [LibraryEntry] { loadedAccess == LumenAccess(store) ? recents : [] }
     @State private var isLoaded = false
     @State private var activityRevision = 0
     @State private var kind: LumenKind = .all
@@ -101,7 +103,7 @@ struct LumenRecentScreen: View {
                 ToolbarItem(placement: .primaryAction) {
                     InkBarButton("Clear Recent") {
                         RecentActivity.clear()
-                        items = []
+                        recents = []
                     }
                     .accessibilityIdentifier("recent.clear")
                 }
@@ -113,17 +115,18 @@ struct LumenRecentScreen: View {
         .task(id: LumenReadKey(store, activity: activityRevision)) {
             let access = LumenAccess(store)
             guard !access.locked, let backend = store.backend else {
-                items = []
+                recents = []
                 return
             }
             do {
                 let recents = try await Task.detached(priority: .userInitiated) { try backend.recent(limit: 50) }.value
                 guard !Task.isCancelled, access == LumenAccess(store) else { return }
-                items = RecentActivity.visible(recents)
+                loadedAccess = access
+                self.recents = RecentActivity.visible(recents)
                 isLoaded = true
             } catch {
                 guard !Task.isCancelled, access == LumenAccess(store) else { return }
-                items = []
+                recents = []
                 store.show(error.userMessage)
             }
         }

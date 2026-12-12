@@ -72,19 +72,24 @@ struct LumenTagRemoval: View {
         .interactiveDismissDisabled(applying)
         .task(id: applying) {
             guard applying, !Task.isCancelled, let backend = store.backend else { return }
+            let access = LumenAccess(store)
+            guard !access.locked else { return }
             let scope = nested, name = tag
             let result = await Task.detached {
                 Result { try LumenTagReport.scan(backend, tag: name, nested: scope, preview: false) }
             }.value
             if store.backend === backend { store.changed() }
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, access == LumenAccess(store) else { return }
             outcome = result
             applying = false
         }
     }
 
     private func summary(_ report: LumenTagReport) -> some View {
-        Text(verbatim: tr("Matching notes: \(L10n.number(report.matched))"))
+        let label = outcome == nil
+            ? tr("Matching notes: \(L10n.number(report.pending.count))")
+            : tr("Changed notes: \(L10n.number(report.changed.count))")
+        return Text(verbatim: label)
             .accessibilityIdentifier(outcome == nil ? "tags.preview" : "tags.outcome")
     }
 

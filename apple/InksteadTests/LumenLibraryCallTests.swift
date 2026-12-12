@@ -32,6 +32,19 @@ final class LumenLibraryCallTests: XCTestCase {
         XCTAssertEqual(note.text(), "#labels")
     }
 
+    func testExactRemovalPreservesNestedTagsAndCountsChangedNotes() throws {
+        let backend = try library()
+        let entry = try backend.createNote(in: "", title: "Optics")
+        let note = try backend.openNote(entry.path)
+        try note.setText("#lab #lab/light #labels")
+        try note.save()
+        let preview = try LumenTagReport.scan(backend, tag: "lab", nested: false, preview: true)
+        XCTAssertEqual(preview.pending, [entry.path])
+        let applied = try LumenTagReport.scan(backend, tag: "lab", nested: false, preview: false)
+        XCTAssertEqual(applied.changed, preview.pending)
+        XCTAssertEqual(note.text().split(separator: " "), ["#lab/light", "#labels"])
+    }
+
     func testDatabaseBlocksKeepTheirQuerySourceAndTextPath() throws {
         let backend = try library()
         let entry = try backend.createNote(in: "", title: "Lab")
@@ -125,6 +138,18 @@ final class LumenLibraryCallTests: XCTestCase {
         let report = try LumenTagReport.scan(backend, tag: "lab", nested: false, preview: true)
         XCTAssertFalse(report.canRemove)
         XCTAssertEqual(report.locked, [sealed.path])
+
+        let other = try backend.createNote(in: "", title: "Public")
+        let editable = try backend.openNote(other.path)
+        try editable.setText("#lab #lab/light")
+        try editable.save()
+        let preview = try LumenTagReport.scan(backend, tag: "lab", nested: false, preview: true)
+        XCTAssertEqual(preview.pending, [other.path])
+        XCTAssertEqual(preview.locked, [sealed.path])
+        let applied = try LumenTagReport.scan(backend, tag: "lab", nested: false, preview: false)
+        XCTAssertEqual(applied.changed, preview.pending)
+        XCTAssertEqual(applied.locked, preview.locked)
+        XCTAssertEqual(editable.text().trimmingCharacters(in: .whitespaces), "#lab/light")
     }
 }
 #endif

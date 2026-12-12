@@ -180,6 +180,7 @@ struct TagsScreen: View {
                     .accessibilityIdentifier("tags.renameField")
             )
         )
+        .onChange(of: LumenAccess(store)) { removingTag = nil }
         .sheet(item: $removingTag) { target in
             let access = LumenAccess(store)
             if !access.locked {

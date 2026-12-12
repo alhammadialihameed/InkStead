@@ -42,32 +42,34 @@ struct LumenTodayView: View {
                     // No over-line in the bar before iOS 26: the date heads the page, once.
                     overlineText
                 }
-                LumenTodayWeek(model: model)
-                    .background(alignment: .topLeading) {
-                        if sizeClass != .regular { spokenOverline }
-                    }
-                if model.isToday && (model.hero != nil || model.snapshot.modified == nil) { hero }
-                if sizeClass == .regular && !typeSize.isAccessibilitySize {
-                    HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
-                        VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                            dailyAndStudy
-                            tasksSection
+                if model.access == LumenAccess(store), model.access?.locked == false {
+                    LumenTodayWeek(model: model)
+                        .background(alignment: .topLeading) {
+                            if sizeClass != .regular { spokenOverline }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        LumenTodayAgenda(model: model).frame(maxWidth: 330)
+                    if model.isToday && (model.hero != nil || model.snapshot.modified == nil) { hero }
+                    if sizeClass == .regular && !typeSize.isAccessibilitySize {
+                        HStack(alignment: .top, spacing: Tokens.Spacing.s6) {
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
+                                dailyAndStudy
+                                tasksSection
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            LumenTodayAgenda(model: model).frame(maxWidth: 330)
+                        }
+                    } else {
+                        dailyAndStudy
+                        tasksSection
+                        LumenTodayAgenda(model: model)
                     }
-                } else {
-                    dailyAndStudy
-                    tasksSection
-                    LumenTodayAgenda(model: model)
-                }
-                openedSection
-                if model.isEmpty {
-                    InkEmptyState(systemImage: "sun.max",
-                                  title: Text(verbatim: LumenTodayStrings.tr("Nothing for today yet")),
-                                  message: Text(verbatim: LumenTodayStrings.tr("Notes, notebooks and files you open or edit today show up here.")))
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("lumen.today.empty")
+                    openedSection
+                    if model.isEmpty {
+                        InkEmptyState(systemImage: "sun.max",
+                                      title: Text(verbatim: LumenTodayStrings.tr("Nothing for today yet")),
+                                      message: Text(verbatim: LumenTodayStrings.tr("Notes, notebooks and files you open or edit today show up here.")))
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("lumen.today.empty")
+                    }
                 }
             }
             .frame(maxWidth: sizeClass == .regular ? 980 : .infinity, alignment: .leading)
@@ -375,13 +377,14 @@ struct LumenTodayView: View {
     /// Ticks `task` off: the strike first, the file after the settle, Undo in the toast either way.
     private func tick(_ task: TaskEntry) {
         guard !model.struck.contains(task.id) else { return undo(task) }
+        guard let library = store.backend else { return }
         model.strike(task)
         store.toast = LibraryToast(message: LumenTodayStrings.tr("Task done"), actionTitle: LumenTodayStrings.tr("Undo")) {
-            undo(task)
+            if store.backend === library { undo(task) }
         }
         Task {
             try? await Task.sleep(for: LumenTodayModel.settle)
-            guard model.struck.contains(task.id), let library = store.backend else { return }
+            guard model.struck.contains(task.id), store.backend === library else { return }
             _ = try? NotebookTasks.setDone(task, true, library: library)
             model.markWritten(task)
             activityRevision += 1

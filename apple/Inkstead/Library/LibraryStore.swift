@@ -156,7 +156,10 @@ final class LibraryStore {
     // Encryption (M8); the methods are in Encryption/LibraryStore+Encryption.swift.
 
     /// The library's encryption state, refreshed on every encryption event.
-    var encryption = EncryptionInfo.off
+    private(set) var accessRevision = 0
+    var encryption = EncryptionInfo.off {
+        didSet { if encryption != oldValue { accessRevision += 1 } }
+    }
     /// A password screen over the library: choose, unlock, recover, or the new recovery code.
     var encryptionPrompt: EncryptionPrompt?
     /// An encryption change waiting for the person to confirm it.

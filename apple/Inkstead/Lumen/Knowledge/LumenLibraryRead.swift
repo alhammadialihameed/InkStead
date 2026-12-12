@@ -5,14 +5,14 @@ import SwiftUI
 /// Discard the whole subtree, including already displayed results, on a library or access change.
 struct LumenAccess: Hashable {
     let library: ObjectIdentifier?
-    let unlocked: Bool
+    let accessRevision: Int
     let locked: Bool
     let presented: String?
 
     @MainActor init(_ store: LibraryStore) {
         library = store.backend.map(ObjectIdentifier.init)
-        unlocked = store.encryption.isUnlocked
-        locked = AppLockController.shared.isLockedNow
+        accessRevision = store.accessRevision
+        locked = !AppLockController.shared.allowsSensitiveUI
         presented = store.presented?.id
     }
 }

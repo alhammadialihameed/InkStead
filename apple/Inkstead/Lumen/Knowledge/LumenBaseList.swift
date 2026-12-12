@@ -34,6 +34,7 @@ struct LumenBaseList: View {
     private struct Selection: Identifiable {
         let source: LumenDatabaseList.Source
         let view: String?
+        let access: LumenAccess
         let id = UUID()
     }
 
@@ -67,7 +68,7 @@ struct LumenBaseList: View {
         .accessibilityIdentifier("knowledge.bases")
         .sheet(item: $selection) { item in
             NavigationStack {
-                if let backend = store.backend, !AppLockController.shared.isLockedNow {
+                if let backend = store.backend, item.access == LumenAccess(store), !item.access.locked {
                     if let view = item.view {
                         BaseScreen(library: backend, source: item.source.id, initialView: view, onClose: { selection = nil }) { path in
                             selection = nil
@@ -93,7 +94,7 @@ struct LumenBaseList: View {
     }
 
     private func row(_ source: LumenDatabaseList.Source, view: String?) -> some View {
-        InkTapArea { selection = Selection(source: source, view: view) } label: {
+        InkTapArea { selection = Selection(source: source, view: view, access: LumenAccess(store)) } label: {
             Label(view ?? tr("Open as text"), systemImage: view == nil ? "doc.text" : "tablecells")
                 .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
                 .contentShape(Rectangle())

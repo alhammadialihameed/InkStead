@@ -39,7 +39,7 @@ struct LumenReadingLabel: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        if !entry.locked, !entry.titleHidden, entry.kind == .notebook || DocumentKind(fileName: entry.path) != nil {
+        if !entry.locked, !entry.titleHidden, !entry.encrypted, entry.kind == .notebook || DocumentKind(fileName: entry.path) != nil {
             LumenLibraryRead(load: { try LumenReadingPosition.read($0, path: entry.path) }, showsLoading: false) { position in
                 if let position {
                     Text(verbatim: position.label)

@@ -94,7 +94,9 @@ struct LumenKnowledgePlaceView: View {
 
     var body: some View {
         Group {
-            if sizeClass == .compact {
+            if data.currentAccess != LumenAccess(store) || !AppLockController.shared.allowsSensitiveUI {
+                ProgressView()
+            } else if sizeClass == .compact {
                 LumenKnowledgeHub(data: data)
             } else {
                 tablet
@@ -141,7 +143,7 @@ struct LumenKnowledgePlaceView: View {
 @MainActor
 @Observable
 final class LumenKnowledgeData {
-    private var currentAccess: LumenAccess?
+    private(set) var currentAccess: LumenAccess?
     var centres: [LibraryEntry] = []
     var centre: String?
     var selected = DayString.today
@@ -158,14 +160,15 @@ final class LumenKnowledgeData {
         let previous = centre
         do {
             let (items, exists) = try await Task.detached {
-                let items = try backend.recent(limit: 60).filter { $0.kind == .note }
-                return (Array(items.prefix(8)), previous.flatMap { try? backend.item($0) } != nil)
+                let items = try backend.recent(limit: 60).filter { $0.kind == .note && !$0.encrypted && !$0.locked && !$0.titleHidden }
+                let old = previous.flatMap { try? backend.item($0) }
+                return (Array(items.prefix(8)), old.map { !$0.encrypted && !$0.locked && !$0.titleHidden } ?? false)
             }.value
             guard !Task.isCancelled, access == LumenAccess(store) else { return }
             centres = items
             if !exists && centre == previous { centre = centres.first?.path }
         } catch {
-            if !Task.isCancelled { store.show(error.userMessage) }
+            if !Task.isCancelled, access == LumenAccess(store) { store.show(error.userMessage) }
         }
     }
 }
