@@ -1,0 +1,26 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="deck_smaller">Kleiner</string>
+    <string name="deck_larger">Groter</string>
+    <string name="deck_screen">Scherm en weergave kiezen</string>
+    <string name="deck_here">Alleen dit apparaat</string>
+    <string name="deck_slide">Alleen dia tonen</string>
+    <string name="deck_presenter">Presentatorweergave op dit apparaat</string>
+    <string name="deck_unavailable">Dit scherm is niet beschikbaar.</string>
+    <string name="deck_overview">Alle dia’s</string>
+    <string name="deck_pause">Timer pauzeren</string>
+    <string name="deck_resume">Timer hervatten</string>
+    <string name="deck_reset">Timer opnieuw instellen</string>
+    <string name="deck_pages">PDF-pagina’s voorbereiden · %1$d van %2$d</string>
+    <string name="deck_writing">PDF schrijven · %1$d van %2$d klaar</string>
+    <string name="book_circle">Omcirkel de inkt om die te selecteren.</string>
+    <string name="book_drag">Geselecteerd · %1$d. Sleep om te verplaatsen.</string>
+    <string name="book_another">Ander boek openen</string>
+    <string name="book_missing">Het boek staat niet meer in deze map.</string>
+    <string name="book_read_failed">Het boek is onleesbaar. Controleer het bestand en probeer opnieuw.</string>
+    <string name="book_format">Dit boekformaat wordt niet ondersteund.</string>
+    <string name="book_protected">Dit boek is beveiligd. Open het in een app die de uitgever toestaat.</string>
+    <string name="book_empty">Hier staat geen leesbare tekst.</string>
+    <string name="book_speech_failed">Voorlezen is mislukt.</string>
+    <string name="book_focus">Audio is in gebruik. Probeer het later opnieuw.</string>
+</resources>

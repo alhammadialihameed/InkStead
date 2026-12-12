@@ -2,6 +2,14 @@
 
 package org.inkstead.app.lumen.slides
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -114,9 +122,11 @@ internal fun LumenPresenter(
     notes: String,
     onStep: (Int) -> Unit,
     onClose: () -> Unit,
+    controls: @Composable RowScope.() -> Unit = {},
     slide: @Composable (Int, Modifier) -> Unit,
 ) {
     val ink = LocalInkColors.current
+    var size by remember { mutableIntStateOf(18) }
     Column(Modifier.fillMaxSize().background(ink.surfaceSunken).safeDrawingPadding().testTag("presenterView"), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(16.dp)) {
             val previewHeight = maxHeight * 0.55f
@@ -134,7 +144,11 @@ internal fun LumenPresenter(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(stringResource(R.string.kb_speaker_notes), color = ink.onSurfaceMuted, style = MaterialTheme.typography.labelMedium)
-                        Text(notes, Modifier.testTag("speakerNotes"), color = ink.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont))
+                        Row(Modifier.horizontalScroll(rememberScrollState())) {
+                            InkButton(stringResource(R.string.deck_smaller), { size -= 2 }, enabled = size > 12, style = InkButtonStyle.Quiet)
+                            InkButton(stringResource(R.string.deck_larger), { size += 2 }, enabled = size < 36, style = InkButtonStyle.Quiet)
+                        }
+                        Text(notes, Modifier.testTag("speakerNotes"), color = ink.onSurface, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = size.sp, lineHeight = (size * 1.4).sp))
                     }
                 }
             }
@@ -152,6 +166,32 @@ internal fun LumenPresenter(
         }
         LumenSlideBar(index, count, rtl, onStep, onClose) {
             Text(slideTime(elapsedMs), Modifier.padding(horizontal = 8.dp).testTag("presenterTimer"), color = ink.onSurface, style = MaterialTheme.typography.titleMedium)
+            controls()
+        }
+    }
+}
+
+@Composable
+internal fun DeckOverview(count: Int, onPick: (Int) -> Unit, preview: @Composable (Int) -> Unit) {
+    val ink = LocalInkColors.current
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(156.dp),
+        modifier = Modifier.fillMaxSize().background(ink.surface).safeDrawingPadding().testTag("slidesOverview"),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(count) { index ->
+            Column(Modifier.clip(RoundedCornerShape(16.dp)).background(ink.surfaceRaised)) {
+                Box {
+                    preview(index)
+                    Box(Modifier.matchParentSize().clickable(onClickLabel = stringResource(R.string.kb_slide_of, index + 1, count)) {
+                        onPick(index)
+                    }.testTag("slidePick$index"))
+                }
+                InkButton(stringResource(R.string.kb_slide_of, index + 1, count), { onPick(index) },
+                    Modifier.fillMaxWidth(), style = InkButtonStyle.Quiet)
+            }
         }
     }
 }

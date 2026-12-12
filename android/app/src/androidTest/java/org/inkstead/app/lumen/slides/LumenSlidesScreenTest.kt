@@ -7,6 +7,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.LocalInkColors
@@ -33,7 +35,7 @@ class LumenSlidesScreenTest {
     @After fun cleanUp() = library.delete()
 
     private fun open(enabled: Boolean, shot: ReadingShot? = null) {
-        library.root.resolve("Waves.md").writeText("# Waves\n\nEnergy in motion\n\n---\n\n# Frequency")
+        library.root.resolve("Waves.md").writeText("# Waves\n\nEnergy in motion\n\n%%Private cue%%\n\n---\n\n# Frequency")
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Slides, enabled) }
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
@@ -48,6 +50,14 @@ class LumenSlidesScreenTest {
             shot.save("slides", "split")
         }
         compose.onNodeWithTag("presentSplitManual").performClick()
+        if (enabled) {
+            compose.waitForTag("slidePick0")
+            if (shot != null) {
+                android.os.SystemClock.sleep(1200)
+                shot.save("slides", "overview")
+            }
+            compose.onNodeWithTag("slidePick0").performClick()
+        }
         compose.waitForTag("slideCounter")
         if (shot != null) {
             // The slide HTML loads asynchronously after the controls appear.
@@ -84,6 +94,41 @@ class LumenSlidesScreenTest {
     @Test fun presenterLightEnglish() = presenter(ReadingShot.Light)
     @Test fun presenterDarkEnglish() = presenter(ReadingShot.Dark)
     @Test fun presenterLightArabic() = presenter(ReadingShot.Arabic)
+
+    @Test fun manualPresenterClosesOnDisplayChangeAndDisconnect() {
+        open(true)
+        fun screens() = compose.onNodeWithTag("slideScreen").performScrollTo().performClick()
+        fun toggle() {
+            screens()
+            compose.onNodeWithTag("togglePresenter").performClick()
+        }
+        toggle()
+        compose.waitForTag("speakerNotes")
+        toggle()
+        compose.onNodeWithTag("speakerNotes").assertDoesNotExist()
+        toggle()
+        val manager = requireNotNull(compose.activity.getSystemService(android.hardware.display.DisplayManager::class.java))
+        val sink = android.media.ImageReader.newInstance(720, 480, android.graphics.PixelFormat.RGBA_8888, 3)
+        val display = requireNotNull(manager.createVirtualDisplay("Audience", 720, 480, 160, sink.surface,
+            android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or
+                android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY))
+        try {
+            compose.waitForTag("slidesPen")
+            compose.onNodeWithTag("speakerNotes").assertDoesNotExist()
+            screens()
+            compose.onNodeWithText("Audience").performClick()
+            compose.waitForTag("speakerNotes")
+            toggle()
+            compose.onNodeWithTag("speakerNotes").assertDoesNotExist()
+            toggle()
+            compose.waitForTag("speakerNotes")
+        } finally {
+            display.release()
+            sink.close()
+        }
+        compose.waitForTag("slidesPen")
+        compose.onNodeWithTag("speakerNotes").assertDoesNotExist()
+    }
 
     @Test fun classicBarStaysByDefault() {
         open(false)
