@@ -256,39 +256,40 @@ struct LumenTodayNoteHero: View {
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        // The glow card reads its words as one; the button sits over its foot as a control of its own, so VoiceOver
-        // (and a test) reach it.
-        LumenGlowCard(isLive: false) {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                Text(verbatim: LumenKnowledgeStrings.tr("Today’s note"))
-                    .textCase(.uppercase)
-                    .font(.caption.weight(.semibold))
-                    .tracking(0.6)
-                    .foregroundStyle(colors.accent)
-                Text(verbatim: Self.longDate(DayString.today))
-                    .font(.title2.weight(.bold))
-                    .foregroundStyle(colors.onSurface)
-                Text(verbatim: data.hasTodaysNote
-                     ? LumenKnowledgeStrings.tr("Your note for today is ready.")
-                     : LumenKnowledgeStrings.tr("No note for today yet. It is made from your Daily template."))
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                // Room for the button laid over the card's foot.
-                Color.clear.frame(height: Tokens.Size.hitTarget + Tokens.Spacing.s2).accessibilityHidden(true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .overlay(alignment: .bottomLeading) {
+        // The kit's glow card (LumenGlowCard) with the same glow, fill, corners and shadow, but its button stays a
+        // control of its own: the kit's card reads everything in it as one element, which VoiceOver cannot press.
+        let shape = RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous)
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            Text(verbatim: LumenKnowledgeStrings.tr("Today’s note"))
+                .textCase(.uppercase)
+                .font(.caption.weight(.semibold))
+                .tracking(0.6)
+                .foregroundStyle(colors.accent)
+            Text(verbatim: Self.longDate(DayString.today))
+                .font(.title2.weight(.bold))
+                .foregroundStyle(GlowTokens.title(colors))
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: data.hasTodaysNote
+                 ? LumenKnowledgeStrings.tr("Your note for today is ready.")
+                 : LumenKnowledgeStrings.tr("No note for today yet. It is made from your Daily template."))
+                .font(.subheadline)
+                .foregroundStyle(GlowTokens.text(colors))
+                .fixedSize(horizontal: false, vertical: true)
             InkButton(variant: .primary) { data.openDay(DayString.today, in: store) } label: {
                 Label(data.hasTodaysNote ? LumenKnowledgeStrings.tr("Open today’s note")
                                          : LumenKnowledgeStrings.tr("Create today’s note"),
                       systemImage: data.hasTodaysNote ? "doc.text" : "plus")
             }
             .fixedSize()
-            .padding(Tokens.Spacing.s5)
+            .padding(.top, Tokens.Spacing.s1)
             .accessibilityIdentifier("knowledge.today")
         }
+        .padding(Tokens.Spacing.s5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { LumenGlow(isLive: false) }
+        .background(GlowTokens.card(colors))
+        .clipShape(shape)
+        .lumenCardShadow(in: shape)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("knowledge.hero")
     }
