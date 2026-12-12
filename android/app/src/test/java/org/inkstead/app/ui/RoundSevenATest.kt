@@ -69,4 +69,11 @@ class RoundSevenATest {
         assertFalse(org.inkstead.app.lumen.today.todayReady(listOf(empty, null, empty)))
         assertFalse(org.inkstead.app.lumen.today.todayReady(listOf(empty, empty, Result.failure<Unit>(Exception()))))
     }
+
+    @Test fun headerIncludesOnlyVisibleOpenPaths() {
+        val tasks = listOf("Physics", "Math").map { TaskItem(it, "$it.md", "markdown", 1, text = it) }
+        assertNull(org.inkstead.app.tasks.taskHeaderCounts(null))
+        val shown = tasks.filter { it.text == "Math" } + tasks.first().copy(done = true)
+        assertEquals(org.inkstead.app.tasks.TaskHeaderCounts(1, 1), org.inkstead.app.tasks.taskHeaderCounts(shown))
+    }
 }

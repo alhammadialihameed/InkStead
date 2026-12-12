@@ -88,4 +88,24 @@ class RoundSevenADeviceTest {
         compose.onNodeWithText(text(R.string.round7_reading)).assertIsDisplayed()
         shot("today-tasks-reading")
     }
+
+    @Test fun todayFilterCountsOnlyMatchingNotes() {
+        val today = java.time.LocalDate.now()
+        runBlocking {
+            library.repository.know {
+                todoAdd("todo.txt", "Read due:$today")
+                todoAdd("todo.txt", "Review due:${today.plusDays(1)}")
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings) {
+                InksteadTheme { org.inkstead.app.tasks.TasksScreen(library.repository, { _, _ -> }) }
+            }
+        }
+        compose.waitForTag("taskTileToday")
+        compose.onNodeWithTag("taskTileToday").performClick()
+        val expected = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.kb_open_from_sources, 1, 1)
+        compose.waitForText(expected)
+        shot("tasks-today-count")
+    }
 }
