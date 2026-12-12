@@ -124,6 +124,10 @@ enum LumenTasks {
         XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar or the tab bar")
         tasks.tap()
         let all = app.descendants(matching: .any)["tasks.list.all"].firstMatch
+        // The launch transition can eat the first tap. Never tap an already selected tab again.
+        if !all.waitForExistence(timeout: 3), app.tabBars.firstMatch.exists, tasks.exists, !tasks.isSelected {
+            tasks.tap()
+        }
         XCTAssertTrue(all.waitForExistence(timeout: 10))
         if !landing { all.tap() }
         return app

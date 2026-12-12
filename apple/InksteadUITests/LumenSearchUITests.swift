@@ -4,8 +4,8 @@ import XCTest
 
 /// The Lumen Search place (`-lumen.search`, Debug builds) on the demo library: words typed find real results with their
 /// count, a word that is nowhere shows the no-results state with Search all libraries, and a search made comes back as a
-/// recent search. The `Shots` tests take the review screenshots with the Lumen shell on (iPad sidebar, iPhone Search
-/// tab) in light, dark and Arabic; with `LUMEN_SHOTS_DIR` set (`TEST_RUNNER_LUMEN_SHOTS_DIR`) they also write them there.
+/// recent search. The `Shots` tests take the review screenshots with the Lumen shell on (iPad sidebar, iPhone Notes
+/// stack) in light, dark and Arabic; with `LUMEN_SHOTS_DIR` set (`TEST_RUNNER_LUMEN_SHOTS_DIR`) they also write them there.
 final class LumenSearchUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -33,6 +33,17 @@ final class LumenSearchUITests: XCTestCase {
 
         search(app, "")
         XCTAssertTrue(app.buttons["search.recent"].firstMatch.waitForExistence(timeout: 5), "the recent search")
+    }
+
+    @MainActor
+    func testSearchHasItsOwnTabWithoutExtraPlaces() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Only the compact shell has tabs")
+        let app = launch(["-lumen.shell", "-lumen.search"])
+        let search = app.buttons["lumen.tab.search"].firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        XCTAssertTrue(app.searchFields["search.field"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(search.isSelected)
     }
 
     @MainActor
@@ -71,7 +82,7 @@ final class LumenSearchUITests: XCTestCase {
             cancel.tap()
             return true
         }
-        let app = launch(["-lumen.shell", "-lumen.search"] + arguments, language: language)
+        let app = launch(["-lumen.all", "-lumen.extraPlaces"] + arguments, language: language)
         openSearch(app, lumenShell: true)
         XCTAssertTrue(app.descendants(matching: .any)["search.lumen"].firstMatch.waitForExistence(timeout: 10))
         search(app, "pendulum", submit: true)
@@ -108,9 +119,9 @@ final class LumenSearchUITests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 10), "no Search in the sidebar")
             row.tap()
         } else if lumenShell {
-            let tab = app.buttons["lumen.tab.search"].firstMatch
-            XCTAssertTrue(tab.waitForExistence(timeout: 10), "no Search tab")
-            tab.tap()
+            let search = app.buttons["lumen.notes.search"].firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10), "no Search button in Notes")
+            search.tap()
         } else {
             PhoneLibrary.showNotes(app)
             let search = app.buttons["notes.search"].firstMatch
