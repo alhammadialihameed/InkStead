@@ -119,7 +119,7 @@ class LibraryDashboardTest {
                     else -> "sidebar-today"
                 }
                 compose.waitForTag(destination, 20_000)
-                compose.onNodeWithTag(destination).performScrollTo().performClick()
+                compose.onNodeWithTag(destination).performClick()
             } else if (phone) {
                 compose.waitForTag("home-allNotes", 20_000)
                 compose.onNodeWithTag("home-allNotes").performScrollTo().performClick()
