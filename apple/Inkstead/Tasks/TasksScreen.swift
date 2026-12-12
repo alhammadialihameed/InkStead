@@ -239,7 +239,7 @@ struct TasksScreen: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(lumen ? colors.surfaceSunken : colors.surface)
+        .background(lumen ? colors.surfaceGrouped : colors.surface)
         .task {
             if model == nil {
                 model = TasksModel(library: library, filters: savedView.map(TaskFilters.init(view:)) ?? TaskFilters())
@@ -267,7 +267,7 @@ struct TasksScreen: View {
                     .padding(.horizontal, sizeClass == .compact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                     .padding(.top, Tokens.Spacing.s3)
             }
-            FilterBar(model: model, compact: selected != nil && sizeClass != .compact)
+            FilterBar(model: model, compact: selected != nil && sizeClass != .compact, lumen: lumen)
             if model.groups.isEmpty, !model.isLoading, lumen {
                 LumenTasksEmpty(
                     title: Text(k: model.isFiltered ? "No open tasks match" : "Nothing left to do"),
@@ -538,9 +538,13 @@ private struct FilterBar: View {
     @Bindable var model: TasksModel
     /// Beside the panel the chips lose their carets and "All sources" says "Sources".
     var compact: Bool
+    /// Lumen (`LumenFlags.tasks`): on a compact width the order is said in the sort menu, not beside it, so the
+    /// chips keep their room.
+    var lumen = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     enum Menu: String { case sources, folder, tag, priority }
     @State private var open: Menu?
@@ -570,6 +574,23 @@ private struct FilterBar: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .lineLimit(wrappingAtLargeSizes: 1)
                 .accessibilityIdentifier("tasks.filterCount")
+        } else if lumen, sizeClass == .compact {
+            // Lumen, compact width: the sort menu with the order that is on checked.
+            InkMenuButton {
+                InkMenuItemButton { model.byPriority = false } label: {
+                    Label { Text(k: "Sorted by date") } icon: { Image(systemName: model.byPriority ? "calendar" : "checkmark") }
+                }
+                .accessibilityIdentifier("tasks.sort.date")
+                InkMenuItemButton { model.byPriority = true } label: {
+                    Label { Text(k: "Sorted by priority") } icon: { Image(systemName: model.byPriority ? "checkmark" : "flag") }
+                }
+                .accessibilityIdentifier("tasks.sort.priority")
+            } label: {
+                sortIcon
+            }
+            .accessibilityLabel(Text(k: "Change sort order"))
+            .accessibilityValue(Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date"))
+            .accessibilityIdentifier("tasks.sort")
         } else {
             HStack(spacing: Tokens.Spacing.s2) {
                 // Flow 9: how the rows of a group are ordered.
@@ -593,6 +614,18 @@ private struct FilterBar: View {
                 .accessibilityValue(Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date"))
             }
         }
+    }
+
+    /// The sort button's look: the arrows in a raised box.
+    private var sortIcon: some View {
+        Image(systemName: "arrow.up.arrow.down")
+            .font(.subheadline)
+            .foregroundStyle(colors.onSurface)
+            .frame(width: 36, height: 36)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
+            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
     }
 
     private var chips: some View {
@@ -861,6 +894,13 @@ private struct GroupHeader: View {
 /// "School · The pendulum, line 19" or "School · Physics lab, p. 47": the
 /// top folder (left out beside the panel), then the note, file or page.
 enum TaskWhere {
+    /// Lumen (`LumenFlags.tasks`): the file or notebook first, then its folder ("The pendulum.md, line 19 · School").
+    static func fileFirst(_ task: TaskEntry, page: Int?, withFolder: Bool = true) -> String {
+        let folder = TaskFilters.folder(task)
+        let place = text(task, page: page, withFolder: false)
+        return withFolder && !folder.isEmpty ? place + " · " + folder : place
+    }
+
     static func text(_ task: TaskEntry, page: Int?, withFolder: Bool = true) -> String {
         let folder = TaskFilters.folder(task)
         // Files keep their extension ("Inbox.md, line 4", f9_tasks); a notebook is named without one.
@@ -965,6 +1005,8 @@ struct TaskRow: View {
                 VStack(alignment: .trailing, spacing: 2) { trailing }
             }
             .font(.footnote.weight(.medium))
+            // Lumen: the chips keep their words; the title wraps first.
+            .layoutPriority(lumen ? 1 : 0)
         }
         .padding(.leading, Tokens.Spacing.s1)
         .padding(.trailing, Tokens.Spacing.s3)
@@ -994,14 +1036,20 @@ struct TaskRow: View {
         }
     }
 
+    /// Where the task is; in Lumen the file first, then its folder.
+    private var place: String {
+        lumen ? TaskWhere.fileFirst(task, page: pageNumber, withFolder: !compact)
+              : TaskWhere.text(task, page: pageNumber, withFolder: !compact)
+    }
+
     private var meta: some View {
         HStack(spacing: 4) {
             Image(systemName: kindIcon).font(.caption2).accessibilityHidden(true)
             Group {
                 if isInk, !task.text.isEmpty {
-                    Text(k: "Read as “\(task.text)”") + Text(verbatim: " · " + TaskWhere.text(task, page: pageNumber, withFolder: !compact))
+                    Text(k: "Read as “\(task.text)”") + Text(verbatim: " · " + place)
                 } else {
-                    Text(verbatim: TaskWhere.text(task, page: pageNumber, withFolder: !compact))
+                    Text(verbatim: place)
                 }
             }
             .lineLimit(wrappingAtLargeSizes: 1)

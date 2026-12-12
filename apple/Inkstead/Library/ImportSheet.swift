@@ -53,11 +53,14 @@ struct ImportSheet: View {
                         .background(colors.surfaceRaised)
                         .importTitle(Text("Import notes"))
                         .toolbar { closeItem }
+                        // Lumen: a solid header, so the scrolled cards never show through the title.
+                        .modifier(LumenImportHeader())
                         .navigationDestination(for: ImportApp.self) { app in
                             sourceStep(app)
                                 .background(colors.surfaceRaised)
                                 .importTitle(Text(verbatim: app.name))
                                 .toolbar { closeItem }
+                                .modifier(LumenImportHeader())
                         }
                 }
                 .onChange(of: path) { old, new in
@@ -165,9 +168,10 @@ struct ImportSheet: View {
                 }
                 ForEach(groups, id: \.group) { entry in
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                        Text(verbatim: entry.group.title.uppercased(with: AppSettings.shared.locale))
+                        // Lumen: a quiet group title in sentence case (board `label`).
+                        Text(verbatim: LumenImport.isOn ? LumenImport.groupTitle(entry.group) : entry.group.title.uppercased(with: AppSettings.shared.locale))
                             .font(.footnote.weight(.semibold))
-                            .tracking(0.4)
+                            .tracking(LumenImport.isOn ? 0 : 0.4)
                             .foregroundStyle(colors.onSurfaceMuted)
                             .padding(.top, Tokens.Spacing.s1)
                             .accessibilityAddTraits(.isHeader)
@@ -219,7 +223,16 @@ struct ImportSheet: View {
         .accessibilityElement(children: .combine)
     }
 
+    @ViewBuilder
     private var bannerArt: some View {
+        if LumenImport.isOn {
+            LumenImportBannerArt()
+        } else {
+            classicBannerArt
+        }
+    }
+
+    private var classicBannerArt: some View {
         HStack(spacing: 20) {
             ZStack(alignment: .topLeading) {
                 appTile("N").rotationEffect(.degrees(-8)).offset(x: 0, y: 14)
@@ -277,7 +290,8 @@ struct ImportSheet: View {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(Array(steps(app).enumerated()), id: \.offset) { index, line in
                             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
-                                Text(verbatim: L10n.number(index + 1) + ".")
+                                // Lumen: a dot, as the section above already has the number (no "1." under "1.").
+                                Text(verbatim: LumenImport.isOn ? "•" : L10n.number(index + 1) + ".")
                                     .monospacedDigit()
                                 Text(verbatim: line)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -643,10 +657,17 @@ private struct AppGrid: View {
     @State private var width: CGFloat = 600
 
     var body: some View {
-        let count = typeSize.isAccessibilitySize || width < 440 ? 1 : 2
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: count), spacing: 10) {
+        // Lumen (LumenFlags.importer): standing source cards three across on a wide sheet, rows on a narrow one.
+        let lumen = LumenImport.isOn
+        let standing = lumen && !typeSize.isAccessibilitySize && width >= 520
+        let count = typeSize.isAccessibilitySize || width < 440 ? 1 : (lumen ? (standing ? 3 : 1) : 2)
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: lumen ? 12 : 10, alignment: .top), count: count),
+                  spacing: lumen ? 12 : 10) {
             ForEach(apps) { app in
                 InkTapArea { onPick(app) } label: {
+                    if lumen {
+                        LumenImportSourceCard(app: app, standing: standing)
+                    } else {
                     HStack(spacing: Tokens.Spacing.s3) {
                         Text(verbatim: app.initial)
                             .font(.callout.weight(.bold))
@@ -675,6 +696,7 @@ private struct AppGrid: View {
                     .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(colors.outline))
                     .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("import.app.\(app.rawValue)")
@@ -1296,5 +1318,23 @@ private struct ImportDuplicateSheet: View {
             }
         }
         .interactiveDismissDisabled(true)
+    }
+}
+
+/// The import sheet's header in Lumen (LumenFlags.importer): the shared Lumen sheet header (`lumenSolidHeader`) and, on
+/// every iOS, the bar on the sheet's raised surface. On iOS 26 the hard scroll edge alone still showed the top row
+/// through the bar behind Close (design review 2, import must-fix 3). As before otherwise.
+private struct LumenImportHeader: ViewModifier {
+    @Environment(\.inkColors) private var colors
+
+    func body(content: Content) -> some View {
+        if LumenImport.isOn {
+            content
+                .lumenSolidHeader(true, background: colors.surfaceRaised)
+                .toolbarBackground(colors.surfaceRaised, for: .navigationBar)
+                .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        } else {
+            content
+        }
     }
 }

@@ -5,7 +5,7 @@ import Observation
 
 /// An area of the app that moves to the Lumen design on its own, behind its own flag.
 enum LumenArea: String, CaseIterable, Identifiable, Sendable {
-    case shell, firstRun, library, today, search, markdown, settings, notebook, pdf, sync, share, tasks, study, scan, knowledge, math, ai, slides
+    case shell, firstRun, library, today, search, markdown, settings, notebook, pdf, sync, share, tasks, study, scan, knowledge, math, ai, whiteboard, importer, slides
     /// The places outside the first Lumen release. Off: they are hidden while the Lumen shell is on.
     case extraPlaces
 
@@ -35,6 +35,8 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
         case .knowledge: LumenFlagKey.knowledge
         case .math: LumenFlagKey.math
         case .ai: LumenFlagKey.ai
+        case .whiteboard: LumenFlagKey.whiteboard
+        case .importer: LumenFlagKey.importer
         case .slides: LumenFlagKey.slides
         case .extraPlaces: LumenFlagKey.extraPlaces
         }
@@ -60,6 +62,8 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
         case .knowledge: LumenKnowledgeStrings.tr("Knowledge")
         case .math: LumenMathStrings.tr("Math")
         case .ai: LumenAIStrings.tr("AI")
+        case .whiteboard: LumenNotebookStrings.tr("Whiteboard")
+        case .importer: LumenImportStrings.tr("Import")
         case .slides: LumenSlidesStrings.tr("Slides")
         case .extraPlaces: LumenStrings.tr("Extra places")
         }
@@ -140,10 +144,14 @@ final class LumenFlags {
     var knowledge: Bool { isOn(.knowledge) }
     var math: Bool { isOn(.math) }
     var ai: Bool { isOn(.ai) }
+    var importer: Bool { isOn(.importer) }
     var slides: Bool { isOn(.slides) }
     var settings: Bool { isOn(.settings) }
     var notebook: Bool { isOn(.notebook) }
     var pdf: Bool { isOn(.pdf) }
+    /// The whiteboard page's Lumen chrome (A16): the notebook's tray, title pill and glass groups on a whiteboard page,
+    /// the glass minimap, the zoom pill and the empty board.
+    var whiteboard: Bool { isOn(.whiteboard) }
 
     /// Whether the places outside the first Lumen release show: always without the Lumen shell, and with it only when
     /// `extraPlaces` is on.
