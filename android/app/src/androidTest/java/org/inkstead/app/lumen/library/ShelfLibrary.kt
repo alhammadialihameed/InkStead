@@ -51,7 +51,7 @@ internal fun FlowLibrary.populateShelf() {
         })
     }
     page.save()
-    looks.setNotebookCover(book.path, "page")
+    // Keep the default jacket for the shelf. The notebook itself still contains real ink.
     val tone = dir.resolve("tone.aac")
     InstrumentationRegistry.getInstrumentation().context.assets.open("voice/tone.aac").use { input ->
         tone.outputStream().use { input.copyTo(it) }

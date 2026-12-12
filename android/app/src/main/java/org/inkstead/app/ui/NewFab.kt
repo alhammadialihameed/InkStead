@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import org.inkstead.app.lumen.shell.LocalLumenShell
+import org.inkstead.inkdesign.newFill
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -136,7 +137,7 @@ fun BoxScope.NewFab(items: List<NewFabItem>, menuTag: String = "newMenu") {
         val einkEdge = lumen && org.inkstead.app.design.LocalEink.current
         FloatingActionButton(
             onClick = { if (single != null) single.onClick() else open = !open },
-            containerColor = if (open) ink.accent else ink.accentContainer,
+            containerColor = if (open) ink.accent else if (lumen) ink.newFill else ink.accentContainer,
             contentColor = if (open) ink.onAccent else ink.onAccentContainer,
             elevation = if (einkEdge) androidx.compose.material3.FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp) else androidx.compose.material3.FloatingActionButtonDefaults.elevation(),
             modifier = Modifier
@@ -168,7 +169,7 @@ private fun FabMenuItem(@DrawableRes icon: Int, label: String, tag: String, onCl
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = ink.accentContainer,
+        color = if (LocalLumenShell.current) ink.newFill else ink.accentContainer,
         contentColor = ink.onAccentContainer,
         shadowElevation = if (LocalLumenShell.current && org.inkstead.app.design.LocalEink.current) 0.dp else 3.dp,
         modifier = Modifier.heightIn(min = 56.dp).testTag(tag),

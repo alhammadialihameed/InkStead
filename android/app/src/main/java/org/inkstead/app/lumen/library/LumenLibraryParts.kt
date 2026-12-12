@@ -41,7 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import org.inkstead.inkdesign.lumenTileShadow
+import org.inkstead.inkdesign.lumenTileEdge
+import androidx.compose.ui.unit.sp
+import org.inkstead.app.looks.inkIsDark
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -104,7 +107,7 @@ object LumenLibraryLook {
     val rowGap: Dp = 2.dp
 
     /** A cover's corner. */
-    val coverCorner: Dp = 12.dp
+    val coverCorner: Dp = 8.dp
 
     /** The side margin of the place: 16 dp on a phone, 24 dp on a tablet. */
     @Composable
@@ -234,27 +237,27 @@ fun LumenBadges(item: LibraryItem, lockedNotebook: Boolean, sample: Boolean, mod
     }
 }
 
-/** A cover lifted off the canvas: 12 dp corners and the card shadow (none in dark and e-ink, where an edge shows it). */
+/** The two layers of --sh-tile on the Android library board. E-ink uses a solid edge. */
 @Composable
 private fun Modifier.lumenCover(item: LibraryItem, picked: Boolean?): Modifier {
     val ink = LocalInkColors.current
     val eink = LocalEink.current
     val shape = RoundedCornerShape(LumenLibraryLook.coverCorner)
     val folderColors = org.inkstead.app.looks.folderTileColors(item, ink.surfaceRaised)
-    val lift = LumenSurfaces.cardShadow(ink, eink)
-    val lifted = if (lift > 0.dp) shadow(lift, shape, clip = false, ambientColor = LumenSurfaces.shadowColor, spotColor = LumenSurfaces.shadowColor) else this
+    val dark = inkIsDark()
+    val lifted = if (eink) this else lumenTileShadow(shape, dark)
     val filled = lifted.clip(shape).background(folderColors?.first ?: ink.surfaceRaised, shape)
     return when {
         picked == true -> filled.border(pickedBorder(), shape)
         eink -> filled.border(1.dp, ink.outlineStrong, shape)
         folderColors != null -> filled.border(1.dp, folderColors.second, shape)
-        else -> filled
+        else -> filled.border(.5.dp, lumenTileEdge(dark), shape)
     }
 }
 
 /** Whether [item] is the sample notebook the first run made. */
 @Composable
-private fun isSample(item: LibraryItem): Boolean {
+internal fun isSample(item: LibraryItem): Boolean {
     val context = LocalContext.current
     val sample = remember { AppSettings.forApp(context).sampleFolder }
     return item.kind == ItemKind.Notebook && item.path == sample
@@ -308,36 +311,38 @@ fun LumenItemTile(
             }
             ItemMenu(item, menuActions, menu, lumen = true) { menu = false }
         }
-        Text(
-            text = shownName(item),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = ink.onSurface,
-            // Two lines, as on Apple: a cell has room for "Welcome to Inkstead" whole, and a longer name ends in "…".
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = Spacing.s2),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                tileMeta(item, showFolder),
-                style = MaterialTheme.typography.bodySmall,
-                color = ink.onSurfaceMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+        Box(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier.fillMaxWidth().padding(top = 8.dp, end = if (menuActions != null) 36.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                ShelfTitle(shownName(item), maxLines = 2)
+                ShelfSubtitle(tileMeta(item, showFolder))
+            }
             if (menuActions != null) {
                 InkIconButton(
                     painterResource(R.drawable.ic_more),
                     stringResource(R.string.lib_item_more, shownName(item)),
                     { menu = true },
-                    modifier = Modifier.testTag("itemMore-${item.name}"),
+                    modifier = Modifier.align(Alignment.BottomEnd).size(48.dp).testTag("itemMore-${item.name}"),
                     tint = ink.onSurfaceMuted,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun ShelfTitle(label: String, maxLines: Int = 1) {
+    Text(label, style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+        color = LocalInkColors.current.onSurface, fontWeight = FontWeight.SemiBold,
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun ShelfSubtitle(label: String) {
+    Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+        color = LocalInkColors.current.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /**
@@ -372,9 +377,11 @@ fun LumenRecentShelf(repository: org.inkstead.app.editor.InkRepository, items: L
                         LumenCoverArt(item, locked)
                         LumenBadges(item, locked, isSample(item), Modifier.align(Alignment.TopStart).padding(6.dp))
                     }
-                    Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.s2))
-                    ReadingProgress(repository, item)
-                    Text(tileMeta(item, showFolder = true), style = MaterialTheme.typography.bodySmall, color = LocalInkColors.current.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        ShelfTitle(name)
+                        ReadingProgress(repository, item)
+                        ShelfSubtitle(tileMeta(item, showFolder = true))
+                    }
                 }
             }
         }

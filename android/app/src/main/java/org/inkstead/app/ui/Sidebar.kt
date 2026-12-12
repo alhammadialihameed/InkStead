@@ -57,6 +57,7 @@ import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.SavedSearch
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.TagCount
+import org.inkstead.app.lumen.library.shelfAccess
 import org.inkstead.app.ui.sync.SyncStatusCard
 import org.inkstead.inkdesign.InkIconButton
 
@@ -103,24 +104,30 @@ fun ColumnScope.Sidebar(
 ) {
     // The Lumen shell's drawer (kit .m-drw): Today first, no search row (Search is in the top app bar and Ctrl+F).
     val lumen = org.inkstead.app.lumen.shell.LocalLumenShell.current
+    val accessKey = if (lumen) repository.librarySwitches to repository.encryptionRevision else null
     // Null while the first read runs: "No folders yet" only once the library said so (C8).
-    var folders by remember { mutableStateOf<List<LibraryItem>?>(null) }
+    var folders by remember(accessKey) { mutableStateOf<List<LibraryItem>?>(null) }
     // Reuse the All notes walk. Unknown folders beyond its limit still offer disclosure.
-    var branches by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
-    var tags by remember { mutableStateOf<List<TagCount>>(emptyList()) }
-    var savedSearches by remember { mutableStateOf<List<SavedSearch>>(emptyList()) }
+    var branches by remember(accessKey) { mutableStateOf<Map<String, FolderBranch>>(emptyMap()) }
+    var tags by remember(accessKey) { mutableStateOf<List<TagCount>>(emptyList()) }
+    var savedSearches by remember(accessKey) { mutableStateOf<List<SavedSearch>>(emptyList()) }
     // Flow 1: counts beside All notes (what its grid shows) and Pinned, from reads made anyway.
-    var allCount by remember { mutableStateOf<Int?>(null) }
-    var pinnedCount by remember { mutableStateOf(0) }
+    var allCount by remember(accessKey) { mutableStateOf<Int?>(null) }
+    var pinnedCount by remember(accessKey) { mutableStateOf(0) }
     val looks = org.inkstead.app.looks.LocalLooks.current
-    LaunchedEffect(repository.revision) {
+    LaunchedEffect(repository.revision, accessKey) {
         runCatching {
-            val children = mutableMapOf<String, Boolean>()
+            val children = mutableMapOf<String, FolderBranch>()
             repository.io {
-                val root = listFolder("", SortOrder.Default)
+                val access = if (lumen) shelfAccess() else null
+                fun visible(path: String): List<LibraryItem> {
+                    val entries = listFolder(path, SortOrder.Default)
+                    return if (access == null) entries else entries.filter(access::visible)
+                }
+                val root = visible("")
                 val notes = org.inkstead.app.library.AllNotes.collect(SortOrder.Default) { path ->
-                    val entries = if (path.isEmpty()) root else listFolder(path, SortOrder.Default)
-                    if (lumen) children[path] = entries.any { it.kind == ItemKind.Folder }
+                    val entries = if (path.isEmpty()) root else visible(path)
+                    if (lumen) children[path] = FolderBranch(entries.size, entries.any { it.kind == ItemKind.Folder })
                     entries
                 }
                 Triple(root, tags(), notes.items.size)
@@ -134,7 +141,10 @@ fun ColumnScope.Sidebar(
         }
         savedSearches = runCatching { repository.io { savedSearches() } }.getOrDefault(emptyList())
         pinnedCount = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { looks?.service()?.pinnedItems()?.size }.getOrNull()
+            runCatching {
+                val pinned = looks?.service()?.pinnedItems()
+                if (lumen) pinned?.count(repository.library.shelfAccess()::visible) else pinned?.size
+            }.getOrNull()
         } ?: 0
     }
 
@@ -388,6 +398,8 @@ private fun DrawerRow(
     )
 }
 
+private data class FolderBranch(val count: Int, val expandable: Boolean)
+
 /** One folder in the tree, with its subfolders loaded when it is opened. */
 @Composable
 private fun FolderNode(
@@ -396,7 +408,7 @@ private fun FolderNode(
     depth: Int,
     place: Place,
     onPlace: (Place) -> Unit,
-    branches: Map<String, Boolean>,
+    branches: Map<String, FolderBranch>,
 ) {
     val lumen = org.inkstead.app.lumen.shell.LocalLumenShell.current
     val ink = LocalInkColors.current
@@ -408,12 +420,17 @@ private fun FolderNode(
     LaunchedEffect(folder.path, expanded, repository.revision) {
         if (expanded) {
             children = runCatching {
-                repository.io { listFolder(folder.path, SortOrder.Default).filter { it.kind == ItemKind.Folder } }
+                repository.io {
+                    val access = if (lumen) shelfAccess() else null
+                    listFolder(folder.path, SortOrder.Default).filter {
+                        it.kind == ItemKind.Folder && access?.visible(it) != false
+                    }
+                }
             }.getOrDefault(emptyList())
         }
     }
     val selected = current == folder.path
-    val hasChildren = branches[folder.path] ?: (folder.childCount > 0)
+    val hasChildren = branches[folder.path]?.expandable ?: (folder.childCount > 0)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -444,7 +461,7 @@ private fun FolderNode(
             selected = selected,
             onClick = { onPlace(Place.Folder(folder.path)) },
             modifier = Modifier.weight(1f),
-            badge = folder.childCount.toString(),
+            badge = if (lumen) branches[folder.path]?.count?.toString() else folder.childCount.toString(),
         )
     }
     AnimatedVisibility(expanded, enter = inkRevealIn(), exit = inkRevealOut()) {
@@ -507,6 +524,6 @@ private fun SidebarFooter(repository: InkRepository, onOpenSettings: () -> Unit,
             .padding(horizontal = if (lumen) 16.dp else Spacing.s2, vertical = if (lumen) 12.dp else Spacing.s1),
     ) {
         SyncStatusCard(repository, onOpenSyncSettings = onOpenSync, onAddDevice = onAddDevice, modifier = Modifier.weight(1f))
-        InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.settings), onOpenSettings, modifier = Modifier.testTag("sidebarSettings"), tint = ink.onSurface)
+        InkIconButton(painterResource(if (lumen) R.drawable.ic_lumen_nav_settings else R.drawable.ic_settings), stringResource(R.string.settings), onOpenSettings, modifier = Modifier.testTag("sidebarSettings"), tint = ink.onSurface)
     }
 }

@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import org.inkstead.app.lumen.shell.LocalDrawerAction
 import org.inkstead.app.lumen.shell.LocalLumenShell
+import org.inkstead.inkdesign.newFill
 import org.inkstead.inkdesign.LumenBrandTile
 import org.inkstead.app.R
 import org.inkstead.app.design.InkDropdownMenu
@@ -251,7 +252,7 @@ fun RailNewButton(folder: String, onNew: (String) -> Unit, compact: Boolean, new
             val shape = RoundedCornerShape(16.dp)
             androidx.compose.material3.FloatingActionButton(
                 onClick = open,
-                containerColor = ink.accentContainer,
+                containerColor = ink.newFill,
                 contentColor = ink.onAccentContainer,
                 shape = shape,
                 elevation = if (eink) androidx.compose.material3.FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
