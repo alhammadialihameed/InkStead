@@ -85,11 +85,17 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
             places.library.openNote(places.library.createNote("", name).path).apply { setText(body); save() }
         }
         val pdf = File(folder, "Prism.pdf")
-        android.graphics.pdf.PdfDocument().use { document ->
+        val document = android.graphics.pdf.PdfDocument()
+        try {
             val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(612, 792, 1).create())
-            page.canvas.drawText("Light through a prism", 40f, 60f, android.graphics.Paint().apply { textSize = 24f })
-            document.finishPage(page)
+            try {
+                page.canvas.drawText("Light through a prism", 40f, 60f, android.graphics.Paint().apply { textSize = 24f })
+            } finally {
+                document.finishPage(page)
+            }
             pdf.outputStream().use { document.writeTo(it) }
+        } finally {
+            document.close()
         }
         places.library.importFile(pdf.path, "")
         val book = places.library.createNotebookIn("", "Optics")
