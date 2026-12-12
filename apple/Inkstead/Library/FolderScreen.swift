@@ -228,7 +228,9 @@ struct FolderScreen: View {
                 }
             }
             .background { ExchangeHost(controller: exchange) }
-            .modifier(FolderNavigationTitle(title: title, overline: usesOverline ? totalLine : nil,
+            // An empty over-line until the total is known: the bar keeps one layout, so it does not open collapsed
+            // when the total arrives (r2: All notes opened scrolled under its inline title).
+            .modifier(FolderNavigationTitle(title: title, overline: usesOverline ? (totalLine ?? "") : nil,
                                             large: usesLargeTitle, inline: path.isEmpty || showsPlaceHeading))
             .toolbar { toolbar }
             // DOC-16: links kept while offline are saved as notes once the library shows again (each was the
@@ -535,6 +537,16 @@ struct FolderScreen: View {
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .accessibilityIdentifier("library.count")
+            } else if usesOverline, let totalLine {
+                // The bar draws the total over the large title but hands only the title to VoiceOver (as on Today):
+                // the total is read here, first on the page, as a heading. Nothing is drawn.
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: "\(totalLine), \(title)"))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("lumen.overline")
+                    .accessibilitySortPriority(1)
             }
             readyBanner
             aiCard
