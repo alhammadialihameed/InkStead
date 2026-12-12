@@ -7,4 +7,6 @@
     <string name="log_read_failed">Cannot read the log.</string>
     <string name="log_clear_failed">Could not clear the log.</string>
     <string name="log_reading">Reading the log…</string>
+    <string name="voice_reading">Reading voice notes…</string>
+    <string name="voice_read_failed">Cannot read voice notes.</string>
 </resources>

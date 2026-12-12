@@ -148,7 +148,8 @@ fun VoiceNotesScreen(repository: InkRepository, show: (String) -> Unit) {
     val revision by SpeechQueue.revision.collectAsState()
     val notice by SpeechQueue.notice.collectAsState()
     LaunchedEffect(lib) { SpeechQueue.attach(context, lib) }
-    LaunchedEffect(revision, state.current) { state.load() }
+    val lumen = voiceEnabled()
+    LaunchedEffect(state, revision, state.current, state.retryCount) { state.load(lumen) }
     LaunchedEffect(notice) {
         notice?.let {
             SpeechQueue.consumeNotice()
@@ -171,6 +172,24 @@ object VoiceNotesRequest {
     var recordOnOpen = false
 }
 
+internal enum class VoiceRead {
+    Loading, Failed, Loaded;
+
+    fun afterFailure() = if (this == Loaded) Loaded else Failed
+}
+
+@Composable
+internal fun VoiceReadStatus(read: VoiceRead, retry: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.padding(Spacing.s4), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (read == VoiceRead.Failed) {
+            Text(stringResource(R.string.voice_read_failed))
+            InkButton(stringResource(R.string.library_retry), retry, modifier = Modifier.testTag("voiceRetry"))
+        } else if (read == VoiceRead.Loading) {
+            Text(stringResource(R.string.voice_reading), modifier = Modifier.testTag("voiceLoading"))
+        }
+    }
+}
+
 /** The conversations, the messages of the open one and the transcripts loaded for playback. */
 class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, private val app: Context) {
     var conversations by mutableStateOf<List<VoiceConversation>>(emptyList())
@@ -180,11 +199,20 @@ class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, pri
         private set
     var transcripts by mutableStateOf<Map<String, Transcript>>(emptyMap())
         private set
-    var loaded by mutableStateOf(false)
+    internal var firstRead by mutableStateOf(VoiceRead.Loading)
         private set
+    val loaded get() = firstRead == VoiceRead.Loaded
+    var retryCount by mutableStateOf(0)
+        private set
+
+    fun retry() {
+        firstRead = VoiceRead.Loading
+        retryCount++
+    }
+
     var notice by mutableStateOf<String?>(null)
 
-    suspend fun load() {
+    suspend fun load(lumen: Boolean = false) {
         val wanted = current
         val result = withContext(Dispatchers.IO) {
             runCatching {
@@ -198,8 +226,11 @@ class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, pri
             conversations = list
             current = path
             messages = items
-            loaded = true
-        }.onFailure { notice = it.message }
+            firstRead = VoiceRead.Loaded
+        }.onFailure {
+            if (loaded || !lumen) notice = it.message
+            firstRead = firstRead.afterFailure()
+        }
         transcripts.keys.toList().forEach { reloadTranscript(it) }
     }
 
@@ -242,7 +273,9 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
     val lumen = voiceEnabled()
     val conversation: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         Box(Modifier.weight(1f).fillMaxWidth().background(if (lumen) ink.surfaceGrouped else ink.surfaceSunken)) {
-            if (state.loaded && searchQuery.isNotBlank() && filteredMessages.isEmpty()) {
+            if (lumen && !state.loaded && !recordingHere) {
+                VoiceReadStatus(state.firstRead, state::retry, Modifier.align(Alignment.Center))
+            } else if (state.loaded && searchQuery.isNotBlank() && filteredMessages.isEmpty()) {
                 org.inkstead.inkdesign.InkEmptyState(
                     title = stringResource(R.string.voice_search_empty_title),
                     text = stringResource(R.string.voice_search_empty_body, searchQuery.trim()),

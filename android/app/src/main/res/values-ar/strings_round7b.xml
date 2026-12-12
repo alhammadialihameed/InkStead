@@ -7,4 +7,6 @@
     <string name="log_read_failed">تعذّرت قراءة السجل.</string>
     <string name="log_clear_failed">تعذّر مسح السجل.</string>
     <string name="log_reading">جارٍ قراءة السجل…</string>
+    <string name="voice_reading">جارٍ قراءة الملاحظات الصوتية…</string>
+    <string name="voice_read_failed">تعذّرت قراءة الملاحظات الصوتية.</string>
 </resources>

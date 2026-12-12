@@ -7,4 +7,6 @@
     <string name="log_read_failed">Kan het logboek niet lezen.</string>
     <string name="log_clear_failed">Logboek wissen mislukt.</string>
     <string name="log_reading">Logboek lezen…</string>
+    <string name="voice_reading">Spraaknotities lezen…</string>
+    <string name="voice_read_failed">Kan spraaknotities niet lezen.</string>
 </resources>
