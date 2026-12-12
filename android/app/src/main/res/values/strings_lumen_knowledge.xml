@@ -1,0 +1,8 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lumen_area_knowledge">Knowledge</string>
+    <string name="lumen_graph_note">Note</string>
+    <string name="lumen_graph_file">File</string>
+    <string name="lumen_graph_book">Notebook</string>
+    <string name="lumen_graph_missing">Missing</string>
+</resources>

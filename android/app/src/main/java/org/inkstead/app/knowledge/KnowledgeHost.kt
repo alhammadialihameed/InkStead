@@ -2,6 +2,7 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.app.lumen.knowledge.knowledgeOn
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -272,7 +273,7 @@ fun KnowledgeDocHost(repository: InkRepository, doc: OpenDoc.Knowledge, onClose:
     androidx.compose.foundation.layout.Box(
         androidx.compose.ui.Modifier
             .fillMaxSize()
-            .background(org.inkstead.app.design.LocalInkColors.current.surface)
+            .background(org.inkstead.app.design.LocalInkColors.current.run { if (doc.kind == KnowledgeRoutes.BASE && knowledgeOn) surfaceGrouped else surface })
             .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing),
     ) {
         when (doc.kind) {

@@ -2,6 +2,8 @@
 
 package org.inkstead.app.markdown
 
+import org.inkstead.app.lumen.knowledge.knowledgeCanvas
+import org.inkstead.app.lumen.knowledge.knowledgeOn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -524,7 +526,7 @@ private fun InfoRow(name: String, value: String, chip: (@Composable () -> Unit)?
 fun LinksPanel(info: NoteInfo, onOpenRef: (LinkRef) -> Unit, onLinkMention: (LinkRef) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
     LazyColumn(
-        modifier.testTag("linksPanel"),
+        modifier.knowledgeCanvas().testTag("linksPanel"),
         contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s4),
         verticalArrangement = Arrangement.spacedBy(Spacing.s3),
     ) {
@@ -560,7 +562,7 @@ private fun LazyListScope.refSection(
     }
     items(refs, key = { "$title:${it.sourcePath}:${it.line}" }) { ref ->
         val ink = LocalInkColors.current
-        val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null
+        val lumen = knowledgeOn || org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null
         Surface(
             // Lumen: soft mention tiles, the card of the kit without an edge.
             color = if (lumen) ink.surfaceRaised else BacklinksTokens.card(ink),
@@ -589,7 +591,7 @@ private fun LazyListScope.refSection(
                         modifier = Modifier
                             .padding(top = Spacing.s1)
                             .clickable(role = Role.Button) { onLink(ref) }
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = if (knowledgeOn) 48.dp else 44.dp)
                             .wrapContentHeight(),
                     )
                 }

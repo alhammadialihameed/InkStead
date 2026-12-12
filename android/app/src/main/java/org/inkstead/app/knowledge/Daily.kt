@@ -2,6 +2,8 @@
 
 package org.inkstead.app.knowledge
 
+import org.inkstead.app.lumen.knowledge.knowledgeOn
+import org.inkstead.app.lumen.knowledge.knowledgeCard
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -444,15 +446,15 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .background(ink.surfaceSunken)
+            .then(if (knowledgeOn) Modifier.knowledgeCard() else Modifier.background(ink.surfaceSunken))
             .padding(horizontal = Spacing.s2)
-            .heightIn(min = 44.dp)
+            .heightIn(min = if (knowledgeOn) 48.dp else 44.dp)
             .testTag("dailyHeader"),
     ) {
         KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_day), tag = "dailyPrevious") { step(-1) }
         Text(
             shown.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
-            style = MaterialTheme.typography.labelLarge,
+            style = if (knowledgeOn) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
             color = ink.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -466,7 +468,7 @@ fun DailyNoteHeader(repository: InkRepository, path: String, date: LocalDate, on
         val day = shown.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale))
         Column(
             verticalArrangement = Arrangement.spacedBy(Spacing.s2),
-            modifier = Modifier.fillMaxWidth().background(ink.surfaceSunken).padding(horizontal = Spacing.s4, vertical = Spacing.s3).testTag("dailyEmpty"),
+            modifier = Modifier.fillMaxWidth().then(if (knowledgeOn) Modifier.knowledgeCard() else Modifier.background(ink.surfaceSunken)).padding(horizontal = Spacing.s4, vertical = Spacing.s3).testTag("dailyEmpty"),
         ) {
             Text(stringResource(R.string.md_daily_none, day), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
             Text(stringResource(R.string.md_daily_none_line), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
