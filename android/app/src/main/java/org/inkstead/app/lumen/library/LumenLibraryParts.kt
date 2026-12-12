@@ -285,6 +285,8 @@ fun LumenItemTile(
 ) {
     val ink = LocalInkColors.current
     val locked = isLockedNotebook(item)
+    val status = org.inkstead.app.encryption.LocalEncryption.current?.model?.status
+    if (locked || (item.encrypted && status?.unlocked != true) || (status != null && !ShelfAccess(status).visible(item))) return
     var menu by remember { mutableStateOf(false) }
     val menuActions = actions.takeIf { picked == null }
     val showMenu by rememberUpdatedState { if (menuActions != null) menu = true }

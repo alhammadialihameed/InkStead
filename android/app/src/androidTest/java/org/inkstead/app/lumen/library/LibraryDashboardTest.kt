@@ -13,6 +13,12 @@ import org.inkstead.app.capture.LocalActivityPhotoCapture
 import org.inkstead.app.capture.rememberActivityPhotoCapture
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.encryption.EncryptionBridge
+import org.inkstead.app.knowledge.knowledge
+import org.inkstead.app.library.SortOrder
+import org.inkstead.app.lumen.today.workload
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.lumen.shell.*
@@ -40,6 +46,37 @@ class LibraryDashboardTest {
     @Test fun emptyLibrary() = show(today = false, populated = false)
     @Test fun populatedToday() = show(today = true, populated = true)
     @Test fun emptyToday() = show(today = true, populated = false)
+
+    @Test fun protectedSourcesDoNotReachEitherDashboard() {
+        val lib = repo.library
+        val folder = lib.createFolder("", "Private lab")
+        val note = lib.createNote(folder.path, "Hidden revision")
+        lib.openNote(note.path).apply { setText("#flashcards/Lab\n\nQuestion::Answer\n"); save() }
+        val daily = repo.knowledge.dailyNote(java.time.LocalDate.now().toString())
+        lib.openNote(daily.path).apply { setText("Private daily excerpt"); save() }
+        val vault = checkNotNull(EncryptionBridge.support?.service(lib))
+        vault.setUp(java.util.UUID.randomUUID().toString(), recoveryCode = false)
+        vault.encrypt(folder.path)
+        val sealed = vault.encrypt(daily.path)
+        lib.markOpened(sealed.path)
+        vault.lock()
+        val access = lib.shelfAccess()
+        val shelves = access.shelves(SortOrder.Default) { lib.listFolder(it, SortOrder.Default) }
+        assertTrue(shelves.roots.none { it.path == folder.path })
+        assertTrue(shelves.listing.items.none { it.path == sealed.path || it.parent == folder.path })
+        assertTrue(lib.recent(8).none(access::visible))
+        assertEquals(0, lib.workload(System.currentTimeMillis()).waiting)
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repo) {
+                ReadingShot.Light.Theme { TodayPlace(repo, onOpenPath = { _, _ -> }) }
+            }
+        }
+        compose.waitForTag("openDaily", 20_000)
+        compose.onNodeWithTag("todayExcerpt", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("todayType").assertDoesNotExist()
+        compose.onNodeWithTag("todayLumenHero").assertDoesNotExist()
+        compose.onNodeWithText("Private daily excerpt", useUnmergedTree = true).assertDoesNotExist()
+    }
 
     private fun show(today: Boolean, populated: Boolean) {
         val args = InstrumentationRegistry.getArguments()
@@ -98,13 +135,15 @@ class LibraryDashboardTest {
                 compose.waitForTag("studyStart", 20_000)
             } else {
                 compose.waitForTag("recentStrip", 20_000)
-                compose.waitForTag("folderShelf", 20_000)
+                if (phone) compose.onNodeWithTag("folderShelf").assertDoesNotExist()
+                else compose.waitForTag("folderShelf", 20_000)
                 compose.waitUntil(20_000) { compose.onAllNodesWithTag("notebookCover", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
                 save(shot, "top")
                 compose.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("shownHeader"))
                 compose.onNodeWithTag("shownHeader").performScrollTo()
                 compose.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("item-Thesis outline"))
                 save(shot, "grid")
+                if (phone) continue
                 compose.onNodeWithTag("libraryGrid").performScrollToNode(hasTestTag("folderShelf"))
                 compose.onNodeWithTag("folderShelf").performScrollToNode(hasTestTag("shelfFolder-Physics 201"))
                 compose.onNodeWithTag("shelfFolder-Physics 201").performClick()

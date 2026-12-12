@@ -39,6 +39,7 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.inkShelfFling
 import org.inkstead.app.design.onSwatch
 import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.editor.PageThumbnail
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.looks.LooksPalette
@@ -128,6 +129,17 @@ private fun FolderCover(folder: LibraryItem) {
 @Composable
 internal fun LumenCoverArt(item: LibraryItem, locked: Boolean) {
     val repository = LocalInkRepository.current
+    if (repository != null && item.kind == ItemKind.Notebook && !locked && !item.encrypted &&
+        !item.titleHidden && item.cover == null && item.notebookId != null) {
+        val first = repository.overview(item.path, item.modifiedMs) {
+            val book = openNotebook(item.notebookId)
+            book.pages().firstOrNull()?.let { it to book }
+        }?.getOrNull()
+        if (first != null) {
+            PageThumbnail(first.first, item.modifiedMs.hashCode(), first.second::pageSvg, Modifier.fillMaxSize())
+            return
+        }
+    }
     // Keep custom covers and the native document thumbnails. Only small plain notes need a text preview.
     if (repository == null || locked || item.encrypted || item.titleHidden || item.kind != ItemKind.Note || item.size > 256 * 1024) {
         ItemCoverArt(item, locked, sampleLabel = false)

@@ -488,7 +488,8 @@ fun LibraryScreen(
             } else {
                 null
             }
-        val folderShelf: (@Composable () -> Unit)? = if (lumen && roots.isNotEmpty() && !selecting) {
+        // The phone's Notes home already lists folders. All notes has its own shelf on the rail and drawer layouts.
+        val folderShelf: (@Composable () -> Unit)? = if (lumen && !inPhoneFrame && roots.isNotEmpty() && !selecting) {
             { LumenFolderShelf(roots, onFolder, onNew = { dialog = FolderDialog.NewFolder }) }
         } else null
         val hasRecent = folder.isEmpty() && recent.isNotEmpty() && !selecting
@@ -555,6 +556,13 @@ fun LibraryScreen(
                     )
                 }
             }
+            list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 && lumen -> org.inkstead.app.lumen.library.LumenEmptyBlock(
+                title = stringResource(R.string.all_notes_empty),
+                icon = R.drawable.ic_note,
+                body = stringResource(R.string.all_notes_empty_line),
+                primary = stringResource(R.string.new_notebook) to { newNotebook() },
+                secondary = stringResource(R.string.import_action) to startImport,
+            )
             list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 -> EmptyState(
                 text = stringResource(R.string.all_notes_empty),
                 icon = R.drawable.ic_note,
