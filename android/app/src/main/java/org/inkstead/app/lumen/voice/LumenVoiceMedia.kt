@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +40,11 @@ import org.inkstead.inkdesign.InkPlayButton
 import org.inkstead.inkdesign.LocalReduceMotion
 import org.inkstead.inkdesign.LumenSurfaces
 import org.inkstead.inkdesign.LumenMotion
+import org.inkstead.inkdesign.LumenWaveform
 import org.inkstead.inkdesign.rememberLumenBreathe
+
+/** Real decoded waveforms for voice messages, keyed by library-relative audio path. */
+internal val LocalVoiceWaveforms = compositionLocalOf<Map<String, List<Float>>> { emptyMap() }
 
 @Composable
 internal fun voiceShadow() = LumenSurfaces.cardShadow(LocalInkColors.current, LocalEink.current)
@@ -99,14 +104,24 @@ internal fun DrawScope.voiceTrack(progress: Float, track: Color, fill: Color, rt
 
 @Composable
 internal fun LumenVoicePlayback(
-    playing: Boolean, enabled: Boolean, progress: Float, time: String, onToggle: () -> Unit, onMore: () -> Unit,
+    playing: Boolean,
+    enabled: Boolean,
+    progress: Float,
+    time: String,
+    onToggle: () -> Unit,
+    onMore: () -> Unit,
+    levels: List<Float>? = null,
 ) {
     val ink = LocalInkColors.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         InkPlayButton(playing, stringResource(R.string.voice_play), stringResource(R.string.voice_pause),
             onToggle, Modifier.testTag("voicePlay"), enabled = enabled)
-        Canvas(Modifier.weight(1f).height(24.dp)) {
-            voiceTrack(progress, ink.outline, ink.accent, rtl = layoutDirection == LayoutDirection.Rtl)
+        if (!levels.isNullOrEmpty()) {
+            LumenWaveform(levels, progress, Modifier.weight(1f).testTag("voiceWave"))
+        } else {
+            Canvas(Modifier.weight(1f).height(24.dp)) {
+                voiceTrack(progress, ink.outline, ink.accent, rtl = layoutDirection == LayoutDirection.Rtl)
+            }
         }
         Text(voiceTime(time), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
         InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.voice_more), onMore,

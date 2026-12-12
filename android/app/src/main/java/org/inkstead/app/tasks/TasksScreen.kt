@@ -1088,7 +1088,7 @@ private fun FilterRow(
         ) {
             if (compact) {
                 InkFilterChip(stringResource(R.string.lumen_tasks_sources), expanded, { expanded = it },
-                    modifier = Modifier.testTag("taskFilters"))
+                    modifier = Modifier.testTag("taskFilters"), soft = true)
                 LumenTaskSort(byPriority, onSort)
                 if (onSave != null) InkButton(stringResource(R.string.kb_save_view), onSave,
                     style = InkButtonStyle.Quiet, modifier = Modifier.testTag("saveView"), icon = painterResource(R.drawable.ic_bookmark))

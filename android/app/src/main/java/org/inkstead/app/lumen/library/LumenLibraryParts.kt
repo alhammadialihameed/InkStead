@@ -87,6 +87,7 @@ import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkFilterChip
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenSurfaces
+import org.inkstead.inkdesign.bleedHorizontal
 import org.inkstead.inkdesign.lumenCard
 
 /*
@@ -176,17 +177,33 @@ fun LumenSectionTitle(text: String?, modifier: Modifier = Modifier, tag: String?
 
 /** The kind chips: All and each kind the listing has. Nothing when [kinds] is empty (one kind only). */
 @Composable
-fun LumenKindChips(kinds: List<LumenKind>, selected: LumenKind?, onSelect: (LumenKind?) -> Unit, modifier: Modifier = Modifier) {
+fun LumenKindChips(
+    kinds: List<LumenKind>,
+    selected: LumenKind?,
+    onSelect: (LumenKind?) -> Unit,
+    modifier: Modifier = Modifier,
+    pageMargin: Dp = 0.dp,
+    bleed: Dp = 0.dp,
+) {
     if (kinds.isEmpty()) return
     Row(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-        modifier = modifier.fillMaxWidth()
-            .padding(end = if (org.inkstead.app.ui.LocalNewAsFab.current) org.inkstead.app.ui.FabClearance else 0.dp)
-            .horizontalScroll(rememberScrollState()).testTag("lumenKindChips"),
+        modifier = modifier
+            .bleedHorizontal(bleed)
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = pageMargin)
+            .testTag("lumenKindChips"),
     ) {
-        InkFilterChip(stringResource(R.string.lumen_lib_kind_all), selected == null, { onSelect(null) }, Modifier.testTag("kind-All"))
+        InkFilterChip(
+            stringResource(R.string.lumen_lib_kind_all), selected == null, { onSelect(null) },
+            Modifier.testTag("kind-All"), soft = true,
+        )
         kinds.forEach { kind ->
-            InkFilterChip(stringResource(kind.label), selected == kind, { onSelect(if (selected == kind) null else kind) }, Modifier.testTag("kind-${kind.name}"))
+            InkFilterChip(
+                stringResource(kind.label), selected == kind, { onSelect(if (selected == kind) null else kind) },
+                Modifier.testTag("kind-${kind.name}"), soft = true,
+            )
         }
     }
 }

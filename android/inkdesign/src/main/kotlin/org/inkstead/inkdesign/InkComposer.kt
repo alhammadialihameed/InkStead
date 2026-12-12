@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 
 /**
@@ -56,9 +58,13 @@ fun InkComposer(
      * hold-to-talk microphone beside it; the keyboard's Send still sends).
      */
     accessory: (@Composable () -> Unit)? = null,
+    /** Filled Lumen pill without an outline except on high-contrast text or e-ink (board `.vc-input`). */
+    filled: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val canSend = text.isNotBlank()
+    val softFill = filled && !needsSelectedEdge(ink, LocalEink.current)
+    val container = if (filled) LumenTones.searchSurface(ink) else ComposerTokens.field(ink)
     OutlinedTextField(
         value = text,
         onValueChange = onTextChange,
@@ -77,7 +83,7 @@ fun InkComposer(
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = ComposerTokens.sendFill(ink),
                         contentColor = ComposerTokens.sendIcon(ink),
-                        disabledContainerColor = ComposerTokens.field(ink),
+                        disabledContainerColor = container,
                         disabledContentColor = ComposerTokens.disabled(ink),
                     ),
                     modifier = Modifier.size(48.dp).semantics { contentDescription = sendLabel },
@@ -91,12 +97,12 @@ fun InkComposer(
             }
         },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = ComposerTokens.field(ink),
-            unfocusedContainerColor = ComposerTokens.field(ink),
-            disabledContainerColor = ComposerTokens.field(ink),
-            focusedBorderColor = ComposerTokens.focus(ink),
-            unfocusedBorderColor = ComposerTokens.edge(ink),
-            disabledBorderColor = ComposerTokens.disabled(ink),
+            focusedContainerColor = container,
+            unfocusedContainerColor = container,
+            disabledContainerColor = container,
+            focusedBorderColor = if (softFill) Color.Transparent else ComposerTokens.focus(ink),
+            unfocusedBorderColor = if (softFill) Color.Transparent else ComposerTokens.edge(ink),
+            disabledBorderColor = if (softFill) Color.Transparent else ComposerTokens.disabled(ink),
             focusedTextColor = ComposerTokens.value(ink),
             unfocusedTextColor = ComposerTokens.value(ink),
             disabledTextColor = ComposerTokens.disabled(ink),
@@ -105,7 +111,7 @@ fun InkComposer(
             disabledPlaceholderColor = ComposerTokens.disabled(ink),
             cursorColor = ComposerTokens.focus(ink),
         ),
-        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = if (filled) 48.dp else 56.dp),
     )
 }
 

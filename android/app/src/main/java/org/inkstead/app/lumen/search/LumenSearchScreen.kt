@@ -276,6 +276,7 @@ fun LumenSearchScreen(
                 SearchFilters(
                     query, { query = it }, hits, false, active.tab, { active.tab = it },
                     metadata.tags, hits?.size ?: 0, inlineMenus = true, knownFolders = metadata.folders, soft = true,
+                    horizontalPadding = side,
                 ) {
                     if (outcome != null) {
                         if (LumenSearchModel.needsKindChips(kinds, kindShown)) {
@@ -679,7 +680,7 @@ private fun SourceTabs(
                 }
             }
         }
-        HorizontalDivider(color = ink.outline, modifier = Modifier.padding(horizontal = side))
+        HorizontalDivider(color = ink.outline)
     }
 }
 

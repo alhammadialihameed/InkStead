@@ -123,6 +123,20 @@ class LumenKitTest {
     }
 
     @Test
+    fun selectedEdgeShowsOnlyInHighContrastAndEink() {
+        assertFalse(needsSelectedEdge(InkTokens.light, eink = false))
+        assertFalse(needsSelectedEdge(InkTokens.dark, eink = false))
+        assertFalse(needsSelectedEdge(InkTokens.paper, eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.light, eink = true))
+        assertTrue(needsSelectedEdge(InkTokens.eink, eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.eink, eink = true))
+        assertTrue(needsSelectedEdge(InkTokens.hcLight, eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.hcDark, eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.light.withMoreContrast(), eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.dark.withMoreContrast(), eink = false))
+    }
+
+    @Test
     fun atMostTwoToastsStayAndOnlyTheFrontOneActs() {
         val state = LumenToastState()
         var undone = 0

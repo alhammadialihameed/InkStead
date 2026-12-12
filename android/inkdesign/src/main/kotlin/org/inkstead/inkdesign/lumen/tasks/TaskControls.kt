@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +24,7 @@ import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.inkdesign.InkIcon
 import org.inkstead.inkdesign.TagChipTokens
+import org.inkstead.inkdesign.needsSelectedEdge
 
 /** The Tasks boards use the secondary container for Add and selection, tertiary for reminders. */
 class TaskColors(val tonal: Color, val onTonal: Color, val notice: Color, val onNotice: Color) {
@@ -63,6 +65,7 @@ fun TaskFilterChip(label: String, icon: Painter, selected: Boolean, onClick: () 
     val ink = LocalInkColors.current
     val colors = TaskColors.current()
     val eink = LocalEink.current
+    val needsEdge = needsSelectedEdge(ink, eink)
     FilterChip(
         selected = selected, onClick = onClick, modifier = modifier, shape = RoundedCornerShape(8.dp),
         label = { Text(label, fontWeight = FontWeight.SemiBold) },
@@ -75,8 +78,9 @@ fun TaskFilterChip(label: String, icon: Painter, selected: Boolean, onClick: () 
             selectedLabelColor = if (eink) ink.surface else colors.onTonal,
             selectedLeadingIconColor = if (eink) ink.surface else colors.onTonal,
         ),
-        border = FilterChipDefaults.filterChipBorder(
-            enabled = true, selected = selected, borderColor = TagChipTokens.edge(ink),
+        border = if (selected && !needsEdge) null else FilterChipDefaults.filterChipBorder(
+            enabled = true, selected = selected,
+            borderColor = if (needsEdge) TagChipTokens.edge(ink) else lerp(ink.surfaceGrouped, ink.outlineStrong, 0.38f),
             selectedBorderColor = TagChipTokens.selectedEdge(ink), selectedBorderWidth = 1.5.dp,
         ),
     )

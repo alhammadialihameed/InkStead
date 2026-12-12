@@ -514,6 +514,7 @@ fun LibraryScreen(
                     kind = kind,
                     onKind = { kindFilter = it },
                     onView = ::setView,
+                    margin = margin,
                 )
             }
         } else {
@@ -1075,6 +1076,7 @@ private fun LumenListHeader(
     kind: org.inkstead.app.lumen.library.LumenKind?,
     onKind: (org.inkstead.app.lumen.library.LumenKind?) -> Unit,
     onView: (FolderView) -> Unit,
+    margin: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
@@ -1109,7 +1111,7 @@ private fun LumenListHeader(
                 tint = ink.onSurface,
             )
         }
-        org.inkstead.app.lumen.library.LumenKindChips(kinds, kind, onKind)
+        org.inkstead.app.lumen.library.LumenKindChips(kinds, kind, onKind, pageMargin = margin, bleed = margin)
     }
 }
 

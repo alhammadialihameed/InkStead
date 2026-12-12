@@ -54,7 +54,8 @@ fun InkFilterChip(
     icon: Painter? = null,
 ) {
     val ink = LocalInkColors.current
-    val gentle = soft && !LocalEink.current && LumenGlowLight.shows(ink)
+    val needsEdge = needsSelectedEdge(ink, LocalEink.current)
+    val gentle = soft && !needsEdge
     FilterChip(
         selected = selected,
         onClick = { onSelectedChange(!selected) },
@@ -70,15 +71,15 @@ fun InkFilterChip(
         colors = FilterChipDefaults.filterChipColors(
             containerColor = if (gentle) Color.Transparent else TagChipTokens.fill(ink),
             labelColor = TagChipTokens.label(ink),
-            selectedContainerColor = TagChipTokens.selectedFill(ink),
-            selectedLabelColor = TagChipTokens.selectedLabel(ink),
-            selectedLeadingIconColor = TagChipTokens.check(ink),
+            selectedContainerColor = if (gentle) LumenTones.secondary(ink) else TagChipTokens.selectedFill(ink),
+            selectedLabelColor = if (gentle) LumenTones.onSecondary(ink) else TagChipTokens.selectedLabel(ink),
+            selectedLeadingIconColor = if (gentle) LumenTones.onSecondary(ink) else TagChipTokens.check(ink),
             disabledContainerColor = TagChipTokens.disabledFill(ink),
             disabledLabelColor = TagChipTokens.disabledLabel(ink),
             disabledSelectedContainerColor = TagChipTokens.disabledFill(ink),
             disabledLeadingIconColor = TagChipTokens.disabledLabel(ink),
         ),
-        border = FilterChipDefaults.filterChipBorder(
+        border = if (selected && !needsEdge) null else FilterChipDefaults.filterChipBorder(
             enabled = enabled,
             selected = selected,
             borderColor = if (gentle) lerp(ink.surfaceGrouped, ink.outlineStrong, 0.38f) else TagChipTokens.edge(ink),
@@ -172,7 +173,8 @@ fun InkFilterMenuChip(
     soft: Boolean = false,
 ) {
     val ink = LocalInkColors.current
-    val gentle = soft && !LocalEink.current && LumenGlowLight.shows(ink)
+    val needsEdge = needsSelectedEdge(ink, LocalEink.current)
+    val gentle = soft && !needsEdge
     var open by remember { mutableStateOf(false) }
     val set = shown != null
     val text = shown ?: name
@@ -208,15 +210,15 @@ fun InkFilterMenuChip(
                 containerColor = if (gentle) Color.Transparent else ListMenuTokens.container(ink),
                 labelColor = FilterMenuChipTokens.label(ink),
                 iconColor = FilterMenuChipTokens.chevron(ink),
-                selectedContainerColor = FilterMenuChipTokens.setFill(ink),
-                selectedLabelColor = FilterMenuChipTokens.setLabel(ink),
-                selectedLeadingIconColor = FilterMenuChipTokens.setLabel(ink),
-                selectedTrailingIconColor = FilterMenuChipTokens.clear(ink),
+                selectedContainerColor = if (gentle) LumenTones.secondary(ink) else FilterMenuChipTokens.setFill(ink),
+                selectedLabelColor = if (gentle) LumenTones.onSecondary(ink) else FilterMenuChipTokens.setLabel(ink),
+                selectedLeadingIconColor = if (gentle) LumenTones.onSecondary(ink) else FilterMenuChipTokens.setLabel(ink),
+                selectedTrailingIconColor = if (gentle) LumenTones.onSecondary(ink) else FilterMenuChipTokens.clear(ink),
                 disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                 disabledLabelColor = FilterMenuChipTokens.disabled(ink),
                 disabledTrailingIconColor = FilterMenuChipTokens.disabled(ink),
             ),
-            border = FilterChipDefaults.filterChipBorder(
+            border = if (set && !needsEdge) null else FilterChipDefaults.filterChipBorder(
                 enabled = enabled,
                 selected = set,
                 borderColor = if (gentle) lerp(ink.surfaceGrouped, ink.outlineStrong, 0.38f) else FilterMenuChipTokens.edge(ink),

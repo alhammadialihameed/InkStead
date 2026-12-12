@@ -77,6 +77,39 @@ internal fun lumenTools(compact: Boolean, shapes: Boolean, current: EditorTool):
 internal val penCardColors = listOf(
     "#1B2547FF", "#111114FF", "#6B6F7AFF", "#2457C5FF", "#0E7C74FF", "#2F7A3BFF", "#9E2A44FF", "#C8372DFF",
 )
+
+/** Spacing for the horizontal pen tray so all phone tools, colours, finger and fold fit (board `.m-tray.ph`). */
+internal data class TrayRowMetrics(
+    val toolWidth: Dp,
+    val swatchWidth: Dp,
+    val swatchDiameter: Dp,
+    val sepWidth: Dp,
+    val actionWidth: Dp,
+    val foldWidth: Dp,
+    val endPadding: Dp,
+)
+
+internal fun trayRowMetrics(compact: Boolean, availableWidth: Dp): TrayRowMetrics = when {
+    !compact -> TrayRowMetrics(
+        toolWidth = 48.dp, swatchWidth = 48.dp, swatchDiameter = 24.dp,
+        sepWidth = 13.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 4.dp,
+    )
+    availableWidth < 368.dp -> TrayRowMetrics(
+        toolWidth = 35.dp, swatchWidth = 29.dp, swatchDiameter = 22.dp,
+        sepWidth = 5.dp, actionWidth = 36.dp, foldWidth = 34.dp, endPadding = 4.dp,
+    )
+    else -> TrayRowMetrics(
+        toolWidth = 38.dp, swatchWidth = 30.dp, swatchDiameter = 22.dp,
+        sepWidth = 7.dp, actionWidth = 38.dp, foldWidth = 36.dp, endPadding = 6.dp,
+    )
+}
+
+internal fun phoneTrayTotalWidth(availableWidth: Dp, toolCount: Int = 4, swatchCount: Int = 3, hasFinger: Boolean = true): Dp {
+    val m = trayRowMetrics(compact = true, availableWidth = availableWidth)
+    val grip = 22.dp
+    val finger = if (hasFinger) m.sepWidth + m.actionWidth else 0.dp
+    return grip + m.toolWidth * toolCount + m.sepWidth + m.swatchWidth * swatchCount + finger + m.foldWidth + m.endPadding
+}
 // Saved pens are ordered by the user. Keep marker and tape palettes separate from writing ink.
 internal fun trayFavorites(pen: PenTool, presets: List<PenPreset>): List<String> {
     fun group(tool: PenTool) = tool.takeIf { it == PenTool.Highlighter || it == PenTool.Tape }
@@ -107,39 +140,47 @@ internal fun LumenToolTray(
     val label = stringResource(R.string.tools)
     val eraser = stringResource(if (state.eraserMode == EraserMode.Precise) R.string.eraser_precise else R.string.eraser_whole)
     val shape = RoundedCornerShape(34.dp)
-    val separator: @Composable () -> Unit = {
+    @Composable
+    fun separator(width: Dp) {
         val color = if (eink) ink.onSurface else LumenTrayColors.divider(ink)
-        // Put the divider on the boundary of the two targets on phones. Seven complete
-        // 48 dp targets then fit between the 12 dp margins of a 360 dp window.
-        val gap = if (compact && !vertical) 0.dp else 13.dp
-        Box(Modifier.size(if (vertical) 28.dp else gap, if (vertical) gap else 28.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(if (vertical) 28.dp else width, if (vertical) width else 28.dp), contentAlignment = Alignment.Center) {
             Spacer(Modifier.requiredSize(if (vertical) 28.dp else 1.dp, if (vertical) 1.dp else 28.dp).background(color))
         }
     }
-    val pens: @Composable () -> Unit = {
+    @Composable
+    fun pens(toolWidth: Dp) {
         trayTools(tools, state.tool).forEach { tool ->
             val color = tool.pen?.let { Color(InkColor.toArgb(state.styles.getValue(it).color)) } ?: ink.accent
-            ToolSlot(tool, color, !excerptSelected && state.tool == tool, dock, compact, if (tool == EditorTool.Eraser) eraser else null) { onTool(tool) }
+            ToolSlot(tool, color, !excerptSelected && state.tool == tool, dock, compact, if (tool == EditorTool.Eraser) eraser else null, toolWidth = toolWidth) { onTool(tool) }
         }
-        if (onExcerpt != null) ToolSlot(EditorTool.Highlighter, ink.accent, excerptSelected, dock, compact, excerpt = true, onClick = onExcerpt)
+        if (onExcerpt != null) ToolSlot(EditorTool.Highlighter, ink.accent, excerptSelected, dock, compact, excerpt = true, toolWidth = toolWidth, onClick = onExcerpt)
     }
-    val colors: @Composable () -> Unit = {
-        separator()
+    @Composable
+    fun colors(metrics: TrayRowMetrics) {
+        separator(metrics.sepWidth)
         val pen = state.lastPen
         val current = state.styles.getValue(pen).color
         val quick = androidx.compose.runtime.remember(pen, state.presets, compact) {
             trayFavorites(pen, state.presets).take(if (compact) 2 else 4)
         }
         quick.forEach { color ->
-            Swatch(color, !excerptSelected && state.tool.pen != null && current.equals(color, true)) { onColor(color) }
+            Swatch(
+                color, !excerptSelected && state.tool.pen != null && current.equals(color, true),
+                diameter = metrics.swatchDiameter, slotWidth = metrics.swatchWidth, slotHeight = if (vertical) 48.dp else 68.dp,
+            ) { onColor(color) }
         }
-        Swatch(null, quick.none { it.equals(current, true) } && state.tool.pen != null && !excerptSelected, "openPenBox", onClick = onOpenPenBox)
+        Swatch(
+            null, quick.none { it.equals(current, true) } && state.tool.pen != null && !excerptSelected,
+            "openPenBox", diameter = metrics.swatchDiameter, slotWidth = metrics.swatchWidth, slotHeight = if (vertical) 48.dp else 68.dp,
+            onClick = onOpenPenBox,
+        )
         fingerDrawing?.let { (on, toggle) ->
-            separator()
-            BarButton(R.drawable.ic_lumen_touch, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", onClick = toggle)
+            separator(metrics.sepWidth)
+            BarButton(R.drawable.ic_lumen_touch, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", width = metrics.actionWidth, onClick = toggle)
         }
     }
-    val fold: @Composable () -> Unit = {
+    @Composable
+    fun fold(width: Dp) {
         val icon = when (dock) {
             LumenTrayDock.Left -> R.drawable.ic_chevron_left
             LumenTrayDock.Right -> R.drawable.ic_chevron_right
@@ -150,36 +191,39 @@ internal fun LumenToolTray(
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
         ) {
-            BarButton(icon, R.string.lumen_nb_fold, tag = "lumen.tray.fold") { tray.folded = true }
+            BarButton(icon, R.string.lumen_nb_fold, tag = "lumen.tray.fold", width = width) { tray.folded = true }
         }
     }
-    // The prototype uses 30–44 dp buttons. Leave grip and fold fixed while 48 dp targets scroll between them.
     Surface(
         color = LumenTrayColors.surface(ink), shape = shape, shadowElevation = if (eink) 0.dp else shadow,
         modifier = Modifier.then(if (eink) Modifier.border(1.5.dp, ink.onSurface, shape) else Modifier)
             .semantics { contentDescription = label }.testTag("toolTray"),
     ) {
         if (vertical) {
+            val metrics = trayRowMetrics(compact = false, availableWidth = 400.dp)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 grip()
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { pens(); colors() }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                    pens(metrics.toolWidth)
+                    colors(metrics)
+                }
                 moreTools?.invoke()
-                fold()
+                fold(metrics.foldWidth)
             }
         } else {
             BoxWithConstraints {
-                // On phones only the tools scroll. The grip also folds the tray. Let the whole
-                // middle scroll in a narrow split window so a pen always remains reachable.
-                val pinned = compact && maxWidth >= (if (fingerDrawing == null && moreTools == null) 240.dp else 288.dp)
+                val metrics = trayRowMetrics(compact, maxWidth)
+                // Fit pen, highlighter, eraser, lasso, three colours, finger and fold on standard phones;
+                // let the middle scroll in narrow split windows so nothing is cut off.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     grip()
                     Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        pens()
-                        if (!pinned) colors()
+                        pens(metrics.toolWidth)
+                        colors(metrics)
                     }
-                    if (pinned) colors()
                     moreTools?.invoke()
-                    if (!compact) fold()
+                    fold(metrics.foldWidth)
+                    Spacer(Modifier.size(width = metrics.endPadding, height = 1.dp))
                 }
             }
         }
@@ -187,16 +231,24 @@ internal fun LumenToolTray(
 }
 
 @Composable
-internal fun Swatch(color: String?, active: Boolean, tag: String = "lumen.color.$color", diameter: Dp = 24.dp, onClick: () -> Unit) {
+internal fun Swatch(
+    color: String?,
+    active: Boolean,
+    tag: String = "lumen.color.$color",
+    diameter: Dp = 24.dp,
+    slotWidth: Dp = 48.dp,
+    slotHeight: Dp = 48.dp,
+    onClick: () -> Unit,
+) {
     val label = stringResource(if (color == null) R.string.more_colors else ColorNames.of(color))
     val ink = LocalInkColors.current
     Box(
-        Modifier.size(48.dp).clickable(role = if (color == null) Role.Button else Role.RadioButton, onClick = onClick)
+        Modifier.size(width = slotWidth, height = slotHeight).clickable(role = if (color == null) Role.Button else Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = label; selected = active }
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        if (active) Spacer(Modifier.size(diameter + 8.dp).border(2.dp, ink.onSurface, CircleShape))
+        if (active) Spacer(Modifier.size((diameter + 6.dp).coerceAtMost(slotWidth)).border(2.dp, ink.onSurface, CircleShape))
         val fill = if (color == null) Modifier.rotate(-90f).background(LumenTrayColors.wheel, CircleShape)
         else Modifier.background(Color(InkColor.toArgb(color)), CircleShape)
         Spacer(Modifier.size(diameter).then(fill).border(1.dp, LumenTrayColors.swatchEdge, CircleShape))
@@ -212,6 +264,7 @@ private fun ToolSlot(
     compact: Boolean,
     mode: String? = null,
     excerpt: Boolean = false,
+    toolWidth: Dp = 48.dp,
     onClick: () -> Unit,
 ) {
     val label = stringResource(if (excerpt) R.string.doc_tool_excerpt else tool.label)
@@ -229,7 +282,7 @@ private fun ToolSlot(
     )
     LargeToolbarLabel(label) {
         Box(
-            Modifier.size(if (dock.vertical) 68.dp else 48.dp, if (dock.vertical) 48.dp else 68.dp)
+            Modifier.size(if (dock.vertical) 68.dp else toolWidth, if (dock.vertical) 48.dp else 68.dp)
                 .clipToBounds().clickable(role = Role.RadioButton, onClick = onClick)
                 .semantics {
                     contentDescription = label
@@ -238,8 +291,8 @@ private fun ToolSlot(
                 }.testTag(if (excerpt) "tool-Excerpt" else "tool-${tool.name}"),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.requiredSize(48.dp, 68.dp).rotate(angle).testTag("lumen.pen"), contentAlignment = Alignment.TopCenter) {
-                val size = Modifier.size(if (compact) 24.dp else 26.dp, if (compact) 56.dp else 62.dp)
+            Box(Modifier.requiredSize(toolWidth, 68.dp).rotate(angle).testTag("lumen.pen"), contentAlignment = Alignment.TopCenter) {
+                val size = Modifier.size(if (compact) 23.dp else 26.dp, if (compact) 56.dp else 62.dp)
                 if (motion == LumenMotionMode.Reduced) {
                     Crossfade(active, animationSpec = requireNotNull(Motion.quick.inMode(motion)).spec(), label = "penSelection") { raised ->
                         LumenToolArt(tool, color, Modifier.offset(y = if (raised) 3.dp else 14.dp).then(size), excerpt)

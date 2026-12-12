@@ -2130,12 +2130,23 @@ fun NotebookEditorScreen(
                             .padding(top = hintRoom.top.dp)
                         // Flow 11: the first new notebook says where to write, until its first stroke.
                         if (!lumen && firstHint && !bare && !reading) FirstNotebookHint(hintPlace)
-                        if (lumenTray != null && !isBoard && !bare && !reading && !penBoxOpen && toast == null &&
-                            (firstHint || tips?.showing == org.inkstead.app.ui.TipId.WriteHint)
+                        val audioBottomCard = audio != null && (recordingHere != null || (audio.selected != null && audio.panelOpen && !playerInPanel))
+                        val hasBottomCard = audioBottomCard || (cards?.draft != null)
+                        if (org.inkstead.app.lumen.notebook.showsWriteHint(
+                                hasTray = lumenTray != null,
+                                isBoard = isBoard,
+                                bare = bare,
+                                reading = reading,
+                                penBoxOpen = penBoxOpen,
+                                hasToast = toast != null,
+                                hasBottomCard = hasBottomCard,
+                                hintRequested = firstHint || tips?.showing == org.inkstead.app.ui.TipId.WriteHint,
+                            )
                         ) {
-                            val edge = lumenTray.dock
+                            val tray = lumenTray!!
+                            val edge = tray.dock
                             val inset = if (showsLumenTray) LumenTrayLayout.margin(trayCompact).dp + 16.dp else 0.dp
-                            val rail = if (edge.vertical) lumenTray.traySize.width.dp + inset else 0.dp
+                            val rail = if (edge.vertical) tray.traySize.width.dp + inset else 0.dp
                             LumenWriteHint(
                                 first = firstHint, compact = trayCompact, finger = fingerDraws,
                                 gestures = penSettings.twoFingerUndo && penSettings.threeFingerRedo,
@@ -2143,7 +2154,7 @@ fun NotebookEditorScreen(
                                 onDone = { if (firstHint) appSettings.finishFirstNotebookHint() else tips?.dismiss() },
                                 modifier = Modifier.align(Alignment.BottomCenter)
                                     .absolutePadding(left = if (edge == LumenTrayDock.Left) rail else 0.dp, right = if (edge == LumenTrayDock.Right) rail else 0.dp)
-                                    .padding(bottom = if (edge == LumenTrayDock.Bottom) lumenTray.traySize.height.dp + inset else 16.dp),
+                                    .padding(bottom = if (edge == LumenTrayDock.Bottom) tray.traySize.height.dp + inset else 16.dp),
                             )
                         }
                         // PEN-33 T10: while a polyline, closed polyline or curve is made tap by tap.
@@ -2763,14 +2774,22 @@ private fun TitleBar(
 }
 
 @Composable
-internal fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean? = null, tag: String? = null, onClick: () -> Unit) {
+internal fun BarButton(
+    icon: Int,
+    label: Int,
+    enabled: Boolean = true,
+    pressed: Boolean? = null,
+    tag: String? = null,
+    width: androidx.compose.ui.unit.Dp = 48.dp,
+    onClick: () -> Unit,
+) {
     // A title bar button (toolbar.json): a toggle where it has an on state ([pressed]), a plain button otherwise.
     val modifier = if (tag != null) Modifier.testTag(tag) else Modifier
     org.inkstead.app.a11y.LargeToolbarLabel(stringResource(label)) {
         if (pressed != null) {
-            InkToolbarToggle(painterResource(icon), stringResource(label), pressed, { onClick() }, modifier = modifier, enabled = enabled)
+            InkToolbarToggle(painterResource(icon), stringResource(label), pressed, { onClick() }, modifier = modifier, enabled = enabled, width = width)
         } else {
-            InkToolbarButton(painterResource(icon), stringResource(label), onClick, modifier = modifier, enabled = enabled)
+            InkToolbarButton(painterResource(icon), stringResource(label), onClick, modifier = modifier, enabled = enabled, width = width)
         }
     }
 }

@@ -38,10 +38,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Motion
+import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 
-/** The selection pill's measures: the edge carries the 3:1, so the fill never shows selection alone. */
+/**
+ * Whether a selected chip, icon toggle, or pill draws an accent border around its tonal fill.
+ * Standard Lumen themes (light, dark, paper) show the filled tonal shape without an outline, as on
+ * the boards; high-contrast text, Increase contrast, high-contrast themes, and e-ink keep the edge.
+ */
+fun needsSelectedEdge(colors: InkTokens.Colors, eink: Boolean): Boolean =
+    eink || !LumenGlowLight.shows(colors)
+
+/** The selection pill's measures: the edge carries the 3:1 when high contrast or e-ink is active. */
 object LumenPill {
     /** The 1.5 dp accent edge around the fill (selection-pill.json, Edge). */
     val edge: Dp = 1.5.dp
@@ -146,6 +156,7 @@ fun LumenSelectionPillRow(
         }
     }
     val fillColor = SelectionPillTokens.fill(ink)
+    val needsEdge = needsSelectedEdge(ink, LocalEink.current)
     val edgeColor = if (enabled) SelectionPillTokens.edge(ink) else SelectionPillTokens.disabled(ink)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -161,14 +172,16 @@ fun LumenSelectionPillRow(
                 val topLeft = Offset(start.value, top)
                 val box = Size(width.value, height)
                 drawRoundRect(fillColor, topLeft, box, corner, alpha = shown.value)
-                drawRoundRect(
-                    edgeColor,
-                    Offset(topLeft.x + stroke / 2, topLeft.y + stroke / 2),
-                    Size(box.width - stroke, box.height - stroke),
-                    CornerRadius(corner.x - stroke / 2),
-                    style = Stroke(stroke),
-                    alpha = shown.value,
-                )
+                if (needsEdge) {
+                    drawRoundRect(
+                        edgeColor,
+                        Offset(topLeft.x + stroke / 2, topLeft.y + stroke / 2),
+                        Size(box.width - stroke, box.height - stroke),
+                        CornerRadius(corner.x - stroke / 2),
+                        style = Stroke(stroke),
+                        alpha = shown.value,
+                    )
+                }
             },
     ) {
         options.forEachIndexed { i, option ->
