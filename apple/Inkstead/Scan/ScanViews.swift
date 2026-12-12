@@ -460,7 +460,7 @@ struct ScanToolBar: View {
             ForEach(ScanFilter.allCases) { filter in
                 let on = session.current?.filter == filter
                 InkTapArea { session.setFilter(filter) } label: {
-                    Text(verbatim: filter.title)
+                    Text(verbatim: LumenFlags.shared.scan ? LumenScanFilterName.short(filter) : filter.title)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(on ? colors.accent : colors.onSurface)
                         .lineLimit(wrappingAtLargeSizes: 1)
@@ -475,6 +475,7 @@ struct ScanToolBar: View {
                         }
                         .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(verbatim: filter.title))
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("scan.filter.\(filter.rawValue)")
             }

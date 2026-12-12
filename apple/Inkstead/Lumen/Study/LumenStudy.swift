@@ -246,12 +246,19 @@ struct LumenDeckRow: View {
                     .font(.body.weight(.medium))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(2)
-                HStack(spacing: Tokens.Spacing.s2) {
-                    DeckCounts(deck: deck)
-                    Text(verbatim: "· " + LumenStudyStrings.tr("\(deck.total) cards"))
+                if deck.waiting == 0 {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        DeckCounts(deck: deck)
+                        Text(verbatim: "· " + LumenStudyStrings.tr("\(deck.total) cards"))
+                            .font(.footnote)
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .lineLimit(1)
+                    }
+                } else {
+                    Text(verbatim: Self.counts(deck))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: Tokens.Spacing.s2)
@@ -265,5 +272,16 @@ struct LumenDeckRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// What waits in words, the zeros left out, then the deck's size: "4 new · 5 cards" (review 3: the bare digits
+    /// and dashes did not say what they counted).
+    static func counts(_ deck: DeckEntry) -> String {
+        var parts: [String] = []
+        if deck.new > 0 { parts.append(LumenStudyStrings.tr("\(deck.new) new")) }
+        if deck.learning > 0 { parts.append(LumenStudyStrings.tr("\(deck.learning) learning")) }
+        if deck.due > 0 { parts.append(LumenStudyStrings.tr("\(deck.due) to review")) }
+        parts.append(LumenStudyStrings.tr("\(deck.total) cards"))
+        return parts.joined(separator: " · ")
     }
 }
