@@ -16,40 +16,60 @@ struct PDFPageStrip: View {
     var horizontal = false
     var lumen = false
     var paper = ReaderPages.paper
+    var expanded = false
+    @State private var chapterOnly = false
+    @State private var shared: SharedFile?
     @State private var filter = LumenPageFilter.all
 
     private var grid: Bool { lumen && !horizontal }
-    private var tileWidth: CGFloat { horizontal ? 44 : grid ? 94 : 64 }
+    private var tileWidth: CGFloat { horizontal ? 44 : grid ? 112 : 64 }
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if grid {
-                Text(verbatim: LibraryPath.lastComponent(model.path))
-                    .font(.headline)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                    .padding(Tokens.Spacing.s3)
                 InkSegmentedControl(Text("Pages"), selection: $filter, segments: LumenPageFilter.allCases.map {
-                    InkSegment($0, Text(verbatim: $0.title), systemImage: $0.symbol)
+                    InkSegment($0, Text(verbatim: $0.title))
                 })
-                .accessibilityIdentifier("pdf.pageFilter")
-                .padding(.horizontal, Tokens.Spacing.s2)
-                if filter != .all {
-                    Text(verbatim: filter.title)
-                        .font(.subheadline)
-                        .padding(.horizontal, Tokens.Spacing.s3)
+                .accessibilityIdentifier(expanded ? "pdf.pages.filter" : "pdf.pageFilter")
+                .padding(.horizontal, 12)
+                if expanded, let chapter = model.chapter(forPage: model.currentPage) {
+                    InkTapArea { chapterOnly.toggle() } label: {
+                        Text(verbatim: PDFReaderModel.chapterName(chapter.title))
+                            .font(.subheadline.weight(.medium))
+                            .lineLimit(1)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .inkSelected(chapterOnly, in: Capsule())
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(chapterOnly ? .isSelected : [])
+                    .accessibilityIdentifier("pdf.pages.chapter")
+                    .padding(.horizontal, 12)
                 }
             }
             LumenAnnotatedPages(model: model, active: grid && filter == .annotated) { annotated in
-                strip(grid ? filter.entries(in: model, annotated: annotated) : model.pageEntries)
+                let entries = grid ? filter.entries(in: model, annotated: annotated) : model.pageEntries
+                if grid, expanded, chapterOnly, let chapter = model.chapter(forPage: model.currentPage) {
+                    let range = model.pages(of: chapter)
+                    strip(entries.filter { entry in
+                        switch entry {
+                        case .pdf(let page), .inserted(_, let page, _): range.contains(page)
+                        }
+                    })
+                } else {
+                    strip(entries)
+                }
             }
         }
-        .background(colors.surface)
+        .background(grid ? colors.surfaceRaised : colors.surface)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Pages"))
         .accessibilityIdentifier("pdf.strip")
+        .sheet(item: AppLockController.shared.protectedPresentation($shared, blocked: nil)) { file in
+            ShareSheet(items: [file.url]).ignoresSafeArea()
+        }
     }
 
     private func strip(_ entries: [ReaderPageEntry]) -> some View {
@@ -60,10 +80,11 @@ struct PDFPageStrip: View {
                         .padding(.horizontal, Tokens.Spacing.s4)
                         .padding(.vertical, Tokens.Spacing.s2)
                 } else if grid {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Tokens.Spacing.s4) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 12)], spacing: 14) {
                         tiles(entries)
                     }
-                    .padding(Tokens.Spacing.s3)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
                 } else {
                     LazyVStack(spacing: Tokens.Spacing.s4) { tiles(entries) }
                         .padding(.vertical, Tokens.Spacing.s4)
@@ -94,7 +115,11 @@ struct PDFPageStrip: View {
         ForEach(visible) { entry in
             switch entry {
             case .pdf(let index):
-                pdfTile(index).id(index)
+                if grid {
+                    pdfTile(index).accessibilityIdentifier("pdf.thumbnail.\(index)").id(index)
+                } else {
+                    pdfTile(index).id(index)
+                }
             case .inserted(let id, let after, _):
                 InsertedPageTile(model: model, id: id, after: after, width: tileWidth).id(id)
             }
@@ -125,10 +150,11 @@ struct PDFPageStrip: View {
             VStack(spacing: Tokens.Spacing.s1) {
                 PDFPageThumbnail(pdf: model.pdf, index: index)
                     .frame(width: tileWidth, height: horizontal ? 60 : nil)
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                    .clipShape(RoundedRectangle(cornerRadius: grid ? 4 : 3))
+                    .shadow(color: grid && !current ? .black.opacity(0.12) : .clear, radius: 5, y: 3)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 3)
-                            .strokeBorder(current ? colors.accent : colors.outlineStrong, lineWidth: current ? 2.5 : 1)
+                        RoundedRectangle(cornerRadius: grid ? 4 : 3)
+                            .strokeBorder(current ? colors.accent : (grid ? colors.outline : colors.outlineStrong), lineWidth: current ? 2.5 : 1)
                     )
                     .overlay(alignment: .topTrailing) {
                         if model.isBookmarked(index) {
@@ -150,6 +176,20 @@ struct PDFPageStrip: View {
         .accessibilityValue(model.isBookmarked(index) ? Text("Bookmarked") : Text(verbatim: ""))
         .accessibilityAddTraits(current ? .isSelected : [])
         .contextMenu {
+            if grid {
+                InkMenuItemButton { model.toggleBookmark(page: index) } label: {
+                    Label(model.isBookmarked(index) ? "Remove bookmark" : "Bookmark page",
+                          systemImage: model.isBookmarked(index) ? "bookmark.slash" : "bookmark")
+                }
+                InkMenuItemButton { model.copyPageImage(index) } label: {
+                    Label("Copy page as image", systemImage: "photo.on.rectangle")
+                }
+                InkMenuItemButton {
+                    if let url = model.exportPage(index) { shared = SharedFile(url: url) }
+                } label: {
+                    Label("Export page…", systemImage: "square.and.arrow.up")
+                }
+            }
             InkMenuItemButton { model.insertPage(after: index, paper: paper) } label: {
                 Label { Text(verbatim: CG.tr("Insert page after")) } icon: { Image(systemName: "plus.rectangle.portrait") }
             }

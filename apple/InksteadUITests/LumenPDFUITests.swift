@@ -170,6 +170,7 @@ enum LumenPDF {
     static func open(language: String = "en", extra: [String] = []) throws -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += ["-demo.coreGaps", "-lumen.pdf", "-pen.fingerDrawing", "always"] + extra
         app.launchArguments += UITestLaunch.fresh(language: language)
         app.launchArguments += ["-pdf.readerHint.shown", "YES"]
@@ -186,8 +187,8 @@ enum LumenPDF {
 
     @MainActor
     static func showAnnotatedPages(_ app: XCUIApplication) {
-        app.buttons["pdf.sidebar"].firstMatch.tap()
         let pages = app.buttons["pdf.sidebar.pages"].firstMatch
+        if !pages.exists { app.buttons["pdf.sidebar"].firstMatch.tap() }
         XCTAssertTrue(pages.waitForExistence(timeout: 5))
         pages.tap()
         let filter = app.descendants(matching: .any)["pdf.pages.filter"].firstMatch

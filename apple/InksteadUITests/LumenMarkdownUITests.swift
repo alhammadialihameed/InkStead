@@ -61,6 +61,7 @@ final class LumenMarkdownUITests: XCTestCase {
     func testTheLumenEditorKeepsItsControls() throws {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh() + ["-markdown.editorMode", "advanced", "-lumen.markdown"]
         UITestLaunch.silenceLogs(app)
         app.launch()

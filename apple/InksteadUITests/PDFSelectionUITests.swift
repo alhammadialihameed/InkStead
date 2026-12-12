@@ -14,6 +14,7 @@ final class PDFSelectionUITests: XCTestCase {
     private func launch() -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += ["-demo.coreGaps"]
         app.launchArguments += UITestLaunch.fresh()
         app.launchArguments += ["-pdf.readerHint.shown", "YES"]

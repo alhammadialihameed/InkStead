@@ -29,13 +29,78 @@ final class LumenMarkdownShotsUITests: XCTestCase {
         super.tearDown()
     }
 
+    /// Capture each reader at full display size since a landscape
+    /// application snapshot can be cropped to its portrait bounds.
+    @MainActor
+    func testCaptureReaderParity() throws {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        func captureReader(_ area: String, _ state: String) throws {
+            let orientations: [UIDeviceOrientation] = pad ? [.landscapeLeft, .portrait] : [.portrait]
+            for orientation in orientations {
+                XCUIDevice.shared.orientation = orientation
+                Thread.sleep(forTimeInterval: 1.5)
+                let device = pad ? (orientation == .portrait ? "portrait" : "ipad") : "iphone"
+                let name = "\(area)-\(device)-\(theme)-\(language)-\(state).png"
+                try XCUIScreen.main.screenshot().pngRepresentation.write(to: outputDir.appendingPathComponent(name))
+            }
+        }
+
+        let look = ["-lumen.fresh", "-lumen.shell", "-ui.theme", theme]
+        let pdf = try LumenPDF.open(language: language, extra: look)
+        XCTAssertEqual(pdf.buttons.matching(identifier: "pdf.pagePill").count, 1)
+        try captureReader("PDF", "read")
+        LumenPDF.annotate(pdf)
+        XCTAssertTrue(pdf.otherElements["lumen.tray"].firstMatch.waitForExistence(timeout: 5))
+        try captureReader("PDF", "annotate")
+        LumenPDF.setMode(pdf, write: true)
+        let done = pdf.buttons["pdf.writeNote.ok"].firstMatch
+        if done.waitForExistence(timeout: 3) { done.tap() }
+        try captureReader("PDF", "write")
+        pdf.terminate()
+
+        let note = XCUIApplication()
+        note.launchArguments = UITestLaunch.fresh(language: language) + look
+            + ["-demo.seed", "-lumen.markdown", "-markdown.editorMode", "advanced"]
+        UITestLaunch.silenceLogs(note)
+        note.launch()
+        XCTAssertTrue(openNote(note, language == "ar" ? "ملاحظات المحاضرة" : "The pendulum"))
+        XCTAssertTrue(note.buttons["markdown.undo"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(note.buttons.matching(identifier: "markdown.undo").count, 1)
+        for (mode, label) in [("live", language == "ar" ? "مباشر" : "Live"),
+                              ("source", language == "ar" ? "المصدر" : "Source"),
+                              ("reading", language == "ar" ? "القراءة" : "Reading")] {
+            let picker = note.buttons["markdown.mode"].firstMatch
+            XCTAssertTrue(picker.waitForExistence(timeout: 5))
+            picker.tap()
+            let choice = note.buttons[label].firstMatch
+            XCTAssertTrue(choice.waitForExistence(timeout: 5))
+            choice.tap()
+            try captureReader("Markdown", mode)
+        }
+        note.terminate()
+
+        let book = XCUIApplication()
+        let arabic = language == "ar"
+        let name = arabic ? "Letters from the sea" : "Timekeeping"
+        book.launchArguments = UITestLaunch.fresh(language: language) + look
+            + [arabic ? "-demo.epubArabic" : "-demo.epubReader", "-lumen.epub",
+               "-epub.book.\(name).epub.themeChoice", "auto", "-epub.themeChoice", "auto",
+               "-epub.book.\(name).epub.font", "1.0", "-documents.bookText", "100"]
+        UITestLaunch.silenceLogs(book)
+        book.launch()
+        XCTAssertTrue(LibraryTestSteps.openFile(book, named: name))
+        XCTAssertTrue(book.descendants(matching: .any)["epub.progress"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(book.webViews.staticTexts.firstMatch.waitForExistence(timeout: 20))
+        try captureReader("ePub", "read")
+    }
+
     @MainActor
     func testCaptureLumenMarkdown() throws {
         // Portrait: a landscape iPad's screenshot comes out turned and cut (AccessibilityUITests.padOrientation).
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh(language: language)
-            + ["-markdown.editorMode", "advanced", "-lumen.markdown", "-lumen.shell", "-ui.theme", theme]
+            + ["-lumen.fresh", "-markdown.editorMode", "advanced", "-lumen.markdown", "-lumen.shell", "-ui.theme", theme]
         UITestLaunch.silenceLogs(app)
         app.launch()
 

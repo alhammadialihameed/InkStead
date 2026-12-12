@@ -146,7 +146,7 @@ struct MarkdownTextView: UIViewRepresentable {
     private var theme: MarkdownTheme {
         var theme = MarkdownTheme(colors: colors, scale: scale, dark: colorScheme == .dark)
         theme.bodyFamily = model.noteFont
-        theme.strikesDoneTasks = LumenMarkdown.isOn
+        theme.lumen = LumenMarkdown.isOn
         return theme
     }
 

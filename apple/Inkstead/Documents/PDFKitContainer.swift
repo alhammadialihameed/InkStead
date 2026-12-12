@@ -902,16 +902,20 @@ struct PDFReaderCanvas: UIViewRepresentable {
 
     @Environment(\.inkColors) private var colors
 
+    private var well: UIColor {
+        UIColor(LumenFlags.shared.pdf ? LumenPDFWell.color(colors) : colors.surfaceSunken)
+    }
+
     func makeUIView(context: Context) -> PDFReaderContainer {
         let view = PDFReaderContainer(model: model, startPage: startPage, pageTurn: pageTurn)
-        view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
+        view.setColors(background: well, paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
         return view
     }
 
     func updateUIView(_ view: PDFReaderContainer, context: Context) {
         view.applyPreferences(pageTurn: pageTurn, onTwoFingerTap: onTwoFingerTap)
         view.setInspectorInset(inspectorInset)
-        view.setColors(background: UIColor(colors.surfaceSunken), paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
+        view.setColors(background: well, paper: UIColor(colors.page), line: UIColor(colors.templateLine), accent: UIColor(colors.accent))
     }
 }
 

@@ -13,6 +13,7 @@ final class LumenEpubUITests: XCTestCase {
     private func launch(_ demo: String, language: String = "en", theme: String? = nil) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += [demo, "-lumen.all"] + UITestLaunch.fresh(language: language)
         if let theme {
             // The font and colour are saved per book, outside the reset demo library.
