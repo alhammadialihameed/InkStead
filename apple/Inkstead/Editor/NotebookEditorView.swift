@@ -1076,7 +1076,7 @@ private struct EditorTitleBar: View {
                 }
                 EditorTitleLines(model: model)
                     .padding(.leading, Tokens.Spacing.s1)
-                    .padding(.trailing, lumen ? Tokens.Spacing.s3 : 0)
+                    .padding(.trailing, lumen && !narrow ? Tokens.Spacing.s3 : 0)
                     // Lumen on a wide iPad bar: room for the title before the buttons take it (about 240 pt). Not on
                     // a narrow bar (portrait, Split View), where a fixed width pushed the bar off the screen.
                     .frame(minWidth: lumen && !isCompact && !narrow ? Self.lumenTitleWidth : nil, alignment: .leading)

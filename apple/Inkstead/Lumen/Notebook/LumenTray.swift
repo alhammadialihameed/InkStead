@@ -249,6 +249,14 @@ extension LumenTrayLayout {
         return direction == .rightToLeft ? .right : .left
     }
 
+    /// A long row cannot clear the panel by moving sideways alone. Let its tools
+    /// scroll in the space beside the panel, leaving the grip outside the scroll view.
+    static func rowLimit(desk: CGRect, inspector: CGRect?, margin: CGFloat) -> CGFloat? {
+        guard let inspector, desk.intersects(inspector) else { return nil }
+        let room = max(inspector.minX - desk.minX, desk.maxX - inspector.maxX)
+        return max(0, room - 2 * margin)
+    }
+
     /// How far the tray moves sideways to stay clear of the inspector at `covered` (page area points, the screen's
     /// way round), so it stays whole beside the panel (board pen.js `penRect`). Only how it is drawn: the kept
     /// position doesn't change. A tray that doesn't reach under the panel stays; one too wide for the room left keeps
