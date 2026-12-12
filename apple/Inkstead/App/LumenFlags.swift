@@ -86,7 +86,13 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
 /// builds) turns single areas on and off and saves them.
 @Observable
 final class LumenFlags {
+    #if DEBUG
+    // A fresh test library does not clear local Developer settings. Let layout comparisons
+    // start from the factory defaults without changing switches saved on the device.
+    static let shared = LumenFlags(savedValues: TestSwitches.has("-lumen.fresh") ? [:] : nil)
+    #else
     static let shared = LumenFlags()
+    #endif
 
     /// The Debug launch argument that turns every area on.
     static let allArgument = "-lumen.all"

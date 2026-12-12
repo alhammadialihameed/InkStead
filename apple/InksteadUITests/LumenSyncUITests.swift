@@ -96,7 +96,7 @@ final class LumenSyncShotsUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         try capture("3-add", app)
         app.buttons["sync.addDevice.close"].firstMatch.tap()
-        LumenSyncSteps.turnOff(app)
+        LumenSyncSteps.turnOff(app, language: language)
     }
 
     @MainActor
@@ -174,15 +174,17 @@ enum LumenSyncSteps {
     }
 
     @MainActor
-    static func turnOff(_ app: XCUIApplication) {
+    static func turnOff(_ app: XCUIApplication, language: String = "en") {
         let turnOff = app.descendants(matching: .any)["sync.turnOff"].firstMatch
         for _ in 0..<8 where !(turnOff.exists && turnOff.isHittable) {
             app.swipeUp(velocity: .slow)
             _ = turnOff.waitForExistence(timeout: 1)
         }
-        guard turnOff.exists else { return }
+        XCTAssertTrue(turnOff.exists && turnOff.isHittable)
         turnOff.tap()
-        let confirm = app.buttons["Turn off sync"].firstMatch
-        if confirm.waitForExistence(timeout: 5) { confirm.tap() }
+        let confirm = app.buttons[language == "ar" ? "إيقاف المزامنة" : "Turn off sync"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sync.off"].firstMatch.waitForExistence(timeout: 10))
     }
 }

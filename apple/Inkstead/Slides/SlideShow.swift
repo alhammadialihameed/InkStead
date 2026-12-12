@@ -726,6 +726,7 @@ struct SlideShowView: View {
         .frame(maxWidth: 460)
         .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
         .padding(Tokens.Spacing.s4)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("slides.splitChooser")
     }
 
