@@ -53,6 +53,7 @@ import org.inkstead.app.library.TagCount
 import org.inkstead.app.library.TagOperationReport
 import org.inkstead.app.library.Transport
 import org.inkstead.app.library.TrashEntry
+import org.inkstead.app.lumen.importer.ImportJournal
 import org.inkstead.core.InkLibrary
 import org.inkstead.core.InkNote
 import org.inkstead.core.InkNotebook
@@ -219,7 +220,7 @@ private class NativeJoin(private val join: JoinPending) : PendingJoin {
     override fun cancel() = join.cancel()
 }
 
-internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle {
+internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle, ImportJournal by NativeImportJournal(lib) {
     private val recentHistory = RecentHistory(lib.id())
     override fun keptFonts(): List<org.inkstead.app.ink.KeptFont> = lib.keptFonts().map { it.toApp() }
 
