@@ -38,7 +38,25 @@ internal class NoteTables(val text: String, val tables: List<MdTable>) {
         if (change.start > table.end) return table
         // Inside: only a change within one cell that cannot end the cell keeps the grid.
         if (change.inserted.any { it == '|' || it == '\n' || it == '\\' }) return null
-        if (table.rows.none { row -> row.cells.any { change.start >= it.start && until <= it.end } }) return null
+        // "Intro" to "Intro 2" reads as a change after the space just as well: look for the place that is in a cell.
+        val inCell = generateSequence(change, ::earlier).takeWhile { it.start >= table.start }
+            .firstOrNull { c -> table.rows.any { row -> row.cells.any { c.start >= it.start && c.start + c.len <= it.end } } } ?: return null
+        return edited(table, inCell)
+    }
+
+    /** The same edit one place earlier, where repeated letters make both true. */
+    private fun earlier(c: TextChange): TextChange? {
+        val before = text.getOrNull(c.start - 1) ?: return null
+        return when {
+            c.len == 0 && c.inserted.lastOrNull() == before -> TextChange(c.start - 1, 0, before + c.inserted.dropLast(1))
+            c.inserted.isEmpty() && text[c.start + c.len - 1] == before -> TextChange(c.start - 1, c.len, "")
+            else -> null
+        }
+    }
+
+    private fun edited(table: MdTable, change: TextChange): MdTable {
+        val until = change.start + change.len
+        val delta = change.inserted.length - change.len
         return table.copy(
             end = table.end + delta,
             rows = table.rows.map { row ->

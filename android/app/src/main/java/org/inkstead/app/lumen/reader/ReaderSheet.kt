@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -347,7 +348,7 @@ internal fun ReaderChip(
                 .then(if (selected) Modifier.background(LumenTones.secondary(ink)) else Modifier)
                 .then(
                     when {
-                        !selected -> Modifier.border(1.dp, ink.outlineStrong.copy(alpha = if (needsEdge()) 1f else 0.5f), shape)
+                        !selected -> Modifier.border(1.dp, if (needsEdge()) ink.outlineStrong else lerp(ink.surfaceGrouped, ink.outlineStrong, 0.5f), shape)
                         needsEdge() -> Modifier.border(2.dp, ink.accent, shape)
                         else -> Modifier
                     },

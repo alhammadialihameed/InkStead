@@ -176,7 +176,7 @@ class LumenPdfReaderTest {
     /** A sheet covers the page: one that stayed open after its action goes with Back. */
     private fun closeSheet(tag: String) {
         compose.waitForIdle()
-        if (!gone(tag)) androidx.test.espresso.Espresso.pressBack()
+        if (!gone(tag)) androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitUntil(5_000) { gone(tag) }
     }
 

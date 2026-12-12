@@ -151,7 +151,7 @@ internal fun Modifier.softGrip(held: Boolean, at: Alignment = Alignment.Center):
     val color = when {
         held -> ink.accent
         org.inkstead.app.design.LocalEink.current -> ink.onSurface
-        else -> ink.onSurfaceMuted.copy(alpha = 0.55f)
+        else -> androidx.compose.ui.graphics.lerp(ink.page, ink.onSurfaceMuted, 0.55f)
     }
     return drawBehind {
         val bar = Size((if (held) 8.dp else 6.dp).toPx(), minOf(40.dp.toPx(), size.height))

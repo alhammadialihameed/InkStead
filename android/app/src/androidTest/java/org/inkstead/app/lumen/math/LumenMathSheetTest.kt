@@ -178,7 +178,7 @@ class LumenMathSheetTest {
         compose.onNodeWithTag("lumenMathResult").assertDoesNotExist()
         compose.onNodeWithTag("mathRadians").performScrollTo().performClick()
         shot.save("math", "settings")
-        androidx.test.espresso.Espresso.pressBack()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("mathSheet").fetchSemanticsNodes().isEmpty() }
     }
 

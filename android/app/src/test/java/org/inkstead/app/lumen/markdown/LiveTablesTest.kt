@@ -2,7 +2,6 @@
 
 package org.inkstead.app.lumen.markdown
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
@@ -57,7 +56,7 @@ class LiveTablesTest {
     fun rangesFollowEditsAroundAndInsideCells() {
         val tables = NoteTables(note, listOf(tableOf(note)))
         assertEquals(listOf(listOf("Chapter", "الحالة"), listOf("Intro", "مسودة"), listOf("Theory", "")), cells(note, tables.tables.single()))
-        for (next in listOf("More\n$note", note + " more", note.replace("Intro", "Intro 🌊 1"), note.replace("مسودة", "مسودة ثانية"))) {
+        for (next in listOf("More\n$note", note + " more", note.replace("Intro", "Intro 🌊 1"), note.replace("مسودة", "مسودة ثانية"), note.replace("Intro", "Int"), note.replace("Theory", "Theory or or"))) {
             val moved = tables.forText(next).tables.single()
             assertEquals(next, tableOf(next).copy(), moved)
         }
@@ -89,7 +88,8 @@ class LiveTablesTest {
         assertEquals(0, cell.offsetOf(0))
         assertEquals(1, cell.offsetOf(1))
         assertEquals(2, cell.offsetOf(3))
-        assertEquals(cell.value.length, cell.offsetOf(14))
+        assertEquals(cell.value.length, cell.offsetOf(15))
+        assertEquals(8, cell.offsetOf(14))
         assertEquals("", CellValue.of("")!!.value)
         // The patch doubles a backslash, which would turn these into something else.
         for (source in listOf("\\*no\\*", "\$\\alpha\$", "end\\")) assertNull(source, CellValue.of(source))
