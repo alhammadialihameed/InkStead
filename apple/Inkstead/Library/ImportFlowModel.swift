@@ -915,7 +915,7 @@ final class ImportRun {
                         store.changed()
                     } catch {
                         guard current() else { return }
-                        failed.append(item.name + " — " + error.userMessage)
+                        failed.append(item.name + " — " + PDFImportChoice.failureMessage(error))
                     }
                     done += 1
                     continue

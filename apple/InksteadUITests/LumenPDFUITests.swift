@@ -124,12 +124,19 @@ final class LumenPDFUITests: XCTestCase {
         if !phone {
             XCTAssertTrue(tray.wait(for: \.frame, toEqual: docked, timeout: 5), "the tray is not back at the right")
         }
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("ipad-\(theme)-\(language)-pdf-portrait-tray.png")
+            try app.screenshot().pngRepresentation.write(to: file)
+        }
     }
 
     @MainActor
     func testPortraitPDFTrayClearsInspector() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { return }
-        let app = try LumenPDF.open()
+        let env = ProcessInfo.processInfo.environment
+        let theme = env["SCREENSHOT_THEME"] ?? "light"
+        let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+        let app = try LumenPDF.open(language: language, extra: ["-ui.theme", theme])
         XCUIDevice.shared.orientation = .portrait
         LumenPDF.setMode(app, write: true)
         let tray = app.otherElements["lumen.tray"].firstMatch

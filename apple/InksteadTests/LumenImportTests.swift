@@ -74,6 +74,31 @@ final class LumenImportTests: XCTestCase {
         XCTAssertEqual(report.outcomes["moved"], 1)
     }
 
+    func testNotebookConversionExplainsCopyAndSizeLimits() {
+        let copy = InksteadError.InvalidArgument(detail: "invalid argument: PDF does not allow copying")
+        let large = InksteadError.InvalidArgument(detail: "invalid argument: PDF backgrounds exceed 128 MiB")
+        XCTAssertEqual(PDFImportChoice.failureMessage(copy), LumenImportStrings.tr("This PDF does not allow copying. Open it as a PDF instead."))
+        XCTAssertEqual(PDFImportChoice.failureMessage(large), LumenImportStrings.tr("This PDF is too large to copy into a notebook. Try a smaller PDF."))
+    }
+
+    nonisolated func testNotebookConversionRejectsCopyProtectedPDF() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let backend = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "core/crates/inkstead-core/tests/fixtures/documents/locked.pdf")
+        XCTAssertThrowsError(try PDFImportChoice.notebook.convert(path: source.path(percentEncoded: false),
+                                                                  parent: "", library: backend, choices: ImportChoices())) {
+            XCTAssertEqual(PDFImportChoice.failureMessage($0),
+                           LumenImportStrings.tr("This PDF does not allow copying. Open it as a PDF instead."))
+        }
+        XCTAssertTrue(try backend.listTrash().isEmpty)
+    }
+
     nonisolated func testPDFNotebookKeepsOriginalAndRecordsUndo() throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }
@@ -92,6 +117,8 @@ final class LumenImportTests: XCTestCase {
         let run = try XCTUnwrap(backend.library.listImportRuns(offset: 0, limit: 1).first)
         XCTAssertEqual(run.source, "pdf-notebook")
         XCTAssertEqual(try backend.library.undoImport(id: run.id).moved, 1)
+        let trash = try backend.listTrash()
+        XCTAssertEqual(trash.map(\.kind), [.notebook])
         XCTAssertEqual(try Data(contentsOf: source), data)
     }
 

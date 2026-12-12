@@ -18,6 +18,12 @@ final class LumenImportUITests: XCTestCase {
         if !app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10) {
             LibraryTestSteps.showSidebar(app)
         }
+        func capture(_ name: String) throws {
+            guard let dir = env["SCREENSHOT_DIR"], !dir.isEmpty else { return }
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-\(name).png")
+            try app.screenshot().pngRepresentation.write(to: file)
+        }
         func tap(_ id: String) {
             let item = app.buttons[id].firstMatch
             for _ in 0..<7 where !item.isHittable { app.swipeUp() }
@@ -26,20 +32,18 @@ final class LumenImportUITests: XCTestCase {
         }
         LibraryTestSteps.openImport(app)
         XCTAssertTrue(app.buttons["import.app.appleNotes"].firstMatch.waitForExistence(timeout: 5))
+        try capture("sources")
         tap("import.app.appleNotes")
         tap("import.choose")
         tap("import.start")
         XCTAssertTrue(app.staticTexts["import.pdf.explanation"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["import.pdf.original"].firstMatch.exists)
         XCTAssertFalse(app.buttons["import.pdf.ink"].firstMatch.exists)
-        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
-            let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
-            let file = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-pdf-choice.png")
-            try app.screenshot().pngRepresentation.write(to: file)
-        }
+        try capture("pdf-choice")
         tap("import.pdf.notebook")
         let title = app.staticTexts["report.title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 30))
+        try capture("pdf-report")
         tap("report.close")
         XCTAssertTrue(title.waitForNonExistence(timeout: 5))
         LibraryTestSteps.openImport(app)
