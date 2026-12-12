@@ -66,13 +66,22 @@ struct ImportSheet: View {
                     }
                 }
             } else {
-                NavigationStack(path: wide ? .constant([]) : $path) {
+                // Keep the iPad detail at the root. A pushed source covers that
+                // root and stops it observing the sidebar giving its width back.
+                NavigationStack(path: inDetail ? .constant([]) : $path) {
                     sourceLayout
                         .background(colors.surfaceRaised)
-                        .importTitle(Text("Import notes"))
+                        .importTitle(inlineSource.map { Text(verbatim: sourceName($0)) } ?? Text("Import notes"))
                         .toolbar {
                             closeItem
-                            if LumenImport.isOn {
+                            if inlineSource != nil {
+                                ToolbarItem(placement: .navigation) {
+                                    InkBarButton { path = [] } label: {
+                                        Label("Back", systemImage: "chevron.backward")
+                                    }
+                                    .accessibilityIdentifier("import.sources.back")
+                                }
+                            } else if LumenImport.isOn {
                                 ToolbarItem(placement: .primaryAction) {
                                     InkBarButton {
                                         showSearch.toggle()
@@ -93,9 +102,6 @@ struct ImportSheet: View {
                                 .modifier(LumenImportHeader())
                         }
                 }
-                // A pushed compact destination otherwise stays above the columns
-                // when the sidebar closes. Selection and draft live outside the stack.
-                .id(wide)
                 .onChange(of: path) { old, new in
                     // Back: the export picked for that app is forgotten.
                     if new.count < old.count {
@@ -209,6 +215,8 @@ struct ImportSheet: View {
 
     // MARK: Step 1, choose the app
 
+    private var inlineSource: ImportApp? { inDetail && !wide ? currentApp : nil }
+
     @ViewBuilder private var sourceLayout: some View {
         if wide {
             HStack(spacing: 0) {
@@ -228,6 +236,8 @@ struct ImportSheet: View {
             .onAppear {
                 if path.isEmpty { choose(.other, apple: true) }
             }
+        } else if let inlineSource {
+            sourceStep(inlineSource)
         } else {
             pickStep
         }
