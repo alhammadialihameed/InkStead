@@ -388,11 +388,14 @@ private struct PenTrayGlass: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
+    @Environment(\.colorScheme) private var scheme
+
     private var solid: Bool { reduceTransparency || eink || contrast == .increased }
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *), !solid {
-            content.glassEffect(.regular, in: shape)
+            // Dark: tinted with the solid fill, so the light glyphs keep their contrast over a white page.
+            content.glassEffect(LumenGlass.glass(dark: scheme == .dark, fill: TrayDockTokens.fill(colors)), in: shape)
         } else {
             content
                 .background { raisedFill }

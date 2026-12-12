@@ -360,11 +360,25 @@ struct PDFReaderView: View {
         return CGRect(x: pagesSize.width / 2 - 1, y: pagesSize.height / 3, width: 2, height: 2)
     }
 
+    /// Lumen: the room a docked tray keeps at its edge while the pens are out (as in the notebook).
+    private var lumenPageInsets: EdgeInsets {
+        guard lumen, penOut, model.textSelection == nil, let lumenTray else { return EdgeInsets() }
+        return LumenTrayLayout.pageInsets(lumenTray.dock, tray: lumenTray.traySize,
+                                          margin: LumenTrayLayout.margin(compact: isNarrow), folded: lumenTray.folded,
+                                          direction: direction)
+    }
+
     private var pages: some View {
         ZStack(alignment: .bottom) {
             PDFReaderRepresentable(model: model, startPage: startPage, pageTurn: pageTurn, twoFingerTap: twoFingerTap) {
                 twoFingerTap.perform(undo: model.undo, toggleStrip: toggleStrip)
             }
+                // A PDF looks the same in every language: its pages never mirror or align right in Arabic; only the
+                // chrome around them does (review 2, PDF must-fix 6).
+                .environment(\.layoutDirection, .leftToRight)
+                // Lumen: a docked tray keeps its edge, so it never lies on the page's text; the pages fit the width
+                // that is left (review 2, notebook must-fix 2, PDF must-fixes 2 and 4).
+                .padding(lumenPageInsets)
                 .ignoresSafeArea(edges: .bottom)
                 .accessibilityIdentifier("pdf.pages")
                 // P1: a tap in the middle of the page, while reading, hides the bars (or brings them back).
@@ -1214,12 +1228,13 @@ struct PDFReaderView: View {
                           onWrite: { setMode(.write) })
     }
 
-    /// "Still a PDF" when Write starts, under the title bar until OK.
+    /// What Write mode adds, when it starts, under the title bar until OK (the agreed text, review 2, PDF must-fix 1;
+    /// that the file stays a PDF is said in the inspector's Info).
     private var writeNote: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             Image(systemName: "info.circle")
                 .accessibilityHidden(true)
-            Text(verbatim: LumenPDFStrings.tr("Still a PDF: the text stays selectable and searchable."))
+            Text(verbatim: LumenPDFStrings.tr("Write mode on. You can add pages between the PDF pages."))
                 .fixedSize(horizontal: false, vertical: true)
             InkButton(LumenPDFStrings.tr("OK"), variant: .quiet) {
                 withInkAnimation(Tokens.Motion.bar) { showsWriteNote = false }
@@ -1322,11 +1337,13 @@ private struct ReaderGlass<S: Shape>: ViewModifier {
     @Environment(\.inkEInk) private var eink
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         if #available(iOS 26, *) {
             if !reduceTransparency, !eink, contrast != .increased {
-                content.glassEffect(.regular, in: shape)
+                // Dark: tinted with the solid fill, so the light glyphs keep their contrast over a white page.
+                content.glassEffect(LumenGlass.glass(dark: scheme == .dark, fill: colors.surfaceRaised), in: shape)
             } else {
                 solid(content)
             }

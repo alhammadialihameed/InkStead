@@ -88,6 +88,10 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     private func setUp() {
         pdfView.translatesAutoresizingMaskIntoConstraints = false
+        // A PDF's pages are the same in every language: PDFKit must not lay them out right to left in Arabic
+        // (review 2, PDF must-fix 6). Selections and long presses in right-to-left text are the PDF's own.
+        semanticContentAttribute = .forceLeftToRight
+        pdfView.semanticContentAttribute = .forceLeftToRight
         addSubview(pdfView)
         NSLayoutConstraint.activate([
             pdfView.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -350,6 +354,13 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
         // page label and the reading position would stay on page 1.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            // Fit the width once more after the first layout: the first fit could be measured before the view had
+            // its final width (an iPhone cut the page on the right, review 2, PDF must-fix 2).
+            if self.pdfView.autoScales, abs(self.pdfView.scaleFactor - self.pdfView.scaleFactorForSizeToFit) > 0.001 {
+                self.pdfView.autoScales = false
+                self.pdfView.autoScales = true
+                self.laidOutFit = self.pdfView.scaleFactorForSizeToFit
+            }
             self.stableAnchor = self.centerAnchor()
             self.pageChanged()
             self.observeScrolling()

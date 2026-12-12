@@ -56,7 +56,7 @@ final class LumenPDFUITests: XCTestCase {
         let tray = app.otherElements["lumen.tray"].firstMatch
         XCTAssertTrue(tray.waitForExistence(timeout: 5), "no tray in Write")
         let note = app.descendants(matching: .any)["pdf.writeNote"].firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: 5), "no Still a PDF note in Write")
+        XCTAssertTrue(note.waitForExistence(timeout: 5), "no Write mode note in Write")
         app.buttons["pdf.writeNote.ok"].firstMatch.tap()
         XCTAssertTrue(note.waitForNonExistence(timeout: 5), "the note stays after OK")
         if !LumenPDF.isPhone(app) {

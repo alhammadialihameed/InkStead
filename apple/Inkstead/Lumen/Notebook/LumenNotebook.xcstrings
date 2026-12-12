@@ -47,6 +47,78 @@
         }
       }
     },
+    "Black ballpoint" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم حبر جاف أسود"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black ballpoint"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwarte balpen"
+          }
+        }
+      }
+    },
+    "Black fountain pen" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم حبر أسود"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Black fountain pen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwarte vulpen"
+          }
+        }
+      }
+    },
+    "Blue ballpoint" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم حبر جاف أزرق"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blue ballpoint"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blauwe balpen"
+          }
+        }
+      }
+    },
     "Bookmark this page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -250,6 +322,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sleep om de balk te verplaatsen. Tik twee keer om hem in te klappen."
+          }
+        }
+      }
+    },
+    "Gray pencil" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم رصاص رمادي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gray pencil"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grijs potlood"
           }
         }
       }
@@ -622,6 +718,30 @@
         }
       }
     },
+    "Red ballpoint" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم حبر جاف أحمر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Red ballpoint"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rode balpen"
+          }
+        }
+      }
+    },
     "Show the pen tray" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -664,6 +784,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Whiteboard"
+          }
+        }
+      }
+    },
+    "Yellow highlighter" : {
+      "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قلم تمييز أصفر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yellow highlighter"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gele markeerstift"
           }
         }
       }

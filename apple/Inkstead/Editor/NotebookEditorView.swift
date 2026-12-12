@@ -210,6 +210,7 @@ struct NotebookEditorView: View {
                 // UI-06: the panel goes to the side away from the writing hand.
                 if !panelTrails { sidePanel }
                 pageArea
+                    .padding(.trailing, lumenInspectorRoom)
                 if panelTrails { sidePanel }
             }
             // Flow 14 (A14-2): on the open Duo the views fill one half, the page stays whole on the other.
@@ -599,9 +600,24 @@ struct NotebookEditorView: View {
         lumen && !model.isReadOnly && model.strokeReplay == nil && !(isCompact && !model.selection.isEmpty)
     }
 
+    /// Lumen: the room a docked tray keeps at its edge, so the page beside it is never under the tray (review 2,
+    /// notebook must-fix 2). Only a floating tray lies over the page.
+    private var lumenPageInsets: EdgeInsets {
+        guard showsLumenTray, let tray = lumenTray else { return EdgeInsets() }
+        return LumenTrayLayout.pageInsets(tray.dock, tray: tray.traySize, margin: LumenTrayLayout.margin(compact: isCompact),
+                                          folded: tray.folded, direction: direction)
+    }
+
+    /// Lumen: the open inspector takes its width from the page (iPad), which narrows beside it instead of lying under
+    /// it (review 2, notebook must-fix 6); the tray stays in what is left.
+    private var lumenInspectorRoom: CGFloat {
+        lumen && showsInspector && !isCompact && !focused ? LumenNotebookInspector.width + 2 * Tokens.Spacing.s4 : 0
+    }
+
     private var pageArea: some View {
         ZStack(alignment: .bottom) {
             InkCanvas(model: model)
+                .padding(lumenPageInsets)
                 .ignoresSafeArea(edges: .bottom)
 
             if isFirstNotebook, !model.hasEdits, !model.isReadOnly {
@@ -964,6 +980,9 @@ private struct EditorTitleBar: View {
 
     private var narrow: Bool { width < 1060 }
 
+    /// Lumen on an iPad: the title's least width in the bar.
+    static let lumenTitleWidth: CGFloat = 240
+
     /// The bar's height: 60 classic; Lumen 52 on an iPad and 48 on an iPhone (board `ipadToolbar`, `iphoneNavBar`).
     private var barHeight: CGFloat { lumen ? (isCompact ? 48 : 52) : 60 }
 
@@ -995,10 +1014,16 @@ private struct EditorTitleBar: View {
             }
             // Its own view: while the flow scrolls, the page line changes at each page (#180), and only these two
             // lines are drawn again, not the whole bar (its layout was 21 to 23 ms of a frame, budgets.md).
-            EditorTitleLines(model: model)
-                .padding(.leading, Tokens.Spacing.s1)
-                .padding(.trailing, lumen ? Tokens.Spacing.s3 : 0)
-                .layoutPriority(1)
+            // Lumen on an iPhone: the tab above already names the notebook and the page pill its page, so the bar
+            // keeps its buttons whole instead of two cut lines ("Page 1… / Wel…", review 2, notebook must-fix 3).
+            if !(lumen && isCompact && pane != nil) {
+                EditorTitleLines(model: model)
+                    .padding(.leading, Tokens.Spacing.s1)
+                    .padding(.trailing, lumen ? Tokens.Spacing.s3 : 0)
+                    // Lumen on an iPad: room for the title before the buttons take the bar (about 240 pt).
+                    .frame(minWidth: lumen && !isCompact ? Self.lumenTitleWidth : nil, alignment: .leading)
+                    .layoutPriority(1)
+            }
             }
             .modifier(LumenBarGroup(isOn: lumen))
             .beforeFold()

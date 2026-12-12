@@ -178,6 +178,46 @@ enum LumenTrayLayout {
 }
 
 extension LumenTrayLayout {
+    /// The share of the page's height at the top and the bottom where a floating tray may start; between them is the
+    /// text.
+    static let edgeZone = 0.2
+
+    /// Where the tray starts when an editor opens: where the core keeps it, but never floating over the middle of the
+    /// page, where the text is (review 2, PDF must-fix 4). A floating place in the middle band starts at the bottom
+    /// dock; one in the top or bottom zone stays. Only the start: the core's value isn't changed, and the tray floats
+    /// there again once the person drags it.
+    static func startDock(_ stored: LumenTrayDock) -> LumenTrayDock {
+        guard case .floating(_, let y) = stored, y > edgeZone, y < 1 - edgeZone else { return stored }
+        return .bottom
+    }
+
+    /// The gap between a docked tray and the page beside it.
+    static let pageGap: CGFloat = 8
+
+    /// The room a docked tray keeps at its edge, so it never lies on the page's text (review 2, notebook must-fix 2):
+    /// its margin, its thickness and a gap, at the screen's edge (left is left in Arabic too). A floating or folded
+    /// tray keeps none: only a floating tray may overlap the page. A layout offset only; the kept position stays.
+    static func reserved(by dock: LumenTrayDock, tray: CGSize, margin: CGFloat, folded: Bool) -> (top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat) {
+        guard !folded, tray.width > 0, tray.height > 0 else { return (0, 0, 0, 0) }
+        let across = margin + pageGap
+        switch dock {
+        case .top: return (tray.height + across, 0, 0, 0)
+        case .bottom: return (0, 0, tray.height + across, 0)
+        case .left: return (0, tray.width + across, 0, 0)
+        case .right: return (0, 0, 0, tray.width + across)
+        case .floating: return (0, 0, 0, 0)
+        }
+    }
+
+    /// `reserved` as the page's insets in `direction`: the screen's left is the trailing edge in Arabic.
+    static func pageInsets(_ dock: LumenTrayDock, tray: CGSize, margin: CGFloat, folded: Bool,
+                           direction: LayoutDirection) -> EdgeInsets {
+        let room = reserved(by: dock, tray: tray, margin: margin, folded: folded)
+        let rightToLeft = direction == .rightToLeft
+        return EdgeInsets(top: room.top, leading: rightToLeft ? room.right : room.left,
+                          bottom: room.bottom, trailing: rightToLeft ? room.left : room.right)
+    }
+
     /// How far the tray moves sideways to stay clear of the inspector at `covered` (page area points, the screen's
     /// way round), so it stays whole beside the panel (board pen.js `penRect`). Only how it is drawn: the kept
     /// position doesn't change. A tray that doesn't reach under the panel stays; one too wide for the room left keeps
@@ -225,8 +265,9 @@ final class LumenTrayState {
          classic: ToolbarPlacement = DisplaySettings.shared.toolbar.placement) {
         self.store = store
         self.deviceClass = deviceClass
-        // Without a Lumen position yet, the tray starts where the classic toolbar was on this device.
-        dock = store.position(for: deviceClass) ?? LumenTrayDock(classic)
+        // Without a Lumen position yet, the tray starts where the classic toolbar was on this device; never floating
+        // over the middle of the page.
+        dock = LumenTrayLayout.startDock(store.position(for: deviceClass) ?? LumenTrayDock(classic))
     }
 
     /// The grip moved by `translation`, the finger now at `finger` in the page area: where the tray would land if
