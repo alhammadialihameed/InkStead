@@ -10,6 +10,36 @@ final class LumenImportUITests: XCTestCase {
     }
 
     @MainActor
+    func testWideImportKeepsSourcesBesideTheDetail() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let env = ProcessInfo.processInfo.environment
+        let theme = env["SCREENSHOT_THEME"] ?? "light"
+        let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+        let app = LumenExtras.launch(language: language, theme: theme, extra: ["-lumen.importer"])
+        XCUIDevice.shared.orientation = .landscapeLeft
+        if !app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 10) {
+            LibraryTestSteps.showSidebar(app)
+        }
+        LibraryTestSteps.openImport(app)
+        let source = app.buttons["import.app.onenote"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["import.choose"].firstMatch.waitForExistence(timeout: 5))
+        source.tap()
+        let signIn = app.buttons["import.onenote.signIn"].firstMatch
+        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
+        XCTAssertTrue(source.isSelected)
+        XCTAssertTrue(source.frame.maxX <= signIn.frame.minX || signIn.frame.maxX <= source.frame.minX)
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let file = URL(fileURLWithPath: dir).appendingPathComponent("ipad-\(theme)-\(language)-import-columns.png")
+            try app.screenshot().pngRepresentation.write(to: file)
+        }
+        app.buttons["import.app.appleNotes"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["import.choose"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(signIn.exists)
+    }
+
+    @MainActor
     func testPDFNotebookAndUndo() throws {
         let env = ProcessInfo.processInfo.environment
         let theme = env["SCREENSHOT_THEME"] ?? "light"
