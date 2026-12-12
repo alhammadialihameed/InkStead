@@ -8,4 +8,6 @@
     <string name="lumen_share_layers">Lagen</string>
     <string name="lumen_share_original">Origineel</string>
     <string name="lumen_share_result">%1$s · %2$s</string>
+    <string name="lumen_share_by_me">Door mij gedeeld</string>
+    <string name="lumen_share_with_me">Met mij gedeeld</string>
 </resources>
