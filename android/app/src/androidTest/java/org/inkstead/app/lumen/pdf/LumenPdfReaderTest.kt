@@ -8,6 +8,7 @@ import android.graphics.pdf.PdfDocument
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,11 +17,13 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.editor.SurfaceTouches
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppSettings
@@ -80,10 +83,15 @@ class LumenPdfReaderTest {
         doc.close()
     }
 
-    private fun open(lumen: Boolean) {
+    private fun open(lumen: Boolean, textScale: Float = 1f) {
         val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Pdf, lumen) }
         compose.setContent {
-            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides library.repository) {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalAppSettings provides settings,
+                LocalInkRepository provides library.repository,
+                LocalDensity provides Density(density.density, density.fontScale * textScale),
+            ) {
                 InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
             }
         }
@@ -168,6 +176,22 @@ class LumenPdfReaderTest {
         // The pill opens the contents and pages.
         compose.onNodeWithTag("lumen.pagePill").performClick()
         compose.waitForTag("pdfSidebar")
+    }
+
+    @Test
+    fun everyActionOfTheSelectionMenuFitsWithLargeText() {
+        open(lumen = true, textScale = 1.5f)
+        val touches = SurfaceTouches(compose)
+        touches.press(touches.at(0.5f, 0.3f), 900)
+        compose.waitForTag("selectionMenu")
+        compose.waitForIdle()
+        val least = 63 * compose.density.density
+        for (tag in listOf("selCopy", "selNote", "clipToNote", "selFlashcard", "selMore")) {
+            // The bounds are what shows: a squeezed button or one past the edge is narrower.
+            assertTrue("$tag is cut off: ${bounds(tag)}", bounds(tag).width >= least)
+        }
+        compose.onNodeWithTag("selMore").performClick()
+        compose.waitForTag("selUnderline")
     }
 
     @Test
