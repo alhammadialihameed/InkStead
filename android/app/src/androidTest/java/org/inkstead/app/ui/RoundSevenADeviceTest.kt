@@ -56,4 +56,21 @@ class RoundSevenADeviceTest {
             origin.assertIsSelected()
         }
     }
+
+    @Test fun undoTodayTask() {
+        val today = java.time.LocalDate.now()
+        runBlocking { library.repository.know { todoAdd("todo.txt", "Read due:$today") } }
+        compose.setContent {
+            InksteadTheme { org.inkstead.app.lumen.today.TodayLumen(library.repository, { _, _ -> }) }
+        }
+        compose.waitForText("Read")
+        val checkbox = compose.onNode(hasContentDescription("Read") and isToggleable())
+        checkbox.performScrollTo().performClick()
+        compose.waitForText(text(R.string.undo))
+        shot("today-undo")
+        compose.onNodeWithText(text(R.string.undo)).performClick()
+        compose.waitUntil(10000) {
+            runBlocking { library.repository.know { tasks(org.inkstead.app.knowledge.TaskFilter()).any { it.text == "Read" } } }
+        }
+    }
 }

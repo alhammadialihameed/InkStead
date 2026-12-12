@@ -253,19 +253,20 @@ private fun TasksContent(
     }
 
     fun setDone(task: TaskItem, done: Boolean) {
+        val write = TaskWrite(repository.library, task) { Reminders.reschedule(context) }
         scope.launch {
-            val ok = runCatching { repository.setTaskDone(task, done) }.isSuccess
+            val ok = runCatching { write.save(done) }.isSuccess
             repository.changed()
             revision++
             if (!ok) {
                 snackbar.showSnackbar(failed)
                 return@launch
             }
-            Reminders.reschedule(context)
             if (done && snackbar.showSnackbar(checkedOff, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
-                runCatching { repository.setTaskDone(task.copy(done = true), false) }
-                repository.changed()
-                revision++
+                write.undo(reload = {
+                    repository.changed()
+                    revision++
+                }) { snackbar.showSnackbar(failed) }
             }
         }
     }

@@ -97,7 +97,7 @@ import org.inkstead.app.planner.PlannerEvent
 import org.inkstead.app.tasks.MonthGrid
 import org.inkstead.app.tasks.Reminders
 import org.inkstead.app.tasks.TaskGroups
-import org.inkstead.app.tasks.setTaskDone
+import org.inkstead.app.tasks.TaskWrite
 import org.inkstead.app.ui.FabClearance
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.LocalNewAsFab
@@ -279,8 +279,9 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     // A ticked task strikes through in place; Undo brings it back. The row leaves on the reload after the toast.
     fun tick(task: TaskItem) {
         struck = struck + task.id
+        val write = TaskWrite(repository.library, task) { Reminders.reschedule(context) }
         scope.launch {
-            val ok = runCatching { repository.setTaskDone(task, true) }.isSuccess
+            val ok = runCatching { write.save(true) }.isSuccess
             if (!ok) {
                 struck = struck - task.id
                 toasts.show(failed)
@@ -288,13 +289,13 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             }
             // Other places see the change at once; this list keeps the row struck through its merge.
             repository.changed()
-            Reminders.reschedule(context)
             toasts.show(checkedOff, undo) {
                 struck = struck - task.id
                 scope.launch {
-                    runCatching { repository.setTaskDone(task.copy(done = true), false) }
-                    repository.changed()
-                    revision++
+                    write.undo(reload = {
+                        repository.changed()
+                        revision++
+                    }) { toasts.show(failed) }
                 }
             }
             inkToastHold()

@@ -2,6 +2,12 @@
 
 package org.inkstead.app.ui
 
+import kotlinx.coroutines.runBlocking
+import org.inkstead.app.canvas.CanvasBridge
+import org.inkstead.app.ink.StubCore
+import org.inkstead.app.ink.Json
+import org.inkstead.app.knowledge.*
+import org.inkstead.app.tasks.TaskWrite
 import org.inkstead.app.lumen.shell.LumenShell
 import org.inkstead.app.lumen.shell.LumenTab
 import org.junit.Assert.*
@@ -14,5 +20,46 @@ class RoundSevenATest {
             assertEquals(LumenTab.Search, LumenShell.phoneSelection(origin, Place.Search, tabs))
             assertEquals(origin, LumenShell.phoneSelection(origin, Place.Folder("Labs"), tabs))
         }
+    }
+
+    @Test fun undoRebuildsFutureAlarmAfterCompletionPass() = runBlocking {
+        val library = StubCore().openLibrary("tasks", null)
+        val note = library.openNote(library.createNote("", "Lab").path)
+        note.replace(0, note.text().length, "- [ ] Read")
+        note.save()
+        val kb = KnowledgeBridge.library(library)
+        val task = kb.tasks(TaskFilter()).first { it.path == "Lab.md" }
+        kb.setTaskFields(task.id, TaskFields(reminder = "2099-01-03 14:00"))
+        val passes = mutableListOf<List<Reminder>>()
+        val write = TaskWrite(library, task) { passes.add(kb.reminders(System.currentTimeMillis(), 20)) }
+        write.save(true)
+        assertTrue(passes.single().none { it.taskId == task.id })
+        write.undo({}) { fail() }
+        assertEquals(2, passes.size)
+        assertTrue(passes.last().any { it.taskId == task.id })
+    }
+
+    @Test fun undoRestoresSavedNotebookAndIsIdempotent() = runBlocking {
+        val library = StubCore().openLibrary("book", null)
+        val item = library.createNotebookIn("", "Lab")
+        val book = library.openNotebook(item.notebookId!!)
+        val page = book.pages().first().id
+        val handle = book.openPage(page)
+        val box = CanvasBridge.support.page(handle)!!.addObject("""{"type":"checkbox","checked":false,"x":1,"y":1,"w":18,"h":18}""")
+        handle.save()
+        val task = TaskItem("box", item.path, "notebook", 0, page, "Read", objectId = box.id)
+        val write = TaskWrite(library, task) {}
+        fun checked() = Json.obj(CanvasBridge.support.page(book.openPage(page))!!.objects().single { it.id == box.id }.json)["checked"]
+        write.save(true)
+        assertEquals(true, checked())
+        repeat(2) { write.undo({}) { fail() } }
+        assertEquals(false, checked())
+    }
+
+    @Test fun missingCheckboxReloadsAndReportsFailure() = runBlocking {
+        val write = TaskWrite(StubCore().openLibrary("lost", null), TaskItem("box", "lost.ink", "notebook", 0, text = "Read")) { fail() }
+        val events = mutableListOf<String>()
+        write.undo({ events.add("reload") }) { events.add("failed") }
+        assertEquals(listOf("reload", "failed"), events)
     }
 }

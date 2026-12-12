@@ -2,7 +2,11 @@
 
 package org.inkstead.app.tasks
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import org.inkstead.app.ink.Json
+import org.inkstead.app.ink.ObjectKind
+import org.inkstead.app.knowledge.KnowledgeBridge
 import kotlinx.coroutines.withContext
 import org.inkstead.app.canvas.CanvasBridge
 import org.inkstead.app.editor.InkRepository
@@ -19,13 +23,15 @@ object NotebookTasks {
     fun isNotebook(path: String): Boolean = path.lowercase().endsWith(".ink")
 
     /** Ticks or clears the checkbox of [task] on its page. False when the page cannot do it. */
-    fun toggle(library: InkLibraryHandle, task: TaskItem): Boolean {
+    fun toggle(library: InkLibraryHandle, task: TaskItem, done: Boolean = !task.done): Boolean {
         val pageId = task.pageId ?: return false
         val objectId = task.objectId ?: return false
         val notebookId = library.item(task.path).notebookId ?: return false
         val handle = library.openNotebook(notebookId).openPage(pageId)
         val page = CanvasBridge.support.page(handle) ?: return false
-        page.toggleCheckbox(objectId)
+        val box = page.objects().firstOrNull { it.id == objectId && it.kind == ObjectKind.Checkbox } ?: return false
+        if ((Json.obj(box.json)["checked"] == true) == done) return true
+        if (page.toggleCheckbox(objectId).isEmpty) return false
         handle.save()
         return true
     }
@@ -71,12 +77,35 @@ object NotebookTasks {
  * core's task calls, a notebook checkbox on its page. Throws when it could not be changed.
  */
 suspend fun InkRepository.setTaskDone(task: TaskItem, done: Boolean) {
-    if (task.source == "notebook") {
-        if (task.done == done) return
-        val ok = withContext(Dispatchers.IO) { NotebookTasks.toggle(library, task) }
-        check(ok) { "The checkbox could not be changed" }
-    } else {
-        know { setTaskDone(task.id, done) }
+    TaskWrite(library, task) {}.save(done)
+}
+
+// Keep the original handle across the snackbar delay, even if the repository switches libraries.
+internal class TaskWrite(
+    private val library: InkLibraryHandle,
+    private val task: TaskItem,
+    private val reschedule: () -> Unit,
+) {
+    suspend fun save(done: Boolean) = withContext(Dispatchers.IO) {
+        if (task.source == "notebook") {
+            check(NotebookTasks.toggle(library, task, done)) { "The checkbox could not be changed" }
+        } else {
+            KnowledgeBridge.library(library).setTaskDone(task.id, done)
+        }
+        reschedule()
+    }
+
+    suspend fun undo(reload: () -> Unit, failed: suspend () -> Unit) {
+        try {
+            save(false)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            reload()
+            failed()
+            return
+        }
+        reload()
     }
 }
 
