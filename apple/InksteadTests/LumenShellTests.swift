@@ -68,7 +68,7 @@ final class LumenShellTests: XCTestCase {
 
     // MARK: Places
 
-    func testTheSidebarShowsTheFirstReleasePlaces() {
+    func testTheSidebarKeepsTrashInBothLayouts() {
         XCTAssertEqual(LumenShellPlaces.topGroup, [.search, .today, .recent, .pinned, .allNotes])
         XCTAssertEqual(LumenShellPlaces.moreGroup(showsExtraPlaces: false), [.trash], "Trash stays: deleting stays undoable")
         XCTAssertFalse(LumenShellPlaces.showsTags(showsExtraPlaces: false))
@@ -78,7 +78,7 @@ final class LumenShellTests: XCTestCase {
         XCTAssertTrue(LumenShellPlaces.showsSavedViews(showsExtraPlaces: true))
     }
 
-    func testTheTabsAreTodayNotesSearch() {
+    func testFullAndReducedPhoneTabs() {
         XCTAssertEqual(LumenShellPlaces.phoneTabs(showsExtraPlaces: false), [.today, .notes, .search])
         XCTAssertEqual(LumenShellPlaces.phoneTabs(showsExtraPlaces: true),
                        [.today, .notes, .study, .tasks, .voice])

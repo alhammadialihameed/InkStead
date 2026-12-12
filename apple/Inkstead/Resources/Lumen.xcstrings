@@ -24,25 +24,25 @@
         }
       }
     },
-    "Every design area is on for this start (-lumen.all). Extra places follows its own switch." : {
+    "All Lumen areas and places are on for this launch (-lumen.all)." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "كل أقسام التصميم مفعّلة في هذا التشغيل (‎-lumen.all). الأماكن الإضافية تتبع مفتاحها الخاص."
+            "value" : "كل أقسام لومِن وأماكنه مفعّلة لهذا التشغيل (‎-lumen.all)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Every design area is on for this start (-lumen.all). Extra places follows its own switch."
+            "value" : "All Lumen areas and places are on for this launch (-lumen.all)."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elk ontwerponderdeel staat aan voor deze start (-lumen.all). Extra plekken volgen hun eigen schakelaar."
+            "value" : "Alle Lumen-onderdelen en plekken staan aan voor deze start (-lumen.all)."
           }
         }
       }
@@ -277,25 +277,25 @@
         }
       }
     },
-    "Turns on the new design one area at a time, on this device only. Places outside the first release stay hidden under the Lumen shell until you turn them on." : {
+    "Choose which parts of Lumen to use on this device. Extra places adds Study, Tasks, Voice, Graph and Tags." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "يشغّل التصميم الجديد قسمًا بعد قسم، على هذا الجهاز فقط. تبقى الأماكن خارج الإصدار الأول مخفية تحت هيكل Lumen حتى تشغّلها."
+            "value" : "اختر أقسام لومِن على هذا الجهاز. تضيف الأماكن الإضافية الدراسة والمهام والصوت والرسم البياني والوسوم."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turns on the new design one area at a time, on this device only. Places outside the first release stay hidden under the Lumen shell until you turn them on."
+            "value" : "Choose which parts of Lumen to use on this device. Extra places adds Study, Tasks, Voice, Graph and Tags."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zet het nieuwe ontwerp per onderdeel aan, alleen op dit apparaat. Plekken buiten de eerste release blijven verborgen onder de Lumen-schil tot je ze aanzet."
+            "value" : "Kies welke onderdelen van Lumen je op dit apparaat gebruikt. Extra plekken voegt Studie, Taken, Spraak, Grafiek en Labels toe."
           }
         }
       }

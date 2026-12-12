@@ -26,8 +26,8 @@ extension EnvironmentValues {
 }
 
 /// The iPad sidebar of the Lumen shell (Lumen kit shell.js, design/elements/sidebar.json): the library switcher,
-/// Search, Today, Recent, Pinned and All notes, the folders, Trash under More, and the sync row at the foot. The places
-/// outside the first release (Tags, Voice notes, Study, Tasks, the task views, the knowledge places) only show with
+/// Search, Today, Recent, Pinned and All notes, the folders, Trash under More, and the sync row at the foot. The additional places
+/// (Tags, Voice notes, Study, Tasks, the task views, the knowledge places) only show with
 /// `extraPlaces` on (LumenShellPlaces). Rows are 40 pt with 12 pt corners; the chosen row is tint-soft with its label,
 /// icon and count in the accent, semibold, with an edge for additional contrast. The pane is the system's
 /// floating glass sidebar on iOS 26 and the raised surface with its edge otherwise.

@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class LumenExistingLibraryUITests: XCTestCase {
     private let app = XCUIApplication()
-    private let switches = ["-lumen.all", "-lumen.extraPlaces"]
+    private let switches = ["-lumen.all"]
 
     override func setUpWithError() throws { continueAfterFailure = false }
 

@@ -13,10 +13,7 @@ enum LumenShellStrings {
     }
 }
 
-/// Which places the Lumen shell shows. The first Lumen release has Today, the notes (Library), Search and Settings.
-/// The other places (Tags, Voice notes, Study, Tasks, the saved task views and the knowledge places) stay hidden in tester
-/// builds unless `extraPlaces` is on, so a tester sees what the release will show. Without the Lumen shell nothing is
-/// hidden (`LumenFlags.showsExtraPlaces`).
+/// The full Lumen launch includes every place. The shell can also be tested in isolation.
 enum LumenShellPlaces {
     static func showsAIHome(lumen: Bool, state: AIState) -> Bool {
         lumen && state.enabled && !state.managedOff
@@ -25,9 +22,7 @@ enum LumenShellPlaces {
     /// The sidebar's first group: Search, Today, then the library's own places.
     static let topGroup: [LibrarySection] = [.search, .today, .recent, .pinned, .allNotes]
 
-    /// The places under "More" in the sidebar: Trash in the first release (deleting a note must stay undoable from
-    /// the sidebar); Tags, Voice notes, Study and Tasks before it with the extra places on. Tags is drawn as its own
-    /// group (with the tag tree), so it is not in this list.
+    /// Trash always stays reachable. Tags have their own tree outside this group.
     static func moreGroup(showsExtraPlaces: Bool) -> [LibrarySection] {
         showsExtraPlaces ? LibrarySection.toolGroup + [.trash] : [.trash]
     }

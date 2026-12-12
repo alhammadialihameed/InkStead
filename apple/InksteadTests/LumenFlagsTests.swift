@@ -69,24 +69,24 @@ final class LumenFlagsTests: XCTestCase {
         XCTAssertFalse(flags.shell)
     }
 
-    /// `-lumen.all` turns the design areas on and leaves the extra places hidden, as testers will see the app.
-    func testAllOnTurnsEveryDesignAreaOnButNotTheExtraPlaces() {
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: true)
-        for area in LumenArea.allCases where area.isDesignArea {
+    func testAllOnForcesEveryPlaceForOneLaunchOnly() {
+        let saved = [LumenFlagKey.shell: true, LumenFlagKey.extraPlaces: false]
+        let flags = LumenFlags(defaults: suite, savedValues: saved, allOn: true, launched: [])
+        for area in LumenArea.allCases {
             XCTAssertTrue(flags.isOn(area), area.rawValue)
+            XCTAssertTrue(flags.isForced(area), area.rawValue)
         }
-        XCTAssertFalse(LumenArea.extraPlaces.isDesignArea)
-        XCTAssertFalse(flags.isOn(.extraPlaces))
-        XCTAssertFalse(flags.showsExtraPlaces, "the Lumen shell is on and the extra places stay hidden")
-        // Settings › Developer: the design areas are held on, Extra places keeps a working switch.
-        XCTAssertTrue(flags.isForced(.shell))
-        XCTAssertFalse(flags.isForced(.extraPlaces))
-        flags.set(.extraPlaces, true)
-        XCTAssertTrue(flags.showsExtraPlaces, "the Extra places switch still works under -lumen.all")
-        let withExtra = LumenFlags(defaults: suite, savedValues: [LumenFlagKey.extraPlaces: true], allOn: true)
-        XCTAssertTrue(withExtra.showsExtraPlaces, "a saved extraPlaces still counts")
         XCTAssertEqual(LumenFlags.allArgument, "-lumen.all")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:]).allOn, "the tests start without -lumen.all")
+        XCTAssertTrue(flags.showsExtraPlaces)
+        XCTAssertEqual(LumenShellPlaces.phoneTabs(showsExtraPlaces: flags.showsExtraPlaces),
+                       [.today, .notes, .study, .tasks, .voice])
+        XCTAssertTrue(LumenShellPlaces.showsTags(showsExtraPlaces: flags.showsExtraPlaces))
+        XCTAssertTrue(flags.knowledge)
+        XCTAssertFalse(flags.saved.contains(.extraPlaces))
+        XCTAssertNil(suite.object(forKey: LumenFlagKey.extraPlaces))
+        let next = LumenFlags(defaults: suite, savedValues: saved, allOn: false, launched: [])
+        XCTAssertFalse(next.showsExtraPlaces)
+        XCTAssertFalse(next.isForced(.extraPlaces))
     }
 
     func testExtraPlacesHideOnlyUnderTheLumenShell() {

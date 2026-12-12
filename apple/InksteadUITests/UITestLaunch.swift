@@ -20,6 +20,11 @@ enum UITestLaunch {
         // Both phone shells remember their last tab. A restored Search can put the keyboard over the tab bar.
         var arguments = ["-lumen.fresh", "-ui.quietLogs", "-perf.noWarmEditor", "-library.reset", "-library.readyCard", "NO", "-library.aiCard", "NO", "-phone.lastTab", "notes", "-lumen.phone.lastTab", "notes", "-ui.tips", tips ? "YES" : "NO",
                          "-ui.language", language, "-AppleLanguages", "(\(language))", "-AppleLocale", language]
+        // Opt in only for full-design review captures. Classic and isolated flag tests stay independent.
+        let environment = ProcessInfo.processInfo.environment
+        if environment["SCREENSHOT_LUMEN_ALL"] == "1", environment["SCREENSHOT_DIR"]?.isEmpty == false {
+            arguments.append("-lumen.all")
+        }
         if !keepCrashes {
             arguments.append("-crash.reset")
         }

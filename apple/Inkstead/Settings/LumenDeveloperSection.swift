@@ -4,8 +4,7 @@ import SwiftUI
 
 #if DEBUG
 /// Settings › About › Developer (Debug builds only): the Lumen flags, one switch per area, on this device.
-/// `-lumen.all` turns every design area on for one start, and those switches then show that; Extra places keeps its
-/// own switch, as testers see the app without the places outside the first release.
+/// `-lumen.all` holds every switch on for one launch without changing the saved choices.
 struct LumenDeveloperSection: View {
     @State private var flags = LumenFlags.shared
 
@@ -23,8 +22,8 @@ struct LumenDeveloperSection: View {
             Text(verbatim: LumenStrings.tr("Developer"))
         } footer: {
             Text(verbatim: flags.allOn
-                ? LumenStrings.tr("Every design area is on for this start (-lumen.all). Extra places follows its own switch.")
-                : LumenStrings.tr("Turns on the new design one area at a time, on this device only. Places outside the first release stay hidden under the Lumen shell until you turn them on."))
+                ? LumenStrings.tr("All Lumen areas and places are on for this launch (-lumen.all).")
+                : LumenStrings.tr("Choose which parts of Lumen to use on this device. Extra places adds Study, Tasks, Voice, Graph and Tags."))
         }
     }
 }

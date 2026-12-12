@@ -456,8 +456,8 @@ struct LumenLockAfterRow: View {
 // MARK: - Developer
 
 #if DEBUG
-/// Settings › Developer (Debug builds only, never in Release): the Lumen flags, one switch per area, including the
-/// places outside the first release (`extraPlaces`), so a tester's build reaches every place.
+/// Settings › Developer (Debug builds only, never in Release): the Lumen flags, one switch per area, including
+/// `extraPlaces`, so a tester's build can toggle every area and place.
 struct LumenDeveloperPage: View {
     var body: some View {
         List { LumenDeveloperSection() }
