@@ -97,12 +97,12 @@ class MotionTest {
 
     @Test
     fun loopsAndBlursOnlyInTheMotionHelpers() {
-        // The breathe loop runs only through lumenBreathe (live, motion in full); blur-to-sharp only through InkMotion.
+        // The breathe loop runs only through rememberLumenBreathe (live, motion in full); blur-to-sharp only through InkMotion.
         val offenders = sources().filter { file ->
             val text = file.readLines().filterNot { it.trimStart().startsWith("import ") }.joinToString("\n")
             "BlurEffect(" in text || "rememberInfiniteTransition(" in text
         }
-        assertTrue("Use lumenBreathe and the Lumen helpers in InkMotion: $offenders", offenders.isEmpty())
+        assertTrue("Use rememberLumenBreathe and the Lumen helpers in InkMotion: $offenders", offenders.isEmpty())
     }
 
     @Test

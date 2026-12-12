@@ -3,6 +3,7 @@
 package org.inkstead.app.lumen.notebook
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import org.inkstead.app.display.ToolbarPlacement
 import org.inkstead.app.ink.InkLibraryHandle
@@ -208,5 +209,56 @@ class LumenNotebookTest {
         assertFalse(LumenPageRoll.rollsUp(forward = false, rightToLeft = false))
         assertFalse(LumenPageRoll.rollsUp(forward = true, rightToLeft = true))
         assertTrue(LumenPageRoll.rollsUp(forward = false, rightToLeft = true))
+    }
+
+    /** The tray's rect in [area] at [dock], as the layer lays it out. */
+    private fun trayRect(dock: LumenTrayDock, area: Size, tray: Size, margin: Float): Rect {
+        val c = LumenTrayLayout.centre(dock, area, tray, margin)
+        return Rect(c.x - tray.width / 2, c.y - tray.height / 2, c.x + tray.width / 2, c.y + tray.height / 2)
+    }
+
+    @Test
+    fun theTopHintNeverCoversTheTrayInAnyDock() {
+        val base = 72f
+        val gap = 12f
+        // A tablet and a phone, each with a row and a rail as the layer measures them.
+        listOf(
+            Triple(Size(1180f, 760f), Size(640f, 68f), Size(68f, 600f)),
+            Triple(Size(411f, 700f), Size(387f, 68f), Size(68f, 520f)),
+        ).forEach { (area, row, rail) ->
+            val docks = listOf(
+                LumenTrayDock.Top, LumenTrayDock.Bottom, LumenTrayDock.Left, LumenTrayDock.Right,
+                LumenTrayDock.Floating(0.5, 0.05), LumenTrayDock.Floating(0.5, 0.12), LumenTrayDock.Floating(0.3, 0.5),
+            )
+            docks.forEach { dock ->
+                val tray = trayRect(dock, area, if (dock.vertical) rail else row, 16f)
+                val room = LumenHintRoom.of(tray, area, base, LumenHintRoom.HEIGHT, gap)
+                val band = room.band(area.width, LumenHintRoom.HEIGHT)
+                assertFalse("$dock in $area: the hint's band $band covers the tray $tray", band.overlaps(tray))
+                assertTrue("$dock in $area: the hint keeps room", band.width >= 200f)
+                assertTrue("$dock in $area: the hint stays below the page pill", room.top >= base)
+            }
+        }
+    }
+
+    @Test
+    fun theHintMovesOnlyForATrayInItsWay() {
+        val area = Size(1180f, 760f)
+        val bottom = trayRect(LumenTrayDock.Bottom, area, Size(640f, 68f), 16f)
+        assertEquals(LumenHintRoom(72f, 0f, 0f), LumenHintRoom.of(bottom, area, 72f, LumenHintRoom.HEIGHT, 12f))
+        assertEquals(LumenHintRoom(72f, 0f, 0f), LumenHintRoom.of(Rect.Zero, area, 72f, LumenHintRoom.HEIGHT, 12f))
+        // A rail in the band on the right: the hint keeps clear of it from that side, and from no other.
+        val right = Rect(1096f, 100f, 1164f, 700f)
+        assertEquals(LumenHintRoom(72f, 0f, 1180f - 1096f + 12f), LumenHintRoom.of(right, area, 72f, LumenHintRoom.HEIGHT, 12f))
+        val top = trayRect(LumenTrayDock.Top, area, Size(640f, 68f), 16f)
+        assertEquals(LumenHintRoom(16f + 68f + 12f, 0f, 0f), LumenHintRoom.of(top, area, 72f, LumenHintRoom.HEIGHT, 12f))
+    }
+
+    @Test
+    fun thePenCardHasTheRoomBesideTheTray() {
+        // A phone: beside a 68 dp rail the card keeps the rest of the width; over a bottom row, the rest of the height.
+        val phone = Size(411f, 700f)
+        assertEquals(Size(411f - 68f - 24f - 12f, 700f - 24f), LumenTrayLayout.cardRoom(true, phone, Size(68f, 520f), 12f, 12f))
+        assertEquals(Size(411f - 24f, 700f - 68f - 24f - 12f), LumenTrayLayout.cardRoom(false, phone, Size(387f, 68f), 12f, 12f))
     }
 }

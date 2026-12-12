@@ -626,7 +626,7 @@ private const val SYNC_TURN_MS = 1200
  * Lumen motion (review/motion/HANDOFF.md), for the screens behind the Lumen flags. Each helper takes its animation from
  * the Lumen motion tokens through InkDesign's LumenMotion core, which the Lumen elements (glow, toast stack, selection
  * pill, predictive back) share: with Reduce motion a move becomes the reduced 160 ms crossfade, in e-ink nothing
- * animates. The breathe loop (Modifier.lumenBreathe) and the toast rise (lumenToastRiseIn) live in that core, as the
+ * animates. The breathe loop (rememberLumenBreathe) and the toast rise (lumenToastRiseIn) live in that core, as the
  * elements need them too.
  */
 

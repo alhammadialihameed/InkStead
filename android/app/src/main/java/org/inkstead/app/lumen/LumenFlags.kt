@@ -20,6 +20,7 @@ enum class LumenArea(val key: String) {
     Settings("lumen.settings"),
     Notebook("lumen.notebook"),
     Pdf("lumen.pdf"),
+    Sync("lumen.sync"),
     Study("lumen.study"),
 
     /**
@@ -68,6 +69,7 @@ class LumenFlags(
     val settings: Boolean get() = isOn(LumenArea.Settings)
     val notebook: Boolean get() = isOn(LumenArea.Notebook)
     val pdf: Boolean get() = isOn(LumenArea.Pdf)
+    val sync: Boolean get() = isOn(LumenArea.Sync)
     val study: Boolean get() = isOn(LumenArea.Study)
 
     /**

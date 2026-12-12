@@ -481,6 +481,9 @@ struct SlideShowView: View {
                     // Mirrored or recorded (sceneCaptureState): the slide only, never the notes.
                     stage(showsControls: !captured)
                 }
+            } else if let failure, LumenSlides.isOn, failure == KL.tr("There are no slides in this note.") {
+                // Lumen: no slides is a state of the note, not an error; the way on is the note itself.
+                LumenSlidesEmptyState(message: failure, onEditNote: close)
             } else if let failure {
                 ContentUnavailableView {
                     Label { Text(k: "This note can't be shown as slides") } icon: { Image(systemName: "play.rectangle") }
@@ -539,7 +542,21 @@ struct SlideShowView: View {
         }
     }
 
+    @ViewBuilder
     private var splitChooser: some View {
+        if LumenSlides.isOn {
+            LumenSlideSplitChooser(
+                modes: SlideSplitMode.choices,
+                count: { SlideSplitter.chunks(in: text, mode: $0).count },
+                onChoose: { mode in Task { await loadDeck(mode: mode) } },
+                onCancel: close
+            )
+        } else {
+            classicSplitChooser
+        }
+    }
+
+    private var classicSplitChooser: some View {
         VStack(spacing: Tokens.Spacing.s4) {
             VStack(spacing: Tokens.Spacing.s2) {
                 Text(k: "Present as slides")
@@ -599,9 +616,13 @@ struct SlideShowView: View {
                 }
             }
         } label: {
-            Image(systemName: "rectangle.split.1x2")
-                .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
-                .contentShape(Rectangle())
+            if LumenSlides.isOn {
+                LumenSlideToolLabel(systemImage: "rectangle.split.1x2")
+            } else {
+                Image(systemName: "rectangle.split.1x2")
+                    .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
         }
         .accessibilityLabel(Text(k: "Slide split"))
         .accessibilityIdentifier("slides.splitMode")
@@ -649,6 +670,9 @@ struct SlideShowView: View {
                         SlideLaserInput(host: host)
                             .frame(width: slideSize(in: geometry.size).width, height: slideSize(in: geometry.size).height)
                     }
+                    if LumenSlides.isOn {
+                        lumenBar
+                    } else {
                     VStack {
                         HStack {
                             InkIconButton(Text(k: "End presentation"), systemImage: "xmark", action: close)
@@ -668,10 +692,45 @@ struct SlideShowView: View {
                         .padding()
                         Spacer()
                     }
+                    }
                 }
             }
         }
         .ignoresSafeArea()
+    }
+
+    /// Lumen (board "Slide only"): one solid bar at the slide's foot, back, where you are, forward, the tools, End.
+    private var lumenBar: some View {
+        let count = host.deck?.slides.count ?? 0
+        return VStack {
+            Spacer()
+            LumenSlideControlBar(
+                counter: LumenSlides.counter(index: host.index, count: count),
+                canGoBack: host.index > 0,
+                canGoForward: host.index < count - 1,
+                onBack: { host.go(-1) },
+                onForward: { host.go(1) },
+                onEnd: close
+            ) {
+                splitModeMenu
+                InkTapArea {
+                    host.laserOn.toggle()
+                    host.laser = []
+                } label: {
+                    LumenSlideToolLabel(systemImage: "smallcircle.filled.circle", isOn: host.laserOn)
+                }
+                .accessibilityLabel(Text(verbatim: CanvasL10n.tr("Laser pointer")))
+                .accessibilityAddTraits(host.laserOn ? .isSelected : [])
+                .accessibilityIdentifier("slides.laser")
+                InkTapArea(action: exportPDF) {
+                    LumenSlideToolLabel(systemImage: "square.and.arrow.up")
+                }
+                .accessibilityLabel(Text(k: "Export as PDF"))
+                .accessibilityIdentifier("slides.export")
+            }
+            .padding(.horizontal, Tokens.Spacing.s2)
+            .padding(.bottom, Tokens.Spacing.s6)
+        }
     }
 
     private func slideSize(in size: CGSize) -> CGSize {
@@ -687,7 +746,107 @@ struct SlideShowView: View {
 
     // MARK: Presenter view
 
+    @ViewBuilder
     private var presenter: some View {
+        if LumenSlides.isOn {
+            lumenPresenter
+        } else {
+            classicPresenter
+        }
+    }
+
+    /// Lumen (board `present`): End, where you are and the time on top; the slide as a card with Previous, Next, Black
+    /// screen and the laser under it; the next slide and the speaker notes beside it. On the dark stage in every theme.
+    private var lumenPresenter: some View {
+        let look = LumenPresenterLook.colors
+        let count = host.deck?.slides.count ?? 0
+        return GeometryReader { geometry in
+            VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    InkTapArea(action: close) { LumenPresenterEndLabel() }
+                        .accessibilityLabel(Text(k: "End presentation"))
+                        .accessibilityIdentifier("slides.presenter.end")
+                    Spacer()
+                    Text(verbatim: LumenSlides.slideOf(index: host.index, count: count))
+                        .font(.title3.weight(.semibold))
+                        .monospacedDigit()
+                    Spacer()
+                    TimelineView(.periodic(from: started, by: 1)) { context in
+                        Text(verbatim: Duration.seconds(context.date.timeIntervalSince(started).rounded())
+                            .formatted(.time(pattern: .minuteSecond)))
+                            .font(.title.weight(.semibold))
+                            .monospacedDigit()
+                    }
+                }
+                HStack(alignment: .top, spacing: Tokens.Spacing.s5) {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                        if let deck = host.deck, let slide = host.current {
+                            let width = geometry.size.width * 0.62
+                            ZStack {
+                                SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide),
+                                             scrollable: host.isScrollingSlide)
+                                if !host.isScrollingSlide {
+                                    SlideInkCanvas(host: host, size: CGSize(width: width, height: width / deck.aspectRatio))
+                                }
+                                SlideLaserLayer(host: host)
+                                if host.laserOn { SlideLaserInput(host: host) }
+                            }
+                            .frame(width: width, height: width / deck.aspectRatio)
+                            .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.card, style: .continuous))
+                        }
+                        HStack(spacing: Tokens.Spacing.s3) {
+                            InkTapArea { host.go(-1) } label: {
+                                LumenPresenterChip { Image(systemName: "chevron.backward") }
+                            }
+                            .accessibilityLabel(Text(k: "Previous slide"))
+                            InkTapArea { host.go(1) } label: { LumenPresenterNextLabel() }
+                                .accessibilityLabel(Text(k: "Next slide"))
+                            Spacer()
+                            InkTapArea { host.blackout.toggle() } label: {
+                                LumenPresenterChip(isOn: host.blackout) {
+                                    KLabel(host.blackout ? "Show slide" : "Black screen", systemImage: "rectangle.fill")
+                                }
+                            }
+                            InkTapArea {
+                                host.laserOn.toggle()
+                                host.laser = []
+                            } label: {
+                                LumenPresenterChip(isOn: host.laserOn) {
+                                    Label(CanvasL10n.tr("Laser pointer"), systemImage: "smallcircle.filled.circle")
+                                }
+                            }
+                            .accessibilityAddTraits(host.laserOn ? .isSelected : [])
+                            .accessibilityIdentifier("slides.presenter.laser")
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+                        Text(k: "Next")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(look.onSurfaceMuted)
+                        if let deck = host.deck, let next = host.next {
+                            SlideWebView(html: SlidePage.document(next, deck: deck, colors: host.colors))
+                                .aspectRatio(deck.aspectRatio, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
+                        } else {
+                            Text(k: "Last slide").foregroundStyle(look.onSurfaceMuted)
+                        }
+                        LumenPresenterNotesCard(notes: host.current?.notes ?? "")
+                        HStack {
+                            splitModeMenu
+                            Spacer()
+                            InkTapArea(action: exportPDF) {
+                                LumenPresenterChip { KLabel("Export as PDF", systemImage: "square.and.arrow.up") }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(Tokens.Spacing.s6)
+            .foregroundStyle(look.onSurface)
+        }
+    }
+
+    private var classicPresenter: some View {
         GeometryReader { geometry in
             HStack(alignment: .top, spacing: Tokens.Spacing.s4) {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {

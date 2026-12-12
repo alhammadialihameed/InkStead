@@ -397,6 +397,11 @@ struct ScanToolBar: View {
     @Bindable var session: ScanSession
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// Lumen on a compact width: the filters and "Use for all pages" in one Filter menu, so the bar fits with Crop,
+    /// Rotate, Retake and Delete (review 3: "Use for all pages" was cut off at the edge).
+    private var filterMenu: Bool { LumenFlags.shared.scan && sizeClass == .compact }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -429,19 +434,23 @@ struct ScanToolBar: View {
             tool("Crop", "crop", id: "scan.crop", action: session.startCrop)
             tool("Rotate", "rotate.left", id: "scan.rotate", action: session.rotate)
             separator
-            filters
             // Off while every page has this filter already: it would change nothing (no fade, the disabled color).
             let allSame = Set(session.pages.map(\.filter)).count <= 1
-            InkTapArea(action: session.filterAll) {
-                Text(scan: "Use for all pages")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(allSame ? colors.onSurfaceDisabled : colors.accent)
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: Tokens.Size.hitTarget)
-                    .contentShape(Rectangle())
+            if filterMenu {
+                filtersMenu(allSame: allSame)
+            } else {
+                filters
+                InkTapArea(action: session.filterAll) {
+                    Text(scan: "Use for all pages")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(allSame ? colors.onSurfaceDisabled : colors.accent)
+                        .padding(.horizontal, 8)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                        .contentShape(Rectangle())
+                }
+                .disabled(allSame)
+                .accessibilityIdentifier("scan.filter.all")
             }
-            .disabled(allSame)
-            .accessibilityIdentifier("scan.filter.all")
             separator
             if ScanCamera.isAvailable {
                 tool("Retake", "camera", id: "scan.retake", action: session.retake)
@@ -454,13 +463,48 @@ struct ScanToolBar: View {
         Rectangle().fill(colors.outline).frame(width: 1, height: 28)
     }
 
+    /// Lumen, compact width: Filter as a tool with the page's filter under it; its menu has the three filters (the
+    /// page's checked) and Use for all pages.
+    private func filtersMenu(allSame: Bool) -> some View {
+        let current = session.current?.filter ?? .original
+        return InkMenuButton {
+            ForEach(ScanFilter.allCases) { filter in
+                InkMenuItemButton { session.setFilter(filter) } label: {
+                    if filter == current {
+                        Label { Text(verbatim: filter.title) } icon: { Image(systemName: "checkmark") }
+                    } else {
+                        Text(verbatim: filter.title)
+                    }
+                }
+                .accessibilityAddTraits(filter == current ? .isSelected : [])
+                .accessibilityIdentifier("scan.filter.\(filter.rawValue)")
+            }
+            Divider()
+            InkMenuItemButton(action: session.filterAll) { Text(scan: "Use for all pages") }
+                .disabled(allSame)
+                .accessibilityIdentifier("scan.filter.all")
+        } label: {
+            VStack(spacing: 2) {
+                Image(systemName: "camera.filters").font(.body.weight(.medium))
+                Text(verbatim: LumenScanFilterName.short(current)).font(.caption2.weight(.semibold)).lineLimit(wrappingAtLargeSizes: 1)
+            }
+            .foregroundStyle(colors.onSurface)
+            .padding(.horizontal, 8)
+            .frame(minWidth: 52, minHeight: Tokens.Size.hitTarget + 6)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(scan: "Filter"))
+        .accessibilityValue(Text(verbatim: current.title))
+        .accessibilityIdentifier("scan.filter.menu")
+    }
+
     /// Original, Greyscale, Black and white on a sunken track, the one on raised.
     private var filters: some View {
         HStack(spacing: 2) {
             ForEach(ScanFilter.allCases) { filter in
                 let on = session.current?.filter == filter
                 InkTapArea { session.setFilter(filter) } label: {
-                    Text(verbatim: filter.title)
+                    Text(verbatim: LumenFlags.shared.scan ? LumenScanFilterName.short(filter) : filter.title)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(on ? colors.accent : colors.onSurface)
                         .lineLimit(wrappingAtLargeSizes: 1)
@@ -475,6 +519,7 @@ struct ScanToolBar: View {
                         }
                         .contentShape(Rectangle())
                 }
+                .accessibilityLabel(Text(verbatim: filter.title))
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("scan.filter.\(filter.rawValue)")
             }

@@ -6,6 +6,8 @@
     <string name="applock_toggle">قفل Inkstead</string>
     <string name="applock_footer">يطلب Inkstead بصمتك أو وجهك أو قفل الشاشة عند فتحه. تبقى ملفاتك كما هي؛ لإبقاء دفتر غير قابل للقراءة، اقفل الدفتر.</string>
     <string name="applock_no_screen_lock">عيّن قفل شاشة (رمز PIN أو نمط أو كلمة مرور) لهذا الجهاز اللوحي لاستخدام قفل التطبيق.</string>
+    <string name="applock_no_screen_lock_phone">عيّن قفل شاشة (رمز PIN أو نمط أو كلمة مرور) لهذا الهاتف لاستخدام قفل التطبيق.</string>
+    <string name="applock_no_screen_lock_computer">عيّن قفل شاشة (رمز PIN أو نمط أو كلمة مرور) لهذا الحاسوب لاستخدام قفل التطبيق.</string>
     <string name="applock_immediately">فورًا</string>
     <string name="applock_after_footer">المدة التي يمكن أن يبقى فيها Inkstead خارج الشاشة قبل أن يُقفل.</string>
     <string name="applock_quick_capture">التدوين السريع أثناء القفل</string>

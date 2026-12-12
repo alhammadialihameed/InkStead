@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -197,6 +198,15 @@ fun LumenTrayLayer(
                         val y = (c.y - half.y).coerceIn(0f, (area.height * density.density - half.y * 2).coerceAtLeast(0f))
                         IntOffset(x.roundToInt(), y.roundToInt())
                     }
+                    // Where it rests, after the offset: what sits on the page keeps clear of it.
+                    .onGloballyPositioned { c ->
+                        val a = areaCoords
+                        if (a != null && a.isAttached) {
+                            val r = a.localBoundingBoxOf(c)
+                            val d = density.density
+                            state.laidOut(androidx.compose.ui.geometry.Rect(r.left / d, r.top / d, r.right / d, r.bottom / d), area)
+                        }
+                    }
                     .graphicsLayer {
                         scaleX = lift
                         scaleY = lift
@@ -303,6 +313,9 @@ private fun LumenTrayGrip(
             // A fixed strip across the tray, 48 dp long, that takes the touch.
             .size(width = if (vertical) InkTokens.Size.hitTarget else long, height = if (vertical) long else InkTokens.Size.hitTarget)
             .onGloballyPositioned { gripCoords = it }
+            // A fast drag on the grip by the screen's edge (a bottom tray's grip in Arabic is near the right edge) moves
+            // the tray instead of starting the system's Back. The grip is far under Android's 200 dp per edge.
+            .systemGestureExclusion()
             .pointerInput(Unit) {
                 val tracker = VelocityTracker()
                 var finger = Offset.Zero
@@ -330,7 +343,13 @@ private fun LumenTrayGrip(
                     },
                 )
             }
-            .clickable(onClickLabel = foldLabel, role = Role.Button) { state.folded = true }
+            .clickable(
+                // No press highlight: a drag ends with the finger lifted on the grip, which left it shown.
+                interactionSource = null,
+                indication = null,
+                onClickLabel = foldLabel,
+                role = Role.Button,
+            ) { state.folded = true }
             .semantics {
                 contentDescription = label
                 role = Role.Button
@@ -370,7 +389,11 @@ private fun PenCard(
         LumenTrayDock.Right -> TransformOrigin(1f, 0.5f)
         else -> TransformOrigin(0.5f, 1f)
     }
-    val maxWidth = if (dock.vertical) 380.dp else 620.dp
+    // Whole on the page area beside the tray, a phone's included: the pen box scrolls inside what is left.
+    val gapDp = InkTokens.Spacing.s3.value
+    val room = LumenTrayLayout.cardRoom(dock.vertical, area, state.traySize, margin, gapDp)
+    val maxWidth = minOf(if (dock.vertical) 380f else 620f, room.width - leftInset - rightInset).coerceAtLeast(0f).dp
+    val maxHeight = room.height.coerceAtLeast(0f).dp
     AnimatedVisibility(
         visible = open,
         enter = lumenGrowIn(origin),
@@ -396,7 +419,7 @@ private fun PenCard(
                 val y = (centre.y - card.y / 2).coerceIn(m, (h - m - card.y).coerceAtLeast(m))
                 IntOffset(x.roundToInt(), y.roundToInt())
             }
-            .sizeIn(maxWidth = maxWidth)
+            .sizeIn(maxWidth = maxWidth, maxHeight = maxHeight)
             .testTag("lumen.penCard"),
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides appDirection) { content() }

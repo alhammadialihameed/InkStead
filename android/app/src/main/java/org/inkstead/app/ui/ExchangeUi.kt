@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
@@ -152,9 +153,11 @@ internal class ExportOpener(
     /**
      * Opens export [id] when [gate] is open. Otherwise, and when it couldn't be opened, it waits, and it never opens
      * again without a tap. [WaitingExportHost] then says that it couldn't be opened. False when the gate was closed,
-     * so nothing was tried. Never throws. Main thread.
+     * so nothing was tried. Never throws. Main thread: anywhere else the gate counts as closed, because a lock or a
+     * pause could come between reading it and opening.
      */
     fun open(id: String): Boolean {
+        if (Looper.myLooper() != Looper.getMainLooper()) return false
         if (!gate.isOpen()) return false
         val files = exports.take(id) ?: return true
         // Again, after the files moved.
@@ -244,9 +247,13 @@ class Exchange internal constructor(
             try {
                 // It also finishes when this screen goes away. Then it isn't opened here, so it waits.
                 withContext(Dispatchers.IO + NonCancellable) { id = opener.exports.make { dir -> make(support, dir) } }
-                ensureActive()
-                busy = null
-                id?.let(opener::open)
+                // Back on the main thread whatever [scope] runs on (a test's composition resumes on the IO thread), so
+                // the gate is read right before opening, with nothing in between.
+                withContext(Dispatchers.Main.immediate) {
+                    ensureActive()
+                    busy = null
+                    id?.let(opener::open)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

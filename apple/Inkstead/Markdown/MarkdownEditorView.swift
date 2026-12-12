@@ -1286,6 +1286,7 @@ private struct MarkdownTitleBar: View {
             Divider()
             InkMenuItemButton { onTemplate() } label: { KLabel("Insert template", systemImage: "doc.on.doc") }
             InkMenuItemButton { onPresent() } label: { KLabel("Present", systemImage: "play.rectangle") }
+                .accessibilityIdentifier("markdown.more.present")
             InkMenuItemButton(Text(history: "Version history"), systemImage: "clock.arrow.circlepath") { onHistory() }
                 .accessibilityIdentifier("markdown.history")
             InkMenuItemButton("Graph", systemImage: "point.3.connected.trianglepath.dotted") { onGraph() }

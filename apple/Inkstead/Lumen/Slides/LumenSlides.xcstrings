@@ -1,0 +1,246 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "A line of three dashes starts a new slide" : {
+      "comment" : "Split chooser: what splitting at dividers (---) does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبدأ سطر من ثلاث شرطات شريحة جديدة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A line of three dashes starts a new slide"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een regel met drie streepjes begint een nieuwe dia"
+          }
+        }
+      }
+    },
+    "Choose where a new slide starts. The note itself does not change." : {
+      "comment" : "Under the heading of the split chooser.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر أين تبدأ شريحة جديدة. لا تتغير الملاحظة نفسها."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose where a new slide starts. The note itself does not change."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies waar een nieuwe dia begint. De notitie zelf verandert niet."
+          }
+        }
+      }
+    },
+    "Each # heading starts a new slide" : {
+      "comment" : "Split chooser: what splitting at level 1 headings does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبدأ كل عنوان # شريحة جديدة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each # heading starts a new slide"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elke #-kop begint een nieuwe dia"
+          }
+        }
+      }
+    },
+    "Each ## heading starts a new slide" : {
+      "comment" : "Split chooser: what splitting at level 2 headings does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يبدأ كل عنوان ## شريحة جديدة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each ## heading starts a new slide"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elke ##-kop begint een nieuwe dia"
+          }
+        }
+      }
+    },
+    "Edit the note" : {
+      "comment" : "Empty state button: back to the note to add slides.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحرير الملاحظة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit the note"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notitie bewerken"
+          }
+        }
+      }
+    },
+    "No slides yet" : {
+      "comment" : "Empty state when the note has no slides.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد شرائح بعد"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No slides yet"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen dia's"
+          }
+        }
+      }
+    },
+    "Slide %@ of %@" : {
+      "comment" : "Presenter view: where the presentation is. The numbers come already formatted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشريحة %1$@ من %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slide %1$@ of %2$@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dia %1$@ van %2$@"
+          }
+        }
+      }
+    },
+    "Slides" : {
+      "comment" : "The Slides area's flag in Settings › Developer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الشرائح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slides"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dia's"
+          }
+        }
+      }
+    },
+    "Split into slides" : {
+      "comment" : "Heading of the chooser for how a Markdown note becomes slides.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقسيم إلى شرائح"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split into slides"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opsplitsen in dia's"
+          }
+        }
+      }
+    },
+    "The whole note on one slide that scrolls" : {
+      "comment" : "Split chooser: what one scrolling slide does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الملاحظة كلها على شريحة واحدة قابلة للتمرير"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole note on one slide that scrolls"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De hele notitie op één dia die scrolt"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

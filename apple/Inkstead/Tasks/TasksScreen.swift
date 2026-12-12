@@ -239,7 +239,7 @@ struct TasksScreen: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(lumen ? colors.surfaceSunken : colors.surface)
+        .background(lumen ? colors.surfaceGrouped : colors.surface)
         .task {
             if model == nil {
                 model = TasksModel(library: library, filters: savedView.map(TaskFilters.init(view:)) ?? TaskFilters())
@@ -267,7 +267,7 @@ struct TasksScreen: View {
                     .padding(.horizontal, sizeClass == .compact ? Tokens.Spacing.s4 : Tokens.Spacing.s6)
                     .padding(.top, Tokens.Spacing.s3)
             }
-            FilterBar(model: model, compact: selected != nil && sizeClass != .compact)
+            FilterBar(model: model, compact: selected != nil && sizeClass != .compact, lumen: lumen)
             if model.groups.isEmpty, !model.isLoading, lumen {
                 LumenTasksEmpty(
                     title: Text(k: model.isFiltered ? "No open tasks match" : "Nothing left to do"),
@@ -538,12 +538,21 @@ private struct FilterBar: View {
     @Bindable var model: TasksModel
     /// Beside the panel the chips lose their carets and "All sources" says "Sources".
     var compact: Bool
+    /// Lumen (`LumenFlags.tasks`): on a compact width the order is said in the sort menu, not beside it, so the
+    /// chips keep their room.
+    var lumen = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     enum Menu: String { case sources, folder, tag, priority }
     @State private var open: Menu?
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    /// The chips without carets and "Sources" for "All sources": beside the panel, and in Lumen on a compact width,
+    /// where the third filter was cut to half its icon (review 3).
+    private var narrow: Bool { compact || (lumen && sizeClass == .compact) }
 
     var body: some View {
         // The order goes under the chips at the accessibility sizes, so the
@@ -570,6 +579,23 @@ private struct FilterBar: View {
                 .foregroundStyle(colors.onSurfaceMuted)
                 .lineLimit(wrappingAtLargeSizes: 1)
                 .accessibilityIdentifier("tasks.filterCount")
+        } else if lumen, sizeClass == .compact {
+            // Lumen, compact width: the sort menu with the order that is on checked.
+            InkMenuButton {
+                InkMenuItemButton { model.byPriority = false } label: {
+                    Label { Text(k: "Sorted by date") } icon: { Image(systemName: model.byPriority ? "calendar" : "checkmark") }
+                }
+                .accessibilityIdentifier("tasks.sort.date")
+                InkMenuItemButton { model.byPriority = true } label: {
+                    Label { Text(k: "Sorted by priority") } icon: { Image(systemName: model.byPriority ? "checkmark" : "flag") }
+                }
+                .accessibilityIdentifier("tasks.sort.priority")
+            } label: {
+                sortIcon
+            }
+            .accessibilityLabel(Text(k: "Change sort order"))
+            .accessibilityValue(Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date"))
+            .accessibilityIdentifier("tasks.sort")
         } else {
             HStack(spacing: Tokens.Spacing.s2) {
                 // Flow 9: how the rows of a group are ordered.
@@ -593,6 +619,18 @@ private struct FilterBar: View {
                 .accessibilityValue(Text(k: model.byPriority ? "Sorted by priority" : "Sorted by date"))
             }
         }
+    }
+
+    /// The sort button's look: the arrows in a raised box.
+    private var sortIcon: some View {
+        Image(systemName: "arrow.up.arrow.down")
+            .font(.subheadline)
+            .foregroundStyle(colors.onSurface)
+            .frame(width: 36, height: 36)
+            .background(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).fill(colors.surfaceRaised))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous).strokeBorder(colors.outlineStrong, lineWidth: 1))
+            .frame(minWidth: Tokens.Size.hitTarget, minHeight: Tokens.Size.hitTarget)
+            .contentShape(Rectangle())
     }
 
     private var chips: some View {
@@ -650,11 +688,25 @@ private struct FilterBar: View {
             }
             .padding(.vertical, Tokens.Spacing.s1)
         }
+        // Lumen, compact width: the row fades out at its end, so a chip at the edge reads as more to scroll to.
+        .mask {
+            if lumen, sizeClass == .compact {
+                HStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear],
+                                   startPoint: layoutDirection == .rightToLeft ? .trailing : .leading,
+                                   endPoint: layoutDirection == .rightToLeft ? .leading : .trailing)
+                        .frame(width: 24)
+                }
+            } else {
+                Rectangle()
+            }
+        }
     }
 
     private var sourcesLabel: String {
         let sources = model.filters.sources
-        if sources.isEmpty { return compact ? KL.tr("Sources") : KL.tr("All sources") }
+        if sources.isEmpty { return narrow ? KL.tr("Sources") : KL.tr("All sources") }
         if sources.count == 1, let one = sources.first { return KL.tr("From \(TaskFilters.sourceTitle(one))") }
         return KL.tr("\(sources.count) sources")
     }
@@ -682,7 +734,7 @@ private struct FilterBar: View {
                 HStack(spacing: 6) {
                     Image(systemName: icon).font(.footnote)
                     Text(verbatim: label).lineLimit(wrappingAtLargeSizes: 1)
-                    if !active && !compact {
+                    if !active && !narrow {
                         Image(systemName: "chevron.down").font(.caption2).foregroundStyle(colors.onSurfaceMuted)
                     }
                 }
@@ -861,6 +913,13 @@ private struct GroupHeader: View {
 /// "School · The pendulum, line 19" or "School · Physics lab, p. 47": the
 /// top folder (left out beside the panel), then the note, file or page.
 enum TaskWhere {
+    /// Lumen (`LumenFlags.tasks`): the file or notebook first, then its folder ("The pendulum.md, line 19 · School").
+    static func fileFirst(_ task: TaskEntry, page: Int?, withFolder: Bool = true) -> String {
+        let folder = TaskFilters.folder(task)
+        let place = text(task, page: page, withFolder: false)
+        return withFolder && !folder.isEmpty ? place + " · " + folder : place
+    }
+
     static func text(_ task: TaskEntry, page: Int?, withFolder: Bool = true) -> String {
         let folder = TaskFilters.folder(task)
         // Files keep their extension ("Inbox.md, line 4", f9_tasks); a notebook is named without one.
@@ -965,6 +1024,8 @@ struct TaskRow: View {
                 VStack(alignment: .trailing, spacing: 2) { trailing }
             }
             .font(.footnote.weight(.medium))
+            // Lumen: the chips keep their words; the title wraps first.
+            .layoutPriority(lumen ? 1 : 0)
         }
         .padding(.leading, Tokens.Spacing.s1)
         .padding(.trailing, Tokens.Spacing.s3)
@@ -994,14 +1055,20 @@ struct TaskRow: View {
         }
     }
 
+    /// Where the task is; in Lumen the file first, then its folder.
+    private var place: String {
+        lumen ? TaskWhere.fileFirst(task, page: pageNumber, withFolder: !compact)
+              : TaskWhere.text(task, page: pageNumber, withFolder: !compact)
+    }
+
     private var meta: some View {
         HStack(spacing: 4) {
             Image(systemName: kindIcon).font(.caption2).accessibilityHidden(true)
             Group {
                 if isInk, !task.text.isEmpty {
-                    Text(k: "Read as “\(task.text)”") + Text(verbatim: " · " + TaskWhere.text(task, page: pageNumber, withFolder: !compact))
+                    Text(k: "Read as “\(task.text)”") + Text(verbatim: " · " + place)
                 } else {
-                    Text(verbatim: TaskWhere.text(task, page: pageNumber, withFolder: !compact))
+                    Text(verbatim: place)
                 }
             }
             .lineLimit(wrappingAtLargeSizes: 1)
