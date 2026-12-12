@@ -59,51 +59,60 @@ sealed interface ScanSaved {
  * with the scan as a locked picture to write on, or a PDF embedded in a note. Off the main thread.
  */
 object ScanSaver {
-    /** A page ready to save: the JPEG, its pixel size, and the JPEG decoded again for text recognition. */
-    class Prepared(val jpeg: ByteArray, val width: Int, val height: Int, val decode: () -> Bitmap?)
+    private class Prepared(val file: File, val width: Int, val height: Int)
 
-    fun prepare(pages: List<ScanPage>): List<Prepared> = pages.map { page ->
+    /** Finish every render before mutating a notebook. Keep the compressed pages on disk until OCR finishes. */
+    private fun prepare(pages: List<ScanPage>, dir: File): List<Prepared> = pages.map { page ->
         val bitmap = ScanImages.render(page, ScanImages.SAVE_MAX) ?: error("page ${page.id} could not be read")
-        val jpeg = ScanImages.jpeg(bitmap)
-        val w = bitmap.width
-        val h = bitmap.height
-        bitmap.recycle()
-        Prepared(jpeg, w, h) { android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size) }
+        try {
+            val file = File(dir, "${page.id}.jpg")
+            file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)) }
+            Prepared(file, bitmap.width, bitmap.height)
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     fun save(context: Context, library: InkLibraryHandle, flow: ScanFlow, form: SaveForm): ScanSaved {
-        val prepared = prepare(flow.pages)
+        val pages = flow.pages
         val stem = ScanSave.fileStem(form.name)
         return when (form.destination) {
             ScanDestination.Pdf -> {
-                val item = importPdf(context, library, prepared, stem ?: error("no name"), form.folder)
+                val item = importPdf(context, library, pages, stem ?: error("no name"), form.folder)
                 ScanSaved.Pdf(item, form.folder, form.recognize, form.languages)
             }
             ScanDestination.NoteAttachment -> {
                 val note = form.notePath ?: error("no note")
-                val item = importPdf(context, library, prepared, stem ?: error("no name"), LibraryPaths.parentOf(note))
+                val item = importPdf(context, library, pages, stem ?: error("no name"), LibraryPaths.parentOf(note))
                 val handle = library.openNote(note)
                 handle.setText(ScanSave.embedAtEnd(handle.text(), LibraryPaths.fileName(item.path)))
                 handle.save()
                 ScanSaved.Attached(item, note, form.recognize, form.languages)
             }
             ScanDestination.NotebookPages -> {
-                val open = flow.notebook
-                if (open != null) {
-                    val origin = flow.origin as? ScanOrigin.Notebook
-                    val at = ScanSave.insertIndex(open.state.pages.size, form.insertAt)
-                    val (first, srcs) = addPages(open.notebookHandle, prepared, at, reuseFirst = false)
-                    val path = origin?.path?.ifEmpty { null } ?: open.notebookPath
-                    val reading = if (path.isEmpty()) 0 else readsAtSave(form, prepared.size)
-                    if (reading > 0) recognizeAssets(library, path, srcs, prepared, form.languages)
-                    ScanSaved.Pages(prepared.size, origin?.title ?: open.state.notebookTitle, first, reading > 0, path, form.languages)
-                } else {
-                    val item = library.createNotebookIn(form.folder, stem ?: error("no name"))
-                    val notebook = library.openNotebook(item.notebookId ?: error("no notebook was made"))
-                    val (_, srcs) = addPages(notebook, prepared, 0, reuseFirst = true)
-                    val reading = readsAtSave(form, prepared.size)
-                    if (reading > 0) recognizeAssets(library, item.path, srcs, prepared, form.languages)
-                    ScanSaved.NewNotebook(item, form.folder, reading > 0, prepared.size, form.languages)
+                val dir = File(context.cacheDir, "scan-pages-${java.util.UUID.randomUUID()}").apply { check(mkdirs()) }
+                var readingAssets = false
+                try {
+                    val prepared = prepare(pages, dir)
+                    val open = flow.notebook
+                    if (open != null) {
+                        val origin = flow.origin as? ScanOrigin.Notebook
+                        val at = ScanSave.insertIndex(open.state.pages.size, form.insertAt)
+                        val (first, srcs) = addPages(open.notebookHandle, prepared, at, reuseFirst = false)
+                        val path = origin?.path?.ifEmpty { null } ?: open.notebookPath
+                        val reading = if (path.isEmpty()) 0 else readsAtSave(form, prepared.size)
+                        if (reading > 0) readingAssets = recognizeAssets(library, path, srcs, prepared, form.languages)
+                        ScanSaved.Pages(prepared.size, origin?.title ?: open.state.notebookTitle, first, reading > 0, path, form.languages)
+                    } else {
+                        val item = library.createNotebookIn(form.folder, stem ?: error("no name"))
+                        val notebook = library.openNotebook(item.notebookId ?: error("no notebook was made"))
+                        val (_, srcs) = addPages(notebook, prepared, 0, reuseFirst = true)
+                        val reading = readsAtSave(form, prepared.size)
+                        if (reading > 0) readingAssets = recognizeAssets(library, item.path, srcs, prepared, form.languages)
+                        ScanSaved.NewNotebook(item, form.folder, reading > 0, prepared.size, form.languages)
+                    }
+                } finally {
+                    if (!readingAssets) dir.deleteRecursively()
                 }
             }
         }
@@ -112,21 +121,27 @@ object ScanSaver {
     private fun readsAtSave(form: SaveForm, count: Int): Int =
         ScanSave.picturesReadAtSave(form.destination, form.recognize, org.inkstead.app.search.NotebookPictureReader.available, count)
 
-    /** Writes the PDF in the cache and imports it into [folder] (the core keeps the name free). */
-    private fun importPdf(context: Context, library: InkLibraryHandle, prepared: List<Prepared>, stem: String, folder: String): LibraryItem {
-        val dir = File(context.cacheDir, "scan-out").apply { deleteRecursively(); mkdirs() }
-        val file = File(dir, "$stem.pdf")
-        file.outputStream().use { out ->
-            ScanPdf.write(
-                prepared.map { p ->
-                    val (w, h) = ScanPdf.pageSize(p.width, p.height)
-                    ScanPdf.Page(p.jpeg, p.width, p.height, w, h)
-                },
-                stem,
-                out,
-            )
+    internal fun writeCopy(pages: List<ScanPage>, stem: String, stream: java.io.OutputStream) {
+        stream.buffered().use { out ->
+            ScanPdf.write(pages.size, stem, out) { index ->
+                val page = pages[index]
+                val image = ScanImages.render(page, ScanImages.SAVE_MAX) ?: error("page ${page.id} could not be read")
+                try {
+                    val (w, h) = ScanPdf.pageSize(image.width, image.height)
+                    ScanPdf.Page(ScanImages.jpeg(image), image.width, image.height, w, h)
+                } finally {
+                    image.recycle()
+                }
+            }
         }
+    }
+
+    /** Writes the PDF in the cache and imports it into [folder] (the core keeps the name free). */
+    private fun importPdf(context: Context, library: InkLibraryHandle, pages: List<ScanPage>, stem: String, folder: String): LibraryItem {
+        val dir = File(context.cacheDir, "scan-out-${java.util.UUID.randomUUID()}").apply { check(mkdirs()) }
+        val file = File(dir, "$stem.pdf")
         try {
+            writeCopy(pages, stem, file.outputStream())
             return library.importFile(file.path, folder)
         } finally {
             dir.deleteRecursively()
@@ -152,7 +167,7 @@ object ScanSaver {
             if (first == null) first = summary.id
             val handle = notebook.openPage(summary.id)
             val page = CanvasBridge.support.page(handle) ?: error("This core has no canvas")
-            val src = canvasNotebook.addAsset(p.jpeg, "jpg")
+            val src = canvasNotebook.addAsset(p.file.readBytes(), "jpg")
             srcs += src
             val k = minOf(summary.width / p.width, summary.height / p.height)
             val w = p.width * k
@@ -181,21 +196,26 @@ object ScanSaver {
         srcs: List<String>,
         prepared: List<Prepared>,
         selectedLanguages: List<String> = emptyList(),
-    ) {
-        if (!org.inkstead.app.search.NotebookPictureReader.available) return
+    ): Boolean {
+        if (!org.inkstead.app.search.NotebookPictureReader.available || prepared.isEmpty()) return false
         val langs = if (selectedLanguages.isNotEmpty()) {
             OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages(), selectedLanguages)
         } else {
             org.inkstead.app.search.NotebookPictureReader.languages()
         }
         Thread({
-            srcs.zip(prepared).forEach { (src, p) ->
-                if (org.inkstead.app.search.NotebookPictureReader.readSaved(library, notebookPath, src, langs, p.decode)) {
-                    runCatching { org.inkstead.app.math.SearchMathBridge.search?.search(library)?.refreshSearchSources(notebookPath) }
-                    org.inkstead.app.search.HandwritingQueue.pictureRead()
+            try {
+                srcs.zip(prepared).forEach { (src, p) ->
+                    if (org.inkstead.app.search.NotebookPictureReader.read(library, notebookPath, src, p.file, langs)) {
+                        runCatching { org.inkstead.app.math.SearchMathBridge.search?.search(library)?.refreshSearchSources(notebookPath) }
+                        org.inkstead.app.search.HandwritingQueue.pictureRead()
+                    }
                 }
+            } finally {
+                prepared.first().file.parentFile?.deleteRecursively()
             }
         }, "inkstead-ocr-pages").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }.start()
+        return true
     }
 
     /** After pages went into the open notebook: show the first of them. On the main thread. */

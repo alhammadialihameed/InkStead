@@ -34,7 +34,14 @@ internal class ScanAnalyzer {
                 val sensor = quad?.let { q ->
                     val inverse = Matrix()
                     if (image.imageInfo.sensorToBufferTransformMatrix.invert(inverse)) {
-                        CropMath.sourcePoints(q, image.width, image.height).also { points -> inverse.mapPoints(points) }
+                        val crop = image.cropRect
+                        CropMath.sourcePoints(q, crop.width(), crop.height()).also { points ->
+                            for (i in points.indices step 2) {
+                                points[i] += crop.left.toFloat()
+                                points[i + 1] += crop.top.toFloat()
+                            }
+                            inverse.mapPoints(points)
+                        }
                     } else null
                 }
                 pending.set(true)
@@ -52,12 +59,13 @@ internal class ScanAnalyzer {
     private fun detect(image: ImageProxy): org.inkstead.core.ScanBoundary? {
         val plane = image.planes.first()
         val buffer = plane.buffer
-        val (w, h) = CropMath.fit(image.width, image.height, 320)
+        val crop = image.cropRect
+        val (w, h) = CropMath.fit(crop.width(), crop.height(), 320)
         val gray = ByteArray(w * h)
         for (y in 0 until h) {
-            val row = buffer.position() + (y * image.height / h) * plane.rowStride
+            val row = buffer.position() + (crop.top + y * crop.height() / h) * plane.rowStride
             for (x in 0 until w) {
-                gray[y * w + x] = buffer.get(row + (x * image.width / w) * plane.pixelStride)
+                gray[y * w + x] = buffer.get(row + (crop.left + x * crop.width() / w) * plane.pixelStride)
             }
         }
         return scanBoundary(gray, w.toUInt(), h.toUInt(), false)

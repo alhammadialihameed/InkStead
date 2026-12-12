@@ -26,8 +26,11 @@ object ScanPdf {
 
     private fun round1(v: Float) = (v * 10).roundToInt() / 10f
 
-    fun write(pages: List<Page>, title: String, out: OutputStream) {
-        require(pages.isNotEmpty()) { "a PDF needs a page" }
+    fun write(pages: List<Page>, title: String, out: OutputStream) = write(pages.size, title, out, pages::get)
+
+    /** Request a JPEG only when its object can be written. Large scans never retain the whole stack. */
+    internal fun write(count: Int, title: String, out: OutputStream, pageAt: (Int) -> Page) {
+        require(count > 0) { "a PDF needs a page" }
         val w = CountingStream(out)
         val offsets = ArrayList<Long>()
         fun obj(body: () -> Unit) {
@@ -40,11 +43,12 @@ object ScanPdf {
         // Binary marker so tools treat the file as binary.
         w.write(byteArrayOf('%'.code.toByte(), 0xE2.toByte(), 0xE3.toByte(), 0xCF.toByte(), 0xD3.toByte(), '\n'.code.toByte()))
         // 1: catalog, 2: pages, 3: info; then three objects per page: page, contents, image.
-        val pageIds = pages.indices.map { 4 + it * 3 }
+        val pageIds = (0 until count).map { 4 + it * 3 }
         obj { w.ascii("<< /Type /Catalog /Pages 2 0 R >>") }
-        obj { w.ascii("<< /Type /Pages /Kids [${pageIds.joinToString(" ") { "$it 0 R" }}] /Count ${pages.size} >>") }
+        obj { w.ascii("<< /Type /Pages /Kids [${pageIds.joinToString(" ") { "$it 0 R" }}] /Count $count >>") }
         obj { w.ascii("<< /Title ${text(title)} /Producer (Inkstead) >>") }
-        pages.forEachIndexed { i, p ->
+        repeat(count) { i ->
+            val p = pageAt(i)
             val pageId = pageIds[i]
             val pw = num(p.widthPt)
             val ph = num(p.heightPt)
