@@ -31,4 +31,12 @@
     <string name="lumen_join_words_hint">على جهازك الآخر، اضغط «استخدم ست كلمات» أسفل الرمز. اكتبها هنا بالترتيب نفسه.</string>
     <string name="lumen_join_words_none">لا يعرض أي جهاز هذه الكلمات. تحقّق من أول كلمتين، أو اعرض رمزًا جديدًا على جهازك الآخر.</string>
     <string name="lumen_join_words_wrong">هذه الكلمات غير مطابقة. تحقّق منها على جهازك الآخر وحاول مجددًا.</string>
+    <plurals name="lumen_sync_devices">
+        <item quantity="zero">لا أجهزة</item>
+        <item quantity="one">جهاز واحد</item>
+        <item quantity="two">جهازان</item>
+        <item quantity="few">%d أجهزة</item>
+        <item quantity="many">%d جهازًا</item>
+        <item quantity="other">%d جهاز</item>
+    </plurals>
 </resources>

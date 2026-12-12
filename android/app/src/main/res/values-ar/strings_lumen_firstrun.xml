@@ -5,4 +5,6 @@
     <string name="lumen_fr_headline_first">ملاحظاتك، بالقلم،</string>
     <string name="lumen_fr_headline_second">في ملفات عادية.</string>
     <string name="lumen_fr_place_sub">اختر أين تبدأ مكتبتك. يمكنك تغيير ذلك لاحقًا من الإعدادات.</string>
+    <string name="lumen_fr_start">ابدأ</string>
+    <string name="lumen_fr_privacy">لا حاجة إلى حساب أو خدمات Google. لا تتبّع.</string>
 </resources>

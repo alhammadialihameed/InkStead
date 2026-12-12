@@ -31,4 +31,8 @@
     <string name="lumen_join_words_hint">Tik op je andere apparaat op Gebruik zes woorden onder de code. Typ ze hier in dezelfde volgorde.</string>
     <string name="lumen_join_words_none">Geen apparaat toont deze woorden. Controleer de eerste twee woorden, of toon een nieuwe code op je andere apparaat.</string>
     <string name="lumen_join_words_wrong">Deze woorden kloppen niet. Controleer ze op je andere apparaat en probeer het opnieuw.</string>
+    <plurals name="lumen_sync_devices">
+        <item quantity="one">%d apparaat</item>
+        <item quantity="other">%d apparaten</item>
+    </plurals>
 </resources>

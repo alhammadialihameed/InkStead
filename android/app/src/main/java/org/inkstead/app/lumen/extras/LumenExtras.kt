@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
@@ -59,23 +61,39 @@ internal fun LumenTrash(
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
+    // Both app frames already put the place title in their top bar.
+    val framed = org.inkstead.app.lumen.shell.LocalLumenShell.current ||
+        org.inkstead.app.ui.LocalNewInRail.current || org.inkstead.app.ui.LocalNewAsFab.current
+    val tablet = LocalConfiguration.current.screenWidthDp >= 600
     LumenCanvas(modifier.fillMaxSize().testTag("trash")) {
         LazyColumn(
-            Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth().testTag("lumenTrash"),
-            contentPadding = PaddingValues(16.dp),
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().testTag("lumenTrash"),
+            contentPadding = PaddingValues(horizontal = if (tablet) 32.dp else 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            item {
+                Column(Modifier.padding(bottom = 14.dp).testTag("trashRetention")) {
+                    if (!framed) Text(
+                        stringResource(R.string.trash), Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.headlineMedium, color = ink.onSurface,
+                    )
+                    Text(stringResource(R.string.trash_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                }
+            }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 Row(
-                    Modifier.fillMaxWidth().lumenSegment(index, entries.size).heightIn(min = 72.dp)
+                    Modifier.fillMaxWidth().lumenSegment(index, entries.size).heightIn(min = 64.dp)
                         .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("trash-${entry.name}"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(iconFor(entry.kind, entry.name)), contentDescription = null, tint = ink.onSurfaceMuted)
-                    Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
+                    Icon(
+                        painterResource(iconFor(entry.kind, entry.name)), contentDescription = null,
+                        modifier = Modifier.padding(horizontal = 8.dp).size(24.dp), tint = ink.onSurface,
+                    )
+                    Column(Modifier.weight(1f).padding(start = 16.dp, end = 4.dp)) {
                         if (entry.locked) Text(stringResource(R.string.enc_value_locked), Modifier.testTag("trashLocked"),
                             style = MaterialTheme.typography.labelLarge, color = ink.onSurface)
-                        Text(entry.name, style = MaterialTheme.typography.titleMedium, color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(entry.name, style = MaterialTheme.typography.bodyLarge, color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             trashDetail(
                                 folderLabel(context, entry.originalParent),
@@ -98,12 +116,14 @@ internal fun LumenTrash(
                 }
             }
             item {
-                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InkButton(stringResource(R.string.trash_restore_all), onRestoreAll, Modifier.testTag("restoreAll"))
-                    Text(stringResource(R.string.trash_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     InkButton(
                         stringResource(R.string.empty_trash_action), onRequestEmpty, style = InkButtonStyle.QuietDanger,
                         icon = painterResource(R.drawable.ic_trash), modifier = Modifier.testTag("emptyTrash"),
+                    )
+                    InkButton(
+                        stringResource(R.string.trash_restore_all), onRestoreAll, Modifier.testTag("restoreAll"),
+                        style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_undo),
                     )
                 }
             }
@@ -159,8 +179,8 @@ internal fun OfflineGuide(news: Boolean) {
     )
     LumenCanvas(Modifier.fillMaxSize().testTag(if (news) "knowledgeNews" else "knowledgeHelp")) {
         LazyColumn(
-            Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth(),
-            contentPadding = PaddingValues(16.dp),
+            Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = if (tablet) 32.dp else 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (news) item {

@@ -148,7 +148,7 @@ fun SettingsScreen(
                         InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onBack, modifier = Modifier.testTag("settingsClose"), tint = ink.onSurface)
                         Text(
                             stringResource(R.string.settings),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                            style = (if (lumen) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge).copy(fontWeight = FontWeight.Bold),
                             color = ink.onSurface,
                             modifier = Modifier.semantics { heading() },
                         )
@@ -197,7 +197,7 @@ fun SettingsScreen(
                         title = {
                             Text(
                                 if (shown == null && developerOpen) org.inkstead.app.lumen.settings.lumenDeveloperTitle() else stringResource(shown?.title ?: R.string.settings),
-                                style = MaterialTheme.typography.titleLarge,
+                                style = if (lumen) MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.titleLarge,
                             )
                         },
                         navigationIcon = {

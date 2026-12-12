@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.extras
 
+import org.inkstead.app.lumen.share.reviewShot
+import org.inkstead.app.lumen.share.exchangeReview
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Handler
@@ -131,5 +133,13 @@ class LumenExtrasScreenTest {
             val image = compose.onRoot().captureToImage().asAndroidBitmap()
             File(output, "$mode-$language.png").outputStream().use { assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         }
+    }
+
+    @Test fun retentionPrecedesTheRestoreActions() {
+        show(true, if (exchangeReview == "ar") "ar" else "en", exchangeReview == "dark")
+        val hint = compose.onNodeWithTag("trashRetention").assertIsDisplayed().fetchSemanticsNode()
+        val restore = compose.onAllNodesWithTag("restore")[0].fetchSemanticsNode()
+        assertTrue(hint.boundsInRoot.bottom <= restore.boundsInRoot.top)
+        compose.reviewShot("Extras")
     }
 }

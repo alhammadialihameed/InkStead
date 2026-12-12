@@ -31,4 +31,8 @@
     <string name="lumen_join_words_hint">On your other device, tap Use six words under the code. Type them here in the same order.</string>
     <string name="lumen_join_words_none">No device shows these words. Check the first two words, or show a new code on your other device.</string>
     <string name="lumen_join_words_wrong">These words do not match. Check them on your other device and try again.</string>
+    <plurals name="lumen_sync_devices">
+        <item quantity="one">%d device</item>
+        <item quantity="other">%d devices</item>
+    </plurals>
 </resources>

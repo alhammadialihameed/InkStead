@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.importer
 
+import org.inkstead.app.lumen.share.reviewShot
+import org.inkstead.app.lumen.share.exchangeReview
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Handler
@@ -210,5 +212,19 @@ class LumenImportHistoryTest {
         node("historyPreview").assertDoesNotExist()
         assertEquals(1L, (flow.history.page as HistoryPage.Report).value.outcomes.moved)
         shot(variant, "previous")
+    }
+
+    @Test fun recentImportFollowsTheSources() {
+        val flow = show(exchangeReview ?: "light")
+        val source = File(dir, "Lecture.md").apply { writeText("# Lecture") }
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", source)
+        click("importApp-Other")
+        compose.runOnIdle { flow.onPicked(listOf(uri), tree = false) }
+        compose.waitUntil(10_000) { flow.picked != null }
+        click("importStart")
+        click("reportMore")
+        await("importRecent")
+        node("importApp-Goodnotes").assertIsDisplayed()
+        compose.reviewShot("Import")
     }
 }

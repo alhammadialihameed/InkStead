@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.settings
 
+import org.inkstead.app.lumen.share.reviewShot
+import org.inkstead.app.lumen.share.ReviewTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -15,7 +17,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.encryption.AppLockSettings
 import org.inkstead.app.lumen.LumenArea
@@ -68,7 +69,7 @@ class LumenSettingsScreenTest {
     private fun showSettings(settings: AppSettings) {
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                InksteadTheme { SettingsScreen(settings, version, onBack = {}) }
+                ReviewTheme { SettingsScreen(settings, version, onBack = {}) }
             }
         }
     }
@@ -128,5 +129,18 @@ class LumenSettingsScreenTest {
         compose.onAllNodesWithText(oneMinute).onLast().performClick()
         compose.waitUntil(5_000) { lock.settings.afterMinutes == 1 }
         assertTrue(lock.settings.on)
+    }
+
+    @Test fun categoriesShareOneList() {
+        showSettings(settings(lumen = true))
+        waitForTag("settingsCategories")
+        for (group in LumenSettingsRoot.sections.flatten()) {
+            compose.onNode(
+                androidx.compose.ui.test.hasTestTag("settingsGroup-${group.name}") and
+                    androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settingsCategories")),
+                useUnmergedTree = true,
+            ).assertExists()
+        }
+        compose.reviewShot("Settings")
     }
 }

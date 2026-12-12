@@ -5,4 +5,6 @@
     <string name="lumen_fr_headline_first">Je notities, met de pen,</string>
     <string name="lumen_fr_headline_second">in gewone bestanden.</string>
     <string name="lumen_fr_place_sub">Kies waar je bibliotheek begint. Je kunt het later wijzigen in Instellingen.</string>
+    <string name="lumen_fr_start">Start</string>
+    <string name="lumen_fr_privacy">Geen account nodig. Geen tracking. Geen Google-diensten nodig.</string>
 </resources>

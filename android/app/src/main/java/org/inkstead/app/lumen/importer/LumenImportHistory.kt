@@ -90,7 +90,7 @@ internal fun EarlierImports(history: ImportHistory) {
             Icon(painterResource(R.drawable.ic_chevron_right), null, tint = ink.onSurfaceMuted)
         }
         if (recent.value.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().lumenCard()) {
+            Column(Modifier.fillMaxWidth().lumenCard().testTag("importRecent")) {
                 recent.value.forEach { run ->
                     Row(
                         Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2),
