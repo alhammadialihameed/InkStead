@@ -14,6 +14,15 @@ final class LumenVoiceTests: XCTestCase {
         XCTAssertNil(LevelBars.animation(for: .off))
     }
 
+    /// Only the iPhone pushes a conversation. The iPad keeps it beside the list, even when its split view hands the
+    /// detail column a compact size class (r2: Voice on iPad showed the list alone, with no composer).
+    func testOnlyThePhonePushesAConversation() {
+        XCTAssertTrue(LumenVoice.pushesThread(.compact, idiom: .phone, lumen: true))
+        XCTAssertFalse(LumenVoice.pushesThread(.compact, idiom: .pad, lumen: true))
+        XCTAssertFalse(LumenVoice.pushesThread(.regular, idiom: .pad, lumen: true))
+        XCTAssertFalse(LumenVoice.pushesThread(.compact, idiom: .phone, lumen: false))
+    }
+
     private let suiteName = "LumenVoiceTests"
 
     override func tearDown() {
