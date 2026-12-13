@@ -25,6 +25,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -255,7 +256,16 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
     }
 
     private fun awaitTag(tag: String) {
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+            // Keep what the screen showed: a picture and the semantics tree in the log.
+            val output = File(context.filesDir, "lumen-review/knowledge").apply { mkdirs() }
+            val image = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            if (image != null) File(output, "failed-$tag.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            compose.onRoot(useUnmergedTree = true).printToLog("KnowledgeWait")
+            throw timeout
+        }
     }
 
     @Test fun lightEnglish() = review("en", false)
