@@ -237,6 +237,13 @@ final class AccessibilityUITests: XCTestCase {
                     print("[\(screen)] text clipped skipped, whole on screen (checked by hand): '\(element.id)' \(element.frame)")
                     return true
                 }
+                // Text the keyboard covers or touches is measured against the keyboard's translucent backdrop (train 6
+                // part 5, iPhone, Save this web page in Arabic: Remember my choice and the privacy line, both legible
+                // above the keyboard and passing on the iPad and at the largest size, where the keyboard leaves them).
+                if issue.auditType == .contrast, let element, let keyboardArea, keyboardArea.intersects(element.frame) {
+                    print("[\(screen)] contrast skipped, under the keyboard: '\(element.label)' \(element.frame)")
+                    return true
+                }
                 if issue.auditType == .sufficientElementDescription, let element, element.id.isEmpty, element.label.isEmpty,
                    let keyboardArea, keyboardArea.intersects(element.frame) {
                     print("[\(screen)] description skipped, the keyboard's bar: \(element.frame)")
