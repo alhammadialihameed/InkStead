@@ -32,11 +32,8 @@ val LocalLumenMarkdown = staticCompositionLocalOf<LumenMarkdownLook?> { null }
  * break them apart. The core's spans do the Markdown; this only looks at which script a line starts in.
  */
 object LumenMarkdownText {
-    /**
-     * Whether Live draws a Markdown table as a grid of editable cells. Off in this round: after Redo of a cell edit
-     * with a pipe the table can stay as text, so the editor shows tables as their text, as before, until that is fixed.
-     */
-    const val TABLE_GRID = false
+    /** Whether Live draws a Markdown table as a grid of editable cells. */
+    const val TABLE_GRID = true
 
     /**
      * Each paragraph takes the direction of its first strong letter (an Arabic line reads from the right in an
