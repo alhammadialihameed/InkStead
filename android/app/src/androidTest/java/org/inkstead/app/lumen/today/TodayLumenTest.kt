@@ -126,17 +126,15 @@ class TodayLumenTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("todayOpenCalendar").fetchSemanticsNodes().isEmpty() }
     }
 
-    /** The phone's bar keeps these two in its More menu, so the dialog does not show them a second time. */
+    /** The phone's bar matches the board (no overflow menu); calendar options live in the calendar dialog. */
     @Test
-    fun withThePhonesBarTheDialogHasNoOptions() {
+    fun withThePhonesBarThereIsNoMoreMenuAndTheDialogHasTheOptions() {
         val bar = TodayBar()
         show(lumen = true, bar = bar)
-        waitForTag("todayMenu")
+        waitForTag("todayGoToDate")
+        assertTrue(compose.onAllNodesWithTag("todayMenu").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("todayGoToDate").performClick()
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithText(context.getString(R.string.cancel)).fetchSemanticsNodes().isNotEmpty()
-        }
-        assertTrue(compose.onAllNodesWithTag("todayShowCalendar").fetchSemanticsNodes().isEmpty())
-        assertTrue(compose.onAllNodesWithTag("todayOpenCalendar").fetchSemanticsNodes().isEmpty())
+        waitForTag("todayShowCalendar")
+        waitForTag("todayOpenCalendar")
     }
 }
