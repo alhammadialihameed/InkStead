@@ -275,6 +275,8 @@ private struct LibraryChrome: ViewModifier {
                     .studyTimerOverlay()
                     .inkThemed()
                     .pairingRequestPrompt(store, isCovering: true)
+                    // The password screens over the open items: the shell's own can't show under this cover.
+                    .encryptionPrompts(store, isCovering: true)
                     .inkOpenDestination(openTilePath, in: openNamespace, fromTile: !store.presentedAtLaunch)
                     .onAppear { cover.coverAppeared(stillShown: showsWorkspace.wrappedValue) }
             }

@@ -259,18 +259,10 @@ private struct WorkspaceTabEditor: View {
     /// An encrypted note or notebook that may not open now (M8, M9): a
     /// tab restored from last time, or one whose lock came back.
     private var isClosed: Bool {
-        guard let backend = store.backend else { return false }
         // Read again when the lock state or the library changes.
         _ = store.encryption
         _ = store.revision
-        switch tab.item {
-        case .note(let path, _) where path.lowercased().hasSuffix(".md.age"):
-            return backend.notebookAccess(path) != .open
-        case .notebook:
-            return backend.notebookAccess(tab.path) != .open
-        default:
-            return false
-        }
+        return WorkspaceLock.isClosed(tab.item, path: tab.path) { store.backend?.notebookAccess($0) }
     }
 
     var body: some View {
@@ -339,13 +331,29 @@ private struct WorkspaceTabEditor: View {
     }
 }
 
+/// Whether a tab may show its content. Decided before the editor is made, so a locked page never shows, not even
+/// for one frame; an access that can't be read (no library yet) keeps the tab closed.
+enum WorkspaceLock {
+    static func isClosed(_ item: PresentedItem, path: String, access: (String) -> NotebookAccessKind?) -> Bool {
+        switch item {
+        case .note(let notePath, _) where notePath.lowercased().hasSuffix(".md.age"):
+            return access(notePath) != .open
+        case .notebook:
+            return access(path) != .open
+        default:
+            return false
+        }
+    }
+}
+
 /// In place of a tab that is locked: no page, no text, just the name and
-/// a way to unlock.
+/// a way to unlock. The password screen comes up once by itself, as on the board; Unlock asks again after Cancel.
 private struct WorkspaceLockedTab: View {
     let title: String?
     let onUnlock: () -> Void
 
     @Environment(\.inkColors) private var colors
+    @State private var asked = false
 
     var body: some View {
         VStack(spacing: Tokens.Spacing.s4) {
@@ -365,6 +373,12 @@ private struct WorkspaceLockedTab: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(colors.surface)
+        .accessibilityIdentifier("workspace.lockedTab")
+        .task {
+            guard !asked else { return }
+            asked = true
+            onUnlock()
+        }
     }
 }
 
