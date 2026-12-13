@@ -25,6 +25,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.sheetSurface
 import org.inkstead.inkdesign.InkToolbarButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -39,7 +40,7 @@ internal fun CanvasSheet(
     val ink = LocalInkColors.current
     val close = stringResource(R.string.close)
     val body: @Composable () -> Unit = {
-        Column(Modifier.fillMaxWidth().background(ink.surfaceGrouped).semantics { paneTitle = title }.testTag(tag)) {
+        Column(Modifier.fillMaxWidth().background(ink.sheetSurface).semantics { paneTitle = title }.testTag(tag)) {
             Row(Modifier.padding(start = 16.dp, end = 6.dp).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
                 InkToolbarButton(painterResource(R.drawable.ic_close), close, onClose, modifier = Modifier.testTag("$tag.close"))
@@ -55,7 +56,7 @@ internal fun CanvasSheet(
     if (config.screenWidthDp < 600) {
         InkBottomSheet(
             onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = ink.surfaceGrouped,
+            containerColor = ink.sheetSurface,
         ) {
             Box(Modifier.heightIn(max = config.screenHeightDp.dp * .80f)) { body() }
         }
@@ -65,7 +66,7 @@ internal fun CanvasSheet(
                 Spacer(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = close, onClick = onClose))
                 Surface(
                     Modifier.width(panelWidth.coerceAtMost(config.screenWidthDp.dp - 64.dp)).fillMaxHeight(),
-                    color = ink.surfaceGrouped,
+                    color = ink.sheetSurface,
                     shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
                 ) { body() }
             }
