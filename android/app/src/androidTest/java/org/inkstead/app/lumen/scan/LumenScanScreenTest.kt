@@ -114,9 +114,10 @@ class LumenScanScreenTest {
         org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
         compose.onNodeWithTag("scanStripPage-1").performClick().assertIsSelected()
         compose.onNodeWithTag("scanRotate").performClick()
-        compose.onNodeWithTag("scanFilter-Colour").performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithTag("scanFilter-Colour").performClick().assertIsSelected()
         compose.onNodeWithTag("scanFilter-Greyscale").performClick().assertIsSelected()
-        compose.onNodeWithTag("scanFilterAll").performScrollTo().performClick()
+        compose.onNodeWithTag("scanMore").performClick()
+        compose.onNodeWithTag("scanFilterAll").performClick()
         compose.onNodeWithTag("scanSaveOpen").performClick()
         compose.runOnIdle {
             assertEquals(listOf(0, 270), flow.pages.map { it.rotation })

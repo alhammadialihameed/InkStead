@@ -32,4 +32,6 @@
     <string name="lumen_nb_finger_on">ارسم بإصبع واحد ومرّر بإصبعين</string>
     <string name="lumen_nb_pen_hint">اضغط على القلم النشط مرة أخرى لفتح إعداداته.</string>
     <string name="lumen_nb_gestures">اضغط بإصبعين للتراجع وبثلاثة أصابع للإعادة. اضغط على القلم النشط مرة أخرى لفتح إعداداته.</string>
+    <string name="lumen_nb_wet_hint">ينتشر الحبر الرطب ويتجمع حيث تتداخل الضربات.</string>
+    <string name="lumen_nb_texture_hint">تلتقط الفرشاة ملمس الورق.</string>
 </resources>

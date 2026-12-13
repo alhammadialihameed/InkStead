@@ -25,6 +25,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToLog
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -48,23 +49,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class LumenKnowledgeScreenTest {
+class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val folder = File(context.filesDir, "knowledge-${System.nanoTime()}").apply { mkdirs() }
 
     @After
     fun cleanUp() {
+        org.inkstead.app.graph.GraphFollow.pending = false
+        org.inkstead.app.knowledge.PendingLink.uri = null
+        org.inkstead.app.knowledge.KnowledgeNav.openPath = { _, _ -> }
+        org.inkstead.app.knowledge.KnowledgeNav.openDoc = {}
+        org.inkstead.app.knowledge.KnowledgeNav.go = {}
         folder.deleteRecursively()
     }
 
     private val destination = mutableStateOf("graph")
 
-    private fun show(enabled: Boolean, language: String = "en", dark: Boolean = false) {
+    private fun show(enabled: Boolean, language: String = "en", dark: Boolean = false, scale: Float = 1f) {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(StubCore(), folder.path, null, { null }, { handler.post(it) })
-        // The graph fixture has fixed coordinates. Calendar queries need the matching core handle.
-        val places = InkRepository(CoreBridge.core, File(folder, "places").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
+        // The graph fixture has fixed coordinates. Calendar and local-graph queries need the matching core handle and index.
+        val places = InkRepository(
+            CoreBridge.core,
+            File(folder, "places").apply { mkdirs() }.path,
+            File(folder, "index").apply { mkdirs() }.path,
+            { null },
+            { handler.post(it) },
+        )
         val library = repository.library
         fun note(name: String, text: String) {
             library.openNote(library.createNote("", name).path).apply { setText(text); save() }
@@ -77,21 +89,53 @@ class LumenKnowledgeScreenTest {
         note("Lecture 9", "[[Waves]] #reading")
         note("Book", "#reading")
         library.markOpened("Waves.md")
+        for ((name, body) in listOf(
+            "Amplitude" to "Peak displacement of a wave. [[Waves]]",
+            "Period" to "A complete cycle takes one period. [[Frequency]]",
+            "Phase" to "Waves can interfere constructively or destructively.",
+        )) {
+            places.library.openNote(places.library.createNote("", name).path).apply { setText(body); save() }
+        }
+        val pdf = File(folder, "Prism.pdf")
+        val document = android.graphics.pdf.PdfDocument()
+        try {
+            val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(612, 792, 1).create())
+            try {
+                page.canvas.drawText("Light through a prism", 40f, 60f, android.graphics.Paint().apply { textSize = 24f })
+            } finally {
+                document.finishPage(page)
+            }
+            pdf.outputStream().use { document.writeTo(it) }
+        } finally {
+            document.close()
+        }
+        places.library.importFile(pdf.path, "")
+        val book = places.library.createNotebookIn("", "Optics")
+        val today = java.time.LocalDate.now()
+        for (days in listOf(1L, 3L, 6L, 9L)) {
+            val daily = places.knowledge.dailyNote(today.minusDays(days).toString())
+            places.library.openNote(daily.path).apply {
+                setText(if (days == 1L) "Review [[Waves]] before the seminar." else "Prepare lab notes for the optics seminar.")
+                save()
+            }
+        }
         val frequency = places.library.createNote("", "Frequency")
-        places.library.openNote(frequency.path).apply { setText("[[Waves]]"); save() }
+        places.library.openNote(frequency.path).apply { setText("The frequency of [[Waves]] is measured in hertz."); save() }
         places.library.markOpened(frequency.path)
         places.library.openNote(places.library.createNote("", "Waves").path).apply {
-            setText("[[Frequency]]\n\n```base\nviews: [{type: list, name: Books}]\n```\n\n```base\nviews: [\n```")
+            setText("[[Frequency]] [[Amplitude]] [[Phase]] [[Period]] [[Oscillations]] [[${book.path}]] [[Prism.pdf]]\n\n```base\nviews: [{type: list, name: Books}]\n```\n\n```base\nviews: [\n```")
             save()
         }
         for ((name, tag) in listOf("Book" to "reading", "Lecture" to "reading", "Paper" to "reading/research")) {
             places.library.openNote(places.library.createNote("", name).path).apply { setText("#$tag"); save() }
         }
         places.library.markOpened(places.library.createNotebookIn("", "Unread").path)
-        val book = places.library.createNotebookIn("", "Optics")
         val page = places.library.openNotebook(requireNotNull(book.notebookId)).addPage(1, "blank")
         places.library.setPosition(book.path, page.id)
         places.library.markOpened(book.path)
+        // SQLite recent() breaks equal millisecond timestamps by path ascending ("Frequency.md" < "Waves.md");
+        // after earlier tests warm up JNI/SQLite, wait a few ms so Waves.md is strictly the newest opened note.
+        Thread.sleep(5)
         places.library.markOpened("Waves.md")
         places.knowledge.calendarAdd("calendar.txt", java.time.LocalDate.now().toString(), "09:00 Seminar")
         val settings = AppSettings.inMemory().apply {
@@ -104,6 +148,7 @@ class LumenKnowledgeScreenTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
+                androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(config.densityDpi / 160f, scale),
                 LocalConfiguration provides config,
                 LocalResources provides localized.resources,
                 LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -134,9 +179,20 @@ class LumenKnowledgeScreenTest {
     @Test
     fun theDepthControlStillOpensTheSecondRing() {
         show(true)
+        compose.onNodeWithTag("graphDepth2").assertDoesNotExist()
+        compose.onNodeWithTag("graphFilter").performClick()
         compose.onNodeWithTag("graphDepth2").performClick()
+        compose.onNodeWithTag("graphFit").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphNode-Period").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("graphCenter").assertIsDisplayed()
+    }
+
+    @Test fun accessibleListAtDoubleTextSize() {
+        show(true, scale = 2f)
+        compose.onNodeWithTag("graphFilter").performClick()
+        compose.onNodeWithTag("graphList").performScrollTo().performClick()
+        awaitTag("graphItems")
+        compose.onNodeWithTag("graphItems").performScrollToNode(androidx.compose.ui.test.hasText("Frequency"))
     }
 
     @Test fun tapRecentresWithoutLeavingGraph() {
@@ -171,12 +227,12 @@ class LumenKnowledgeScreenTest {
         compose.runOnIdle { destination.value = "knowledge" }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("knowledgeHome").fetchSemanticsNodes().isNotEmpty() }
         if (compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()) {
-            compose.onNodeWithTag("knowledgeBases").performScrollTo().performClick()
+            compose.onNodeWithTag("knowledgeBases").assertIsDisplayed().performClick()
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("databaseList").fetchSemanticsNodes().isNotEmpty() }
         val text = "databaseText-Waves.md#1"
         compose.onNodeWithTag("databaseList").performScrollToNode(hasTestTag(text))
-        compose.onNodeWithText("Waves", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(text).assertTextContains("Waves", substring = true)
         compose.onNodeWithText("Waves.md#", substring = true).assertDoesNotExist()
         compose.onNodeWithTag(text).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("views: [").fetchSemanticsNodes().isNotEmpty() }
@@ -187,23 +243,43 @@ class LumenKnowledgeScreenTest {
         show(true)
         compose.runOnIdle { destination.value = "knowledge" }
         awaitTag("knowledgeHome")
-        if (compose.onAllNodesWithTag("knowledgeSplit").fetchSemanticsNodes().isNotEmpty()) {
-            awaitTag("knowledgeReference")
-            compose.onNodeWithTag("knowledgeReference").assertTextContains("Frequency", substring = true)
+        if (compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()) {
             awaitTag("graphNode-Frequency")
             compose.onNodeWithTag("graphNode-Frequency").performClick()
-            awaitTag("knowledgeReference")
-            compose.onNodeWithTag("knowledgeReference").assertTextContains("Waves", substring = true)
-            compose.onNodeWithTag("knowledgeCentre").assertTextContains("Frequency.md", substring = true)
+            awaitTag("graphNode-Waves")
+            compose.onNodeWithTag("knowledgeCentre").assertTextContains("Frequency", substring = true)
+            compose.onNodeWithTag("knowledgeMentionsList").performScrollToNode(hasTestTag("knowledgeFocus"))
+            compose.onNodeWithTag("knowledgeOpenFocus").assertExists()
+            compose.onNodeWithTag("knowledgeMentionsList").performScrollToNode(hasTestTag("knowledgeReference"))
+            compose.onAllNodesWithTag("knowledgeReference")[0].assertIsDisplayed()
         } else {
+            awaitTag("knowledgeCreateToday")
+            compose.onNodeWithTag("lumenLargeTitle").assertIsDisplayed()
+            compose.onNodeWithTag("knowledgeCalendar").assertIsDisplayed()
+            compose.onNodeWithTag("knowledgeCreateToday").performClick()
+            awaitTag("knowledgeOpenToday")
             compose.onNodeWithTag("knowledgeGraph").performScrollTo().performClick()
             awaitTag("graphCenter")
-            compose.onNodeWithTag("knowledgeMentionsList").assertDoesNotExist()
+            compose.onNodeWithTag("graphFilter").performClick()
+            compose.onNodeWithTag("graphExpand").performScrollTo().performClick()
+            awaitTag("graphDialog")
+            compose.onNodeWithTag("graphClose").performClick()
+            compose.onNodeWithTag("knowledgeMentionsList").assertIsDisplayed().performScrollToNode(hasTestTag("knowledgeFocus"))
+            compose.onNodeWithTag("knowledgeSearchFocus").assertExists()
         }
     }
 
     private fun awaitTag(tag: String) {
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        try {
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+            // Keep what the screen showed: a picture and the semantics tree in the log.
+            val output = File(context.filesDir, "lumen-review/knowledge").apply { mkdirs() }
+            val image = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            if (image != null) File(output, "failed-$tag.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            compose.onRoot(useUnmergedTree = true).printToLog("KnowledgeWait")
+            throw timeout
+        }
     }
 
     @Test fun lightEnglish() = review("en", false)
@@ -240,6 +316,9 @@ class LumenKnowledgeScreenTest {
             compose.runOnIdle { destination.value = view }
             compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag(tag).assertIsDisplayed()
+            if (view == "knowledge" && compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isEmpty()) {
+                awaitTag("knowledgeCreateToday")
+            }
             if (view == "knowledge" && compose.onAllNodesWithTag("lumenGraph").fetchSemanticsNodes().isNotEmpty()) {
                 compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphCenter").fetchSemanticsNodes().isNotEmpty() }
             }
@@ -250,12 +329,16 @@ class LumenKnowledgeScreenTest {
             capture("$view-", language, dark)
             if (view == "knowledge") {
                 val tablet = compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()
-                if (tablet) compose.onNodeWithTag("knowledgeBases").performScrollTo().performClick()
+                if (tablet) compose.onNodeWithTag("knowledgeBases").assertIsDisplayed().performClick()
                 else {
                     for ((tab, loaded) in listOf("Graph" to "graphCenter", "Mentions" to "knowledgeReference")) {
                         compose.onNodeWithTag("knowledge$tab").performScrollTo().performClick()
                         awaitTag(loaded)
                         capture("$tab-", language, dark)
+                        if (tab == "Graph") {
+                            compose.onNodeWithTag("knowledgeMentionsList").performScrollToNode(hasTestTag("knowledgeReference"))
+                            capture("graph-mentions-", language, dark)
+                        }
                         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                         awaitTag("knowledgeGraph")
                     }
@@ -268,12 +351,22 @@ class LumenKnowledgeScreenTest {
                 compose.onNodeWithTag(view).performClick()
                 compose.onNodeWithTag("baseScreen").assertIsDisplayed()
                 compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-                compose.onNodeWithTag("knowledgeDaily").performScrollTo().performClick()
+                val daily = compose.onNodeWithTag("knowledgeDaily")
+                // On tablets Daily is a fixed tab. On phones it is a row in Explore.
+                if (!tablet) compose.onNodeWithTag("databaseList").performScrollToNode(hasTestTag("knowledgeDaily"))
+                daily.assertIsDisplayed().performClick()
                 compose.onNodeWithTag("knowledgeMonth").assertIsDisplayed()
                 compose.onNodeWithText(localizedString(language, org.inkstead.app.R.string.kb_action_failed)).assertDoesNotExist()
+                val today = java.time.LocalDate.now()
+                if (today.dayOfMonth > 1) {
+                    compose.onNodeWithTag("day-${today.minusDays(1)}").performScrollTo().performClick()
+                    compose.onNodeWithTag("dayList").performScrollToIndex(1)
+                    awaitTag("dailyOpen")
+                    compose.onNodeWithTag("dayList").performScrollToIndex(0)
+                }
                 capture("daily-", language, dark)
-                compose.onNodeWithTag("day-${java.time.LocalDate.now()}").performScrollTo().performClick()
-                compose.onNodeWithTag("dayList").performScrollToIndex(2)
+                compose.onNodeWithTag("day-$today").performScrollTo().performClick()
+                compose.onNodeWithTag("dayList").performScrollToIndex(1)
                 compose.waitUntil(10_000) { compose.onAllNodesWithTag("dailyCreate").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithTag("dailyCreate").performScrollTo().assertIsDisplayed()
                 compose.onNodeWithTag("dayCounts").assertIsDisplayed()

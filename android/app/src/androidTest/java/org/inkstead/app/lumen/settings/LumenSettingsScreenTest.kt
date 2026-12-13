@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.settings
 
+import org.inkstead.app.lumen.share.reviewShot
+import org.inkstead.app.lumen.share.ReviewTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -15,7 +17,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.encryption.AppLockSettings
 import org.inkstead.app.lumen.LumenArea
@@ -38,6 +39,10 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class LumenSettingsScreenTest {
+    companion object {
+        @JvmField @org.junit.ClassRule val orientation = org.inkstead.app.lumen.share.ExchangeOrientation()
+    }
+
     @get:Rule
     val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
@@ -68,7 +73,7 @@ class LumenSettingsScreenTest {
     private fun showSettings(settings: AppSettings) {
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                InksteadTheme { SettingsScreen(settings, version, onBack = {}) }
+                ReviewTheme { SettingsScreen(settings, version, onBack = {}) }
             }
         }
     }
@@ -104,6 +109,7 @@ class LumenSettingsScreenTest {
         waitForTag("settingsGroup-Appearance")
         compose.onNodeWithTag("settingsGroup-Appearance").performScrollTo().performClick()
         waitForTag("lumenTheme-Dark")
+        compose.onNodeWithTag("lumenAppIcons").assertExists()
         compose.onNodeWithTag("lumenTheme-Dark").performClick()
         compose.waitUntil(5_000) { settings.theme == ThemeChoice.Dark }
         compose.onNodeWithTag("lumenTheme-Light").performClick()
@@ -128,5 +134,40 @@ class LumenSettingsScreenTest {
         compose.onAllNodesWithText(oneMinute).onLast().performClick()
         compose.waitUntil(5_000) { lock.settings.afterMinutes == 1 }
         assertTrue(lock.settings.on)
+    }
+
+    @Test fun categoriesShareOneList() {
+        val settings = settings(lumen = true)
+        onMain { settings.updateTheme(ThemeChoice.Light) }
+        val library = org.inkstead.app.ui.FlowLibrary("settings-review")
+        try {
+            kotlinx.coroutines.runBlocking { library.repository.start() }
+            compose.setContent {
+                CompositionLocalProvider(
+                    LocalAppSettings provides settings,
+                    org.inkstead.app.editor.LocalInkRepository provides library.repository,
+                ) { ReviewTheme { SettingsScreen(settings, version, onBack = {}) } }
+            }
+            waitForTag("settingsCategories")
+            for (group in LumenSettingsRoot.sections.flatten()) {
+                compose.onNode(
+                    androidx.compose.ui.test.hasTestTag("settingsGroup-${group.name}") and
+                        androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settingsCategories")),
+                    useUnmergedTree = true,
+                ).assertExists()
+            }
+            if (exists("settingsPage-General")) {
+                compose.onNodeWithTag("settingsGroup-Appearance").performClick()
+                waitForTag("lumenTheme-Light")
+            }
+            compose.reviewShot("Settings")
+            if (!exists("lumenTheme-Light")) {
+                compose.onNodeWithTag("settingsGroup-Appearance").performScrollTo().performClick()
+                waitForTag("lumenTheme-Light")
+            }
+            compose.reviewShot("Appearance")
+        } finally {
+            library.delete()
+        }
     }
 }

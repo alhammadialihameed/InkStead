@@ -11,6 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.DropdownMenuItem
+import org.inkstead.app.design.InkDropdownMenu
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
@@ -36,8 +46,6 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.formatDate
 import org.inkstead.app.ui.iconFor
-import org.inkstead.inkdesign.InkButton
-import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenCanvas
 import org.inkstead.inkdesign.lumenCard
@@ -60,31 +68,54 @@ internal fun LumenTrash(
     if (org.inkstead.app.design.LocalAppLocked.current) return
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    LumenCanvas(modifier.fillMaxSize().testTag("trash")) {
+    val tablet = LocalConfiguration.current.screenWidthDp >= 600
+    var menu by remember { mutableStateOf(false) }
+    LumenPage(
+        stringResource(R.string.trash), null, "", modifier.testTag("trash"),
+        actions = {
+            if (entries.any { !it.locked }) Box {
+                InkIconButton(
+                    painterResource(R.drawable.ic_more), stringResource(R.string.more),
+                    { menu = true }, Modifier.testTag("trashMenu"),
+                )
+                InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.trash_restore_all)) },
+                        onClick = { menu = false; onRestoreAll() }, modifier = Modifier.testTag("restoreAll"),
+                    )
+                }
+            }
+        },
+    ) {
         LazyColumn(
-            Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxWidth().testTag("lumenTrash"),
-            contentPadding = PaddingValues(16.dp),
+            Modifier.fillMaxWidth().testTag("lumenTrash"),
+            contentPadding = PaddingValues(horizontal = if (tablet) 32.dp else 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            item {
+                Column(Modifier.padding(bottom = 14.dp).testTag("trashRetention")) {
+                    Text(stringResource(R.string.lumen_trash_retention), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+                }
+            }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
                 val title = if (entry.locked) stringResource(R.string.enc_value_locked) else entry.name
                 Row(
-                    Modifier.fillMaxWidth().lumenSegment(index, entries.size).heightIn(min = 72.dp)
+                    Modifier.fillMaxWidth().lumenSegment(index, entries.size).heightIn(min = 64.dp)
                         .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
                         .testTag(if (entry.locked) "trash-private" else "trash-$title"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val icon = if (entry.locked) R.drawable.ic_lock else iconFor(entry.kind, title)
-                    Icon(painterResource(icon), contentDescription = null, tint = ink.onSurfaceMuted)
-                    Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
+                    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(horizontal = 8.dp).size(24.dp), tint = ink.onSurface)
+                    Column(Modifier.weight(1f).padding(start = 16.dp, end = 4.dp)) {
                         Text(
                             title, if (entry.locked) Modifier.testTag("trashLocked") else Modifier,
-                            style = MaterialTheme.typography.titleMedium, color = ink.onSurface,
+                            style = MaterialTheme.typography.bodyLarge, color = ink.onSurface,
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                         if (!entry.locked) Text(
                             trashDetail(
-                                folderLabel(context, entry.originalParent),
+                                entry.originalParent.ifBlank { folderLabel(context, entry.originalParent) },
                                 stringResource(R.string.trashed_on, formatDate(context, entry.trashedMs)),
                                 pluralStringResource(R.plurals.days_left, entry.daysLeft, entry.daysLeft),
                             ),
@@ -94,24 +125,20 @@ internal fun LumenTrash(
                     }
                     val name = "\u2068${title}\u2069"
                     if (!entry.locked) InkIconButton(
-                        painterResource(R.drawable.ic_undo), stringResource(R.string.restore) + ", " + name,
-                        { onRestore(entry) }, modifier = Modifier.testTag("restore"), tint = ink.accent,
+                        painterResource(R.drawable.ic_lumen_restore), stringResource(R.string.restore) + ", " + name,
+                        { onRestore(entry) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("restore"), tint = ink.onSurface,
                     )
                     InkIconButton(
-                        painterResource(R.drawable.ic_trash), stringResource(R.string.delete_permanently) + ", " + name,
-                        { onRequestDelete(entry) }, modifier = Modifier.testTag("deletePermanently"), tint = ink.danger,
+                        painterResource(R.drawable.ic_lumen_delete), stringResource(R.string.delete_permanently) + ", " + name,
+                        { onRequestDelete(entry) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("deletePermanently"), tint = ink.onSurface,
                     )
                 }
             }
             item {
-                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InkButton(stringResource(R.string.trash_restore_all), onRestoreAll, Modifier.testTag("restoreAll"))
-                    Text(stringResource(R.string.trash_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                    InkButton(
-                        stringResource(R.string.empty_trash_action), onRequestEmpty, style = InkButtonStyle.QuietDanger,
-                        icon = painterResource(R.drawable.ic_trash), modifier = Modifier.testTag("emptyTrash"),
-                    )
-                }
+                TonalAction(
+                    stringResource(R.string.lumen_trash_empty), onRequestEmpty,
+                    Modifier.padding(top = 18.dp).testTag("emptyTrash"), R.drawable.ic_trash,
+                )
             }
         }
     }
@@ -175,7 +202,7 @@ internal fun OfflineGuide(news: Boolean) {
             }
             itemsIndexed(sections) { _, (title, body) ->
                 Column(Modifier.fillMaxWidth().lumenCard().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = ink.onSurface,
+                    Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, color = ink.onSurface,
                         modifier = Modifier.semantics { heading() })
                     Text(stringResource(body), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
                 }

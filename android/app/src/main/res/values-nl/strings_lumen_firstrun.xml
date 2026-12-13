@@ -5,4 +5,11 @@
     <string name="lumen_fr_headline_first">Je notities, met de pen,</string>
     <string name="lumen_fr_headline_second">in gewone bestanden.</string>
     <string name="lumen_fr_place_sub">Kies waar je bibliotheek begint. Je kunt het later wijzigen in Instellingen.</string>
+    <string name="lumen_fr_start">Start</string>
+    <string name="lumen_fr_file">Elk schrift opent ook zonder ons</string>
+    <string name="lumen_fr_offline">Werkt offline, synct wanneer jij wilt</string>
+    <string name="lumen_fr_bring">Neem je notities mee uit je huidige app</string>
+    <string name="lumen_fr_language">Taal van de app</string>
+    <string name="lumen_fr_returning">Ik gebruik Inkstead al</string>
+    <string name="lumen_fr_privacy">Geen account. Geen tracking. Geen Google-services nodig.</string>
 </resources>

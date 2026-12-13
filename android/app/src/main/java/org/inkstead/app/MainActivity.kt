@@ -119,6 +119,8 @@ class MainActivity : AppCompatActivity() {
                 org.inkstead.app.design.LocalTextScale provides settings.textScale,
                 // Lumen motion (InkDesign's LumenMotion) turns moves into the reduced crossfade with Reduce motion.
                 org.inkstead.inkdesign.LocalReduceMotion provides settings.reduceMotion,
+                // With every Lumen area off, selected controls keep the classic accent edge.
+                org.inkstead.inkdesign.LocalLumenSelection provides settings.lumen.anyOn,
                 org.inkstead.app.media.LocalVideoPip provides videoPip,
             ) {
                 InksteadTheme(

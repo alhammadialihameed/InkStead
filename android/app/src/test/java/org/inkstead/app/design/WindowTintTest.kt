@@ -43,6 +43,30 @@ class WindowTintTest {
     }
 
     @Test
+    fun aSheetWithCardsStaysVisibleInTheDarkTheme() {
+        assertEquals(InkTokens.light.surfaceGrouped, InkTokens.light.sheetSurface)
+        assertEquals(InkTokens.dark.surfaceRaised, InkTokens.dark.sheetSurface)
+        for (theme in InkTokens.Theme.entries) {
+            val ink = theme.colors
+            for ((name, text) in mapOf("content" to ink.onSurface, "muted" to ink.onSurfaceMuted, "accent" to ink.accent)) {
+                assertTrue("${theme.id} $name on a sheet with cards", contrast(text, ink.sheetSurface) >= 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun mutedTextOnEveryGreyMeetsAaUnderTheDefaultTint() {
+        for (theme in InkTokens.Theme.entries) {
+            val ink = theme.colors
+            for ((name, grey) in mapOf("grouped" to ink.surfaceGrouped, "sunken" to ink.surfaceSunken,
+                "raised" to ink.surfaceRaised, "surface" to ink.surface, "accent container" to ink.accentContainer)) {
+                val ratio = contrast(tinted(ink.onSurfaceMuted, defaultTint), tinted(grey, defaultTint))
+                assertTrue("${theme.id} muted on $grey ($name) under the tint is ${"%.2f".format(ratio)}:1", ratio >= 4.5)
+            }
+        }
+    }
+
+    @Test
     fun onlyEinkDrawsAnEdgeInsteadOfAShadow() {
         val eink = InkTokens.eink.sheetColors(eink = true)
         assertNotNull(eink.border)

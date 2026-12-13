@@ -42,9 +42,14 @@ import org.inkstead.app.knowledge.KnowledgeBridge
 import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.knowledge.MdBlock
 import org.inkstead.app.knowledge.MdBlockKind
+import org.inkstead.app.knowledge.MdTable
 import org.inkstead.app.knowledge.StubSlides
 import org.inkstead.app.knowledge.know
 import org.inkstead.app.library.MarkdownEditing
+import org.inkstead.app.lumen.markdown.LiveTables
+import org.inkstead.app.lumen.markdown.LumenTable
+import org.inkstead.app.lumen.markdown.NoteTables
+import org.inkstead.app.lumen.markdown.TableFollower
 
 /** The rich blocks of a note's text, and the text they were found in. */
 class NoteBlocks(val text: String, val blocks: List<MdBlock>) {
@@ -71,6 +76,28 @@ fun rememberNoteBlocks(text: String): NoteBlocks {
         found = NoteBlocks(text, blocks)
     }
     return found
+}
+
+/** Finds the tables of [text] off the main thread while the live view draws them; none until the first parse. */
+@Composable
+internal fun rememberNoteTables(text: String, enabled: Boolean): NoteTables {
+    var found by remember { mutableStateOf(NoteTables.Empty) }
+    LaunchedEffect(text, enabled) {
+        if (!enabled) {
+            found = NoteTables.Empty
+            return@LaunchedEffect
+        }
+        if (found.text.isNotEmpty()) delay(40)
+        val tables = withContext(Dispatchers.Default) { runCatching { KnowledgeBridge.core.markdownTables(text) }.getOrDefault(emptyList()) }
+        found = NoteTables(text, tables)
+    }
+    if (!enabled) return NoteTables.Empty
+    return remember(found) { TableFollower(found) }.at(text)
+}
+
+/** Whether the note had the focus when its live view changed form: the new field then goes on with it. */
+internal class NoteFocus {
+    var held = false
 }
 
 /** The [BlockEnv] for an open note: callout types, macros and handwriting blocks from the library. */
@@ -118,7 +145,7 @@ internal fun calloutChoices(env: BlockEnv?): List<CalloutType> = env?.calloutTyp
  * around it, so a tap on a block edits it. [value] is the whole note, as with one text field.
  */
 @Composable
-fun LiveBlocksField(
+internal fun LiveBlocksField(
     value: TextFieldValue,
     onValueChange: (TextFieldValue) -> Unit,
     styled: AnnotatedString,
@@ -129,6 +156,11 @@ fun LiveBlocksField(
     focus: FocusRequester,
     modifier: Modifier = Modifier,
     formulas: InlineFormulas = InlineFormulas.Empty,
+    liveCursor: Int? = null,
+    lumenLive: Boolean = false,
+    tables: LiveTables? = null,
+    onTableSource: (MdTable) -> Unit = {},
+    noteFocus: NoteFocus? = null,
     placeholder: @Composable () -> Unit = {},
     properties: (@Composable (onEdit: () -> Unit) -> Unit)? = null,
 ) {
@@ -138,16 +170,20 @@ fun LiveBlocksField(
     val math = env.settings[KnowledgeSettings.RENDER_MATH]
     val diagrams = env.settings[KnowledgeSettings.RENDER_DIAGRAMS]
     val chips = properties != null
-    val drawn = remember(text, blocks, selMin, selMax, math, diagrams, chips) {
+    val drawn = remember(text, blocks, tables?.tables, selMin, selMax, math, diagrams, chips) {
         // Flow 3: the front matter as the note's chip line, until the cursor goes into it.
         val front = if (chips) BlockSegments.frontMatterBlock(text)?.takeIf { selMin !in 1..it.end } else null
-        listOfNotNull(front?.let { it to -1 }) + BlockSegments.topLevel(blocks).filter { (b, _) ->
-            b.end <= text.length && (front == null || b.start > front.end) && drawsBlock(b, env.settings) && !(selMax >= b.start && selMin <= b.end)
+        val all = if (tables == null) blocks else blocks + tables.tables.map { MdBlock(it.start, it.end, it.start, it.end, MdBlockKind.Table) }
+        listOfNotNull(front?.let { it to -1 }) + BlockSegments.topLevel(all).filter { (b, _) ->
+            // The caret at a table's start is where a note that begins with one opens: it stays drawn.
+            val inside = if (b.kind == MdBlockKind.Table) selMax > b.start && selMin <= b.end else selMax >= b.start && selMin <= b.end
+            b.end <= text.length && (front == null || b.start > front.end) && drawsBlock(b, env.settings) && !inside
         }
     }
     // The property chips stay where the front matter is, above the title (Ali 2026-11-26, M1).
     val segments = remember(text, drawn) { BlockSegments.segments(text, drawn) }
     var focused by remember { mutableIntStateOf(-1) }
+    val carries = remember { noteFocus?.held == true }
     val texts = segments.filterIsInstance<BlockSegments.Text>()
     // The text segment that holds the cursor gets the editor's focus requester.
     val active = texts.indexOfFirst { selMin >= it.start && selMax <= it.end }.let { if (it < 0) texts.lastIndex else it }
@@ -156,6 +192,7 @@ fun LiveBlocksField(
         // Keep typing where the cursor went when a block opened or closed around it.
         if (focused >= 0 && focused != active) runCatching { requesters.getOrNull(active)?.requestFocus() }
     }
+    LaunchedEffect(Unit) { if (carries) runCatching { requesters.getOrNull(active)?.requestFocus() } }
 
     fun edit(seg: BlockSegments.Text, local: TextFieldValue, mine: Boolean) {
         val old = text.substring(seg.start, seg.end)
@@ -170,7 +207,11 @@ fun LiveBlocksField(
         if (inserted == old && !mine) return
         val next = text.substring(0, seg.start) + inserted + text.substring(seg.end)
         val sel = TextRange(local.selection.start + seg.start + shift, local.selection.end + seg.start + shift)
-        onValueChange(TextFieldValue(next, sel))
+        // The IME's composing range is local to this field, just like its selection.
+        val composing = if (lumenLive) local.composition?.let {
+            TextRange(it.start + seg.start + shift, it.end + seg.start + shift)
+        } else null
+        onValueChange(TextFieldValue(next, sel, composing))
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -203,7 +244,9 @@ fun LiveBlocksField(
                             visualTransformation = MarkdownTransformation(part, inline),
                             onTextLayout = { layout = it },
                             decorationBox = { inner ->
-                                Box(Modifier.inlineFormulas(inline) { layout }) {
+                                val cursor = liveCursor?.takeIf { it in seg.start..seg.end }?.minus(seg.start)
+                                Box(Modifier.liveCursorBlock(local.text, cursor, inline, org.inkstead.app.design.LocalInkColors.current.outlineStrong, env.dark) { layout }
+                                    .inlineFormulas(inline) { layout }) {
                                     if (text.isEmpty()) placeholder()
                                     inner()
                                 }
@@ -214,6 +257,7 @@ fun LiveBlocksField(
                                 .focusRequester(requesters[n])
                                 .onFocusChanged { state ->
                                     if (state.isFocused) focused = n else if (focused == n) focused = -1
+                                    noteFocus?.held = focused >= 0
                                 }
                                 .testTag(if (n == active) "noteText" else "noteText$n"),
                         )
@@ -222,9 +266,20 @@ fun LiveBlocksField(
                 is BlockSegments.Block -> {
                     val b = seg.block
                     if (b.kind == MdBlockKind.Properties && properties != null) {
-                        Box(Modifier.fillMaxWidth().padding(top = Spacing.s1, bottom = Spacing.s3).testTag("propertyChips")) {
+                        Box(Modifier.fillMaxWidth().padding(top = if (lumenLive) 6.dp else Spacing.s1, bottom = if (lumenLive) 18.dp else Spacing.s3).testTag("propertyChips")) {
                             // A tap on a chip that does not act on its own opens the YAML at the first key.
                             properties { onValueChange(TextFieldValue(text, TextRange(minOf(4, b.end)))) }
+                        }
+                        continue
+                    }
+                    val table = if (b.kind == MdBlockKind.Table) tables?.tables?.firstOrNull { it.start == b.start } else null
+                    if (table != null && tables != null) {
+                        key("table", tables.tables.indexOf(table)) {
+                            LumenTable(
+                                table, text, tables, textStyle,
+                                onSource = { onTableSource(table) },
+                                modifier = Modifier.padding(vertical = 2.dp),
+                            )
                         }
                         continue
                     }

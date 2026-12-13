@@ -9,6 +9,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCaseGroup
+import androidx.core.view.doOnLayout
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
@@ -85,7 +87,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
-import org.inkstead.app.lumen.scan.ScanModes
 import org.inkstead.app.design.LocalEink
 import org.inkstead.inkdesign.LocalReduceMotion
 import org.inkstead.app.design.InkTokens
@@ -117,6 +118,7 @@ internal fun ScanCameraScreen(
     onClose: () -> Unit,
     onReview: () -> Unit,
     onDenied: () -> Unit,
+    onUnavailable: () -> Unit,
     onToast: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -129,16 +131,19 @@ internal fun ScanCameraScreen(
     val still = flow.smartScan && (LocalEink.current || LocalReduceMotion.current)
     var detected by remember { mutableStateOf<ScanQuad?>(null) }
     var outline by remember { mutableStateOf<FloatArray?>(null) }
+    var flashAvailable by remember { mutableStateOf(false) }
     var available by remember { mutableStateOf(false) }
     var locked by remember { mutableStateOf(flow.stability.waitingForMovement) }
     var busy by remember { mutableStateOf(false) }
     var flashing by remember { mutableStateOf(false) }
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val failed = stringResource(R.string.scan_capture_failed)
     val retakenText = if (flow.retake >= 0) stringResource(R.string.scan_page_retaken, flow.retake + 1) else null
 
     LaunchedEffect(Unit) { if (!hasCameraPermission(context)) onDenied() }
     LaunchedEffect(flow.flash) {
         capture.flashMode = when (flow.flash) {
+            ScanFlow.Flash.Auto -> ImageCapture.FLASH_MODE_AUTO
             ScanFlow.Flash.On -> ImageCapture.FLASH_MODE_ON
             ScanFlow.Flash.Off -> ImageCapture.FLASH_MODE_OFF
         }
@@ -181,6 +186,7 @@ internal fun ScanCameraScreen(
         addedShots[shot.id] = Unit
         // Saving or discarding this scan queues cleanup on the same executor, after this association.
         PendingPhotos.cameraIo.execute { runCatching { PendingPhotos.setInto(app, shot, flow.dir.name) } }
+        if (!wasRetake && flow.smartScan) onToast(resources.getString(R.string.lumen_scan_captured, flow.pages.size))
         if (wasRetake) {
             retakenText?.let(onToast)
             onReview()
@@ -234,12 +240,15 @@ internal fun ScanCameraScreen(
             AndroidView(
                 factory = { ctx ->
                     val view = PreviewView(ctx).apply {
-                        scaleType = PreviewView.ScaleType.FIT_CENTER
+                        scaleType = if (flow.smartScan) PreviewView.ScaleType.FILL_CENTER else PreviewView.ScaleType.FIT_CENTER
                         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                     }
                     providerFuture.addListener({
                         if (analyzer?.closed == true) return@addListener
-                        val provider = runCatching { providerFuture.get() }.getOrNull() ?: return@addListener
+                        val provider = runCatching { providerFuture.get() }.getOrNull() ?: run {
+                            if (flow.smartScan && isCameraOpen()) onUnavailable()
+                            return@addListener
+                        }
                         val preview = Preview.Builder().build()
                         preview.setSurfaceProvider(view.surfaceProvider)
                         val selector = if (runCatching { provider.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) }.getOrDefault(false)) {
@@ -247,43 +256,51 @@ internal fun ScanCameraScreen(
                         } else {
                             CameraSelector.DEFAULT_FRONT_CAMERA
                         }
-                        runCatching {
-                            provider.unbindAll()
-                            if (analyzer != null) {
-                                analyzer.start(view, ContextCompat.getMainExecutor(ctx)) { quad, sharp, points, now ->
-                                    if (busy || !isCameraOpen() || flow.discardOpen ||
-                                        !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-                                    ) {
-                                        flow.stability.reset()
-                                    } else {
-                                        detected = quad
-                                        outline = points
-                                        if (flow.autoCapture && flow.stability.ready(quad, sharp, now)) shoot()
-                                        locked = flow.stability.waitingForMovement
+                        fun bind() {
+                            if (analyzer?.closed == true || !isCameraOpen()) return
+                            runCatching {
+                                provider.unbindAll()
+                                if (analyzer != null) {
+                                    analyzer.start(view, ContextCompat.getMainExecutor(ctx)) { quad, sharp, points, now ->
+                                        if (busy || !isCameraOpen() || flow.discardOpen ||
+                                            !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                                        ) {
+                                            flow.stability.reset()
+                                        } else {
+                                            detected = quad
+                                            outline = points
+                                            if (flow.autoCapture && flow.stability.ready(quad, sharp, now)) shoot()
+                                            locked = flow.stability.waitingForMovement
+                                        }
                                     }
+                                    available = runCatching {
+                                        val group = UseCaseGroup.Builder()
+                                            .addUseCase(preview).addUseCase(capture).addUseCase(analyzer.analysis)
+                                        view.viewPort?.let { group.setViewPort(it) }
+                                        flashAvailable = provider.bindToLifecycle(lifecycleOwner, selector, group.build())
+                                            .cameraInfo.hasFlashUnit()
+                                    }.isSuccess
+                                    if (!available) analyzer.analysis.clearAnalyzer()
                                 }
-                                available = runCatching {
-                                    provider.bindToLifecycle(lifecycleOwner, selector, preview, capture, analyzer.analysis)
-                                }.isSuccess
-                                if (!available) analyzer.analysis.clearAnalyzer()
+                                // Limited cameras may only support preview and still capture.
+                                if (!available) {
+                                    flashAvailable = provider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
+                                        .cameraInfo.hasFlashUnit()
+                                }
+                            }.onFailure {
+                                if (flow.smartScan && isCameraOpen()) {
+                                    if (hasCameraPermission(ctx)) onUnavailable() else onDenied()
+                                }
                             }
-                            // Limited cameras may only support preview and still capture.
-                            if (!available) provider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
                         }
+                        // Preview, analysis and the stored photo share the same visible sensor rectangle.
+                        if (flow.smartScan) view.doOnLayout { bind() } else bind()
                     }, ContextCompat.getMainExecutor(ctx))
                     view
                 },
                 modifier = Modifier.fillMaxSize(),
             )
-            outline?.let { points ->
-                Canvas(Modifier.fillMaxSize()) {
-                    for (i in 0..3) {
-                        val j = (i + 1) % 4
-                        drawLine(Cam.accent, Offset(points[i * 2], points[i * 2 + 1]),
-                            Offset(points[j * 2], points[j * 2 + 1]), strokeWidth = 3.dp.toPx())
-                    }
-                }
-            }
+            if (flow.smartScan) ScanFrame(outline, searching = available)
             if (flow.grid) {
                 Canvas(Modifier.fillMaxSize()) {
                     val c = CameraControlsTokens.line(Cam)
@@ -294,7 +311,23 @@ internal fun ScanCameraScreen(
                 }
             }
             if (flashing) Box(Modifier.fillMaxSize().alpha(0.7f).background(CameraControlsTokens.shutter(Cam)))
-            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(Spacing.s4)) {
+            @Composable
+            fun Waiting(modifier: Modifier) {
+                org.inkstead.app.capture.WaitingPhotosLines(
+                    waitingShots,
+                    onTryAgain = { shot ->
+                        val latest = withContext(Dispatchers.IO) { PendingPhotos.find(app, shot.id) }
+                        if (latest != null && !pagesFrom(latest) && isCameraOpen()) onToast(failed)
+                    },
+                    onRemove = { shot -> scope.launch { withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, shot) } } } },
+                    modifier = modifier,
+                )
+            }
+            if (flow.smartScan) {
+                ScanCameraControls(flow, available, detected != null, locked, busy, onClose, ::shoot, onReview, flashAvailable) {
+                    Waiting(Modifier.widthIn(max = 420.dp))
+                }
+            } else Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(Spacing.s4)) {
                 InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.scan_cancel_scan), onClose, modifier = Modifier.align(Alignment.TopStart).clip(CircleShape).background(CameraControlsTokens.bar(Cam)).testTag("scanCameraClose"), tint = CameraControlsTokens.label(Cam))
                 Pill(
                     when {
@@ -306,15 +339,7 @@ internal fun ScanCameraScreen(
                     },
                     Modifier.align(Alignment.TopCenter).padding(horizontal = if (flow.smartScan) 48.dp else 0.dp).testTag("scanCameraStatus"),
                 )
-                org.inkstead.app.capture.WaitingPhotosLines(
-                    waitingShots,
-                    onTryAgain = { shot ->
-                        val latest = withContext(Dispatchers.IO) { PendingPhotos.find(app, shot.id) }
-                        if (latest != null && !pagesFrom(latest) && isCameraOpen()) onToast(failed)
-                    },
-                    onRemove = { shot -> scope.launch { withContext(Dispatchers.IO) { runCatching { PendingPhotos.remove(context, shot) } } } },
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp).widthIn(max = 420.dp),
-                )
+                Waiting(Modifier.align(Alignment.TopCenter).padding(top = 64.dp).widthIn(max = 420.dp))
                 Column(
                     verticalArrangement = Arrangement.spacedBy(Spacing.s1),
                     modifier = Modifier
@@ -325,16 +350,12 @@ internal fun ScanCameraScreen(
                         .padding(Spacing.s4)
                         .testTag("scanCameraHint"),
                 ) {
-                    if (flow.smartScan) {
-                        ScanModes(flow, busy)
-                    } else {
-                        Text(stringResource(R.string.scan_hint), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = CameraControlsTokens.label(Cam))
-                        Text(stringResource(R.string.scan_own_camera), style = MaterialTheme.typography.bodySmall, color = CameraControlsTokens.line(Cam))
-                    }
+                    Text(stringResource(R.string.scan_hint), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = CameraControlsTokens.label(Cam))
+                    Text(stringResource(R.string.scan_own_camera), style = MaterialTheme.typography.bodySmall, color = CameraControlsTokens.line(Cam))
                 }
             }
         }
-        CameraRail(
+        if (!flow.smartScan) CameraRail(
             flow = flow,
             busy = busy,
             available = available,
@@ -355,6 +376,7 @@ private fun CameraRail(
 ) {
     val flashName = stringResource(
         when (flow.flash) {
+            ScanFlow.Flash.Auto -> R.string.scan_flash_auto
             ScanFlow.Flash.On -> R.string.scan_flash_on
             ScanFlow.Flash.Off -> R.string.scan_flash_off
         },
@@ -499,16 +521,48 @@ private fun RailButton(icon: Int, label: String, description: String, tag: Strin
  * and a way to bring in a photo or PDF instead. Coming back with access on opens the camera.
  */
 @Composable
-internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport: () -> Unit, onClose: () -> Unit) {
+internal fun ScanDeniedScreen(
+    noCamera: Boolean, onGranted: () -> Unit, onImport: () -> Unit, onClose: () -> Unit,
+    onPhotos: () -> Unit = onImport, unavailable: Boolean = false,
+) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && !noCamera && hasCameraPermission(context)) onGranted()
+            if (event == Lifecycle.Event.ON_RESUME && !noCamera && !unavailable && hasCameraPermission(context)) onGranted()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+    if (org.inkstead.app.lumen.scan.lumenScan()) {
+        ScanAccess(
+            when {
+                noCamera -> R.string.scan_no_camera_title
+                unavailable -> R.string.lumen_scan_unavailable_title
+                else -> R.string.lumen_scan_off
+            },
+            when {
+                noCamera -> R.string.scan_no_camera
+                unavailable -> R.string.lumen_scan_unavailable
+                else -> R.string.lumen_scan_settings_help
+            },
+            "scanDenied", R.drawable.ic_camera,
+        ) {
+            val settings = !noCamera && !unavailable
+            if (settings) {
+                InkButton(stringResource(R.string.scan_open_settings), {
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }, modifier = Modifier.testTag("scanOpenSettings"), icon = painterResource(R.drawable.ic_settings))
+            }
+            InkButton(stringResource(R.string.lumen_scan_photos), onPhotos, modifier = Modifier.testTag("scanChoosePhotos"),
+                style = if (settings) InkButtonStyle.Secondary else InkButtonStyle.Primary, icon = painterResource(R.drawable.ic_image))
+            InkButton(stringResource(R.string.lumen_scan_files), onImport, modifier = Modifier.testTag("scanImportInstead"),
+                style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_folder))
+            InkButton(stringResource(R.string.close), onClose, modifier = Modifier.testTag("scanDeniedClose"), style = InkButtonStyle.Quiet)
+        }
+        return
     }
     Box(
         contentAlignment = Alignment.Center,
@@ -561,6 +615,14 @@ internal fun ScanDeniedScreen(noCamera: Boolean, onGranted: () -> Unit, onImport
 /** Whether "Start a scan" was shown on this device (C2): it comes once, before the first camera request. */
 internal object ScanStart {
     private const val KEY = "scan.startShown"
+    private const val REFUSED = "scan.cameraRefused"
+
+    fun refused(context: android.content.Context): Boolean =
+        context.getSharedPreferences("inkstead", android.content.Context.MODE_PRIVATE).getBoolean(REFUSED, false)
+
+    fun markRefused(context: android.content.Context, refused: Boolean) {
+        context.getSharedPreferences("inkstead", android.content.Context.MODE_PRIVATE).edit().putBoolean(REFUSED, refused).apply()
+    }
 
     fun shown(context: android.content.Context): Boolean =
         context.getSharedPreferences("inkstead", android.content.Context.MODE_PRIVATE).getBoolean(KEY, false)
@@ -576,6 +638,13 @@ internal object ScanStart {
  */
 @Composable
 internal fun ScanStartScreen(onContinue: () -> Unit, onImport: () -> Unit, onClose: () -> Unit) {
+    if (org.inkstead.app.lumen.scan.lumenScan()) {
+        ScanAccess(R.string.lumen_scan_intro, R.string.lumen_scan_privacy, "scanStart", R.drawable.ic_scan) {
+            InkButton(stringResource(R.string.scan_start_continue), onContinue, modifier = Modifier.testTag("scanStartContinue"))
+            InkButton(stringResource(R.string.scan_not_now), onClose, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("scanStartClose"))
+        }
+        return
+    }
     val ink = LocalInkColors.current
     val phone = org.inkstead.app.ui.currentWidthClass().isCompact
     Column(Modifier.fillMaxSize().background(ink.surface).windowInsetsPadding(WindowInsets.safeDrawing).testTag("scanStart")) {

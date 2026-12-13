@@ -11,4 +11,5 @@
     <string name="lumen_today_empty_title">A quiet start</string>
     <string name="lumen_today_empty_text">Today fills in as you write, add tasks and plan. Your daily note is one tap away.</string>
     <string name="lumen_today_empty_start">Start today\'s note</string>
+    <string name="lumen_today_latest">Latest recording</string>
 </resources>

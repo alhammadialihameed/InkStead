@@ -43,8 +43,8 @@
     },
     "on-surface-muted": {
       "$type": "color",
-      "$value": "#5f5a50",
-      "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces."
+      "$value": "#544f45",
+      "$description": "Secondary text: dates, counts, captions and inactive tab labels, on all three surfaces. Still 4.5:1 under the default Android eye comfort tint."
     },
     "on-surface-disabled": {
       "$type": "color",

@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -109,6 +110,16 @@ class DailyDesignTest {
         }
         for (shot in ReadingShot.entries) {
             compose.runOnIdle { mode = shot }
+            if (area == LumenArea.Tasks) {
+                compose.waitUntil(30_000) {
+                    compose.onAllNodesWithTag("taskTileGrid").fetchSemanticsNodes().isNotEmpty() ||
+                        compose.onAllNodesWithTag(ready).fetchSemanticsNodes().isNotEmpty()
+                }
+                if (compose.onAllNodesWithTag("taskTileGrid").fetchSemanticsNodes().isNotEmpty()) {
+                    compose.waitForTag("taskTileToday")
+                    compose.onNodeWithTag("taskTileToday").performScrollTo().performClick()
+                }
+            }
             compose.waitForTag(ready, 30_000)
             check(shot)
             compose.waitForIdle()

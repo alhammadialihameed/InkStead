@@ -5,6 +5,9 @@
     <string name="lumen_board_zoom">Zoom %1$s</string>
     <string name="lumen_board_export">Bord exporteren</string>
     <string name="lumen_board_all">Hele bord</string>
-    <string name="lumen_board_view">Huidige weergave</string>
-    <string name="lumen_board_paper">Papierkleur opnemen</string>
+    <string name="lumen_board_view">Deze weergave</string>
+    <string name="lumen_board_paper">Met achtergrond</string>
+    <string name="lumen_board_png">PNG-afbeelding</string>
+    <string name="lumen_board_area">Gebied</string>
+    <string name="lumen_board_save">Bewaar in Bestanden</string>
 </resources>

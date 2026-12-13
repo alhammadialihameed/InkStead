@@ -6,6 +6,7 @@ import org.inkstead.app.core.NativeLibrary
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.TextChange
 import org.inkstead.core.InkLibrary
 import org.inkstead.core.AgendaItem as FfiAgendaItem
 import org.inkstead.core.BaseResult as FfiBaseResult
@@ -14,8 +15,10 @@ import org.inkstead.core.ItemKind as FfiItemKind
 import org.inkstead.core.LibraryItem as FfiLibraryItem
 import org.inkstead.core.MdBlock as FfiMdBlock
 import org.inkstead.core.MdBlockKind as FfiMdBlockKind
+import org.inkstead.core.MdTableAlignment as FfiMdTableAlignment
 import org.inkstead.core.Reminder as FfiReminder
 import org.inkstead.core.SlideDeck as FfiSlideDeck
+import org.inkstead.core.SlideSplit as FfiSlideSplit
 import org.inkstead.core.TaskFields as FfiTaskFields
 import org.inkstead.core.TaskFilter as FfiTaskFilter
 import org.inkstead.core.StepEdit as FfiStepEdit
@@ -28,7 +31,11 @@ import org.inkstead.core.codeLanguages as ffiCodeLanguages
 import org.inkstead.core.formatDate as ffiFormatDate
 import org.inkstead.core.highlightCode as ffiHighlightCode
 import org.inkstead.core.markdownBlocks as ffiMarkdownBlocks
+import org.inkstead.core.markdownCellPatch as ffiMarkdownCellPatch
+import org.inkstead.core.markdownTables as ffiMarkdownTables
 import org.inkstead.core.parseNaturalDate as ffiParseNaturalDate
+import org.inkstead.core.slideSplitInfo as ffiSlideSplitInfo
+import org.inkstead.core.slideSplitPatch as ffiSlideSplitPatch
 import org.inkstead.core.svgToPng as ffiSvgToPng
 import org.inkstead.core.todoSpans as ffiTodoSpans
 
@@ -43,6 +50,49 @@ object NativeKnowledge : KnowledgeCore {
     override val isNative: Boolean = true
 
     override fun markdownBlocks(text: String): List<MdBlock> = ffiMarkdownBlocks(text).map { it.toApp() }
+
+    override fun markdownTables(text: String): List<MdTable> = ffiMarkdownTables(text).filter { it.safeToDraw }.map { t ->
+        MdTable(
+            t.start.toInt(), t.end.toInt(),
+            t.alignments.map {
+                when (it) {
+                    FfiMdTableAlignment.UNSPECIFIED -> MdAlignment.Unspecified
+                    FfiMdTableAlignment.LEFT -> MdAlignment.Left
+                    FfiMdTableAlignment.CENTER -> MdAlignment.Center
+                    FfiMdTableAlignment.RIGHT -> MdAlignment.Right
+                }
+            },
+            t.rows.map { r -> MdTableRow(r.start.toInt(), r.end.toInt(), r.header, r.cells.map { MdRange(it.start.toInt(), it.end.toInt()) }) },
+        )
+    }
+
+    override fun markdownCellPatch(text: String, start: Int, end: Int, value: String): TextChange? =
+        ffiMarkdownCellPatch(text, start.u(), end.u(), value)?.let { TextChange(it.start.toInt(), it.len.toInt(), it.text) }
+
+    override fun slideSplitInfo(text: String): SlideSplitInfo = ffiSlideSplitInfo(text).let {
+        SlideSplitInfo(
+            when (it.selected) {
+                FfiSlideSplit.BREAKS -> SlideSplit.Breaks
+                FfiSlideSplit.HEADING_ONE -> SlideSplit.HeadingOne
+                FfiSlideSplit.HEADING_TWO -> SlideSplit.HeadingTwo
+                FfiSlideSplit.SCROLL -> SlideSplit.Scroll
+            },
+            mapOf(
+                SlideSplit.Breaks to it.breaks.toInt(), SlideSplit.HeadingOne to it.headingOne.toInt(),
+                SlideSplit.HeadingTwo to it.headingTwo.toInt(), SlideSplit.Scroll to it.scroll.toInt(),
+            ),
+        )
+    }
+
+    override fun slideSplitPatch(text: String, choice: SlideSplit): TextChange? = ffiSlideSplitPatch(
+        text,
+        when (choice) {
+            SlideSplit.Breaks -> FfiSlideSplit.BREAKS
+            SlideSplit.HeadingOne -> FfiSlideSplit.HEADING_ONE
+            SlideSplit.HeadingTwo -> FfiSlideSplit.HEADING_TWO
+            SlideSplit.Scroll -> FfiSlideSplit.SCROLL
+        },
+    )?.let { TextChange(it.start.toInt(), it.len.toInt(), it.text) }
 
     override fun highlightCode(lang: String, code: String, dark: Boolean, firstLine: Int, lastLine: Int): List<CodeSpan> =
         ffiHighlightCode(lang, code, dark, firstLine.u(), lastLine.u()).map { CodeSpan(it.start.toInt(), it.end.toInt(), it.color, it.bold, it.italic) }

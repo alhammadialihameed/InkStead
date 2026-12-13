@@ -4,6 +4,8 @@ package org.inkstead.app.lumen.slides
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
@@ -33,17 +35,50 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LumenSlidesScreenTest {
+    companion object {
+        @org.junit.BeforeClass @JvmStatic fun rotate() = org.inkstead.app.lumen.notebook.LumenNotebookTrayTest.rotateTablet()
+        @org.junit.AfterClass @JvmStatic fun restore() = org.inkstead.app.lumen.notebook.LumenNotebookTrayTest.restoreTablet()
+    }
+
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val library = FlowLibrary("slides")
 
     @After fun cleanUp() = library.delete()
 
     private fun open(enabled: Boolean, shot: ReadingShot? = null) {
-        library.root.resolve("Waves.md").writeText("# Waves\n\nEnergy in motion\n\n%%Private cue%%\n\n---\n\n# Frequency")
+        val slides = listOf(
+            "Finite-time Carnot engines" to "How fast can a heat engine run? Work, heat and efficiency in a cycle.",
+            "Why finite time?" to "A reversible process takes forever. A real engine must deliver power in finite time.",
+            "The Carnot limit" to "η = 1 − Tc / Th",
+            "The endoreversible model" to "The working fluid is reversible. Heat flows across a finite temperature difference.",
+            "Heat flow on the hot side" to "Qh = Kh (Th − T₁) t₁",
+            "Power and efficiency" to "Power vanishes at both ends of the efficiency range.",
+            "Efficiency at maximum power" to "η = 1 − √(Tc / Th)",
+            "Our example: 500 K and 300 K" to "Carnot limit 40% · At maximum power 22.5%",
+            "Real power plants" to "Coal, geothermal and nuclear cycles lose heat at different rates.",
+            "What changes at small scales?" to "Fluctuations matter when a single bead becomes the working substance.",
+        )
+        val path = "Finite-time Carnot engines.md"
+        library.root.resolve(path).writeText(slides.mapIndexed { i, (heading, body) ->
+            val level = if (i % 3 == 0) "#" else "##"
+            "$level $heading\n\n$body" + if (i == 0) "\n\n%%Private cue%%" else ""
+        }.joinToString("\n\n---\n\n"))
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Slides, enabled) }
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                (shot ?: ReadingShot.Light).Theme { SlidesScreen(library.repository, "Waves.md", onClose = {}) }
+                (shot ?: ReadingShot.Light).Theme { SlidesScreen(library.repository, path, onClose = {}) }
+            }
+        }
+        if (enabled) {
+            compose.waitForTag("slidePick0")
+            compose.onNodeWithTag("slidesChangeSplit").performClick()
+            compose.waitForTag("presentSplitScrolling")
+            compose.onNodeWithTag("presentSplitManual").assertIsSelected()
+            if (shot != ReadingShot.Arabic) {
+                compose.onNodeWithTag("presentSplitManual").assertTextContains("10 slides")
+                compose.onNodeWithTag("presentSplitH1").assertTextContains("4 slides")
+                compose.onNodeWithTag("presentSplitH2").assertTextContains("7 slides")
+                compose.onNodeWithTag("presentSplitScrolling").assertTextContains("1 slide")
             }
         }
         compose.waitForTag("presentSplitManual")
@@ -57,7 +92,7 @@ class LumenSlidesScreenTest {
         if (enabled) {
             compose.waitForTag("slidePick0")
             if (shot != null) {
-                android.os.SystemClock.sleep(1200)
+                compose.waitForIdle()
                 shot.save("slides", "overview")
                 if (shot != ReadingShot.Dark) {
                     val card = compose.onNodeWithTag("slideCard0").captureToImage().toPixelMap()
@@ -68,7 +103,11 @@ class LumenSlidesScreenTest {
             val control = compose.onNodeWithTag("slidePick0").fetchSemanticsNode().config
             org.junit.Assert.assertEquals(androidx.compose.ui.semantics.Role.Button, control[androidx.compose.ui.semantics.SemanticsProperties.Role])
             org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
+            compose.onNodeWithTag("slidePick0").assertIsSelected()
+            compose.onNodeWithTag("slidesSource").assertIsDisplayed()
+            compose.onNodeWithTag("slidePick1").performClick().assertIsSelected()
             compose.onNodeWithTag("slidePick0").performClick()
+            compose.onNodeWithTag("slidesPresent").performClick()
         }
         compose.waitForTag("slideCounter")
         if (shot != null) {
@@ -82,6 +121,43 @@ class LumenSlidesScreenTest {
             compose.onNodeWithTag("stageTimer").performScrollTo().assertIsDisplayed()
             assertTrue(end.assertIsDisplayed().fetchSemanticsNode().boundsInRoot == before)
         }
+    }
+
+    private fun deck(name: String, text: String): java.io.File {
+        val file = library.root.resolve("$name.md").apply { writeText(text) }
+        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Slides, true) }
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings) {
+                ReadingShot.Light.Theme { SlidesScreen(library.repository, "$name.md", onClose = {}) }
+            }
+        }
+        compose.waitForTag("slidePick0")
+        compose.onNodeWithTag("slidesChangeSplit").performClick()
+        compose.waitForTag("presentSplitH1")
+        return file
+    }
+
+    @Test fun choosingWritesTheNotesPropertyAndTheDeckFollows() {
+        val body = "# One\n\nA\n\n## Two\n\nB\n\n# Three\n\nC\n"
+        val file = deck("Saved", "---\ntitle: Talk # keep\n---\n$body")
+        compose.onNodeWithTag("presentSplitManual").assertIsSelected()
+        compose.onNodeWithTag("presentSplitH1").assertTextContains("2 slides").performClick()
+        compose.waitUntil(10_000) { file.readText() == "---\ntitle: Talk # keep\nslides: h1\n---\n$body" }
+        compose.waitForTag("slidePick1")
+        compose.onNodeWithTag("slidePick2").assertDoesNotExist()
+        compose.onNodeWithTag("slidesChangeSplit").performClick()
+        compose.waitForTag("splitNote")
+        compose.onNodeWithTag("presentSplitH1").assertIsSelected()
+        compose.onNodeWithTag("splitNote").assertTextContains("slides: h1", substring = true)
+    }
+
+    @Test fun aValueOfAnotherKindStaysInTheNote() {
+        val text = "---\nslides: future\n---\n# One\n\n# Two\n"
+        val file = deck("Future", text)
+        compose.onNodeWithTag("presentSplitManual").assertIsSelected()
+        compose.onNodeWithTag("presentSplitH1").performClick()
+        compose.waitForTag("slidePick1")
+        org.junit.Assert.assertEquals(text, file.readText())
     }
 
     @Test fun lightEnglish() = open(true, ReadingShot.Light)

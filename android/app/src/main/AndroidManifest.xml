@@ -67,14 +67,16 @@
             android:exported="true"
             android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
+            <!-- Files use the same confirmation flow as a shared attachment, independent of the launcher. -->
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
             </intent-filter>
-            <!-- M6: app shortcuts for quick capture and today's note (ORG-14). -->
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts_knowledge" />
             <!-- Shared links, text, images and PDFs from other apps (DOC-12, Flow 13 Share receiver). -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -91,6 +93,69 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
+
+        <!-- Keep these component names stable across upgrades. Only the launcher moves.
+             Android looks for shortcut metadata on the enabled alias. -->
+        <activity-alias
+            android:name=".launcher.LumenArch"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_knowledge" />
+        </activity-alias>
+        <activity-alias
+            android:name=".launcher.PaperArch"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_paper"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_knowledge" />
+        </activity-alias>
+        <activity-alias
+            android:name=".launcher.LightOn"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_light"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_knowledge" />
+        </activity-alias>
+        <activity-alias
+            android:name=".launcher.NibArch"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_nib"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_knowledge" />
+        </activity-alias>
+        <activity-alias
+            android:name=".launcher.OneStroke"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_stroke"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts_knowledge" />
+        </activity-alias>
 
         <!-- Signing in to Google Drive or Dropbox (SYN-29) comes back to org.inkstead.app:/oauth?code=...,
              OneDrive and OneNote to org.inkstead.app://oauth and ://onenote (Entra wants scheme://);

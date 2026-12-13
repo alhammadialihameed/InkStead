@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package org.inkstead.app.knowledge
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.horizontalScroll
@@ -42,6 +43,23 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.graph.GraphNodeKind
 import org.inkstead.app.graph.GraphPanel
+import org.inkstead.app.graph.GraphNode
+import org.inkstead.app.graph.GraphDialog
+import org.inkstead.app.lumen.knowledge.GraphMark
+import org.inkstead.app.lumen.knowledge.label
+import org.inkstead.app.encryption.LocalEncryption
+import org.inkstead.app.encryption.EncryptionStatus
+import org.inkstead.app.encryption.EncryptionText
+import org.inkstead.app.markdown.visibleSources
+import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LinkRef
+import org.inkstead.app.design.InkBottomSheet
+import org.inkstead.inkdesign.LumenTonalAction
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.DatabaseList
 import org.inkstead.app.library.DatabaseSource
@@ -49,7 +67,16 @@ import org.inkstead.app.lumen.library.overview
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.tasks.TaskDates
 import org.inkstead.inkdesign.LumenGlow
-import org.inkstead.inkdesign.LumenSurfaces
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.LumenTileHue
+import org.inkstead.inkdesign.LumenSettingsTileLook
+import org.inkstead.app.design.LocalEink
+import org.inkstead.app.lumen.library.LumenLargeTitle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import org.inkstead.app.ui.Place
 import org.inkstead.app.ui.currentWidthClass
 import org.inkstead.app.ui.WidthClass
@@ -60,29 +87,23 @@ private enum class Section(val title: Int, val icon: Int) {
     Graph(R.string.graph, R.drawable.ic_graph),
     Mentions(R.string.lk_mentions, R.drawable.ic_link),
     Daily(R.string.graph_show_daily_notes, R.drawable.ic_kb_calendar),
-    Bases(R.string.lk_bases, R.drawable.ic_kb_table),
+    Bases(R.string.lk_views, R.drawable.ic_kb_table),
 }
 
 @Composable
 internal fun KnowledgeHome(repository: InkRepository, open: (String, Int?) -> Unit) {
     if (org.inkstead.app.design.LocalAppLocked.current) return
-    key(repository, repository.librarySwitches, repository.encryptionRevision) {
+    key(repository, repository.librarySwitches, repository.encryptionRevision, LocalEncryption.current?.model?.status) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            KnowledgeContent(repository, open, WidthClass.of(maxWidth).hasSidePanels)
+            KnowledgeContent(repository, open, WidthClass.of(maxWidth).hasSidePanels, stackGraph(maxWidth.value, maxHeight.value))
         }
     }
 }
 
-internal enum class LinkLayout { Graph, Mentions, Both }
-
-internal fun linkLayout(wide: Boolean, mentions: Boolean) = when {
-    wide -> LinkLayout.Both
-    mentions -> LinkLayout.Mentions
-    else -> LinkLayout.Graph
-}
+internal fun stackGraph(width: Float, height: Float) = width < 840 || height > width
 
 @Composable
-private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> Unit, wide: Boolean) {
+private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> Unit, wide: Boolean, stacked: Boolean) {
     var choice by rememberSaveable { mutableStateOf<Section?>(null) }
     var focus by remember { mutableStateOf<String?>(null) }
     var selectedBase by remember(repository, repository.librarySwitches, repository.encryptionRevision) {
@@ -96,15 +117,16 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
         return
     }
     val phone = currentWidthClass().isCompact
+    val status = LocalEncryption.current?.model?.status ?: EncryptionStatus.NONE
     val section = if (wide && choice == Section.Mentions) Section.Graph else choice ?: if (phone) null else Section.Graph
     val bases = if (section == null || section == Section.Bases) repository.overview { baseSources() } else null
     val notes = if (section == Section.Graph || section == Section.Mentions) {
-        val recent = repository.overview(repository.recentRevision) { recent(100) } ?: return
+        val recent = repository.overview(repository.recentRevision, status) { recent(100).filter { it.visibleNote(status) } } ?: return
         if (recent.isFailure) {
             KbNotice(stringResource(R.string.kb_action_failed), warning = true)
             return
         }
-        recent.getOrThrow().filter { it.kind == ItemKind.Note && !it.titleHidden }
+        recent.getOrThrow()
     } else emptyList()
     val path = focus ?: notes.firstOrNull()?.path
     val scope = rememberCoroutineScope()
@@ -126,47 +148,49 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
                 LazyColumn(
                     modifier = Modifier.testTag(if (bases == null) "loadingDatabases" else "databaseList"),
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    item { TodayCard { choice = Section.Daily } }
-                    items(Section.entries.filter { it != Section.Bases }) { tab ->
-                        HomeLink(tab.icon, stringResource(tab.title), "knowledge${tab.name}", Modifier.fillMaxWidth()) { choice = tab }
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LumenLargeTitle(stringResource(R.string.lumen_area_knowledge), null, Modifier.weight(1f))
+                            KbIconButton(R.drawable.ic_search, stringResource(R.string.search), tag = "knowledgeSearch") {
+                                KnowledgeNav.go(Place.Search)
+                            }
+                        }
                     }
-                    item { TagsLink(Modifier.fillMaxWidth()) }
-                    item { DatabaseHeading(stringResource(R.string.lk_bases)) }
-                    databaseRows(bases) { source, view -> selectedBase = source to view }
+                    item { TodayActions(repository, { open(it, null) }) { choice = Section.Daily } }
+                    item { DatabaseHeading(stringResource(R.string.lk_explore)) }
+                    item { Explore(repository, focus) { choice = it } }
+                    item { DatabaseHeading(stringResource(R.string.lk_views)) }
+                    databaseRows(repository, bases) { source, view -> selectedBase = source to view }
                 }
                 return@Column
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (phone) {
+            if (phone) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.back)) { choice = null }
                     Text(stringResource(section.title), style = MaterialTheme.typography.titleMedium, color = LocalInkColors.current.onSurface)
-                } else {
-                    Section.entries.filterNot { wide && it == Section.Mentions }.forEach { tab ->
-                        HomeLink(tab.icon, stringResource(tab.title), "knowledge${tab.name}", active = tab == section) { choice = tab }
-                    }
-                    TagsLink()
                 }
+            } else {
+                KnowledgeHeader(section, wide) { choice = it }
             }
             when (section) {
                 Section.Daily -> DailyCalendar(repository) { open(it, null) }
                 Section.Bases -> LazyColumn(
                     modifier = Modifier.testTag(if (bases == null) "loadingDatabases" else "databaseList"),
                     contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    databaseRows(bases) { source, view -> selectedBase = source to view }
+                    databaseRows(repository, bases) { source, view -> selectedBase = source to view }
                 }
                 Section.Graph, Section.Mentions -> if (path == null) {
                     KbNotice(stringResource(R.string.lk_no_notes), Modifier.padding(16.dp))
                     TodayCard { choice = Section.Daily }
                 } else {
                     var picking by remember(section) { mutableStateOf(false) }
-                    HomeLink(R.drawable.ic_note, isolate(path), "knowledgeCentre", Modifier.fillMaxWidth().padding(horizontal = 12.dp)) { picking = !picking }
-                    if (picking) {
-                        LazyColumn(Modifier.heightIn(max = 240.dp), contentPadding = PaddingValues(12.dp)) {
+                    var expanded by remember { mutableStateOf(false) }
+                    if (picking) InkBottomSheet(onDismissRequest = { picking = false }) {
+                        LazyColumn(contentPadding = PaddingValues(12.dp)) {
                             items(notes, key = { it.path }) { note ->
                                 HomeLink(R.drawable.ic_note, isolate(note.path), "centre-${note.path}", Modifier.fillMaxWidth()) {
                                     focus = note.path
@@ -174,31 +198,36 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
                                 }
                             }
                         }
-                    } else key(path, repository.revision) {
-                        @Composable
-                        fun Graph(modifier: Modifier) {
-                            GraphPanel(repository, path, modifier = modifier, onCentre = { focus = it }, onOpen = { node ->
-                                if (node.kind == GraphNodeKind.Missing) {
-                                    openItem {
-                                        repository.io {
-                                            resolveLink(node.path, path) ?: createNote(
-                                                LibraryPaths.parentOf(path), requireNotNull(LibraryPaths.cleanName(node.path)),
-                                            ).path
-                                        }
-                                    }
-                                } else open(node.path, null)
-                            })
-                        }
-                        when (linkLayout(wide, section == Section.Mentions)) {
-                            LinkLayout.Graph -> Graph(Modifier.weight(1f))
-                            LinkLayout.Mentions -> Mentions(repository, path, open)
-                            LinkLayout.Both -> Row(Modifier.fillMaxWidth().weight(1f).testTag("knowledgeSplit")) {
-                                Graph(Modifier.weight(3f).fillMaxHeight())
-                                Column(Modifier.weight(2f).fillMaxHeight()) {
-                                    KbSectionHeader(stringResource(R.string.lk_mentions))
-                                    Mentions(repository, path, open)
+                    }
+                    fun openNode(node: GraphNode) {
+                        expanded = false
+                        if (node.kind == GraphNodeKind.Missing) {
+                            openItem {
+                                repository.io {
+                                    resolveLink(node.path, path) ?: createNote(
+                                        LibraryPaths.parentOf(path), requireNotNull(LibraryPaths.cleanName(node.path)),
+                                    ).path
                                 }
                             }
+                        } else open(node.path, null)
+                    }
+                    if (expanded) GraphDialog(repository, path, LibraryPaths.stem(path), ::openNode) { expanded = false }
+                    val inline = phone || stacked
+                    @Composable
+                    fun Graph(modifier: Modifier) {
+                        GraphPanel(repository, path, modifier = modifier, onCentre = { focus = it },
+                            onOpen = ::openNode, onPickCentre = { picking = true }, onExpand = { expanded = true }, embedded = inline)
+                    }
+                    when {
+                        section == Section.Mentions -> Mentions(repository, path, open, pick = { picking = true })
+                        inline -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val extra = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
+                            val height = (maxHeight * 0.5f).coerceIn(320.dp, 600.dp) + 108.dp + 148.dp * extra
+                            Mentions(repository, path, open, graph = { Graph(Modifier.fillMaxWidth().height(height)) })
+                        }
+                        else -> Row(Modifier.fillMaxWidth().weight(1f).testTag("knowledgeSplit")) {
+                            Graph(Modifier.weight(3f).fillMaxHeight())
+                            Box(Modifier.weight(2f).fillMaxHeight()) { Mentions(repository, path, open) }
                         }
                     }
                 }
@@ -208,8 +237,140 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
 }
 
 @Composable
-private fun TagsLink(modifier: Modifier = Modifier) {
-    HomeLink(R.drawable.ic_tag, stringResource(R.string.tags), "knowledgeTags", modifier) { KnowledgeNav.go(Place.Tags) }
+private fun KnowledgeHeader(section: Section, wide: Boolean, choose: (Section) -> Unit) {
+    val ink = LocalInkColors.current
+    Column(Modifier.fillMaxWidth().background(ink.surfaceGrouped)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(stringResource(R.string.lumen_area_knowledge), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+            Text(stringResource(R.string.lk_subtitle), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            val tabs = buildList {
+                add(Section.Graph)
+                if (!wide) add(Section.Mentions)
+                add(null)
+                add(Section.Daily)
+                add(Section.Bases)
+            }
+            tabs.forEach { tab ->
+                val active = tab == section
+                Column(
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .clickable(role = if (tab == null) Role.Button else Role.Tab) {
+                            if (tab == null) KnowledgeNav.go(Place.Tags) else choose(tab)
+                        }.semantics { if (tab != null) selected = active }.testTag("knowledge${tab?.name ?: "Tags"}"),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom,
+                ) {
+                    Text(stringResource(tab?.title ?: R.string.tags), Modifier.padding(8.dp), textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.titleSmall, color = if (active) ink.accent else ink.onSurfaceMuted)
+                    Spacer(Modifier.width(48.dp).height(3.dp).background(if (active) ink.accent else Color.Transparent, CircleShape))
+                }
+            }
+        }
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(ink.outline))
+    }
+}
+
+@Composable
+private fun Explore(repository: InkRepository, focus: String?, choose: (Section) -> Unit) {
+    val status = LocalEncryption.current?.model?.status ?: EncryptionStatus.NONE
+    val path = focus ?: repository.overview(repository.recentRevision, status) {
+        recent(100).firstOrNull { it.visibleNote(status) }?.path
+    }?.getOrNull()
+    val counts = path?.let { target ->
+        repository.overview(target, status) {
+            val refs = visibleSources(backlinks(target), unlinkedMentions(target), status) { item(it) }
+            refs.linked.size to refs.unlinked.size
+        }?.getOrNull()
+    }
+    val tags = repository.overview { tags().take(3).joinToString(" ") { isolate("#" + it.tag) } }?.getOrNull()
+    Column(Modifier.clip(RoundedCornerShape(20.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        ExploreRow(R.drawable.ic_lumen_knowledge_hub, stringResource(R.string.graph), "knowledgeGraph", LumenTileHue.Blue,
+            path?.let { stringResource(R.string.lk_around, isolate(LibraryPaths.stem(it))) }) { choose(Section.Graph) }
+        ExploreRow(R.drawable.ic_link, stringResource(R.string.lk_all_mentions), "knowledgeMentions", LumenTileHue.Purple,
+            counts?.let { stringResource(R.string.lk_counts, it.first, it.second) }) { choose(Section.Mentions) }
+        ExploreRow(R.drawable.ic_kb_calendar, stringResource(R.string.graph_show_daily_notes), "knowledgeDaily", LumenTileHue.Green,
+            stringResource(R.string.looks_symbol_calendar)) { choose(Section.Daily) }
+        ExploreRow(R.drawable.ic_tag, stringResource(R.string.tags), "knowledgeTags", LumenTileHue.Orange, tags) { KnowledgeNav.go(Place.Tags) }
+    }
+}
+
+@Composable
+private fun ExploreRow(icon: Int, title: String, tag: String, hue: LumenTileHue, detail: String?, action: () -> Unit) {
+    val ink = LocalInkColors.current
+    val plain = LumenSettingsTileLook.isPlain(ink, LocalEink.current)
+    Row(Modifier.fillMaxWidth().background(ink.surfaceRaised, RoundedCornerShape(4.dp))
+        .clickable(role = Role.Button, onClick = action).testTag(tag).padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).background(if (plain) ink.accentContainer else hue.fill, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, tint = if (plain) ink.onAccentContainer else org.inkstead.app.design.InkTokens.light.onAccent)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = ink.onSurface, style = MaterialTheme.typography.bodyLarge)
+            if (!detail.isNullOrBlank()) Text(detail, color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), null, tint = ink.onSurfaceMuted)
+    }
+}
+
+@Composable
+private fun TodayActions(repository: InkRepository, open: (String) -> Unit, calendar: () -> Unit) {
+    val date = LocalDate.now()
+    val preview = repository.overview(date) { dayPreview(date.toString()) }
+    val day = preview?.getOrNull()
+    val ink = LocalInkColors.current
+    val locale = LocalConfiguration.current.locales[0]
+    val scope = rememberCoroutineScope()
+    var creating by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val library = repository.librarySwitches
+    val lock = repository.encryptionRevision
+    val root = repository.libraryRoot
+    fun current() = library == repository.librarySwitches && lock == repository.encryptionRevision && root == repository.libraryRoot
+    LumenGlow(false, Modifier.fillMaxWidth().testTag("knowledgeToday")) {
+        Text(stringResource(R.string.kb_daily_note), style = MaterialTheme.typography.labelLarge, color = ink.accent)
+        Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)), Modifier.padding(vertical = 6.dp),
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink.onSurface)
+        when {
+            preview == null -> KbNotice(stringResource(R.string.lk_working))
+            day == null -> KbNotice(stringResource(R.string.kb_action_failed), warning = true)
+            day.locked -> KbNotice(stringResource(R.string.lk_day_locked))
+            else -> {
+                Text(when {
+                    day.canCreate -> stringResource(R.string.lk_today_missing)
+                    day.excerpt.isNotBlank() -> isolate(day.excerpt)
+                    else -> stringResource(R.string.lk_day_counts, day.tasks, day.events)
+                }, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+                Spacer(Modifier.height(12.dp))
+                if (failed) KbNotice(stringResource(R.string.kb_action_failed), warning = true)
+                if (day.canCreate) {
+                    InkButton(stringResource(R.string.lk_create_today), {
+                        if (!creating) {
+                            creating = true
+                            scope.launch {
+                                try {
+                                    val made = repository.know { check(current()); dailyNote(date.toString()) }
+                                    if (current()) {
+                                        repository.changed()
+                                        open(made.path)
+                                    }
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    failed = true
+                                } finally {
+                                    creating = false
+                                }
+                            }
+                        }
+                    }, Modifier.testTag("knowledgeCreateToday"), enabled = !creating, icon = painterResource(R.drawable.ic_plus))
+                } else day.path?.let { InkButton(stringResource(R.string.kb_open_note), { open(it) }, Modifier.testTag("knowledgeOpenToday")) }
+            }
+        }
+        LumenTonalAction(stringResource(R.string.looks_symbol_calendar), calendar, Modifier.testTag("knowledgeCalendar"),
+            icon = painterResource(R.drawable.ic_kb_calendar))
+    }
 }
 
 @Composable
@@ -223,6 +384,7 @@ private fun DatabaseHeading(label: String) {
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.databaseRows(
+    repository: InkRepository,
     result: Result<DatabaseList>?,
     select: (DatabaseSource, String?) -> Unit,
 ) {
@@ -236,23 +398,28 @@ private fun androidx.compose.foundation.lazy.LazyListScope.databaseRows(
     }
     if (bases.hasSkipped) item { KbNotice(stringResource(R.string.lk_skipped, bases.locked, bases.unreadable)) }
     if (bases.sources.isEmpty()) item { KbNotice(stringResource(R.string.lk_no_bases)) }
-    bases.sources.groupBy { it.path }.forEach { (path, sources) ->
-        item { DatabaseHeading(isolate(LibraryPaths.stem(path))) }
-        for (base in sources) {
-            items(base.views) { view ->
-                HomeLink(R.drawable.ic_kb_table, isolate(view), "database-${base.source}-$view", Modifier.fillMaxWidth()) {
-                    select(base, view)
-                }
+    val rows = bases.sources.flatMap { base -> base.views.map { base to it } }
+    items(rows.size, key = { "view-${rows[it].first.source}-${rows[it].second}" }) { index ->
+        val (base, view) = rows[index]
+        val count by produceState<Int?>(null, repository, repository.revision, base.source, view) {
+            // The core returns a page, not a total. Do not report a truncated page as a count.
+            value = runCatching { repository.know { baseQuery(base.source, view, 0, 200) } }.getOrNull()
+                ?.takeIf { it.unsupported == null && it.rows.size < 200 }?.rows?.size
+        }
+        val place = LibraryPaths.parentOf(base.path).ifEmpty { LibraryPaths.stem(base.path) }
+        val detail = isolate(place) + (count?.let { " · " + pluralStringResource(R.plurals.note_count, it, it) } ?: "")
+        val top = if (index == 0) 20.dp else 4.dp
+        val bottom = if (index == rows.lastIndex) 20.dp else 4.dp
+        Box(Modifier.clip(RoundedCornerShape(top, top, bottom, bottom))) {
+            ExploreRow(R.drawable.ic_kb_table, isolate(view), "database-${base.source}-$view", LumenTileHue.Cobalt, detail) {
+                select(base, view)
             }
         }
-        // Unsupported blocks in the same note share one text destination.
-        sources.firstOrNull { it.views.isEmpty() }?.let { base ->
-            item {
-                HomeLink(R.drawable.ic_note, stringResource(R.string.lk_text), "databaseText-${base.source}", Modifier.fillMaxWidth()) {
-                    select(base, null)
-                }
-            }
-        }
+    }
+    val unsupported = bases.sources.filter { it.views.isEmpty() }.distinctBy { it.path }
+    items(unsupported, key = { "unsupported-${it.path}" }) { base ->
+        HomeLink(R.drawable.ic_note, isolate(LibraryPaths.stem(base.path)) + " · " + stringResource(R.string.lk_text),
+            "databaseText-${base.source}", Modifier.fillMaxWidth()) { select(base, null) }
     }
 }
 
@@ -274,16 +441,13 @@ private fun DatabaseText(repository: InkRepository, path: String, back: () -> Un
 }
 
 @Composable
-private fun HomeLink(icon: Int, label: String, tag: String, modifier: Modifier = Modifier, active: Boolean? = null, action: () -> Unit) {
+private fun HomeLink(icon: Int, label: String, tag: String, modifier: Modifier = Modifier, action: () -> Unit) {
     val ink = LocalInkColors.current
-    val edge = androidx.compose.foundation.shape.RoundedCornerShape(LumenSurfaces.cardRadius)
-    val selectedStyle = if (active == true) Modifier.background(ink.accentContainer).border(1.dp, ink.accent, edge) else Modifier
-    Row(modifier.lumenCard().then(selectedStyle)
-        .heightIn(min = 48.dp).clickable(role = if (active == null) Role.Button else Role.Tab, onClick = action)
-        .semantics { if (active != null) selected = active }.testTag(tag).padding(12.dp),
+    Row(modifier.lumenCard().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = action)
+        .testTag(tag).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), null, tint = ink.accent)
-        Text(label, color = if (active == true) ink.onAccentContainer else ink.onSurface, style = MaterialTheme.typography.titleSmall)
+        Text(label, color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -315,53 +479,66 @@ private fun DailyCalendar(repository: InkRepository, open: (String) -> Unit) {
         runCatching { repository.know { dailyNoteDates(month.toString()) }.map { LocalDate.parse(it.take(10)) }.toSet() }
             .onSuccess { dates = it; failed = false }.onFailure { failed = true }
     }
-    LazyColumn(Modifier.widthIn(max = 560.dp).testTag("dayList"), contentPadding = PaddingValues(12.dp)) {
-        item { TodayCard(::select) }
+    LazyColumn(Modifier.widthIn(max = 560.dp).testTag("dayList"), contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { select(selectedDay.minusMonths(1)) }
-                Text(month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f), color = LocalInkColors.current.onSurface)
-                KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { select(selectedDay.plusMonths(1)) }
-            }
-            if (failed) KbNotice(stringResource(R.string.kb_action_failed), warning = true)
-            val first = WeekFields.of(locale).firstDayOfWeek
-            val ink = LocalInkColors.current
-            val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
-            val numbers = java.text.NumberFormat.getIntegerInstance(locale)
-            val hasNote = stringResource(R.string.lk_has_note)
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val calendarWidth = maxOf(maxWidth, 336.dp)
-                Column(Modifier.horizontalScroll(rememberScrollState()).width(calendarWidth).testTag("knowledgeMonth")) {
-                    Row {
-                        repeat(7) { i ->
-                            Text(first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.NARROW, locale),
-                                Modifier.weight(1f), textAlign = TextAlign.Center, color = ink.onSurfaceMuted)
-                        }
-                    }
-                    TaskDates.monthGrid(month, first).forEach { week ->
+            Column(Modifier.fillMaxWidth().lumenCard().padding(vertical = 12.dp)) {
+                Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = LocalInkColors.current.onSurface)
+                    KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { select(selectedDay.minusMonths(1)) }
+                    KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { select(selectedDay.plusMonths(1)) }
+                }
+                if (failed) KbNotice(stringResource(R.string.kb_action_failed), warning = true)
+                val first = WeekFields.of(locale).firstDayOfWeek
+                val ink = LocalInkColors.current
+                val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
+                val numbers = java.text.NumberFormat.getIntegerInstance(locale)
+                val hasNote = stringResource(R.string.lk_has_note)
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val calendarWidth = maxOf(maxWidth, 336.dp, 236.dp * LocalDensity.current.fontScale)
+                    Column(Modifier.horizontalScroll(rememberScrollState()).width(calendarWidth).testTag("knowledgeMonth")) {
                         Row {
-                            week.forEach { date ->
-                                if (date == null) Spacer(Modifier.weight(1f)) else {
-                                    val today = date == LocalDate.now()
-                                    val marked = date in dates
-                                    val description = date.format(format) + if (marked) ", $hasNote" else ""
-                                    Column(
-                                        Modifier.weight(1f).heightIn(min = 48.dp)
-                                            .then(if (today) Modifier.border(1.dp, ink.accent, CircleShape) else Modifier)
-                                            .then(if (date == selectedDay) Modifier.background(ink.accentContainer, CircleShape) else Modifier)
-                                            .clickable(role = Role.Button) { select(date) }
-                                            .semantics { contentDescription = description; selected = date == selectedDay }
-                                            .testTag("day-$date"),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                    ) {
-                                        Text(numbers.format(date.dayOfMonth), color = ink.onSurface)
-                                        if (marked) Box(Modifier.size(5.dp).background(ink.accent, CircleShape))
+                            repeat(7) { i ->
+                                Text(first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, locale).uppercase(locale),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = ink.onSurfaceMuted)
+                            }
+                        }
+                        TaskDates.monthGrid(month, first).forEach { week ->
+                            Row {
+                                week.forEach { date ->
+                                    if (date == null) Spacer(Modifier.weight(1f)) else {
+                                        val today = date == LocalDate.now()
+                                        val marked = date in dates
+                                        val description = date.format(format) + if (marked) ", $hasNote" else ""
+                                        Column(
+                                            Modifier.weight(1f).heightIn(min = 48.dp)
+                                                .then(if (date == selectedDay) Modifier.background(ink.accentFill, CircleShape) else Modifier)
+                                                .clickable(role = Role.Button) { select(date) }
+                                                .semantics { contentDescription = description; selected = date == selectedDay }
+                                                .testTag("day-$date"),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center,
+                                        ) {
+                                            val foreground = when {
+                                                date == selectedDay -> ink.onAccentFill
+                                                today -> ink.accent
+                                                else -> ink.onSurface
+                                            }
+                                            Text(numbers.format(date.dayOfMonth), color = foreground, fontWeight = FontWeight.SemiBold)
+                                            Box(Modifier.size(5.dp).background(if (!marked) Color.Transparent else if (date == selectedDay) ink.onAccentFill else ink.accent, CircleShape))
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                }
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(5.dp).background(ink.accent, CircleShape))
+                    Text(stringResource(R.string.lk_day_key), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
                 }
             }
         }
@@ -369,19 +546,95 @@ private fun DailyCalendar(repository: InkRepository, open: (String) -> Unit) {
     }
 }
 
+private fun LibraryItem.visibleNote(status: EncryptionStatus): Boolean =
+    kind == ItemKind.Note && !titleHidden && path !in status.lockedNotebooks &&
+        LibraryPaths.ancestry(parent).none { it in status.lockedNotebooks } &&
+        (status.unlocked || (!EncryptionText.isEncryptedNote(status, path) && !EncryptionText.keepsTextOnDevice(status, this)))
+
+private data class Reference(val link: LinkRef, val source: LibraryItem)
+
 @Composable
-private fun Mentions(repository: InkRepository, path: String, open: (String, Int?) -> Unit) {
-    val loaded = repository.overview(path) {
-        listOf(R.string.backlinks to backlinks(path), R.string.unlinked_mentions to unlinkedMentions(path))
-    }?.getOrDefault(emptyList()) ?: return
-    LazyColumn(Modifier.testTag("knowledgeMentionsList"), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (loaded.isEmpty()) item { KbNotice(stringResource(R.string.kb_action_failed), warning = true) }
-        loaded.forEach { (title, refs) ->
-            item { KbSectionHeader(stringResource(title), refs.size) }
+private fun Mentions(
+    repository: InkRepository, path: String, open: (String, Int?) -> Unit,
+    pick: (() -> Unit)? = null, graph: (@Composable () -> Unit)? = null,
+) {
+    val ink = LocalInkColors.current
+    val status = LocalEncryption.current?.model?.status ?: EncryptionStatus.NONE
+    val context = LocalContext.current
+    val folder = remember(context) { KnowledgeSettings.forApp(context) }[KnowledgeSettings.DAILY_FOLDER]
+    val loaded = repository.overview(path, status) {
+        val sources = mutableMapOf<String, LibraryItem>()
+        val visible = visibleSources(backlinks(path), unlinkedMentions(path), status) { name ->
+            item(name).also { sources[name] = it }
+        }
+        listOf(R.string.backlinks to visible.linked, R.string.unlinked_mentions to visible.unlinked).map { (title, refs) ->
+            title to refs.map { Reference(it, sources.getValue(it.sourcePath)) }
+        }
+    }
+    val name = LibraryPaths.stem(path)
+    LazyColumn(Modifier.fillMaxSize().testTag("knowledgeMentionsList"), contentPadding = PaddingValues(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (graph != null) item(key = "graph") { graph() }
+        item(key = "focus") {
+            Column(Modifier.fillMaxWidth().lumenCard().testTag("knowledgeFocus").padding(16.dp)) {
+                Text(stringResource(R.string.lk_centre), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
+                Text(isolate(name), Modifier.then(if (pick != null) Modifier.clickable(role = Role.Button, onClick = pick)
+                    .heightIn(min = 48.dp).wrapContentHeight().testTag("knowledgeCentre") else Modifier),
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = ink.onSurface)
+                val place = LibraryPaths.parentOf(path).ifEmpty { stringResource(R.string.graph_top_level) }
+                val kind = if (dailyDateOf(path, folder) != null) R.string.lk_daily_kind else R.string.lumen_graph_note
+                Text(isolate(place) + " · " + stringResource(kind), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LumenTonalAction(stringResource(R.string.kb_open_note), { open(path, null) },
+                        Modifier.testTag("knowledgeOpenFocus"), icon = painterResource(R.drawable.ic_quick_open))
+                    InkButton(stringResource(R.string.search), {
+                        org.inkstead.app.ui.SearchRequest.query = name
+                        KnowledgeNav.go(Place.Search)
+                    }, Modifier.testTag("knowledgeSearchFocus"), InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_search))
+                }
+            }
+        }
+        if (loaded?.isFailure == true) item { KbNotice(stringResource(R.string.kb_action_failed), warning = true) }
+        loaded?.getOrNull().orEmpty().forEach { (title, refs) ->
+            item(key = title) { DatabaseHeading(stringResource(title) + " · " + java.text.NumberFormat.getIntegerInstance(
+                LocalConfiguration.current.locales[0]).format(refs.size)) }
             if (refs.isEmpty()) item { KbNotice(stringResource(if (title == R.string.backlinks) R.string.empty_backlinks else R.string.unlinked_mentions_empty)) }
-            items(refs) { ref ->
-                HomeLink(R.drawable.ic_link, isolate(ref.sourceTitle) + "\n" + isolate(ref.context), "knowledgeReference", Modifier.fillMaxWidth()) {
-                    open(ref.sourcePath, ref.line)
+            items(refs.size, key = { "$title-${refs[it].link.sourcePath}-${refs[it].link.line}-$it" }) { index ->
+                val (ref, source) = refs[index]
+                val kind = when (source.kind) {
+                    ItemKind.Note -> GraphNodeKind.Note
+                    ItemKind.Notebook -> GraphNodeKind.Notebook
+                    else -> GraphNodeKind.File
+                }
+                val daily = kind == GraphNodeKind.Note && dailyDateOf(source.path, folder) != null
+                val place = source.parent.ifEmpty { stringResource(R.string.graph_top_level) }
+                Column(Modifier.fillMaxWidth().lumenCard().clickable(role = Role.Button) { open(ref.sourcePath, ref.line) }
+                    .testTag("knowledgeReference").padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GraphMark(kind, false, legend = true, daily = daily)
+                        Text(isolate(ref.sourceTitle), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink.onSurface)
+                    }
+                    Text(isolate(place) + " · " + stringResource(if (daily) R.string.lk_daily_kind else kind.label()),
+                        style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                    if (ref.context.isNotBlank()) {
+                        val match = ref.context.indexOf(name, ignoreCase = true)
+                        val quote = buildAnnotatedString {
+                            append("“\u2068")
+                            if (match < 0 || name.isEmpty() || title != R.string.backlinks) append(ref.context)
+                            else {
+                                append(ref.context.take(match))
+                                val link = androidx.compose.ui.text.LinkAnnotation.Clickable(
+                                    tag = "focus", styles = androidx.compose.ui.text.TextLinkStyles(style = SpanStyle(color = ink.accent)),
+                                ) { open(path, null) }
+                                pushLink(link)
+                                append(ref.context.substring(match, match + name.length))
+                                pop()
+                                append(ref.context.drop(match + name.length))
+                            }
+                            append("\u2069”")
+                        }
+                        Text(quote, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface)
+                    }
                 }
             }
         }

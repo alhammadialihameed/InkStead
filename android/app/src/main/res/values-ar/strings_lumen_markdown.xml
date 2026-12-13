@@ -7,4 +7,8 @@
     <string name="lumen_md_start_writing">ابدأ الكتابة</string>
     <string name="lumen_md_use_template">استخدم قالبًا</string>
     <string name="lumen_md_hide_keyboard">إخفاء لوحة المفاتيح</string>
+    <string name="lumen_md_table_as_text">تحرير الجدول كنص</string>
+    <string name="lumen_md_cell_edit">تحرير الخلية</string>
+    <string name="lumen_md_cell_empty">خلية فارغة</string>
+    <string name="lumen_md_cell_refused">لا يمكن وضع هذا في خلية جدول. حرّر الجدول كنص.</string>
 </resources>

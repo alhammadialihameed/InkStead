@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.importer
 
+import org.inkstead.app.lumen.extras.TonalAction
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -38,9 +39,9 @@ internal fun ImportDestination(flow: ImportFlow) {
     var browsing by remember { mutableStateOf(false) }
     val root = stringResource(R.string.library)
     val button = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-    InkButton(
+    TonalAction(
         stringResource(R.string.lumen_import_into, "\u2068${flow.folder.ifEmpty { root }}\u2069"),
-        { browsing = true }, modifier = button.testTag("importDestination"), style = InkButtonStyle.Secondary,
+        { browsing = true }, modifier = button.testTag("importDestination"),
     )
     if (!browsing) return
     var path by remember { mutableStateOf(flow.folder) }

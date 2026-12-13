@@ -25,3 +25,12 @@ data class DeckRetention(val percent: Int?, val reviews: Int)
 
 internal fun org.inkstead.app.study.StudyStatsInfo.deckRetention() =
     DeckRetention(retentionPeriod?.takeIf { reviewsPeriod > 0 }?.roundToInt(), reviewsPeriod)
+
+internal fun shortcutColumns(width: Float, scale: Float, count: Int): Int = when {
+    width >= count * 116 * scale -> count
+    width >= 272 * scale -> 2
+    else -> 1
+}
+
+internal fun activityLevel(count: Int, peak: Int): Int =
+    if (count <= 0 || peak <= 0) 0 else minOf(4, 1 + (count.toFloat() / peak * 3.99f).toInt())

@@ -44,6 +44,12 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.reader.PdfExportOptions
+import org.inkstead.app.reader.runExport
+import org.inkstead.app.reader.shareFile
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.design.InkDialog
+import androidx.compose.ui.window.DialogProperties
 import org.inkstead.app.lumen.scan.scanBanner
 import org.inkstead.app.lumen.scan.lumenScan
 import org.inkstead.app.design.InkTokens.Spacing
@@ -81,6 +87,9 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
     val langs = remember(selectedLangs) { OcrBridge.languages(org.inkstead.app.recognize.HandwritingReaders.preferredLanguages(), selectedLangs) }
     var offer by remember(path) { mutableStateOf(false) }
     val state = ScanOcr.states[path]
+    val lumen = lumenScan()
+    var resultOpen by androidx.compose.runtime.saveable.rememberSaveable(path) { mutableStateOf(false) }
+    var resultLanguages by remember(path) { mutableStateOf(langs) }
     val showNow by rememberUpdatedState(show)
 
     LaunchedEffect(context) { ScanOcr.attachBatteryContext(context) }
@@ -107,6 +116,10 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
         if (pending != null) showNow(pending.message)
         if (api == null) return@LaunchedEffect
         if (pending?.recognize == true) {
+            if (lumen) {
+                resultOpen = true
+                resultLanguages = pending.languages.ifEmpty { langs }
+            }
             start(pending.languages)
             return@LaunchedEffect
         }
@@ -136,6 +149,43 @@ fun ScanTextBar(session: PdfSession, item: LibraryItem, ask: Int, show: (String)
         }
         ScanOcr.addListener(listener)
         onDispose { ScanOcr.removeListener(listener) }
+    }
+
+    if (lumen && resultOpen && state != null) {
+        var text by remember(path) { mutableStateOf<String?>(null) }
+        LaunchedEffect(path, state.finished) {
+            if (state.finished) {
+                text = withContext(Dispatchers.IO) {
+                    (0 until session.pageCount).mapNotNull { page ->
+                        runCatching { api.ocrText(path, page)?.text }.getOrNull()?.takeIf { it.isNotBlank() }
+                    }.joinToString("\n\n")
+                }
+            }
+        }
+        InkDialog({ resultOpen = false }, DialogProperties(usePlatformDefaultWidth = false)) {
+            ScanRecognition(
+                LibraryPaths.stem(path), LibraryPaths.parentOf(path), session.pageCount, resultLanguages, state, text,
+                onBack = { resultOpen = false },
+                onShare = {
+                    val choice = PdfExportOptions(saveNext = false, share = true)
+                    val failed = { showNow(uiResources.getString(R.string.doc_export_failed)) }
+                    session.run({ runExport(context, session, item, choice) }, failed = { failed() }) { (_, file) ->
+                        runCatching { shareFile(context, file) }.onFailure { failed() }
+                    }
+                },
+                onCopy = { value ->
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText(uiResources.getString(R.string.lumen_scan_copy), value))
+                },
+                onPause = {
+                    when {
+                        state.pausedForLowBattery -> ScanOcr.resumeNow(path)
+                        state.paused -> ScanOcr.resume(path)
+                        else -> ScanOcr.pause(path)
+                    }
+                },
+            )
+        }
     }
 
     if (state != null && (state.running || state.paused || state.pausedForLowBattery) && !state.finished) {

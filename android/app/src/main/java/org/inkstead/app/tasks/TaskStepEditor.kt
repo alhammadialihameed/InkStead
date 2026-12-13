@@ -22,8 +22,10 @@ import org.inkstead.app.knowledge.StepEdit
 import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.app.knowledge.TaskStep
 import org.inkstead.app.knowledge.TextPromptDialog
+import org.inkstead.app.lumen.library.lumenSegment
 import org.inkstead.app.lumen.library.overview
 import org.inkstead.app.ui.ConfirmDialog
+import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkCheckboxRow
@@ -48,12 +50,17 @@ internal fun TaskStepEditor(
     edit: (String, StepEdit) -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.tasks == true
     val read = repository.overview(task.path, task.id) {
         KnowledgeBridge.library(this).taskSteps(task.path, task.id)
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("taskSteps")) {
-        Text(stringResource(R.string.task_steps), Modifier.semantics { heading() },
-            color = ink.onSurface, style = MaterialTheme.typography.titleSmall)
+        Text(
+            stringResource(R.string.task_steps),
+            Modifier.padding(bottom = if (lumen) 8.dp else 0.dp).semantics { heading() },
+            color = if (lumen) ink.onSurfaceMuted else ink.onSurface,
+            style = if (lumen) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall,
+        )
         val warning = error ?: read?.exceptionOrNull()?.let(::stepFailure)
         if (warning != null) Text(stringResource(warning), color = ink.danger, modifier = Modifier.testTag("stepError"))
         val snapshot = read?.getOrNull() ?: return@Column
@@ -62,15 +69,18 @@ internal fun TaskStepEditor(
             var renaming by remember { mutableStateOf<TaskStep?>(null) }
             var removing by remember { mutableStateOf<TaskStep?>(null) }
             var invalid by remember { mutableStateOf(false) }
-            snapshot.steps.forEach { step ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    InkCheckboxRow(step.text, step.done, { edit(snapshot.revision, StepEdit.SetDone(step.id, it)) },
-                        Modifier.weight(1f).testTag("stepToggle"), enabled = !busy)
-                    val label = "\u2068${step.text}\u2069"
-                    InkIconButton(painterResource(R.drawable.ic_pencil), stringResource(R.string.rename) + ", " + label,
-                        { renaming = step; naming = true }, Modifier.testTag("stepRename"), enabled = !busy)
-                    InkIconButton(painterResource(R.drawable.ic_trash), stringResource(R.string.step_remove) + ", " + label,
-                        { removing = step }, Modifier.testTag("stepRemove"), enabled = !busy)
+            Column(verticalArrangement = Arrangement.spacedBy(if (lumen) 2.dp else 0.dp)) {
+                snapshot.steps.forEachIndexed { index, step ->
+                    val seg = if (lumen) Modifier.lumenSegment(index, snapshot.steps.size) else Modifier
+                    Row(Modifier.fillMaxWidth().then(seg), verticalAlignment = Alignment.CenterVertically) {
+                        InkCheckboxRow(step.text, step.done, { edit(snapshot.revision, StepEdit.SetDone(step.id, it)) },
+                            Modifier.weight(1f).testTag("stepToggle"), enabled = !busy)
+                        val label = "\u2068${step.text}\u2069"
+                        InkIconButton(painterResource(R.drawable.ic_pencil), stringResource(R.string.rename) + ", " + label,
+                            { renaming = step; naming = true }, Modifier.testTag("stepRename"), enabled = !busy)
+                        InkIconButton(painterResource(R.drawable.ic_trash), stringResource(R.string.step_remove) + ", " + label,
+                            { removing = step }, Modifier.testTag("stepRemove"), enabled = !busy)
+                    }
                 }
             }
             InkButton(stringResource(R.string.step_add), { renaming = null; naming = true },

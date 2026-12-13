@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,11 +31,13 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.lumen.shell.lumenOverline
 import org.inkstead.app.design.InkTokens.Size
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -51,9 +55,17 @@ import org.inkstead.app.ui.sync.syncIcon
 import org.inkstead.app.ui.sync.syncTitle
 import org.inkstead.app.ui.sync.transportsSummary
 import org.inkstead.inkdesign.InkButton
-import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.LumenCard
-import org.inkstead.inkdesign.LumenDoneOrb
+import org.inkstead.app.lumen.extras.TonalAction
+import org.inkstead.app.design.LocalEink
+import org.inkstead.inkdesign.LumenSettingsTileLook
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.LayoutDirection
 import org.inkstead.inkdesign.LumenGlow
 import org.inkstead.inkdesign.LumenSettingsTile
 import org.inkstead.inkdesign.LumenTileHue
@@ -75,11 +87,14 @@ fun LumenSyncStatusCard(
     val ink = LocalInkColors.current
     val line = SyncText.line(status)
     val count = maxOf(status.deviceCount, devices.size)
-    val headline = if (line == SyncText.Line.UpToDate) pluralStringResource(R.plurals.sync_in_step, count, count) else syncDetail(status, now)
+    val synced = line == SyncText.Line.UpToDate
+    val headline = if (synced) {
+        stringResource(R.string.home_synced) + " · " + pluralStringResource(R.plurals.shell_devices, count, count)
+    } else syncDetail(status, now)
     val words: @Composable ColumnScope.() -> Unit = {
         Text(
-            syncTitle(status),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            (if (synced) stringResource(R.string.privacy_leaves_sync_title) else syncTitle(status)).uppercase(LocalConfiguration.current.locales[0]),
+            style = lumenOverline(),
             color = when (line) {
                 SyncText.Line.Offline, SyncText.Line.OfflineWaiting -> ink.warning
                 SyncText.Line.Attention -> ink.danger
@@ -89,7 +104,7 @@ fun LumenSyncStatusCard(
         )
         Text(
             headline,
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
             color = ink.onSurface,
             modifier = Modifier.semantics { heading() }.testTag("syncHeroTitle"),
         )
@@ -118,29 +133,27 @@ fun LumenSyncStatusCard(
             verticalArrangement = Arrangement.spacedBy(Spacing.s2),
             modifier = Modifier.padding(top = Spacing.s4),
         ) {
-            InkButton(
-                stringResource(R.string.lumen_sync_now),
-                onSyncNow,
-                style = if (primary) InkButtonStyle.Primary else InkButtonStyle.Secondary,
-                enabled = line != SyncText.Line.Syncing,
-                icon = painterResource(R.drawable.ic_syncing),
+            if (primary) InkButton(
+                stringResource(R.string.lumen_sync_now), onSyncNow,
+                enabled = line != SyncText.Line.Syncing, icon = painterResource(R.drawable.ic_syncing),
                 modifier = Modifier.testTag("lumenSyncNow"),
+            ) else TonalAction(
+                stringResource(R.string.lumen_sync_now), onSyncNow, Modifier.testTag("lumenSyncNow"), R.drawable.ic_syncing,
             )
-            InkButton(
-                stringResource(R.string.sync_add_device),
-                onAddDevice,
-                style = InkButtonStyle.Secondary,
-                icon = painterResource(R.drawable.ic_plus),
-                modifier = Modifier.testTag("lumenSyncAddDevice"),
+            TonalAction(
+                stringResource(R.string.sync_add_device), onAddDevice, Modifier.testTag("lumenSyncAddDevice"), R.drawable.ic_plus,
             )
         }
     }
     if (LumenSync.isHero(line)) {
         val busy = line != SyncText.Line.UpToDate
-        LumenGlow(live = busy, Modifier.fillMaxWidth().testTag("syncHero")) {
+        SyncLight(busy) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Icon(
                             painterResource(syncIcon(status)),
                             contentDescription = null,
@@ -151,7 +164,7 @@ fun LumenSyncStatusCard(
                     }
                     buttons(true)
                 }
-                if (wide && !busy) LumenDoneOrb(painterResource(R.drawable.ic_check), Modifier.padding(start = Spacing.s6).testTag("lumenSyncOrb"))
+                if (wide && !busy && androidx.compose.ui.platform.LocalDensity.current.fontScale < 1.5f) SyncRings()
             }
         }
     } else {
@@ -262,19 +275,6 @@ fun LumenSyncDeviceRow(device: DeviceInfo, now: Long, onClick: () -> Unit) {
     }
 }
 
-/** Add a device as the last row of the list: the plus on its tile, the words in the accent. */
-@Composable
-fun LumenSyncAddDeviceRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val ink = LocalInkColors.current
-    LumenSyncRow(R.drawable.ic_plus, LumenTileHue.Blue, onClick, modifier, chevron = false) {
-        Text(
-            stringResource(R.string.sync_add_device),
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = ink.accent,
-        )
-    }
-}
-
 /** A row of a Lumen sync card: the tile, the words, and a chevron when it opens something. */
 @Composable
 fun LumenSyncRow(
@@ -293,12 +293,55 @@ fun LumenSyncRow(
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .heightIn(min = Size.hitTarget)
-            .padding(horizontal = Spacing.s4, vertical = Spacing.s3),
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
     ) {
-        LumenSettingsTile(painterResource(icon), hue)
+        LumenSettingsTile(painterResource(icon), hue, Modifier.size(40.dp).clip(CircleShape))
         Column(Modifier.weight(1f), content = words)
         if (chevron) {
             Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = LocalInkColors.current.onSurfaceMuted, modifier = Modifier.size(18.dp))
         }
+    }
+}
+
+@Composable
+private fun SyncLight(busy: Boolean, content: @Composable () -> Unit) {
+    val ink = LocalInkColors.current
+    val plain = LumenSettingsTileLook.isPlain(ink, LocalEink.current)
+    val modifier = Modifier.fillMaxWidth().testTag("syncHero")
+    if (busy) {
+        LumenGlow(live = true, modifier) { content() }
+    } else LumenCard(modifier) {
+        Box(Modifier.fillMaxWidth().drawWithCache {
+            val light = if (plain || size.width == 0f) null else Brush.radialGradient(
+                listOf(ink.glow, Color.Transparent),
+                Offset(size.width * (if (layoutDirection == LayoutDirection.Rtl) 0.14f else 0.86f), size.height / 2),
+                radius = size.width * 0.58f,
+            )
+            onDrawBehind { if (light != null) drawRect(light) }
+        }.padding(20.dp)) { content() }
+    }
+}
+
+@Composable
+private fun SyncRings() {
+    val ink = LocalInkColors.current
+    val plain = LumenSettingsTileLook.isPlain(ink, LocalEink.current)
+    Box(
+        Modifier.padding(start = Spacing.s4).size(184.dp).testTag("lumenSyncOrb").drawBehind {
+            val r = size.minDimension / 2 - 5.dp.toPx()
+            if (!plain) {
+                val line = ink.glow
+                drawCircle(line, r, style = Stroke(1.dp.toPx()))
+                drawCircle(line, r * 0.66f, style = Stroke(1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))))
+                drawCircle(ink.accent, 4.dp.toPx(), center - Offset(0f, r))
+                drawCircle(ink.accent, 3.dp.toPx(), center + Offset(-0.88f * r, 0.475f * r))
+                drawCircle(ink.success, 4.dp.toPx(), center + Offset(0.96f * r, 0.28f * r))
+                drawCircle(ink.successContainer, 39.dp.toPx())
+            }
+            drawCircle(ink.success, 32.dp.toPx())
+        }, contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_check), null, Modifier.size(36.dp), tint = ink.surfaceRaised)
     }
 }

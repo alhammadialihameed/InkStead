@@ -8,4 +8,11 @@
     <string name="lumen_share_layers">طبقات</string>
     <string name="lumen_share_original">الأصل</string>
     <string name="lumen_share_result">%1$s · %2$s</string>
+    <string name="lumen_share_by_me">شاركتها أنا</string>
+    <string name="lumen_share_with_me">تمت مشاركتها معي</string>
+    <string name="lumen_share_folder">مشاركة مجلد</string>
+    <string name="lumen_share_setup">إعداد المزامنة</string>
+    <string name="lumen_share_only_me">أنت فقط</string>
+    <string name="lumen_share_copy_pick">اختر ملاحظة أو دفترًا</string>
+    <string name="lumen_share_participants">%1$s · عدد الأشخاص %2$d</string>
 </resources>

@@ -65,6 +65,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -94,6 +100,7 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.lumen.shell.LocalLumenShell
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.ui.OpenDoc
@@ -279,6 +286,28 @@ internal fun Context.findActivity(): Activity? = when (this) {
 /** The width of the divider between the panes. */
 private val DIVIDER = 12.dp
 
+@Composable
+internal fun SingleDocumentMenuItems(dismiss: () -> Unit) {
+    val actions = LocalSingleDocumentActions.current ?: return
+    @Composable
+    fun item(label: Int, icon: Int, tag: String, action: () -> Unit) {
+        DropdownMenuItem(
+            text = { Text(stringResource(label)) },
+            leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+            onClick = { dismiss(); action() },
+            modifier = Modifier.testTag(tag),
+        )
+    }
+    item(R.string.ws_library, R.drawable.ic_grid, "wsLibrary", actions.library)
+    item(R.string.ws_new_tab, R.drawable.ic_plus, "wsNewTab", actions.newTab)
+    HorizontalDivider()
+}
+
+/** Reader menus can use the workspace actions without adding a second title bar. */
+class SingleDocumentActions(val library: () -> Unit, val newTab: () -> Unit)
+
+val LocalSingleDocumentActions = androidx.compose.runtime.compositionLocalOf<SingleDocumentActions?> { null }
+
 /**
  * The workspace: the tab strip, one pane or two with a divider, and the floating window. On
  * phones ([compact]) there is one pane only. [resolve] finds the screen of a restored tab (null
@@ -316,30 +345,50 @@ fun WorkspaceScreen(
         androidx.compose.runtime.key(tab.path, place) { TabPane(state, tab.path, resolve, pane, modifier) }
     }
 
-    Column(Modifier.fillMaxSize().background(ink.surface).testTag("workspace")) {
-        TabStrip(
-            state = state,
-            compact = compact,
-            onNewTab = onNewTab,
-            onNewWindow = { path ->
-                if (WorkspaceWindow.open(context, path)) state.close(path)
-            },
-            onRequestCloseAll = {
-                if (w.tabs.size > 1) confirmCloseAll = true else state.update(state.workspace.closeAll())
-            },
-            onRequestGroupNotes = { showGroupDialog = true },
-        )
-        HorizontalDivider(color = ink.outline)
+    val showStrip = !LocalLumenShell.current || w.tabs.size > 1
+    val actions = if (showStrip) null else SingleDocumentActions({ state.shown = false }, onNewTab)
+    val navigation = if (actions == null) Modifier else {
+        val libraryLabel = stringResource(R.string.ws_library)
+        val newTabLabel = stringResource(R.string.ws_new_tab)
+        Modifier.onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && event.isCtrlPressed && event.key == Key.O) {
+                actions.newTab()
+                true
+            } else false
+        }.semantics {
+            customActions = listOf(
+                CustomAccessibilityAction(libraryLabel) { actions.library(); true },
+                CustomAccessibilityAction(newTabLabel) { actions.newTab(); true },
+            )
+        }
+    }
+    Column(Modifier.fillMaxSize().background(ink.surface).then(navigation).testTag("workspace")) {
+        if (showStrip) {
+            TabStrip(
+                state = state,
+                compact = compact,
+                onNewTab = onNewTab,
+                onNewWindow = { path ->
+                    if (WorkspaceWindow.open(context, path)) state.close(path)
+                },
+                onRequestCloseAll = {
+                    if (w.tabs.size > 1) confirmCloseAll = true else state.update(state.workspace.closeAll())
+                },
+                onRequestGroupNotes = { showGroupDialog = true },
+            )
+            HorizontalDivider(color = ink.outline)
+        }
         BoxWithConstraints(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                // The strip took the status bar; the editors below must not pad for it again.
-                .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+                // With a single document the reader owns the top inset as well as the title.
+                .then(if (showStrip) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)) else Modifier),
         ) {
             val total = maxWidth
             val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
             androidx.compose.runtime.CompositionLocalProvider(
+                LocalSingleDocumentActions provides actions,
                 LocalPaneDrag provides (split != null || pip != null),
                 LocalWorkspaceScrollSync provides scrollCoordinator,
             ) {
@@ -580,6 +629,8 @@ private fun TabChip(
     val ink = LocalInkColors.current
     var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
+    // Visible panes already name themselves. Keep their tabs named for TalkBack.
+    val namedByPane = LocalLumenShell.current && (active || beside || floating)
     val openBesideLabel = stringResource(R.string.ws_open_beside)
     val floatLabel = stringResource(R.string.ws_float)
     val closeLabel = stringResource(R.string.ws_close)
@@ -598,6 +649,7 @@ private fun TabChip(
                 // The tab menu as TalkBack actions (UI-20 item 4).
                 .semantics {
                     selected = active
+                    if (namedByPane) contentDescription = tabName(tab.path)
                     customActions = buildList {
                         if (!compact && canSplit && !beside) add(CustomAccessibilityAction(openBesideLabel) { onOpenBeside(); true })
                         if (!compact && canSplit && !floating) add(CustomAccessibilityAction(floatLabel) { onFloat(); true })
@@ -622,7 +674,7 @@ private fun TabChip(
                     modifier = Modifier.widthIn(max = 72.dp).padding(end = 4.dp),
                 )
             }
-            Text(
+            if (!namedByPane) Text(
                 tabName(tab.path),
                 style = MaterialTheme.typography.labelLarge,
                 color = if (active) ink.onAccentContainer else ink.onSurface,
@@ -770,7 +822,7 @@ private fun PipWindow(title: String, onFront: () -> Unit, onClose: () -> Unit, c
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp)
+                            .height(if (LocalLumenShell.current) 48.dp else 40.dp)
                             .background(ink.surfaceSunken)
                             .pointerInputDrag { dx, dy ->
                                 x = (x + dx).coerceIn(0f, (maxW - width).coerceAtLeast(0f))
@@ -779,7 +831,13 @@ private fun PipWindow(title: String, onFront: () -> Unit, onClose: () -> Unit, c
                             .padding(start = Spacing.s3)
                             .testTag("wsPipTitle"),
                     ) {
-                        Text(title, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (LocalLumenShell.current) {
+                            Box(Modifier.weight(1f).semantics { contentDescription = title }, contentAlignment = Alignment.Center) {
+                                Spacer(Modifier.size(36.dp, 4.dp).background(ink.onSurfaceMuted, RoundedCornerShape(2.dp)))
+                            }
+                        } else {
+                            Text(title, style = MaterialTheme.typography.labelLarge, color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        }
                         InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.ws_bring_front), onFront, modifier = Modifier.testTag("wsPipFront"), tint = ink.onSurface, iconModifier = Modifier.size(18.dp))
                         InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.ws_close_window), onClose, modifier = Modifier.testTag("wsPipClose"), tint = ink.onSurface, iconModifier = Modifier.size(18.dp))
                     }
@@ -823,7 +881,7 @@ fun WorkspacePill(state: WorkspaceState, modifier: Modifier = Modifier) {
         onClick = { state.shown = true },
         shape = RoundedCornerShape(InkRadiusFull),
         color = ink.accentContainer,
-        shadowElevation = 4.dp,
+        shadowElevation = if (LocalLumenShell.current && org.inkstead.app.design.LocalEink.current) 0.dp else 4.dp,
         modifier = modifier.testTag("wsPill"),
     ) {
         Text(

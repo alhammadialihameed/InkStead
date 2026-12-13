@@ -470,7 +470,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
         }
     }
 
-    Text(
+    if (lumenSyncOn()) LumenSectionTitle(stringResource(R.string.lumen_sync_how)) else Text(
         stringResource(R.string.transports_title),
         style = MaterialTheme.typography.labelMedium,
         color = ink.onSurfaceMuted,

@@ -7,4 +7,6 @@
     <string name="trash_restore_plan">للاستعادة: %1$d. للتخطّي: %2$d. تبقى العناصر المقفلة والمجلدات التي تحتوي عليها بأكملها في سلة المهملات حتى تفتح القفل.</string>
     <string name="trash_restore_result">تمت الاستعادة: %1$d · تم التخطي بسبب القفل: %2$d · تعذّرت الاستعادة: %3$d</string>
     <string name="trash_close">إغلاق</string>
+    <string name="lumen_trash_empty">إفراغ سلة المهملات…</string>
+    <string name="lumen_trash_retention">تُفرغ بعد 30 يومًا</string>
 </resources>

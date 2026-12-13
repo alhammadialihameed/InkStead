@@ -2,7 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="lumen_area_math">Math</string>
-    <string name="lumen_math_result">Result</string>
     <string name="lumen_math_symbols">Symbols</string>
     <string-array name="lumen_math_key_names">
         <item>Pi</item>
@@ -16,4 +15,8 @@
         <item>Approximately equal</item>
         <item>Less than or equal</item>
     </string-array>
+    <string name="lumen_math_ink">Your handwriting</string>
+    <string name="lumen_math_read_as">Read as</string>
+    <string name="lumen_math_copy_text">Copy as text</string>
+    <string name="lumen_math_or">%1$s or %2$s</string>
 </resources>

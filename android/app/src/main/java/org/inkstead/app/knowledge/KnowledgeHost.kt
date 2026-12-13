@@ -299,17 +299,18 @@ fun KnowledgePlaceContent(repository: InkRepository, place: Place, onOpenPath: (
         place == Place.Knowledge("news") && extrasOn ->
             OfflineGuide(news = true)
         place == Place.Tasks -> TasksScreen(repository, onOpenPath)
-        place is Place.Knowledge && place.view == KnowledgeRoutes.TODAY -> org.inkstead.app.lumen.today.TodayPlace(repository, onOpenPath)
+        place is Place.Knowledge && place.view == KnowledgeRoutes.TODAY -> org.inkstead.app.lumen.today.TodayPlace(repository, onOpenPath, onOpenStudy = org.inkstead.app.lumen.shell.LocalOpenStudy.current)
         place is Place.Knowledge && place.view == KnowledgeRoutes.TODO ->
             TodoTxtScreen(repository, settings[KnowledgeSettings.TODO_PATH], onBack = null, onOpenPath = onOpenPath)
         place is Place.Knowledge && place.view == KnowledgeRoutes.CALENDAR ->
             CalendarTxtScreen(repository, settings[KnowledgeSettings.CALENDAR_PATH], onBack = null)
-        else -> org.inkstead.app.lumen.today.TodayPlace(repository, onOpenPath)
+        else -> org.inkstead.app.lumen.today.TodayPlace(repository, onOpenPath, onOpenStudy = org.inkstead.app.lumen.shell.LocalOpenStudy.current)
     }
 }
 
 @Composable
 fun knowledgePlaceTitle(place: Place.Knowledge): String = when (place.view) {
+    org.inkstead.app.ai.LUMEN_AI_ROUTE -> stringResource(R.string.lumen_area_ai)
     KnowledgeRoutes.TODO -> "todo.txt"
     KnowledgeRoutes.CALENDAR -> "calendar.txt"
     else -> stringResource(knowledgeEntries().firstOrNull { it.view == place.view }?.title ?: R.string.kb_today)
@@ -350,7 +351,10 @@ private fun KbDrawerRow(label: String, icon: Int, selected: Boolean, tag: String
 @Composable
 fun KnowledgePhoneTab(repository: InkRepository, today: Boolean) {
     if (today) {
-        org.inkstead.app.lumen.today.TodayPlace(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) })
+        org.inkstead.app.lumen.today.TodayPlace(
+            repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) },
+            onOpenStudy = org.inkstead.app.lumen.shell.LocalOpenStudy.current,
+        )
     } else {
         TasksScreen(repository, onOpenPath = { p, l -> KnowledgeNav.openPath(p, l) }, sidebarViews = false)
     }
@@ -374,7 +378,10 @@ private fun linkQuestion(context: Context, link: KnowledgeRoutes.Link): Pair<Str
 internal data class KnowledgeEntry(val view: String, val title: Int, val icon: Int)
 
 @Composable
-internal fun knowledgeEntries(): List<KnowledgeEntry> = buildList {
+internal fun knowledgeEntries(repository: InkRepository? = null): List<KnowledgeEntry> = buildList {
+    if (repository != null && org.inkstead.app.ai.showAssistantPlace(repository)) {
+        add(KnowledgeEntry(org.inkstead.app.ai.LUMEN_AI_ROUTE, R.string.lumen_area_ai, R.drawable.ic_ai))
+    }
     if (knowledgeOn) add(KnowledgeEntry("knowledge", R.string.lumen_area_knowledge, R.drawable.ic_graph))
     if (extrasOn) {
         add(KnowledgeEntry("news", R.string.lk_news, R.drawable.ic_star))

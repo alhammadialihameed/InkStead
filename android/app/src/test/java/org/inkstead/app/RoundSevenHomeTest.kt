@@ -15,7 +15,7 @@ class RoundSevenHomeTest {
 
     @Test fun linksRespectFeatureSwitchesAndEngines() {
         val state = AiState(enabled = true)
-        assertEquals(HomeAction.entries, assistantHome(state, ExcludeRules()) { EngineConfig(EngineKind.Local) }.actions)
+        assertEquals(HomeAction.entries, assistantHome(state, ExcludeRules(), place = true, recording = true) { EngineConfig(EngineKind.Local) }.actions)
         val selected = state.copy(features = mapOf(AiSwitch.Ask to false))
         assertEquals(listOf(HomeAction.Views, HomeAction.Exclusions, HomeAction.Log),
             assistantHome(selected, ExcludeRules()) { EngineConfig(if (it == null) EngineKind.Local else EngineKind.Off) }.actions)
@@ -33,6 +33,14 @@ class RoundSevenHomeTest {
         assertEquals(mapOf(HomeAction.Ask to true, HomeAction.Summary to false), home.engines.mapValues { it.value.kind.isExternal })
         assertEquals(2, home.exclusions)
         assertFalse(home.toString().contains("Archive"))
+    }
+
+    @Test fun extraToolsRequirePlaceSwitchEngineAndRecording() {
+        val state = AiState(enabled = true, features = mapOf(AiSwitch.Listen to false))
+        val home = assistantHome(state, ExcludeRules(), place = true) {
+            EngineConfig(if (it == AiFeature.Quiz) EngineKind.Off else EngineKind.Local)
+        }
+        assertEquals(listOf(HomeAction.Ask, HomeAction.Summary, HomeAction.Views, HomeAction.Exclusions, HomeAction.Log), home.actions)
     }
 
     @Test fun privacyRemainsAvailableWithoutAnEngine() {

@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,22 +52,17 @@ import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
-import org.inkstead.app.scan.ScanDestination
 import org.inkstead.app.scan.ScanFilter
 import org.inkstead.app.scan.ScanFlow
 import org.inkstead.app.scan.ScanMode
 import org.inkstead.app.scan.ScanPage
-import org.inkstead.app.scan.ToolButton
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSheet
 import org.inkstead.inkdesign.LumenMotionMode
-import org.inkstead.inkdesign.LumenSettingsTile
-import org.inkstead.inkdesign.LumenTileHue
 import org.inkstead.inkdesign.lumenMotionMode
-import org.inkstead.inkdesign.lumenSelected
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -100,6 +96,7 @@ internal fun ScanStrip(
     onMove: (Int, Int) -> Unit,
     onSelect: (Int) -> Unit,
     onAdd: () -> Unit,
+    onSave: () -> Unit,
     thumbnail: @Composable (ScanPage) -> ImageBitmap?,
 ) {
     val ink = LocalInkColors.current
@@ -124,11 +121,11 @@ internal fun ScanStrip(
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         LazyRow(
             state = list,
-            modifier = Modifier.weight(1f, fill = false).testTag("scanStrip"),
+            modifier = Modifier.weight(1f).testTag("scanStrip"),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
@@ -137,7 +134,7 @@ internal fun ScanStrip(
                     val label = stringResource(R.string.scan_scanned_page, index + 1)
                     Box(
                         Modifier.longPressDraggableHandle().size(56.dp, 76.dp).clip(shape).background(ink.page)
-                            .border(if (on || dragging) 2.dp else 1.dp, if (on || dragging) ink.accent else ink.outline, shape)
+                            .border(2.dp, if (on || dragging) ink.accentFill else androidx.compose.ui.graphics.Color.Transparent, shape)
                             .clickable(role = Role.Tab) { onSelect(index) }
                             .semantics(mergeDescendants = true) {
                                 contentDescription = label
@@ -152,87 +149,42 @@ internal fun ScanStrip(
                         Text(
                             String.format(LocalConfiguration.current.locales[0], "%d", index + 1),
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (on) ink.onAccent else ink.onSurface,
+                            color = ink.onAccentFill,
                             modifier = Modifier.align(Alignment.BottomStart).padding(Spacing.s1)
-                                .background(if (on) ink.accent else ink.surfaceRaised, RoundedCornerShape(6.dp))
+                                .background(ink.accentFill, RoundedCornerShape(50))
                                 .padding(horizontal = Spacing.s1),
                         )
                     }
                 }
             }
-        }
-        InkIconButton(
-            painterResource(R.drawable.ic_plus), stringResource(R.string.scan_add_pages), onAdd,
-            modifier = Modifier.size(56.dp, 76.dp).background(ink.surfaceSunken, shape).testTag("scanAddPages"),
-            tint = ink.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun ScanFilters(
-    current: ScanFilter,
-    names: Map<ScanFilter, String>,
-    onPick: (ScanFilter) -> Unit,
-    onAll: () -> Unit,
-) {
-    val ink = LocalInkColors.current
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.s2),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-    ) {
-        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.s1)) {
-            ScanFilter.entries.forEach { filter ->
-                val on = current == filter
-                val label = names.getValue(filter)
-                val short = when (filter) {
-                    ScanFilter.Original, ScanFilter.Colour -> label
-                    ScanFilter.Greyscale -> stringResource(R.string.lumen_scan_gray)
-                    ScanFilter.BlackAndWhite -> stringResource(R.string.lumen_scan_bw)
-                }
-                Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(if (on) ink.accentContainer else ink.surfaceSunken)
-                        .lumenSelected(on).selectable(on, role = Role.RadioButton) { onPick(filter) }
-                        .semantics { contentDescription = label }.heightIn(min = 48.dp)
-                        .padding(horizontal = Spacing.s3).testTag("scanFilter-${filter.name}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-                ) {
-                    if (on) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = ink.onAccentContainer)
-                    Text(short, color = if (on) ink.onAccentContainer else ink.onSurface, style = MaterialTheme.typography.labelLarge)
-                }
+            item(key = "add") {
+                InkIconButton(
+                    painterResource(R.drawable.ic_plus), stringResource(R.string.scan_add_pages), onAdd,
+                    modifier = Modifier.size(56.dp, 76.dp).background(ink.surfaceSunken, shape).testTag("scanAddPages"),
+                    tint = ink.onSurface,
+                )
             }
         }
-        val all = stringResource(R.string.scan_use_for_all)
-        InkButton(
-            stringResource(R.string.lumen_scan_all), onAll, style = InkButtonStyle.Quiet,
-            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = all }.testTag("scanFilterAll"),
-        )
+        InkButton(stringResource(R.string.save), onSave,
+            modifier = Modifier.testTag("scanSaveOpen"), icon = painterResource(R.drawable.ic_check))
     }
 }
 
 @Composable
-internal fun ScanChoice(value: ScanDestination, on: Boolean, icon: Int, title: Int, sub: Int, onPick: () -> Unit) {
-    val ink = LocalInkColors.current
-    val hue = when (value) {
-        ScanDestination.Pdf -> LumenTileHue.Red
-        ScanDestination.NotebookPages -> LumenTileHue.Orange
-        ScanDestination.NoteAttachment -> LumenTileHue.Blue
-    }
+private fun CameraModeChip(label: String, on: Boolean, tag: String, enabled: Boolean, pick: () -> Unit) {
+    val ink = org.inkstead.app.design.InkTokens.Theme.DARK.colors
+    val shape = RoundedCornerShape(8.dp)
+    val color = if (on) ink.surface else ink.onSurface
+    val fill = if (on) ink.onSurface else ink.scrim
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (on) ink.accentContainer else ink.surfaceSunken)
-            .lumenSelected(on, 20.dp).selectable(on, role = Role.RadioButton, onClick = onPick)
-            .padding(Spacing.s3).testTag("scanDest-${value.name}"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
+        Modifier.clip(shape).selectable(on, enabled = enabled, role = Role.RadioButton, onClick = pick)
+            .testTag(tag).heightIn(min = 48.dp).padding(vertical = 8.dp)
+            .background(fill, shape).then(if (on) Modifier else Modifier.border(1.dp, ink.outline, shape))
+            .padding(start = if (on) 8.dp else 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        LumenSettingsTile(painterResource(icon), hue)
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
-            Text(stringResource(sub), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-        }
-        if (on) Icon(painterResource(R.drawable.ic_check), null, tint = ink.onAccentContainer)
+        if (on) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp), tint = color)
+        Text(label, color = color, style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
     }
 }
 
@@ -241,29 +193,53 @@ internal fun ScanActions(
     filter: ScanFilter,
     names: Map<ScanFilter, String>,
     onPick: (ScanFilter) -> Unit,
-    onAll: () -> Unit,
     onCrop: () -> Unit,
     onRotate: () -> Unit,
     onRetake: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val config = LocalConfiguration.current
+    val scroll = config.screenHeightDp < 600 || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f
     Column(
         Modifier.fillMaxWidth().padding(top = Spacing.s2).testTag("scanTools"),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.s1),
     ) {
-        Row(
-            Modifier.testTag("lumen.scan.actions").horizontalScroll(rememberScrollState()).background(ink.surfaceRaised, RoundedCornerShape(26.dp))
-                .padding(horizontal = Spacing.s2),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+        val gap = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        FlowRow(
+            Modifier.testTag("lumen.scan.actions").then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = 16.dp), horizontalArrangement = gap,
         ) {
-            ToolButton(R.drawable.ic_crop, R.string.scan_crop, "scanCrop", onClick = onCrop)
-            ToolButton(R.drawable.ic_rotate, R.string.scan_rotate, "scanRotate", onClick = onRotate)
-            ToolButton(R.drawable.ic_camera, R.string.scan_retake, "scanRetake", onClick = onRetake)
-            ToolButton(R.drawable.ic_trash, R.string.scan_delete, "scanDelete", tint = ink.danger, onClick = onDelete)
+            @Composable
+            fun Action(icon: Int, label: Int, tag: String, click: () -> Unit) {
+                InkButton(
+                    onClick = click, style = InkButtonStyle.Quiet,
+                    modifier = Modifier.testTag(tag).background(ink.accentContainer, RoundedCornerShape(50)),
+                ) {
+                    Icon(painterResource(icon), null, Modifier.size(18.dp), tint = ink.onAccentContainer)
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = ink.onAccentContainer)
+                }
+            }
+            Action(R.drawable.ic_crop, R.string.scan_crop, "scanCrop", onCrop)
+            Action(R.drawable.ic_rotate, R.string.scan_rotate, "scanRotate", onRotate)
+            Action(R.drawable.ic_undo, R.string.scan_retake, "scanRetake", onRetake)
+            if (config.screenWidthDp < 600) {
+                InkIconButton(painterResource(R.drawable.ic_trash), stringResource(R.string.scan_delete), onDelete,
+                    modifier = Modifier.testTag("scanDelete"), tint = ink.onSurface)
+            }
         }
-        ScanFilters(filter, names, onPick, onAll)
+        FlowRow(
+            Modifier.then(if (scroll) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = 16.dp).selectableGroup(), horizontalArrangement = gap,
+        ) {
+            ScanFilter.entries.forEach { choice ->
+                org.inkstead.inkdesign.InkFilterChip(
+                    names.getValue(choice), choice == filter, { onPick(choice) },
+                    modifier = Modifier.testTag("scanFilter-${choice.name}").semantics { selected = choice == filter },
+                )
+            }
+        }
     }
 }
 
@@ -291,39 +267,17 @@ internal fun DiscardScan(count: Int, onKeep: () -> Unit, onDiscard: () -> Unit) 
 
 @Composable
 internal fun ScanModes(flow: ScanFlow, busy: Boolean) {
-    val ink = org.inkstead.app.design.InkTokens.Theme.DARK.colors
-    if (flow.retake < 0) {
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
-        ) {
-            ScanMode.entries.forEach { mode ->
-                val selected = flow.mode == mode
-                val label = when (mode) {
-                    ScanMode.Document -> R.string.lumen_scan_document
-                    ScanMode.Whiteboard -> R.string.lumen_scan_board
-                    ScanMode.Book -> R.string.lumen_scan_book
-                }
-                Row(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(if (selected) ink.accentContainer else ink.surfaceSunken)
-                        .lumenSelected(selected)
-                        .selectable(selected, enabled = !busy, role = Role.RadioButton) { flow.chooseMode(mode) }
-                        .heightIn(min = 48.dp).padding(horizontal = Spacing.s3).testTag("scanMode-$mode"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (selected) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp), tint = ink.onAccentContainer)
-                    Text(stringResource(label), color = if (selected) ink.onAccentContainer else ink.onSurface,
-                        style = MaterialTheme.typography.labelLarge)
-                }
+    if (flow.retake >= 0) return
+    Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ScanMode.entries.forEach { mode ->
+            val label = when (mode) {
+                ScanMode.Document -> R.string.lumen_scan_document
+                ScanMode.Whiteboard -> R.string.lumen_scan_board
+                ScanMode.Book -> R.string.lumen_scan_book
+            }
+            CameraModeChip(stringResource(label), flow.mode == mode, "scanMode-$mode", enabled = !busy) {
+                flow.chooseMode(mode)
             }
         }
     }
-    val hint = when {
-        flow.retake >= 0 -> R.string.scan_hint
-        flow.mode == ScanMode.Book -> R.string.lumen_scan_fold
-        flow.mode == ScanMode.Whiteboard -> R.string.lumen_scan_ink
-        else -> R.string.scan_hint
-    }
-    Text(stringResource(hint), color = ink.onSurface, style = MaterialTheme.typography.bodySmall)
 }

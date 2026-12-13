@@ -173,13 +173,14 @@ fun InkFormatBar(name: String, modifier: Modifier = Modifier, tools: @Composable
 @Composable
 fun InkFormatTool(icon: Painter, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, on: Boolean? = null, enabled: Boolean = true) {
     val ink = LocalInkColors.current
+    val needsEdge = needsSelectedEdge(ink, org.inkstead.app.design.LocalEink.current, LocalLumenSelection.current)
     if (on != null) {
         IconToggleButton(
             checked = on,
             onCheckedChange = { onClick() },
             enabled = enabled,
             colors = IconButtonDefaults.iconToggleButtonColors(contentColor = FormatBarTokens.tool(ink), checkedContainerColor = FormatBarTokens.onFill(ink), checkedContentColor = FormatBarTokens.onTool(ink), disabledContentColor = FormatBarTokens.disabled(ink)),
-            modifier = modifier.size(48.dp).let { if (on) it.border(1.dp, FormatBarTokens.onEdge(ink), CircleShape) else it }.semantics { contentDescription = label },
+            modifier = modifier.size(48.dp).let { if (on && needsEdge) it.border(1.dp, FormatBarTokens.onEdge(ink), CircleShape) else it }.semantics { contentDescription = label },
         ) { Icon(icon, contentDescription = null) }
     } else {
         InkToolbarButton(icon, label, onClick, modifier = modifier, enabled = enabled)

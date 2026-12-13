@@ -21,6 +21,7 @@ internal fun BoardExportDialog(
     page: String,
     title: String,
     areas: List<InkRect?>,
+    frameNames: List<String?>,
     onNotebook: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -79,5 +80,5 @@ internal fun BoardExportDialog(
                 failed = true
             }
         } else export(choice, null)
-    }, onNotebook, onClose)
+    }, onNotebook, onClose, frameNames)
 }

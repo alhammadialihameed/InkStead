@@ -170,6 +170,8 @@ fun BlockView(block: MdBlock, text: String, onEdit: (() -> Unit)?, modifier: Mod
         }
         // The live view draws the front matter itself, as the note's chip line.
         MdBlockKind.Properties -> CodeView("yaml", content, modifier = modifier.then(tap))
+        // Lumen's live view draws tables itself; nothing else asks for them.
+        MdBlockKind.Table -> CodeView("", content, modifier = modifier.then(tap))
     }
 }
 

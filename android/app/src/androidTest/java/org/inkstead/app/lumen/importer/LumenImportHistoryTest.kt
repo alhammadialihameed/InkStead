@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.importer
 
+import org.inkstead.app.lumen.share.reviewShot
+import org.inkstead.app.lumen.share.exchangeReview
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Handler
@@ -13,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -45,6 +48,10 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LumenImportHistoryTest {
+    companion object {
+        @JvmField @org.junit.ClassRule val orientation = org.inkstead.app.lumen.share.ExchangeOrientation()
+    }
+
     @get:Rule val compose = createComposeRule()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -71,10 +78,14 @@ class LumenImportHistoryTest {
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Import, enabled) }
         val flow = ImportFlow(localized, repository, scope, SnackbarHostState()).apply { start("") }
         compose.setContent {
+            // The localized context is no activity: the permission launcher keeps the activity's registry.
+            val registry = checkNotNull(androidx.activity.compose.LocalActivityResultRegistryOwner.current)
             CompositionLocalProvider(
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides registry,
                 LocalAppSettings provides settings,
                 LocalContext provides localized,
                 LocalResources provides localized.resources,
+                androidx.compose.ui.platform.LocalDensity provides org.inkstead.app.lumen.share.reviewDensity(),
                 LocalConfiguration provides config,
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
@@ -158,7 +169,17 @@ class LumenImportHistoryTest {
         val notebook = node("importPdfNotebook").fetchSemanticsNode().boundsInRoot
         assertTrue(read.bottom < notebook.top)
         shot(variant, "pdf-choice")
+        node("importPdfNotebook").assertIsEnabled().assertIsDisplayed()
+        val start = android.os.SystemClock.elapsedRealtime()
         node("importPdfNotebook").performClick()
+        compose.waitUntil(15_000) { flow.outcome != null || !flow.open }
+        checkNotNull(flow.outcome) { "Import closed without a result at ${flow.step}" }
+        val imported = android.os.SystemClock.elapsedRealtime()
+        node("lumenImportResult").assertIsDisplayed()
+        val visible = android.os.SystemClock.elapsedRealtime()
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+            putString("importMs", "pdf ${imported - start} ${visible - imported}")
+        })
         click("reportMore")
         assertEquals(1, repository.library.listFolder("", SortOrder.Default).size)
         click("importHistory")
@@ -210,5 +231,24 @@ class LumenImportHistoryTest {
         node("historyPreview").assertDoesNotExist()
         assertEquals(1L, (flow.history.page as HistoryPage.Report).value.outcomes.moved)
         shot(variant, "previous")
+    }
+
+    @Test fun recentImportFollowsTheSources() {
+        val flow = show(exchangeReview ?: "light")
+        val source = File(dir, "Lecture.md").apply { writeText("# Lecture") }
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", source)
+        click("importApp-Other")
+        compose.runOnIdle { flow.onPicked(listOf(uri), tree = false) }
+        compose.waitUntil(10_000) { flow.picked != null }
+        click("importStart")
+        click("reportMore")
+        await("importRecent")
+        node("importApp-Goodnotes").assertIsDisplayed()
+        compose.reviewShot("Import")
+        click("recentImport-0")
+        await("historyReport")
+        compose.reviewShot("ImportReport")
+        compose.runOnIdle { flow.history.back() }
+        await("importAll")
     }
 }

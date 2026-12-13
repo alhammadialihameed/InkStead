@@ -31,4 +31,7 @@
     <string name="lumen_join_words_hint">On your other device, tap Use six words under the code. Type them here in the same order.</string>
     <string name="lumen_join_words_none">No device shows these words. Check the first two words, or show a new code on your other device.</string>
     <string name="lumen_join_words_wrong">These words do not match. Check them on your other device and try again.</string>
+    <string name="lumen_sync_how">How it syncs</string>
+    <string name="lumen_sync_battery">Android may delay background checks to save battery.</string>
+    <string name="lumen_sync_battery_settings">Battery settings</string>
 </resources>

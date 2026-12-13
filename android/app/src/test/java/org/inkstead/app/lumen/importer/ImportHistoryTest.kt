@@ -53,6 +53,27 @@ class ImportHistoryTest {
     }
     private val history = ImportHistory(CoroutineScope(Dispatchers.Unconfined), { journal }, { changes++ }, Dispatchers.Unconfined)
 
+    @Test fun recentRunsDoNotOpenHistoryOrAdvancePagination() = kotlinx.coroutines.runBlocking {
+        assertEquals(listOf("0", "1"), history.recent().map { it.id })
+        assertNull(history.page)
+        assertTrue(history.rows.isEmpty())
+        history.open()
+        assertEquals(listOf("runs 0 2", "runs 0 21"), calls)
+    }
+
+    @Test fun recentReportSkipsTheListAndOmitsEmptyKinds() {
+        assertEquals(listOf(2L, 1L), first.contents().map { it.second })
+        history.openRecent(first)
+        assertEquals(first, (history.page as HistoryPage.Report).value.run)
+        history.back()
+        assertNull(history.page)
+        assertTrue(calls.isEmpty())
+        history.open()
+        history.select(first.id)
+        history.back()
+        assertEquals(HistoryPage.ListRuns, history.page)
+    }
+
     @Test fun pagesUseOneExtraRowWithoutSkippingIt() {
         history.open()
         assertTrue(history.more)

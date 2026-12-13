@@ -28,6 +28,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.lumen.math.MathSettingRow
 import org.inkstead.app.lumen.math.mathOptions
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
@@ -97,6 +98,32 @@ fun MathSettingsSheet(onDone: () -> Unit) {
             )
             Text(stringResource(R.string.math_settings_note), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         }
+    }
+}
+
+/** The same settings as rows of Lumen's Math sheet; [onChange] gets what now holds, saved for this device. */
+@Composable
+internal fun MathSettingRows(settings: MathSettings, onChange: (MathSettings) -> Unit) {
+    val context = LocalContext.current
+    var penColor by remember { mutableStateOf(MathPrefs.answerPenColor) }
+    fun save(next: MathSettings) {
+        MathPrefs.save(context, next)
+        onChange(next)
+    }
+    MathSettingRow(
+        stringResource(R.string.math_angles), listOf(stringResource(R.string.math_radians), stringResource(R.string.math_degrees)),
+        if (settings.degrees) 1 else 0, listOf("mathRadians", "mathDegrees"),
+    ) { save(settings.copy(degrees = it == 1)) }
+    MathSettingRow(
+        stringResource(R.string.math_decimal_places), DECIMALS.map { it.toString() },
+        DECIMALS.indexOf(settings.decimals), DECIMALS.map { "mathDecimals-$it" },
+    ) { save(settings.copy(decimals = DECIMALS[it])) }
+    MathSettingRow(
+        stringResource(R.string.math_answer_color), listOf(stringResource(R.string.math_ink_blue), stringResource(R.string.math_pen_color)),
+        if (penColor) 1 else 0, listOf("mathAnswerBlue", "mathAnswerPen"),
+    ) {
+        penColor = it == 1
+        MathPrefs.saveAnswerPenColor(context, penColor)
     }
 }
 

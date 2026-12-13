@@ -149,11 +149,13 @@ fun VoiceNotesScreen(repository: InkRepository, show: (String) -> Unit) {
         return
     }
     val context = LocalContext.current
-    val state = remember(lib) { VoiceNotesState(lib, repository, context.applicationContext) }
+    val state = remember(lib, switches, protection) { VoiceNotesState(lib, repository, context.applicationContext) }
     val revision by SpeechQueue.revision.collectAsState()
     val notice by SpeechQueue.notice.collectAsState()
     LaunchedEffect(lib) { SpeechQueue.attach(context, lib) }
-    LaunchedEffect(state, revision, state.current, state.retryCount) { state.load(lumen) }
+    // A library change can add a recording to the open conversation without a speech job.
+    val libraryRevision = if (lumen) repository.revision else null
+    LaunchedEffect(state, revision, libraryRevision, state.current, state.retryCount) { state.load(lumen) }
     LaunchedEffect(notice) {
         notice?.let {
             SpeechQueue.consumeNotice()
@@ -174,6 +176,31 @@ fun VoiceNotesScreen(repository: InkRepository, show: (String) -> Unit) {
 object VoiceNotesRequest {
     @Volatile
     var recordOnOpen = false
+}
+
+internal val VOICE_FOLDER: String = VoiceConversation.INBOX.substringBefore('/')
+
+/** Creates the Inbox on disk only when the writer actually records or sends something into it. */
+internal fun SpeechLibrary.ensureConversation(conversation: String): String =
+    if (conversation == VoiceConversation.INBOX) voiceInbox() else conversation
+
+/**
+ * Loads voice conversations without creating the "Voice notes" folder on disk: opening Voice for
+ * the first time shows an empty Inbox until something is actually recorded or sent.
+ */
+internal fun loadVoiceConversations(
+    lib: SpeechLibrary,
+    libraryRoot: File,
+    wanted: String,
+): Triple<List<VoiceConversation>, String, List<VoiceMessage>> {
+    if (!File(libraryRoot, VOICE_FOLDER).isDirectory) {
+        val inbox = VoiceConversation(VoiceConversation.INBOX, "Inbox", messages = 0, lastMs = 0L)
+        return Triple(listOf(inbox), VoiceConversation.INBOX, emptyList())
+    }
+    val inbox = lib.voiceInbox()
+    val list = lib.voiceConversations()
+    val path = if (list.any { it.path == wanted }) wanted else inbox
+    return Triple(list, path, lib.voiceMessages(path))
 }
 
 internal enum class VoiceRead {
@@ -199,6 +226,7 @@ class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, pri
     var conversations by mutableStateOf<List<VoiceConversation>>(emptyList())
         private set
     var current by mutableStateOf(VoiceConversation.INBOX)
+    val drafts = androidx.compose.runtime.mutableStateMapOf<String, String>()
     var loadedOwner by mutableStateOf<String?>(null)
         private set
     var messages by mutableStateOf<List<VoiceMessage>>(emptyList())
@@ -221,12 +249,7 @@ class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, pri
     suspend fun load(lumen: Boolean = false) {
         val wanted = current
         val result = withContext(Dispatchers.IO) {
-            runCatching {
-                val inbox = lib.voiceInbox()
-                val list = lib.voiceConversations()
-                val path = if (list.any { it.path == wanted }) wanted else inbox
-                Triple(list, path, lib.voiceMessages(path))
-            }
+            runCatching { loadVoiceConversations(lib, File(repository.libraryRoot), wanted) }
         }
         if (wanted != current) return
         result.onSuccess { (list, path, items) ->
@@ -240,6 +263,25 @@ class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, pri
             firstRead = firstRead.afterFailure()
         }
         transcripts.keys.toList().forEach { reloadTranscript(it) }
+    }
+
+    /** Only materialize one conversation at a time, and discard its messages after matching. */
+    internal suspend fun search(conversations: List<VoiceConversation>, query: String): Set<String> {
+        val owner = loadedOwner
+        val currentMessages = messages
+        return withContext(Dispatchers.IO) {
+            val result = mutableSetOf<String>()
+            for (conversation in conversations) {
+                kotlinx.coroutines.yield()
+                if (conversation.messages == 0) continue
+                val items = if (conversation.path == owner) currentMessages
+                    else runCatching { lib.voiceMessages(conversation.path) }.getOrNull() ?: continue
+                if (SpeechLogic.filterVoiceMessages(items, query, conversation.title).isNotEmpty()) {
+                    result.add(conversation.path)
+                }
+            }
+            result
+        }
     }
 
     suspend fun reloadTranscript(audioPath: String) {
@@ -276,15 +318,20 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
     val days = remember(filteredMessages) { SpeechLogic.days(filteredMessages) }
     val live by VoiceNoteRecorder.live.collectAsState()
     val liveText by VoiceNoteRecorder.transcript.collectAsState()
+    var thread by remember(state) { mutableStateOf(VoiceNotesRequest.recordOnOpen || live != null) }
+    LaunchedEffect(live?.conversation) {
+        if (lumen) live?.conversation?.let { state.current = it; thread = true }
+    }
     val recordingHere = live?.conversation == state.current
     val rows = days.sumOf { it.second.size + 1 } + if (recordingHere) 1 else 0
     var target by remember { mutableStateOf<RecordingSummary?>(null) }
     val failed = stringResource(R.string.toast_action_failed)
-    LaunchedEffect(rows, state.current) {
+    LaunchedEffect(rows, state.current, thread) {
         if (target == null && rows > 0 && searchQuery.isBlank()) listState.scrollToItem(rows - 1)
     }
-    LaunchedEffect(target, state.current, state.loadedOwner, state.messages) {
+    LaunchedEffect(target, state.current, state.loadedOwner, state.messages, state.firstRead) {
         val wanted = target ?: return@LaunchedEffect
+        if (state.firstRead == VoiceRead.Loading) return@LaunchedEffect
         if (state.loadedOwner == state.current) {
             val index = if (wanted.owner == state.current) recordingIndex(days, wanted.id) else null
             if (index == null) show(failed) else listState.scrollToItem(index)
@@ -293,7 +340,7 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
     }
 
     val conversation: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-        Box(Modifier.weight(1f).fillMaxWidth().background(if (lumen) ink.surfaceGrouped else ink.surfaceSunken)) {
+        Box(Modifier.weight(1f).fillMaxWidth().background(if (lumen) ink.surface else ink.surfaceSunken)) {
             if (lumen && !state.loaded && !recordingHere) {
                 VoiceReadStatus(state.firstRead, state::retry, Modifier.align(Alignment.Center))
             } else if (state.loaded && searchQuery.isNotBlank() && filteredMessages.isEmpty()) {
@@ -348,25 +395,51 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
         if (lumen) {
             val openRecording = org.inkstead.app.lumen.voice.LocalOpenRecording.current
             val (recordings, more) = rememberRecordings(state.repository, state.lib, revision)
-            LumenVoice(
-                state.conversations, state.current, convTitle, searchQuery,
-                onQuery = { target = null; searchQuery = it },
-                onNew = { newConversation = true },
-                onPick = { VoicePlayer.stop(); target = null; state.current = it },
-                recordings = recordings,
-                more = more,
-                open = { row ->
-                    VoicePlayer.stop()
-                    if (row.owner.endsWith(".md", ignoreCase = true)) {
-                        searchQuery = ""
-                        state.current = row.owner
-                        target = row
-                    } else if (openRecording != null) {
-                        openRecording(org.inkstead.app.audio.TimeLink(row.owner, row.id, row.path.substringAfterLast('.'), 0L, row.path))
-                    } else show(failed)
-                },
-                conversation = conversation,
-            )
+            val preview: suspend (String) -> String? = remember(state, revision, state.messages) {
+                { path ->
+                    val messages = if (state.loadedOwner == path) state.messages else withContext(Dispatchers.IO) {
+                        runCatching { state.lib.voiceMessages(path) }.getOrNull()
+                    }
+                    messages?.lastOrNull()?.text?.trim()?.takeIf { it.isNotEmpty() }?.take(240)
+                }
+            }
+            val waveforms = remember(recordings.rows) {
+                recordings.rows.mapNotNull { r -> r.waveform?.takeIf { it.isNotEmpty() }?.let { r.path to it } }.toMap()
+            }
+            androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.lumen.voice.LocalVoiceWaveforms provides waveforms) {
+                LumenVoice(
+                    state.conversations, state.current, convTitle, searchQuery,
+                    onQuery = { target = null; searchQuery = it },
+                    onNew = { newConversation = true },
+                    onPick = { path, match ->
+                        VoicePlayer.stop()
+                        target = null
+                        searchQuery = match
+                        state.current = path
+                        thread = true
+                    },
+                    read = state.firstRead, retry = state::retry, thread = thread, recording = live != null,
+                    back = { VoicePlayer.stop(); searchQuery = ""; target = null; thread = false },
+                    preview = preview, search = state::search,
+                    recordings = recordings,
+                    more = more,
+                    open = { row ->
+                        VoicePlayer.stop()
+                        if (row.owner.endsWith(".md", ignoreCase = true)) {
+                            searchQuery = ""
+                            thread = true
+                            state.current = row.owner
+                            // The overview can finish before the conversation query. Wait for
+                            // fresh messages before deciding that the target disappeared.
+                            if (state.loadedOwner == row.owner && state.messages.none { it.id == row.id }) state.retry()
+                            target = row
+                        } else if (openRecording != null) {
+                            openRecording(org.inkstead.app.audio.TimeLink(row.owner, row.id, row.path.substringAfterLast('.'), 0L, row.path))
+                        } else show(failed)
+                    },
+                    conversation = conversation,
+                )
+            }
         } else {
             // Header: the conversation and what it is.
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s2)) {
@@ -446,7 +519,14 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
         ) { name ->
             newConversation = false
             scope.launch {
-                state.io { createVoiceConversation(name) }?.let { state.current = it.path }
+                state.io { createVoiceConversation(name) }?.let {
+                    if (lumen) {
+                        VoicePlayer.stop()
+                        searchQuery = ""
+                        thread = true
+                    }
+                    state.current = it.path
+                }
                 state.load()
             }
         }
@@ -507,6 +587,10 @@ private fun ConversationScreen(state: VoiceNotesState, show: (String) -> Unit, r
         }
     }
 }
+
+@Composable
+private fun voiceBodyStyle() = if (voiceEnabled()) MaterialTheme.typography.bodyLarge
+    else MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp, lineHeight = 27.sp)
 
 @Composable
 private fun DaySeparator(day: LocalDate) {
@@ -577,7 +661,7 @@ private fun MessageRow(
                                 append(message.text)
                                 withStyle(SpanStyle(color = ink.onSurfaceMuted, fontFamily = androidx.compose.ui.text.font.FontFamily.Default, fontSize = 12.sp)) { append("   $time") }
                             },
-                            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp, lineHeight = 27.sp),
+                            style = voiceBodyStyle(),
                             color = ink.onSurface,
                         )
                     }
@@ -723,7 +807,8 @@ private fun VoiceBubble(state: VoiceNotesState, message: VoiceMessage, onMore: (
     }
     val time = if (current && position > 0) "${AudioTime.format(position)} / ${AudioTime.format(message.durationMs)}" else AudioTime.format(message.durationMs)
     if (voiceEnabled()) {
-        LumenVoicePlayback(playing, file != null, org.inkstead.app.audio.AudioTimeline.fraction(position, message.durationMs), time, toggle, onMore)
+        val levels = message.audioPath?.let(org.inkstead.app.lumen.voice.LocalVoiceWaveforms.current::get)
+        LumenVoicePlayback(playing, file != null, org.inkstead.app.audio.AudioTimeline.fraction(position, message.durationMs), time, toggle, onMore, levels = levels)
     } else {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(
@@ -780,7 +865,7 @@ private fun VoiceBubble(state: VoiceNotesState, message: VoiceMessage, onMore: (
                 if (t != null && t.cues.isNotEmpty()) {
                     TranscriptWords(t.cues, if (current) position else null) { ms -> file?.let { VoicePlayer.play(message.id, it.path, ms) } }
                 } else if (message.text.isNotEmpty()) {
-                    Text(message.text, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp, lineHeight = 27.sp), color = ink.onSurface)
+                    Text(message.text, style = voiceBodyStyle(), color = ink.onSurface)
                 }
             }
         }
@@ -928,7 +1013,15 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val live by VoiceNoteRecorder.live.collectAsState()
     val level by VoiceNoteRecorder.level.collectAsState()
-    var text by remember { mutableStateOf("") }
+    var classicDraft by remember { mutableStateOf("") }
+    val lumen = voiceEnabled()
+    val path = state.current
+    val text = if (lumen) state.drafts[path].orEmpty() else classicDraft
+    fun updateDraft(value: String) {
+        if (!lumen) classicDraft = value
+        else if (value.isEmpty()) state.drafts.remove(path)
+        else state.drafts[path] = value
+    }
     var askMic by remember { mutableStateOf(false) }
     val settings = remember { SpeechPrefs(context).load() }
     val recordingHere = live?.conversation == state.current
@@ -944,7 +1037,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                     }
                 }.getOrNull()
             } ?: return@launch
-            state.io { addVoicePhoto(state.current, tmp.path, "") }
+            state.io { addVoicePhoto(ensureConversation(state.current), tmp.path, "") }
             tmp.delete()
             state.load()
         }
@@ -997,7 +1090,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         if (!state.loaded || !VoiceNotesRequest.recordOnOpen) return@LaunchedEffect
         VoiceNotesRequest.recordOnOpen = false
         // Into the inbox: a new voice note, as the prototype's Record does.
-        state.current = state.lib.let { runCatching { withContext(Dispatchers.IO) { it.voiceInbox() } }.getOrDefault(state.current) }
+        state.current = VoiceConversation.INBOX
         if (live != null) return@LaunchedEffect
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             startWhenAllowed = true
@@ -1008,8 +1101,11 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
     fun sendText() {
         val t = text.trim()
         if (t.isEmpty()) return
-        text = ""
-        scope.launch { state.io { addVoiceText(state.current, t) }; state.load() }
+        updateDraft("")
+        scope.launch {
+            state.io { addVoiceText(ensureConversation(path), t) }
+            state.load()
+        }
     }
 
     // Flow 5: the field and the 64 dp microphone in one row, "Hold to talk · tap to lock" over the
@@ -1017,34 +1113,52 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
     // the same place in the tree, so the finger that holds it keeps its gesture.
     val locked = live?.locked == true
     Box(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().background(if (recordingHere) ink.surfaceRaised else if (voiceEnabled()) ink.surfaceGrouped else ink.surfaceSunken)) {
+        Column(Modifier.fillMaxWidth().background(if (recordingHere) ink.surfaceRaised else if (lumen) ink.surface else ink.surfaceSunken)) {
             if (recordingHere) HorizontalRule()
             if (!recordingHere) {
                 Text(
                     stringResource(if (settings.recordMode == RecordMode.Hold) R.string.voice_hold_hint else R.string.voice_tap_hint),
                     style = MaterialTheme.typography.labelMedium,
                     color = ink.onSurfaceMuted,
-                    modifier = Modifier.align(Alignment.End).padding(end = 24.dp, top = 6.dp),
+                    modifier = Modifier.align(Alignment.End).padding(end = if (lumen) 12.dp else 24.dp, top = 6.dp),
                 )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = if (recordingHere) 96.dp else 0.dp).padding(start = 24.dp, end = 24.dp, top = if (recordingHere) 12.dp else 4.dp, bottom = if (recordingHere) 12.dp else 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (lumen) 8.dp else 14.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (recordingHere) 96.dp else 0.dp).padding(
+                    start = if (lumen) 12.dp else 24.dp,
+                    end = if (lumen) 12.dp else 24.dp,
+                    top = if (recordingHere) 12.dp else 4.dp,
+                    bottom = if (recordingHere) 12.dp else if (lumen) 16.dp else 18.dp,
+                ),
             ) {
+                if (lumen && !recordingHere) {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_image),
+                        stringResource(R.string.voice_add_photo),
+                        { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        tint = ink.onSurfaceMuted,
+                    )
+                }
                 Box(Modifier.weight(1f)) {
                     if (recordingHere) {
                         RecordingBar(live!!, level, onCancel = { VoiceNoteRecorder.cancel(); show(uiResources.getString(R.string.voice_discarded)) })
                     } else {
                         org.inkstead.inkdesign.InkComposer(
                             text = text,
-                            onTextChange = { text = it },
+                            onTextChange = ::updateDraft,
                             placeholder = stringResource(R.string.voice_type_hint),
                             sendLabel = stringResource(R.string.voice_send),
                             onSend = { sendText() },
                             maxLines = 4,
-                            accessory = {
-                                InkIconButton(painterResource(R.drawable.ic_image), stringResource(R.string.voice_add_photo), { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, tint = ink.onSurface)
+                            filled = lumen,
+                            accessory = if (lumen) {
+                                if (text.isBlank()) ({}) else null
+                            } else {
+                                {
+                                    InkIconButton(painterResource(R.drawable.ic_image), stringResource(R.string.voice_add_photo), { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, tint = ink.onSurface)
+                                }
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1126,7 +1240,7 @@ private fun LiveTranscriptText(live: LiveTranscript) {
         // The last lines: older text scrolls off the top.
         Text(
             text.subSequence((text.length - LIVE_CHARS).coerceAtLeast(0), text.length),
-            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = ReadingFont, fontSize = 17.sp, lineHeight = 27.sp),
+            style = voiceBodyStyle(),
             maxLines = 3,
         )
         if (live.paused) {
@@ -1213,13 +1327,24 @@ private fun MicButton(
     val finish by androidx.compose.runtime.rememberUpdatedState(onFinish)
     val cancel by androidx.compose.runtime.rememberUpdatedState(onCancel)
     val lock by androidx.compose.runtime.rememberUpdatedState(onLock)
+    val lumen = voiceEnabled()
+    val micBg = when {
+        lumen && recording -> ink.danger
+        lumen -> ink.accentContainer
+        else -> ink.accent
+    }
+    val micTint = when {
+        lumen && recording -> ink.onDanger
+        lumen -> ink.onAccentContainer
+        else -> ink.onAccent
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(if (voiceEnabled()) 56.dp else 64.dp)
-            .recordingLight(voiceEnabled() && recording)
-            .clip(if (voiceEnabled()) RoundedCornerShape(18.dp) else CircleShape)
-            .background(ink.accent)
+            .size(if (lumen) 56.dp else 64.dp)
+            .recordingLight(lumen && recording)
+            .clip(if (lumen) RoundedCornerShape(16.dp) else CircleShape)
+            .background(micBg)
             .semantics {
                 role = Role.Button
                 contentDescription = label
@@ -1263,7 +1388,7 @@ private fun MicButton(
         Icon(
             painterResource(if (recording && locked) R.drawable.ic_send else R.drawable.ic_mic),
             contentDescription = null,
-            tint = ink.onAccent,
+            tint = micTint,
             modifier = Modifier.size(28.dp),
         )
     }

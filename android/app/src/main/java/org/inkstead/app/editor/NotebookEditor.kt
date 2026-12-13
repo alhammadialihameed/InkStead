@@ -130,6 +130,7 @@ import org.inkstead.app.lumen.notebook.LumenTrayDock
 import org.inkstead.app.lumen.notebook.LumenTrayLayer
 import org.inkstead.app.lumen.notebook.LumenTrayLayout
 import org.inkstead.app.lumen.notebook.LumenTrayState
+import org.inkstead.app.lumen.whiteboard.boardBarDots
 import org.inkstead.app.lumen.whiteboard.BoardControls
 import org.inkstead.app.lumen.whiteboard.exportAreas
 import org.inkstead.app.lumen.whiteboard.FrameControls
@@ -267,6 +268,7 @@ fun NotebookEditorScreen(
     val focus = remember { FocusRequester() }
     // The M4 canvas (PEN-11 to PEN-29, PAG-11 to PAG-22); null keeps the M1 editor.
     val cv = rememberCanvasScreen(controller)
+    var boardFrames by remember(controller) { mutableStateOf(false) }
     var boardExport by remember(controller) { mutableStateOf(false) }
     // The canvas's state changes with the page too: this function reads only the parts it needs.
     val reading by remember(cv) { androidx.compose.runtime.derivedStateOf { cv?.state?.readMode == true } }
@@ -879,9 +881,10 @@ fun NotebookEditorScreen(
     }
     val canvasColors = CanvasColors(
         desk = ink.surfaceSunken.toArgb(),
+        // Connectors use their stored colors, including black. Keep the chosen paper under dark controls.
         page = ink.page.toArgb(),
         pageEdge = ink.outline.toArgb(),
-        templateLine = ink.templateLine.toArgb(),
+        templateLine = (if (lumenBoard && paperColor.isEmpty()) ink.outlineStrong else ink.templateLine).toArgb(),
         lasso = ink.lasso.toArgb(),
         accent = ink.accent.toArgb(),
         handleFill = ink.surfaceRaised.toArgb(),
@@ -953,6 +956,7 @@ fun NotebookEditorScreen(
         modifier
             .fillMaxSize()
             .background(ink.surface)
+            .then(if (lumenBoard) boardBarDots(ink.outlineStrong) else Modifier)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .focusRequester(focus)
             .focusable()
@@ -992,6 +996,7 @@ fun NotebookEditorScreen(
     ) {
         androidx.compose.runtime.SideEffect { EditorCompositions.body++ }
         val widthClass = WidthClass.of(maxWidth)
+        val stackBoardControls = maxWidth < 860.dp
         val compact = widthClass.isCompact
         // A fold across the editor (a half-open foldable): the tool tray takes its phone form and moves into one
         // half, so no tool sits on the hinge (InkFold.kt).
@@ -1000,6 +1005,9 @@ fun NotebookEditorScreen(
         Column(Modifier.fillMaxSize().then(fold.modifier)) {
             if (!bare) FollowPage({ page }) { open ->
             TitleBar(
+                boardContext = if (lumenBoard && cv != null) {
+                    { FollowPage({ cv.transform }) { org.inkstead.app.lumen.whiteboard.BoardContext(it.scale) } }
+                } else null,
                 state = state.on(open),
                 readOnly = reading,
                 // Across a fold the bar takes its phone form; Draw with finger moves to the floating tray.
@@ -1089,7 +1097,13 @@ fun NotebookEditorScreen(
                     }
                 },
                 // A planner's calendar (CanvasMoreItems keeps only what belongs to the page).
-                pageItems = cv?.let { screen -> { close -> CanvasMoreItems(screen, close) } },
+                pageItems = cv?.let { screen -> { close ->
+                    if (lumenBoard && (compact || fold.split || reading)) {
+                        MoreItem(R.drawable.ic_cv_fit, stringResource(R.string.cv_fit_content), "whiteboard.fit", close) { screen.view?.fitContent() }
+                        MoreItem(R.drawable.ic_grid, stringResource(R.string.canvas_frames), "whiteboard.frames", close) { boardFrames = true }
+                    }
+                    CanvasMoreItems(screen, close)
+                } },
                 workItems = { close ->
                     if (lumen && !reading && (compact || fold.split) && cv != null && pickers != null) {
                         MoreItem(R.drawable.ic_more, stringResource(R.string.more_tools), "moreAllTools", close) { moreToolsOpen = true }
@@ -1368,7 +1382,7 @@ fun NotebookEditorScreen(
                         CoverableAndroidView(
                             factory = { ctx ->
                                 // In the system's overscroll stretch at the notebook's ends (M3 Gestures, Scroll and pan).
-                                StretchFrame(ctx, InkSurfaceView(ctx, penSettings, fullBleed = lumen && !isBoard)).also { frame -> frame.ink.apply {
+                                StretchFrame(ctx, InkSurfaceView(ctx, penSettings, fullBleed = lumen && (!isBoard || lumenBoard))).also { frame -> frame.ink.apply {
                                     bind(controller)
                                     // The pages around the open one, below it or beside it (PAG-09).
                                     flowPictureSource = FlowPictures({ id -> controller.pageSvg(id) }) { refreshFlowPictures() }
@@ -1457,6 +1471,18 @@ fun NotebookEditorScreen(
                                 .fillMaxSize()
                                 .testTag("inkSurface"),
                         )
+                        if (lumenBoard && cv != null) {
+                            var frames by remember(controller) { mutableStateOf(orderedFrames(controller.scene.objects())) }
+                            DisposableEffect(controller) {
+                                val refresh: () -> Unit = { frames = orderedFrames(controller.scene.objects()) }
+                                controller.addSceneListener(refresh)
+                                onDispose { controller.removeSceneListener(refresh) }
+                            }
+                            val hidden = cv.state.layers.filterNot { it.shown }.map { it.id }.toSet()
+                            FollowPage({ cv.transform }) { transform ->
+                                org.inkstead.app.lumen.whiteboard.BoardLabels(frames.filterNot { it.layer in hidden }, transform)
+                            }
+                        }
                         // The page moves with every scroll and zoom frame: only what follows it reads it (#180, #181).
                         FollowPage({ pageTransform }) { t ->
                             if (authorColors.isNotEmpty()) org.inkstead.app.collab.NotebookAuthorsOverlay(controller.scene.strokes(), authorColors, t)
@@ -1574,8 +1600,9 @@ fun NotebookEditorScreen(
                         }
                         // A place set on another tablet or phone arrives with the synced settings.
                         if (lumenTray != null) LaunchedEffect(lumenTray, repository?.settingsRevision) { lumenTray.refresh() }
-                        // Not while reading or replaying strokes, nor on a phone while the selection bar takes its place.
-                        val showsLumenTray = lumenTray != null && !reading && strokeReplay == null && !(trayCompact && state.selection != null)
+                        // Whiteboard selection tools sit above the two persistent bars.
+                        val showsLumenTray = lumenTray != null && !reading && strokeReplay == null &&
+                            (lumenBoard || !trayCompact || state.selection == null)
                         val onTrayTool: (EditorTool) -> Unit = { tool ->
                             when {
                                 // The shape tool opens its panel (PEN-19).
@@ -1662,6 +1689,7 @@ fun NotebookEditorScreen(
                                     onEraserMode = { if (it != state.eraserMode) controller.toggleEraserMode() },
                                     onEraserSize = { controller.setEraserSize(it) },
                                     onClose = { penBoxOpen = false },
+                                    fingerDrawing = fingerDraws to toggleFingerDrawing,
                                     onMovePreset = { from, to -> controller.movePreset(from, to) },
                                     onRenamePreset = { id, name -> controller.renamePreset(id, name) },
                                     opacity = cv?.let { it.state.penOpacity[state.lastPen] ?: 1f },
@@ -1692,6 +1720,9 @@ fun NotebookEditorScreen(
                         }
                         // A6 (Ali 2026-11-26): on a phone the tools dock across the bottom edge instead of floating.
                         val docked = compact && !fold.split
+                        val showBoardActions = lumenBoard && !bare && !reading && !page.summary.locked &&
+                            strokeReplay == null && pickers != null
+                        val boardInset = if (showBoardActions) 72.dp else 0.dp
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(Spacing.s3),
@@ -1700,7 +1731,7 @@ fun NotebookEditorScreen(
                                 .padding(
                                     start = Spacing.s3,
                                     end = Spacing.s3,
-                                    bottom = when {
+                                    bottom = boardInset + when {
                                         // Lumen: above a tray docked at the bottom (or folded there).
                                         showsLumenTray && lumenTray.dock == LumenTrayDock.Bottom ->
                                             lumenTray.traySize.height.dp + LumenTrayLayout.margin(trayCompact).dp + Spacing.s3
@@ -1859,7 +1890,7 @@ fun NotebookEditorScreen(
                                                     onEditText = sel.objects.singleOrNull()?.takeIf { id ->
                                                         controller.scene.objectOf(id)?.kind.let { it == org.inkstead.app.ink.ObjectKind.Text || it == org.inkstead.app.ink.ObjectKind.Table }
                                                     }?.let { id -> { controller.clearSelection(); cv.canvas.startEditing(id) } },
-                                                    onMath = org.inkstead.app.math.MathActions.mathForSelection(cv, sel),
+                                                    onMath = org.inkstead.app.math.MathActions.mathForSelection(cv, sel, allowTranscription = flags?.math == true),
                                                     editMath = org.inkstead.app.math.MathActions.editForSelection(cv, sel),
                                                     backToInk = org.inkstead.app.math.MathActions.backToInkForSelection(cv, sel),
                                                     onFlashcard = cards?.let { c ->
@@ -1941,7 +1972,32 @@ fun NotebookEditorScreen(
                             // offset only, the place kept in the core stays.
                             val inspectorInset = if (inspectorOpen && !trayCompact && !bare) LumenInspectorWidth + Spacing.s4 else 0.dp
                             val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-                            if (lumenBoard && cv != null && !bare && strokeReplay == null && !penBoxOpen && state.selection == null) {
+                            if (showBoardActions && cv != null && pickers != null) {
+                                var addOpen by remember { mutableStateOf(false) }
+                                org.inkstead.app.lumen.whiteboard.BoardActions(
+                                    state.tool, cv.state.shapeKind == "connector",
+                                    onSelect = { cv.shapePanel = false; onTrayTool(EditorTool.Lasso) },
+                                    onPen = {
+                                        cv.shapePanel = false
+                                        lumenTray.folded = false
+                                        controller.selectTool(EditorTool.of(state.lastPen))
+                                    },
+                                    onNote = { cv.viewCentre().let { (x, y) -> cv.canvas.addStickyNote(x, y) } },
+                                    onShape = {
+                                        controller.selectTool(EditorTool.Shapes)
+                                        if (cv.state.shapeKind == "connector") cv.canvas.setShapeKind("auto")
+                                        cv.shapePanel = true
+                                    },
+                                    onConnector = {
+                                        cv.shapePanel = false
+                                        controller.selectTool(EditorTool.Shapes)
+                                        cv.canvas.setShapeKind("connector")
+                                    },
+                                    onAdd = { addOpen = true },
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(end = inspectorInset, bottom = 12.dp),
+                                ) { InsertMenu(cv, pickers, addOpen, { addOpen = false }) }
+                            }
+                            if (lumenBoard && cv != null && !bare && strokeReplay == null) {
                                 val empty = noStrokes && !hasObjects
                                 if (empty && !reading && !canvasEditing && !page.summary.locked && !inspectorOpen) {
                                     EmptyBoard(Modifier.align(Alignment.Center).padding(Spacing.s4))
@@ -1961,6 +2017,9 @@ fun NotebookEditorScreen(
                                         frames = {
                                             androidx.compose.runtime.key(page.summary.id) {
                                                 FrameControls(
+                                                    compact = top,
+                                                    menu = boardFrames,
+                                                    onMenu = { boardFrames = it },
                                                     writable = !reading && !page.summary.locked && cv.viewW > 0 && cv.viewH > 0,
                                                     transform = transform,
                                                     frames = {
@@ -1983,7 +2042,7 @@ fun NotebookEditorScreen(
                                             }
                                         },
                                         modifier = Modifier.align(if (top) Alignment.TopEnd else Alignment.BottomEnd)
-                                            .padding(end = end, top = if (top) inset else 0.dp, bottom = if (top) 0.dp else inset)
+                                            .padding(end = end, top = if (top) inset else 0.dp, bottom = if (top || !showBoardActions) 0.dp else if (stackBoardControls) inset + 76.dp else 0.dp)
                                             .padding(Spacing.s3),
                                     ) {
                                         if (!empty && cv.state.prefs.showMinimap && cv.viewW > 0f) {
@@ -1992,9 +2051,10 @@ fun NotebookEditorScreen(
                                     }
                                 }
                             }
-                            val lumenPenCard: @Composable () -> Unit = { penBox(false) }
+                            if (showsLumenTray && penBoxOpen && !lumenTray.folded) penBox(false)
                             if (showsLumenTray) LumenTrayLayer(
                                 state = lumenTray,
+                                modifier = if (showBoardActions) Modifier.padding(bottom = boardInset) else Modifier,
                                 editor = state,
                                 compact = trayCompact,
                                 tray = { _, grip, shadow ->
@@ -2012,9 +2072,6 @@ fun NotebookEditorScreen(
                                         shadow = shadow,
                                     )
                                 },
-                                // The pen box grows out of the tray, on a tablet and on a phone.
-                                penCardOpen = penBoxOpen,
-                                penCard = lumenPenCard,
                                 leftInset = if (rtl) inspectorInset else 0.dp,
                                 rightInset = if (rtl) 0.dp else inspectorInset,
                             )
@@ -2073,12 +2130,23 @@ fun NotebookEditorScreen(
                             .padding(top = hintRoom.top.dp)
                         // Flow 11: the first new notebook says where to write, until its first stroke.
                         if (!lumen && firstHint && !bare && !reading) FirstNotebookHint(hintPlace)
-                        if (lumenTray != null && !isBoard && !bare && !reading && !penBoxOpen && toast == null &&
-                            (firstHint || tips?.showing == org.inkstead.app.ui.TipId.WriteHint)
+                        val audioBottomCard = audio != null && (recordingHere != null || (audio.selected != null && audio.panelOpen && !playerInPanel))
+                        val hasBottomCard = audioBottomCard || (cards?.draft != null)
+                        if (org.inkstead.app.lumen.notebook.showsWriteHint(
+                                hasTray = lumenTray != null,
+                                isBoard = isBoard,
+                                bare = bare,
+                                reading = reading,
+                                penBoxOpen = penBoxOpen,
+                                hasToast = toast != null,
+                                hasBottomCard = hasBottomCard,
+                                hintRequested = firstHint || tips?.showing == org.inkstead.app.ui.TipId.WriteHint,
+                            )
                         ) {
-                            val edge = lumenTray.dock
+                            val tray = lumenTray!!
+                            val edge = tray.dock
                             val inset = if (showsLumenTray) LumenTrayLayout.margin(trayCompact).dp + 16.dp else 0.dp
-                            val rail = if (edge.vertical) lumenTray.traySize.width.dp + inset else 0.dp
+                            val rail = if (edge.vertical) tray.traySize.width.dp + inset else 0.dp
                             LumenWriteHint(
                                 first = firstHint, compact = trayCompact, finger = fingerDraws,
                                 gestures = penSettings.twoFingerUndo && penSettings.threeFingerRedo,
@@ -2086,7 +2154,7 @@ fun NotebookEditorScreen(
                                 onDone = { if (firstHint) appSettings.finishFirstNotebookHint() else tips?.dismiss() },
                                 modifier = Modifier.align(Alignment.BottomCenter)
                                     .absolutePadding(left = if (edge == LumenTrayDock.Left) rail else 0.dp, right = if (edge == LumenTrayDock.Right) rail else 0.dp)
-                                    .padding(bottom = if (edge == LumenTrayDock.Bottom) lumenTray.traySize.height.dp + inset else 16.dp),
+                                    .padding(bottom = if (edge == LumenTrayDock.Bottom) tray.traySize.height.dp + inset else 16.dp),
                             )
                         }
                         // PEN-33 T10: while a polyline, closed polyline or curve is made tap by tap.
@@ -2196,12 +2264,14 @@ fun NotebookEditorScreen(
         cv?.let { screen ->
             if (lumenBoard && boardExport) {
                 androidx.compose.runtime.key(controller, page.summary.id, page.summary.locked) {
-                    val areas = remember {
+                    val frames = remember {
                         val hidden = screen.state.layers.filterNot { it.shown }.map { it.id }.toSet()
-                        exportAreas(screen.visibleRect(), orderedFrames(controller.scene.objects().filterNot { it.layer in hidden }))
+                        orderedFrames(controller.scene.objects().filterNot { it.layer in hidden })
                     }
+                    val areas = remember { exportAreas(screen.visibleRect(), frames) }
                     BoardExportDialog(
                         controller.notebookHandle, page.summary.id, state.notebookTitle, areas,
+                        frameNames = remember { frames.map { org.inkstead.app.lumen.whiteboard.frameName(it) } },
                         onNotebook = { boardExport = false; screen.dialog = CanvasDialog.Export },
                         onClose = { boardExport = false },
                     )
@@ -2448,6 +2518,7 @@ fun NotebookEditorScreen(
 
 @Composable
 private fun TitleBar(
+    boardContext: (@Composable () -> Unit)? = null,
     state: EditorState,
     compact: Boolean,
     panelOpen: Boolean,
@@ -2534,7 +2605,7 @@ private fun TitleBar(
             .fillMaxWidth()
             // Grow for large text so the title never runs into its context line.
             .heightIn(min = if (lumen) 64.dp else 60.dp)
-            .background(ink.surface)
+            .then(if (boardContext == null) Modifier.background(ink.surface) else Modifier)
             .padding(horizontal = if (compact || lumen) Spacing.s1 else Spacing.s3)
             .guardActivationKeys(keyNav),
     ) {
@@ -2554,14 +2625,16 @@ private fun TitleBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("notebookTitle"),
             )
-            val context = stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size)
-            Text(
-                if (folder.isBlank()) context else "$folder · $context",
-                style = if (lumen) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp) else MaterialTheme.typography.labelMedium,
-                color = ink.onSurfaceMuted,
-                maxLines = 1,
-                modifier = Modifier.testTag("pageContext"),
-            )
+            if (boardContext != null) boardContext() else {
+                val context = stringResource(R.string.editor_context, state.currentIndex + 1, state.pages.size)
+                Text(
+                    if (folder.isBlank()) context else "$folder · $context",
+                    style = if (lumen) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 17.sp) else MaterialTheme.typography.labelMedium,
+                    color = ink.onSurfaceMuted,
+                    maxLines = 1,
+                    modifier = Modifier.testTag("pageContext"),
+                )
+            }
         }
         recordCapsule?.invoke()
         if (readOnly) {
@@ -2701,14 +2774,22 @@ private fun TitleBar(
 }
 
 @Composable
-internal fun BarButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean? = null, tag: String? = null, onClick: () -> Unit) {
+internal fun BarButton(
+    icon: Int,
+    label: Int,
+    enabled: Boolean = true,
+    pressed: Boolean? = null,
+    tag: String? = null,
+    width: androidx.compose.ui.unit.Dp = 48.dp,
+    onClick: () -> Unit,
+) {
     // A title bar button (toolbar.json): a toggle where it has an on state ([pressed]), a plain button otherwise.
     val modifier = if (tag != null) Modifier.testTag(tag) else Modifier
     org.inkstead.app.a11y.LargeToolbarLabel(stringResource(label)) {
         if (pressed != null) {
-            InkToolbarToggle(painterResource(icon), stringResource(label), pressed, { onClick() }, modifier = modifier, enabled = enabled)
+            InkToolbarToggle(painterResource(icon), stringResource(label), pressed, { onClick() }, modifier = modifier, enabled = enabled, width = width)
         } else {
-            InkToolbarButton(painterResource(icon), stringResource(label), onClick, modifier = modifier, enabled = enabled)
+            InkToolbarButton(painterResource(icon), stringResource(label), onClick, modifier = modifier, enabled = enabled, width = width)
         }
     }
 }

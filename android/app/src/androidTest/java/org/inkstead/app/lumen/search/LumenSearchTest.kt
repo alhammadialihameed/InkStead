@@ -6,8 +6,17 @@ import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performImeAction
+import org.inkstead.app.lumen.ReadingShot
+import org.inkstead.app.editor.LocalInkRepository
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
@@ -15,7 +24,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
@@ -31,9 +39,9 @@ import java.io.File
 
 /** Search with lumen.search on is the Lumen screen on the same search; off, the screen stays as it was. */
 @RunWith(AndroidJUnit4::class)
-class LumenSearchTest {
+class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var dir: File? = null
 
@@ -42,17 +50,22 @@ class LumenSearchTest {
         dir?.deleteRecursively()
     }
 
-    private fun show(lumen: Boolean): InkRepository {
+    private val state = SearchState()
+
+    private fun show(lumen: Boolean, shot: ReadingShot = ReadingShot.Light): InkRepository {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.filesDir, "lumen-search-${System.nanoTime()}").apply { mkdirs() }
         dir = root
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(CoreBridge.core, File(root, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
         val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Search, lumen) }
+        compose.activityRule.scenario.onActivity {
+            it.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { shot == ReadingShot.Dark })
+        }
         compose.setContent {
-            InksteadTheme {
-                CompositionLocalProvider(LocalAppSettings provides settings) {
-                    SearchScreen(repository, SearchState(), onOpenHit = {}, onOpen = {})
+            shot.Theme {
+                CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repository) {
+                    SearchScreen(repository, state, onOpenHit = {}, onOpen = {})
                 }
             }
         }
@@ -81,6 +94,56 @@ class LumenSearchTest {
         // The source tabs show with one source too: All and Typed text, each with its count.
         waitFor(hasTestTag("lumenSearchTab-All"))
         waitFor(hasTestTag("lumenSearchTab-Typed"))
+    }
+
+    @Test fun mixedResults() = results(ReadingShot.Light)
+    @Test fun mixedResultsDark() = results(ReadingShot.Dark)
+    @Test fun mixedResultsArabic() = results(ReadingShot.Arabic)
+
+    private fun results(shot: ReadingShot) {
+        val repository = show(true, shot)
+        val library = repository.library
+        val folder = library.createFolder("", "Physics").path
+        for ((title, text) in listOf(
+            "Thesis outline" to "2.3 Finite-time Carnot engines and the optical trap. #physics",
+            "Kinetic theory" to "The efficiency of a Carnot engine depends only on the temperatures of the two reservoirs.",
+            "Thermodynamics" to "The Carnot cycle is the upper bound for a heat engine. [[Thesis outline]]",
+        )) {
+            library.openNote(library.createNote(folder, title).path).apply { setText(text); save() }
+        }
+        library.createNotebookIn(folder, "Carnot lecture")
+        val pdf = File(requireNotNull(dir), "Carnot diagrams.pdf")
+        val document = android.graphics.pdf.PdfDocument()
+        try {
+            val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(612, 792, 1).create())
+            page.canvas.drawText("Carnot cycle and heat transfer", 40f, 60f, android.graphics.Paint().apply { textSize = 24f })
+            document.finishPage(page)
+            pdf.outputStream().use { document.writeTo(it) }
+        } finally {
+            document.close()
+        }
+        library.importFile(pdf.path, folder)
+        repository.changed()
+        compose.onNodeWithTag("searchField").performTextInput("carnot")
+        compose.onNodeWithTag("searchField").performImeAction()
+        waitFor(hasTestTag("lumenSearchCount"))
+        waitFor(hasTestTag("media-Pdf"))
+        compose.onNodeWithTag("searchBack").assertExists()
+        for (chip in listOf("media-Pdf", "searchScopeAllLibraries")) {
+            compose.onNode(hasTestTag(chip) and hasAnyAncestor(hasTestTag("searchFilters"))).assertExists()
+        }
+        compose.onNodeWithTag("lumenSearchKind-All").assertDoesNotExist()
+        if (InstrumentationRegistry.getArguments().getString("lumenShots") == "true") {
+            compose.waitForIdle()
+            android.os.SystemClock.sleep(950)
+            shot.save("search", "results")
+        }
+        compose.onNodeWithTag("media-Pdf").performScrollTo().performClick()
+        compose.onNodeWithTag("searchScopeAllLibraries").performScrollTo().performClick()
+        compose.runOnIdle { assertTrue(state.libraryScope == org.inkstead.app.library.SearchLibraryScope.AllLibraries) }
+        waitFor(hasTestTag("lumenSearchCount"))
+        compose.onNodeWithTag("searchClear").performClick()
+        compose.runOnIdle { assertTrue(state.query.isEmpty()) }
     }
 
     @Test

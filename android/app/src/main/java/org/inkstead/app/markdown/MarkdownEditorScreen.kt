@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -98,6 +100,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.markdown.LiveLines
+import org.inkstead.app.lumen.markdown.LiveTableEditing
+import org.inkstead.app.lumen.markdown.LiveTables
+import org.inkstead.app.lumen.markdown.MarkdownGlyph
+import org.inkstead.app.lumen.markdown.painter
 import org.inkstead.app.collab.authorTint
 import org.inkstead.app.collab.peerCursors
 import org.inkstead.app.design.InkBottomSheet
@@ -106,6 +113,7 @@ import org.inkstead.app.design.InkEdge
 import org.inkstead.app.design.InkTokens.Motion
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.sheetSurface
 import org.inkstead.app.design.ReadingFont
 import org.inkstead.app.design.inkSlideIn
 import org.inkstead.app.design.inkSlideOut
@@ -130,6 +138,7 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkTextField
+import org.inkstead.app.knowledge.KnowledgeBridge
 import org.inkstead.app.knowledge.KnowledgeNav
 import org.inkstead.app.knowledge.KnowledgeRoutes
 import org.inkstead.app.knowledge.KnowledgeSettings
@@ -240,6 +249,18 @@ fun MarkdownEditorScreen(
     NoteEditor(repository, settings, session, line, dark, snackbar, navigation, modifier)
 }
 
+/** What the formatting bar puts before a line: a heading, a quote or a list. */
+private val LINE_MARK = Regex("^\\s*(#{1,6}|>|[-*+]( \\[.])?|\\d+[.)]) $")
+
+/** Where the caret starts when a note opens: on [line], at the end of a new empty note, or at 0. */
+internal fun initialNoteCursor(text: String, line: Int?): Int =
+    line?.let { MarkdownEditing.offsetOfLine(text, it) }
+        ?: if (org.inkstead.app.lumen.markdown.LumenMarkdownText.isEmptyNote(text)) text.length else 0
+
+/** A jumped-to line or a brand-new empty note takes the cursor right away on both phones and tablets. */
+internal fun shouldAutoFocusOnOpen(text: String, line: Int?, view: NoteView): Boolean =
+    view != NoteView.Reading && (line != null || org.inkstead.app.lumen.markdown.LumenMarkdownText.isEmptyNote(text))
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NoteEditor(
@@ -258,9 +279,18 @@ private fun NoteEditor(
     val uiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val path = session.path
-    val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
+    val initialCursor = initialNoteCursor(session.text, line)
     var value by remember(session) { mutableStateOf(TextFieldValue(session.text, TextRange(initialCursor))) }
+    // Lumen's live tables: what is typed in a cell goes into the note as one edit when the writer leaves it.
+    val cells = remember(session) { LiveTableEditing(scope, KnowledgeBridge.core::markdownCellPatch) }
+    val noteFocus = remember(session) { NoteFocus() }
+    val cellChanged by remember(cells) { androidx.compose.runtime.derivedStateOf { cells.active?.changed == true } }
+    fun saveNow() {
+        cells.flush(keep = true)
+        session.saveNow()
+    }
     var spans by remember(session) { mutableStateOf<List<MdSpan>>(emptyList()) }
+    var liveDocument by remember(session) { mutableStateOf(LiveDocument("", emptyList())) }
     var textLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
     // #184: Simple (the default) or Advanced; Simple always shows the live view, without marks.
     var editorMode by remember(session) { mutableStateOf(settings.editorModes.openMode(path)) }
@@ -298,6 +328,9 @@ private fun NoteEditor(
     var suggestions by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var page by remember { mutableStateOf<String?>(null) }
     val noteBlocks = rememberNoteBlocks(value.text)
+    val drawsTables = org.inkstead.app.lumen.markdown.LumenMarkdownText.TABLE_GRID && settings.lumen.markdown &&
+        view == NoteView.Live && editorMode == EditorMode.Advanced
+    val noteTables = rememberNoteTables(value.text, drawsTables)
     val checklist = remember(value.text.take(300)) { isChecklist(value.text) }
     var checklistAsText by remember(session) { mutableStateOf(false) }
     var insertingTemplate by remember { mutableStateOf(false) }
@@ -306,7 +339,7 @@ private fun NoteEditor(
     var showsHistory by remember { mutableStateOf(false) }
     var initialVersion by remember { mutableStateOf<String?>(null) }
     fun openHistory(id: String?) {
-        session.saveNow()
+        saveNow()
         initialVersion = id
         showsHistory = true
     }
@@ -400,9 +433,15 @@ private fun NoteEditor(
     }
 
     // Spans come from the core, off the main thread; the field shows the last ones until then.
-    LaunchedEffect(value.text) {
+    val indexLive = settings.lumen.markdown && view == NoteView.Live && editorMode == EditorMode.Advanced
+    LaunchedEffect(value.text, indexLive) {
         val text = value.text
-        spans = withContext(Dispatchers.Default) { runCatching { repository.core.markdownSpans(text) }.getOrDefault(emptyList()) }
+        val (parsed, document) = withContext(Dispatchers.Default) {
+            val result = runCatching { repository.core.markdownSpans(text) }.getOrDefault(emptyList())
+            result to if (indexLive) LiveDocument(text, result) else null
+        }
+        spans = parsed
+        if (document != null) liveDocument = document
     }
     val properties = remember(value.text) {
         runCatching { repository.core.noteProperties(value.text) }.getOrDefault(emptyList())
@@ -449,7 +488,10 @@ private fun NoteEditor(
             .filter { it.path != path }
     }
     LaunchedEffect(session) {
-        if (line != null && view != NoteView.Reading) runCatching { focus.requestFocus() }
+        if (shouldAutoFocusOnOpen(session.text, line, view)) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { focus.requestFocus() }
+        }
     }
     // A note opened from the graph shows its graph too.
     LaunchedEffect(session) {
@@ -479,6 +521,35 @@ private fun NoteEditor(
         onDispose { repository.removeDocumentListener(listener) }
     }
 
+    // The app wrote in this note from another screen (the slides' choice beside it): the open text takes it in.
+    // Only the Lumen slides write there; with them off the classic editor keeps taking remote edits through its listener.
+    LaunchedEffect(repository.revision) {
+        if (!settings.lumen.slides) return@LaunchedEffect
+        val before = value
+        if (session.takeCoreEdit()) {
+            val change = MarkdownEditing.diff(before.text, session.text)
+            fun move(p: Int) = (if (change != null && p >= change.start + change.len) p + change.inserted.length - change.len else p).coerceIn(0, session.text.length)
+            value = TextFieldValue(session.text, TextRange(move(before.selection.start), move(before.selection.end)))
+            refreshHistory()
+        }
+    }
+
+    cells.text = { value.text }
+    cells.apply = { change ->
+        val t = value.text
+        val end = change.start + change.len
+        val delta = change.inserted.length - change.len
+        fun move(p: Int) = if (p >= end) p + delta else p.coerceAtMost(change.start)
+        val next = t.substring(0, change.start) + change.inserted + t.substring(end)
+        if (next != t) session.edit(next)
+        value = TextFieldValue(next, TextRange(move(value.selection.start), move(value.selection.end)))
+        refreshHistory()
+    }
+    cells.refused = { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.lumen_md_cell_refused)) } }
+    // A cell still open when the app goes to the background or the note closes is written first, before the note saves.
+    androidx.lifecycle.compose.LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { cells.flush(keep = true) }
+    DisposableEffect(cells) { onDispose { cells.flush() } }
+
     fun apply(edit: TextEdit) {
         val next = TextFieldValue(edit.text, TextRange(edit.selStart, edit.selEnd))
         if (next.text != value.text) session.edit(next.text)
@@ -487,6 +558,29 @@ private fun NoteEditor(
     }
 
     fun current() = TextEdit(value.text, value.selection.start, value.selection.end)
+
+    /** A button of the formatting bar or a shortcut: in an open cell it works on the cell's words. */
+    fun act(action: (TextEdit) -> TextEdit) {
+        val cell = cells.active ?: return apply(action(current()))
+        val before = TextEdit(cell.field.text, cell.field.selection.start, cell.field.selection.end)
+        val after = action(before)
+        val inserted = MarkdownEditing.diff(before.text, after.text)?.inserted.orEmpty()
+        when {
+            '\n' in inserted -> {
+                // A block cannot stand in a cell: it goes under the table.
+                // The table's end is read before the cell is written: words with a pipe or a line break leave the
+                // table unparsed until the core has seen it. The cell's edit lies inside, so the end moves by its size.
+                val textBefore = value.text
+                val tableEnd = noteTables.forText(textBefore).tables.firstOrNull { t -> t.rows.any { row -> row.cells.any { cells.isActive(it, textBefore) != null } } }?.end
+                cells.flush()
+                val end = tableEnd?.let { (it + value.text.length - textBefore.length).coerceIn(0, value.text.length) } ?: value.text.length
+                apply(action(TextEdit(value.text, end)))
+            }
+            // Headings, lists and quotes mark a line; a cell has none.
+            LINE_MARK.containsMatchIn(inserted) && after.text.startsWith(inserted) -> Unit
+            else -> cell.field = TextFieldValue(after.text, TextRange(after.selStart, after.selEnd))
+        }
+    }
 
     fun onValueChange(new: TextFieldValue) {
         var next = new
@@ -602,7 +696,7 @@ private fun NoteEditor(
 
     /** Move to trash (`f3_md_more`): the note closes; the library says so, with Undo. */
     fun trashNote() {
-        session.saveNow()
+        saveNow()
         scope.launch {
             runCatching { repository.io { trashItem(path) } }
                 .onSuccess { entry ->
@@ -617,17 +711,34 @@ private fun NoteEditor(
         }
     }
 
-    fun undo() {
-        session.undo()?.let { cursor -> value = TextFieldValue(session.text, TextRange(cursor.coerceIn(0, session.text.length))) }
+    fun step(action: () -> Int?) {
+        // An open cell is the last edit: it is written first, so this takes that one back.
+        cells.flush()
+        val before = value
+        action()?.let { cursor ->
+            val text = session.text
+            val at = cursor.coerceIn(0, text.length)
+            // A cell's edit stays in the table: the caret does not go in, which would open the table as text.
+            val change = MarkdownEditing.diff(before.text, text)
+            // Where the tables lie, also those whose grid waits for the core: a step that takes back a cell with a pipe
+            // leaves the table unparsed for a moment.
+            val tables = if (drawsTables) noteTables.forText(before.text).forText(text).bounds.map { it.first to it.last } else emptyList()
+            val inTable = tables.any { (start, end) -> at > start && at <= end && before.selection.min !in (start + 1)..end }
+            val selection = if (inTable) {
+                fun move(p: Int) = (if (change != null && p >= change.start + change.len) p + change.inserted.length - change.len else p).coerceIn(0, text.length)
+                TextRange(move(before.selection.start), move(before.selection.end))
+            } else TextRange(at)
+            value = TextFieldValue(text, selection)
+        }
         refreshHistory()
     }
 
-    fun redo() {
-        session.redo()?.let { cursor -> value = TextFieldValue(session.text, TextRange(cursor.coerceIn(0, session.text.length))) }
-        refreshHistory()
-    }
+    fun undo() = step(session::undo)
+
+    fun redo() = step(session::redo)
 
     fun setView(new: NoteView) {
+        cells.flush()
         if (editorMode == EditorMode.Simple && new != NoteView.Live) {
             // Source or Reading asked for in Simple (Note info › Edit as YAML): this note goes to
             // Advanced, which has them (#184).
@@ -743,6 +854,7 @@ private fun NoteEditor(
 
     val shortcuts = Modifier.onPreviewKeyEvent { e ->
         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (e.key == Key.Tab && cells.active != null) return@onPreviewKeyEvent false
         if (e.key == Key.Tab && view != NoteView.Reading && !e.isCtrlPressed) {
             val edit = current()
             val lineStart = MarkdownEditing.lineStart(edit.text, edit.selMin)
@@ -760,10 +872,10 @@ private fun NoteEditor(
             e.key == Key.Y -> { redo(); true }
             e.key == Key.E && editorMode == EditorMode.Advanced -> { setView(if (view == NoteView.Reading) lastEditView else NoteView.Reading); true }
             view == NoteView.Reading -> false
-            e.key == Key.B -> { apply(MarkdownEditing.wrap(current(), "**")); true }
-            e.key == Key.I -> { apply(MarkdownEditing.wrap(current(), "*")); true }
-            e.key == Key.K -> { apply(MarkdownEditing.insertLink(current())); true }
-            e.key == Key.L -> { apply(MarkdownEditing.insertWikilink(current())); true }
+            e.key == Key.B -> { act { MarkdownEditing.wrap(it, "**") }; true }
+            e.key == Key.I -> { act { MarkdownEditing.wrap(it, "*") }; true }
+            e.key == Key.K -> { act { MarkdownEditing.insertLink(it) }; true }
+            e.key == Key.L -> { act { MarkdownEditing.insertWikilink(it) }; true }
             else -> false
         }
     }
@@ -796,7 +908,7 @@ private fun NoteEditor(
     /** A source in another note opens it; one in this note is here already. */
     fun openViewSource(sourcePath: String) {
         if (sourcePath.isEmpty() || sourcePath == path) return
-        session.saveNow()
+        saveNow()
         viewsOpen = false
         navigation.onOpenPath(sourcePath, null)
     }
@@ -809,7 +921,7 @@ private fun NoteEditor(
     /** Listen to this note (AUD-26); a recording of it is kept next to the note. */
     fun listenToNote() {
         val service = aiSheets.service ?: return
-        session.saveNow()
+        saveNow()
         openSide(
             org.inkstead.app.study.NoteSide.Listen(
                 org.inkstead.app.listen.ListenModel(
@@ -832,7 +944,7 @@ private fun NoteEditor(
     /** "Make cards from this note" (LRN-16): the deck named like its folder, the drafts made at once. */
     fun makeCardsFromThisNote(view: org.inkstead.app.ai.SavedView? = null) {
         val service = aiSheets.service ?: return
-        session.saveNow()
+        saveNow()
         scope.launch {
             // From a note view (LRN-16): the view's file is the source; the deck still follows the note's folder.
             val item = view?.let { org.inkstead.app.study.CardDraftText.viewItem(it.path, it.name) }
@@ -842,7 +954,7 @@ private fun NoteEditor(
         }
     }
 
-    val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans) else null
+    val info = if (infoOpen) rememberNoteInfo(repository, path, properties, value.text, spans, settings.lumen.markdown) else null
     val headings = remember(value.text, spans) { MarkdownEditing.outline(value.text, spans) }
     fun jump(offset: Int) {
         outlineOpen = false
@@ -947,6 +1059,7 @@ private fun NoteEditor(
     ) {
         val width = WidthClass.of(maxWidth)
         val wide = width == WidthClass.Expanded
+        val sideInfo = wide || (settings.lumen.markdown && maxWidth >= 760.dp)
         // A fold across the editor (a half-open foldable): the title bar takes its phone form, so its buttons
         // keep to the halves (InkFold.kt).
         val fold = rememberFoldWatch()
@@ -963,7 +1076,7 @@ private fun NoteEditor(
                 title = title,
                 folder = LibraryPaths.parentOf(path),
                 view = view,
-                canUndo = canUndo,
+                canUndo = canUndo || cellChanged,
                 canRedo = canRedo,
                 outlineOpen = outlineOpen,
                 infoOpen = infoOpen,
@@ -994,7 +1107,7 @@ private fun NoteEditor(
                         InsertMenuButton(
                             env = blockEnv,
                             notePath = path,
-                            onAction = { action -> apply(action(current())) },
+                            onAction = ::act,
                             onTemplate = { insertingTemplate = true },
                             onEmbed = { embedding = true },
                             openNow = slashInsert,
@@ -1008,7 +1121,7 @@ private fun NoteEditor(
                         org.inkstead.app.ai.ViewsBarButton(viewsOpen, phoneBar) {
                             viewsOpen = !viewsOpen
                             if (viewsOpen) {
-                                session.saveNow()
+                                saveNow()
                                 infoOpen = false
                                 noteSide = null
                             }
@@ -1017,7 +1130,7 @@ private fun NoteEditor(
                     NoteMoreMenu(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
                         onPresent = {
-                            session.saveNow()
+                            saveNow()
                             KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path))
                         },
                         // M8: Export as PDF is in Present; M12: one AI item, "Summarize and ask".
@@ -1056,15 +1169,25 @@ private fun NoteEditor(
                         onHistory = { openHistory(null) },
                         editorLabel = stringResource(if (editorMode == EditorMode.Simple) R.string.md_editor_simple else R.string.md_editor_advanced),
                         onEditor = { editorSheet = true },
-                        onRename = { session.saveNow(); renaming = true },
+                        onRename = { saveNow(); renaming = true },
                         onMove = {
-                            session.saveNow()
+                            saveNow()
                             scope.launch { moving = runCatching { repository.io { item(path) } }.getOrNull() }
                         },
                         onGraph = { graphFullScreen = true },
                         onTrash = ::trashNote,
                         // M2: on a phone the views and the outline are here.
                         phoneItems = if (phoneBar) { close ->
+                            if (lumen) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.undo)) }, enabled = canUndo || cellChanged,
+                                    onClick = { close(); undo() }, modifier = Modifier.testTag("noteUndo"),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.redo)) }, enabled = canRedo,
+                                    onClick = { close(); redo() }, modifier = Modifier.testTag("noteRedo"),
+                                )
+                            }
                             if (editorMode == EditorMode.Advanced) {
                                 listOf(NoteView.Live to R.string.view_live, NoteView.Source to R.string.view_source, NoteView.Reading to R.string.view_reading)
                                     .forEach { (mode, label) ->
@@ -1144,11 +1267,29 @@ private fun NoteEditor(
                     } else {
                         val colors = MarkdownColors.from(ink, dark)
                         val selection = minOf(value.selection.start, value.selection.end)..maxOf(value.selection.start, value.selection.end)
-                        val styled = remember(value.text, spans, view, selection, colors, editorMode, lumen) {
+                        val live = indexLive
+                        val styled = if (live) {
+                            val styler = remember(session, colors, phoneBar) { LiveMarkdownStyler(colors, wide = !phoneBar) }
+                            val lines = remember(value.text, liveDocument) { liveDocument.forText(value.text) }
+                            val active = MarkdownEditing.lineStart(value.text, selection.first)..MarkdownEditing.lineEnd(value.text, selection.last)
+                            remember(styler, lines, active) { styler.style(lines, active) }
+                        } else remember(value.text, spans, view, selection, colors, editorMode, lumen) {
                             styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection, hideMarks = editorMode == EditorMode.Simple, lumen = lumen)
                         }
-                        // Lumen: each paragraph follows its first strong letter, with no letter spacing (LumenMarkdownText).
-                        val bodyStyle = MarkdownBodyStyle.copy(color = ink.onSurface).let { if (lumen) org.inkstead.app.lumen.markdown.LumenMarkdownText.body(it) else it }
+                        val tables = if (live && noteTables.tables.isNotEmpty()) {
+                            val lines = remember(value.text, liveDocument) { LiveLines(liveDocument.forText(value.text)) }
+                            remember(noteTables, lines, colors, cells) { LiveTables(noteTables.tables, lines, colors, cells) }
+                        } else null
+                        val base = MarkdownBodyStyle.copy(color = ink.onSurface)
+                        val bodyStyle = when {
+                            live -> org.inkstead.app.lumen.markdown.LumenMarkdownText.liveBody(base, wide = !phoneBar)
+                            lumen -> org.inkstead.app.lumen.markdown.LumenMarkdownText.body(base)
+                            else -> base
+                        }
+                        val pagePadding = if (live) Modifier.padding(
+                            horizontal = if (phoneBar) 18.dp else 20.dp, vertical = if (phoneBar) 4.dp else 8.dp,
+                        ) else Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s4)
+                        val liveCursor = value.selection.start.takeIf { live && value.selection.collapsed }
                         // Inline `$…$` drawn as formulas off the cursor's lines (MD-13 step 2).
                         val formulas = rememberInlineFormulas(
                             text = value.text,
@@ -1180,10 +1321,23 @@ private fun NoteEditor(
                             // Flow 3: in the live view the properties are a line of chips under the title.
                             // #184: Simple has no chips; the properties stay in Note info.
                             val chipLine = view == NoteView.Live && properties.isNotEmpty() && editorMode == EditorMode.Advanced
-                            if (view == NoteView.Live && (blocks.isNotEmpty() || chipLine)) {
+                            if (view == NoteView.Live && (blocks.isNotEmpty() || chipLine || tables != null)) {
                                 CompositionLocalProvider(LocalBlockEnv provides blockEnv) {
                                     LiveBlocksField(
                                         value = value,
+                                        liveCursor = liveCursor,
+                                        lumenLive = live,
+                                        tables = tables,
+                                        noteFocus = if (live) noteFocus else null,
+                                        onTableSource = { table ->
+                                            cells.flush()
+                                            // The caret inside is what opens a block's text, here as everywhere.
+                                            value = value.copy(selection = TextRange(value.text.offsetByCodePoints(table.start, 1)))
+                                            scope.launch {
+                                                androidx.compose.runtime.withFrameNanos { }
+                                                runCatching { focus.requestFocus() }
+                                            }
+                                        },
                                         onValueChange = ::onValueChange,
                                         styled = styled,
                                         formulas = formulas,
@@ -1211,7 +1365,7 @@ private fun NoteEditor(
                                         modifier = Modifier
                                             .widthIn(max = 720.dp)
                                             .fillMaxWidth()
-                                            .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
+                                            .then(pagePadding)
                                             .then(toolsMenu),
                                     )
                                 }
@@ -1227,6 +1381,10 @@ private fun NoteEditor(
                                         transformation.filter(androidx.compose.ui.text.AnnotatedString(value.text)).offsetMapping
                                     }
                                 }
+                                if (live) {
+                                    val carries = remember { noteFocus.held }
+                                    LaunchedEffect(Unit) { if (carries) runCatching { focus.requestFocus() } }
+                                }
                                 BasicTextField(
                                 value = value,
                                 onValueChange = ::onValueChange,
@@ -1237,6 +1395,7 @@ private fun NoteEditor(
                                 decorationBox = { inner ->
                                     Box(
                                         Modifier
+                                            .liveCursorBlock(value.text, liveCursor, formulas, ink.outlineStrong, dark) { textLayout }
                                             .authorTint(if (collabState.showAuthors) authorSpans else emptyList(), value.text.length, mapping) { textLayout }
                                             .peerCursors(peersHere, value.text.length, mapping) { textLayout },
                                     ) {
@@ -1253,8 +1412,9 @@ private fun NoteEditor(
                                 modifier = Modifier
                                     .widthIn(max = 720.dp)
                                     .fillMaxWidth()
-                                    .padding(horizontal = Spacing.s6, vertical = Spacing.s4)
+                                    .then(pagePadding)
                                     .focusRequester(focus)
+                                    .onFocusChanged { noteFocus.held = it.isFocused }
                                     .then(toolsMenu)
                                     .testTag("noteText"),
                                 )
@@ -1312,7 +1472,7 @@ private fun NoteEditor(
                             SimpleBar(
                                 text = value.text,
                                 cursor = value.selection.start,
-                                onAction = { action -> apply(action(current())) },
+                                onAction = ::act,
                                 onPhoto = {
                                     imagePicker.launch(
                                         androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -1327,7 +1487,7 @@ private fun NoteEditor(
                                 modifier = Modifier.imePadding(),
                             )
                         } else FormattingBar(
-                            onAction = { action -> apply(action(current())) },
+                            onAction = ::act,
                             link = MarkdownEditing.wikilinkAt(value.text, value.selection.start),
                             tag = tagAt(value.text, spans, value.selection.start),
                             onOpenLink = ::openTarget,
@@ -1344,12 +1504,12 @@ private fun NoteEditor(
                             linking = queryText != null,
                             modifier = Modifier.imePadding(),
                             // M3: on a phone Insert (+) ends the format bar.
-                            insert = if (phoneBar && view != NoteView.Reading) {
+                            insert = if ((lumen || phoneBar) && view != NoteView.Reading) {
                                 {
                                     InsertMenuButton(
                                         env = blockEnv,
                                         notePath = path,
-                                        onAction = { action -> apply(action(current())) },
+                                        onAction = ::act,
                                         onTemplate = { insertingTemplate = true },
                                         onEmbed = { embedding = true },
                                         openNow = slashInsert,
@@ -1368,7 +1528,7 @@ private fun NoteEditor(
                                     env = blockEnv,
                                     notePath = path,
                                     onAction = { action ->
-                                        apply(action(current()))
+                                        act(action)
                                         done()
                                     },
                                     onTaskDate = if (taskLine != null) ({
@@ -1404,7 +1564,7 @@ private fun NoteEditor(
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     org.inkstead.app.study.NoteSidePanel(side, beside = true, onClose = { noteSide = null }, modifier = Modifier.width(380.dp).fillMaxHeight())
                 }
-                if (wide && infoOpen && info != null) {
+                if (sideInfo && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
                     Column(Modifier.width(340.dp).fillMaxHeight().then(panel)) {
                         InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown)
@@ -1603,41 +1763,47 @@ private fun NoteEditor(
         noteSide?.takeIf { !wide }?.let { side ->
             org.inkstead.app.study.NoteSidePanel(side, beside = false, onClose = { noteSide = null })
         }
-        if (!wide && infoOpen && info != null) {
+        if (!sideInfo && infoOpen && info != null) {
             // Fully open, so the graph's 480dp fit on a phone (M9).
             InkBottomSheet(
                 onDismissRequest = { infoOpen = false },
                 sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                containerColor = if (lumen) ink.sheetSurface else null,
             ) {
-                InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown)
-                if (settings.lumen.markdown && infoTab == InfoTab.Versions) {
-                    InspectorVersions(repository, path, showsHistory, ::openHistory, Modifier.height(480.dp))
-                } else if (infoTab == InfoTab.Graph) {
-                    GraphPanel(
-                        repository, path,
-                        onOpen = {
-                            infoOpen = false
-                            openGraphNode(it)
-                        },
-                        onExpand = { graphFullScreen = true },
-                        modifier = Modifier.height(480.dp),
-                    )
-                } else {
-                    InfoPanel(
-                        info = info,
-                        onOpenRef = {
-                            infoOpen = false
-                            navigation.onOpenPath(it.sourcePath, it.line)
-                        },
-                        onTag = navigation.onTag,
-                        onLinkMention = ::linkMention,
-                        onEditYaml = ::editYaml,
-                                onAddProperty = ::setProperty,
-                                onAddTag = ::addTag,
-                                onTagSheet = { tagSheetTag = it },
-                        modifier = Modifier.heightIn(max = 560.dp),
-                        section = infoTab,
-                    )
+                // The modal lives outside the editor's composition local.
+                CompositionLocalProvider(org.inkstead.app.lumen.markdown.LocalLumenMarkdown provides lumenLook) {
+                    InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown, sheet = true)
+                    if (settings.lumen.markdown && infoTab == InfoTab.Versions) {
+                        InspectorVersions(repository, path, showsHistory, ::openHistory, Modifier.height(480.dp))
+                    } else if (infoTab == InfoTab.Graph) {
+                        GraphPanel(
+                            repository, path,
+                            onOpen = {
+                                infoOpen = false
+                                openGraphNode(it)
+                            },
+                            onExpand = { graphFullScreen = true },
+                            modifier = Modifier.height(480.dp),
+                        )
+                    } else {
+                        InfoPanel(
+                            info = info,
+                            onOpenRef = {
+                                infoOpen = false
+                                navigation.onOpenPath(it.sourcePath, it.line)
+                            },
+                            onTag = navigation.onTag,
+                            onLinkMention = ::linkMention,
+                            onEditYaml = ::editYaml,
+                            onAddProperty = ::setProperty,
+                            onAddTag = ::addTag,
+                            onTagSheet = { tagSheetTag = it },
+                            modifier = Modifier.heightIn(max = 560.dp).then(
+                                if (lumen && infoTab == InfoTab.Links) Modifier.background(ink.sheetSurface).padding(horizontal = 12.dp) else Modifier,
+                            ),
+                            section = infoTab,
+                        )
+                    }
                 }
             }
         }
@@ -1765,11 +1931,21 @@ private fun rememberNoteInfo(
     properties: List<NoteProperty>,
     text: String,
     spans: List<MdSpan>,
+    lumen: Boolean,
 ): NoteInfo {
-    var refs by remember(path) { mutableStateOf<Pair<List<LinkRef>, List<LinkRef>>>(emptyList<LinkRef>() to emptyList()) }
-    LaunchedEffect(path, repository.revision) {
-        refs = runCatching { repository.io { backlinks(path) to unlinkedMentions(path) } }
-            .getOrDefault(emptyList<LinkRef>() to emptyList())
+    val encryption = if (lumen) org.inkstead.app.encryption.LocalEncryption.current?.model?.status
+        ?: org.inkstead.app.encryption.EncryptionStatus.NONE else null
+    // Drop cached excerpts immediately on lock, before the next IO result arrives.
+    var refs by remember(repository, path, encryption) { mutableStateOf(MentionSources()) }
+    LaunchedEffect(repository, path, repository.revision, encryption) {
+        refs = runCatching {
+            repository.io {
+                val linked = backlinks(path)
+                val unlinked = unlinkedMentions(path)
+                if (encryption == null) MentionSources(linked, unlinked)
+                else visibleSources(linked, unlinked, encryption) { item(it) }
+            }
+        }.getOrDefault(MentionSources())
     }
     // Tags from the core's spans and the "tags" property; the app does not parse Markdown itself.
     val tags = remember(text, spans, properties) {
@@ -1795,7 +1971,7 @@ private fun rememberNoteInfo(
     LaunchedEffect(path, text) {
         runCatching { repository.io { item(path) } }.getOrNull()?.let { created = it.createdMs; modified = it.modifiedMs }
     }
-    return NoteInfo(properties, tags, refs.first, refs.second, path, counts[0], counts[1], counts[2], counts[3], created, modified)
+    return NoteInfo(properties, tags, refs.linked, refs.unlinked, path, counts[0], counts[1], counts[2], counts[3], created, modified, refs.icons)
 }
 
 @Composable
@@ -1822,7 +1998,7 @@ private fun NoteTitleBar(
     if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) {
         org.inkstead.app.lumen.markdown.LumenNoteTitleBar(
             compact, title, folder, view, canUndo, canRedo, outlineOpen, infoOpen,
-            onBack, onOutline, onInfo, onUndo, onRedo, onView, showsViews, onShare, insert, extra,
+            onBack, onOutline, onInfo, onUndo, onRedo, onView, showsViews, onShare, extra,
         )
         return
     }
@@ -2189,27 +2365,6 @@ private fun FormattingBar(
             }
         }
     }
-    if (lumen != null && !lumen.wide) {
-        LumenPhoneFormatBar(
-            modifier = modifier,
-            onAction = onAction,
-            link = link,
-            tag = tag,
-            onOpenLink = onOpenLink,
-            onTag = onTag,
-            headingButton = headingButton,
-            bold = bold,
-            italic = italic,
-            onList = onList,
-            onTask = onTask,
-            linking = linking,
-            insert = insert,
-            context = context,
-            extra = extra,
-        )
-        return
-    }
-    // The same buttons in both looks; Lumen only changes where the bar sits and adds Hide keyboard at its end.
     val frame: @Composable (@Composable () -> Unit) -> Unit = if (lumen != null) {
         { buttons ->
             // On a tablet the capsule hugs its buttons, so none is cut under Hide keyboard (LumenFormatBarFrame).
@@ -2219,7 +2374,7 @@ private fun FormattingBar(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.weight(1f, fill = !lumen.wide).horizontalScroll(rememberScrollState()).testTag("formattingBarButtons"),
                 ) { buttons() }
-                org.inkstead.app.lumen.markdown.LumenHideKeyboardButton()
+                if (lumen.wide) org.inkstead.app.lumen.markdown.LumenHideKeyboardButton()
             }
         }
     } else {
@@ -2243,13 +2398,11 @@ private fun FormattingBar(
         }
     }
     frame {
-        if (link != null) {
-            Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
+        if (lumen == null) {
+            if (link != null) Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
+            if (tag != null) Chip(isolate("#$tag")) { onTag(tag) }
+            headingButton()
         }
-        if (tag != null) {
-            Chip(isolate("#$tag")) { onTag(tag) }
-        }
-        headingButton()
         FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
         FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
         if (lumen != null) {
@@ -2268,25 +2421,36 @@ private fun FormattingBar(
                 onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
             }
         }
-        BarDivider()
+        if (lumen == null) BarDivider()
         RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
             onAction(MarkdownEditing::insertWikilink)
+        }
+        if (lumen != null) {
+            insert?.invoke()
+            if (!lumen.wide) org.inkstead.app.lumen.markdown.LumenHideKeyboardButton()
+            headingButton()
         }
         RichButton(R.drawable.ic_callout_quote, stringResource(R.string.format_quote), "fmtQuote") {
             onAction { MarkdownEditing.toggleLinePrefix(it, "> ") }
         }
+        if (lumen != null) {
+            if (link != null) Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
+            if (tag != null) Chip(isolate("#$tag")) { onTag(tag) }
+        }
         context()
-        extra(false) {}
+        if (lumen == null) extra(false) {}
         Box {
             RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore") { more = true }
-            InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+            if (lumen != null) {
+                if (more) LumenFormatSheet(onAction, extra) { more = false }
+            } else InkDropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                 listOf<Pair<Int, (TextEdit) -> TextEdit>>(
                     R.string.format_strike to { e: TextEdit -> MarkdownEditing.wrap(e, "~~") },
                     R.string.format_highlight to { e: TextEdit -> MarkdownEditing.wrap(e, "==") },
                     R.string.format_code to { e: TextEdit -> MarkdownEditing.wrap(e, "`") },
                     R.string.format_link to { e: TextEdit -> MarkdownEditing.insertLink(e) },
                     R.string.format_numbers to { e: TextEdit -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
-                ).drop(if (lumen != null) 3 else 0).forEach { (label, action) ->
+                ).forEach { (label, action) ->
                     DropdownMenuItem(
                         text = { Text(stringResource(label)) },
                         onClick = {
@@ -2297,127 +2461,51 @@ private fun FormattingBar(
                 }
             }
         }
-        insert?.invoke()
+        if (lumen == null) insert?.invoke()
     }
 }
 
-/**
- * The Lumen phone's formatting bar (board `mk-fbar`, phone): the actions used most, in the board's order and without
- * scrolling: Heading, Bold, Italic; List and Checklist; Link to a note, Insert and More; Hide keyboard at the end. Each
- * gets an equal share of the width, so the row fits a narrow phone too. What the caret is on (a link, a tag, a date)
- * shows in a strip above it. More opens a sheet with the rest: strikethrough, highlight, code, quote, web link,
- * numbered list and the blocks, each named, which closes once one is used.
- */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun LumenPhoneFormatBar(
-    modifier: Modifier,
+private fun LumenFormatSheet(
     onAction: ((TextEdit) -> TextEdit) -> Unit,
-    link: String?,
-    tag: String?,
-    onOpenLink: (String) -> Unit,
-    onTag: (String) -> Unit,
-    headingButton: @Composable () -> Unit,
-    bold: Boolean,
-    italic: Boolean,
-    onList: Boolean,
-    onTask: Boolean,
-    linking: Boolean,
-    insert: (@Composable () -> Unit)?,
-    context: @Composable () -> Unit,
     extra: @Composable (tiles: Boolean, done: () -> Unit) -> Unit,
+    done: () -> Unit,
 ) {
     val ink = LocalInkColors.current
-    var sheet by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth()) {
-        // What the caret is on: nothing (no height) most of the time.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.s3)
-                .testTag("formattingContext"),
-        ) {
-            if (link != null) Chip(stringResource(R.string.open_link, isolate(link))) { onOpenLink(link) }
-            if (tag != null) Chip(isolate("#$tag")) { onTag(tag) }
-            context()
-        }
-        org.inkstead.app.lumen.markdown.LumenFormatBarFrame(testTag = "formattingBar") {
-            val slot = Modifier.weight(1f)
-            Box(slot, contentAlignment = Alignment.Center) { headingButton() }
-            Box(slot, contentAlignment = Alignment.Center) {
-                FormatButton("B", R.string.format_bold, pressed = bold, weight = FontWeight.ExtraBold) { onAction { MarkdownEditing.wrap(it, "**") } }
-            }
-            Box(slot, contentAlignment = Alignment.Center) {
-                FormatButton("I", R.string.format_italic, pressed = italic, family = ReadingFont, italic = true) { onAction { MarkdownEditing.wrap(it, "*") } }
-            }
-            BarDivider()
-            Row(Modifier.weight(2f).selectableGroup()) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    RichButton(R.drawable.ic_list, stringResource(R.string.format_bullets), "fmtBullets", pressed = onList, role = Role.RadioButton) {
-                        onAction { MarkdownEditing.toggleLinePrefix(it, "- ") }
-                    }
-                }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    RichButton(R.drawable.ic_kb_checklist, stringResource(R.string.format_task), "fmtTask", pressed = onTask, role = Role.RadioButton) {
-                        onAction { MarkdownEditing.toggleLinePrefix(it, "- [ ] ") }
+    InkBottomSheet(
+        onDismissRequest = done,
+        modifier = Modifier.testTag("fmtMoreSheet"),
+        // Open in full: half open, the last row would sit under the edge of the screen.
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        // Large text makes the tiles taller than the screen, so they scroll.
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text(
+                stringResource(R.string.format_more),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = ink.onSurface,
+                modifier = Modifier.padding(horizontal = Spacing.s5, vertical = Spacing.s2).semantics { heading() },
+            )
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3)) {
+                listOf<Triple<Int, Int, (TextEdit) -> TextEdit>>(
+                    Triple(R.drawable.ic_globe, R.string.format_link) { e -> MarkdownEditing.insertLink(e) },
+                    Triple(R.drawable.ic_list, R.string.format_numbers) { e -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
+                ).zip(listOf("fmtWebLink", "fmtNumbers")).forEach { (item, testTag) ->
+                    val (icon, label, action) = item
+                    org.inkstead.app.lumen.markdown.LumenSheetAction(icon, stringResource(label), testTag) {
+                        onAction(action)
+                        done()
                     }
                 }
             }
-            BarDivider()
-            Box(slot, contentAlignment = Alignment.Center) {
-                RichButton(R.drawable.ic_link, stringResource(R.string.format_wikilink), "fmtLink", pressed = linking) {
-                    onAction(MarkdownEditing::insertWikilink)
-                }
-            }
-            if (insert != null) Box(slot, contentAlignment = Alignment.Center) { insert() }
-            Box(slot, contentAlignment = Alignment.Center) {
-                RichButton(R.drawable.ic_more, stringResource(R.string.format_more), "fmtMore", pressed = sheet) { sheet = true }
-            }
-            Box(slot, contentAlignment = Alignment.Center) { org.inkstead.app.lumen.markdown.LumenHideKeyboardButton() }
-        }
-    }
-    if (sheet) {
-        val done = { sheet = false }
-        InkBottomSheet(
-            onDismissRequest = done,
-            modifier = Modifier.testTag("fmtMoreSheet"),
-            // Open in full: half open, the last row would sit under the edge of the screen.
-            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        ) {
-            // Large text makes the tiles taller than the screen, so they scroll.
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    stringResource(R.string.format_more),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = ink.onSurface,
-                    modifier = Modifier.padding(horizontal = Spacing.s5, vertical = Spacing.s2).semantics { heading() },
-                )
-                androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = Spacing.s3)) {
-                    listOf<Triple<Int, Int, (TextEdit) -> TextEdit>>(
-                        Triple(R.drawable.ic_strikethrough, R.string.format_strike) { e -> MarkdownEditing.wrap(e, "~~") },
-                        Triple(R.drawable.ic_highlighter, R.string.format_highlight) { e -> MarkdownEditing.wrap(e, "==") },
-                        Triple(R.drawable.ic_code, R.string.format_code) { e -> MarkdownEditing.wrap(e, "`") },
-                        Triple(R.drawable.ic_callout_quote, R.string.format_quote) { e -> MarkdownEditing.toggleLinePrefix(e, "> ") },
-                        Triple(R.drawable.ic_globe, R.string.format_link) { e -> MarkdownEditing.insertLink(e) },
-                        Triple(R.drawable.ic_list, R.string.format_numbers) { e -> MarkdownEditing.toggleLinePrefix(e, "1. ") },
-                    ).zip(listOf("fmtStrike", "fmtHighlight", "fmtCode", "fmtQuote", "fmtWebLink", "fmtNumbers")).forEach { (item, testTag) ->
-                        val (icon, label, action) = item
-                        org.inkstead.app.lumen.markdown.LumenSheetAction(icon, stringResource(label), testTag) {
-                            onAction(action)
-                            done()
-                        }
-                    }
-                }
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Spacing.s3)
-                        .padding(bottom = Spacing.s5)
-                        .windowInsetsPadding(WindowInsets.navigationBars),
-                ) { extra(true, done) }
-            }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.s3)
+                    .padding(bottom = Spacing.s5)
+                    .windowInsetsPadding(WindowInsets.navigationBars),
+            ) { extra(true, done) }
         }
     }
 }
@@ -2435,12 +2523,13 @@ private fun FormatButton(
 ) {
     val ink = LocalInkColors.current
     val description = stringResource(label)
+    val target = if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null) 48.dp else 44.dp
     val shape = RoundedCornerShape(11.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .heightIn(min = 44.dp)
-            .widthIn(min = 44.dp)
+            .heightIn(min = target)
+            .widthIn(min = target)
             .clip(shape)
             .background(if (pressed) ink.accentContainer else Color.Transparent, shape)
             .clickable(role = Role.Button, onClick = onClick)
@@ -2450,7 +2539,11 @@ private fun FormatButton(
             }
             .padding(horizontal = 6.dp),
     ) {
-        Text(
+        if (org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null && (symbol == "B" || symbol == "I")) {
+            val glyph = if (symbol == "B") MarkdownGlyph.Bold else MarkdownGlyph.Italic
+            Icon(glyph.painter(), contentDescription = null, modifier = Modifier.size(24.dp),
+                tint = if (pressed) ink.onAccentContainer else ink.onSurfaceMuted)
+        } else Text(
             symbol,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontFamily = family,

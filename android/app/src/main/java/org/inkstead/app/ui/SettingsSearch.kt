@@ -269,7 +269,7 @@ data class SettingsHit<T>(val item: T, val title: String, val mark: IntRange?, v
 /** The search field above the groups of Settings. */
 @Composable
 fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
-    val ink = LocalInkColors.current
+    val lumen = LocalAppSettings.current?.lumen?.settings == true
     InkSearchField(
         query,
         onQuery,
@@ -277,6 +277,7 @@ fun SettingsSearchField(query: String, onQuery: (String) -> Unit) {
         stringResource(R.string.clear_search),
         modifier = Modifier.padding(top = Spacing.s2),
         fieldModifier = Modifier.testTag("settingsSearch"),
+        lumen = lumen,
     )
 }
 

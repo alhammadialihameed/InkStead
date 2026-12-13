@@ -3,6 +3,7 @@
 package org.inkstead.app.lumen.shell
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -12,10 +13,13 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.library.SortOrder
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
@@ -67,8 +71,30 @@ class LumenShellFrameTest {
         waitForTag("notesHome")
         listOf("tab-Today", "tab-Notes", "tab-Search").forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
         compose.onNodeWithTag("tab-Notes").assertIsSelected()
-        // The places outside the first Lumen release are hidden.
+        // This test enables only the shell.
         listOf("tab-Study", "tab-Tasks", "tab-Voice").forEach(::none)
+    }
+
+    @Test
+    fun onlyCompactLumenTasksReplacesTheTopBar() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true, also = listOf(LumenArea.Tasks))
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Tasks").performClick()
+        waitForTag("tasksScreen")
+        compose.onNodeWithTag("tab-Tasks").assertIsSelected()
+        compose.onNodeWithTag("bottomBar").assertIsDisplayed()
+        if (org.inkstead.app.ui.TestWindow.compact) none("quickOpen") else waitForTag("quickOpen")
+        compose.onNodeWithTag("tab-Today").performClick()
+        waitForTag("todaySettings")
+    }
+
+    @Test
+    fun classicTasksKeepsTheShellBar() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true)
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Tasks").performClick()
+        waitForTag("tasksScreen")
+        compose.onNodeWithTag("quickOpen").assertIsDisplayed()
     }
 
     @Test
@@ -123,6 +149,80 @@ class LumenShellFrameTest {
         compose.onAllNodesWithTag("newButton")[0].performClick()
         waitForTag("new-Import")
         compose.onNodeWithTag("new-Notebook").assertIsDisplayed()
+    }
+
+    @Test
+    fun theBrandedFieldOpensSearchAndKeepsNotesHomeForBack() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true, also = listOf(LumenArea.Library))
+        waitForTag("topSearch")
+        compose.onNodeWithTag("topSearch").performClick()
+        waitForTag("search")
+        compose.onNodeWithTag("placeBack").performClick()
+        waitForTag("notesHome")
+        compose.onNodeWithTag("tab-Notes").assertIsSelected()
+    }
+
+    @Test
+    fun searchPreservesTheFiveTabsAndNotesScroll() {
+        frame(AppLayout.BottomBar, shell = true, extraPlaces = true, also = listOf(LumenArea.Library, LumenArea.Search))
+        waitForTag("home-trash")
+        val trash = compose.onNodeWithTag("home-trash")
+        trash.performScrollTo()
+        val before = trash.fetchSemanticsNode().boundsInRoot.top
+        compose.onNodeWithTag("topSearch").performClick()
+        waitForTag("searchBack")
+        none("placeBack")
+        for (tab in LumenShell.phoneTabs(true)) compose.onNodeWithTag("tab-${tab.name}").assertIsDisplayed()
+        compose.onNodeWithTag("tab-Notes").assertIsSelected()
+        compose.onNodeWithTag("searchBack").performClick()
+        waitForTag("home-trash")
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(before, trash.fetchSemanticsNode().boundsInRoot.top, 1f)
+        compose.onNodeWithTag("frameMore").performClick()
+        compose.onNodeWithTag("quickOpen").assertIsDisplayed()
+        compose.onNodeWithTag("frameSettings").assertIsDisplayed()
+    }
+
+    @Test
+    fun tabletUtilitiesKeepWorkingRailDestinations() {
+        frame(AppLayout.Sidebar, shell = true, extraPlaces = true, also = listOf(LumenArea.Settings, LumenArea.Sync))
+        compose.waitUntil(5_000) {
+            listOf("sidebarSettings", "railSettings").any { compose.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
+        }
+        val drawer = compose.onAllNodesWithTag("sidebarSettings").fetchSemanticsNodes().isNotEmpty()
+        compose.onNodeWithTag(if (drawer) "sidebarSettings" else "railSettings").performClick()
+        waitForTag("lumenSettingsList")
+        compose.onNodeWithTag("railSync").performClick()
+        waitForTag("syncBack")
+        compose.onNodeWithTag("rail-Notes").performScrollTo().performClick()
+        waitForTag(if (drawer) "sidebarSettings" else "railSettings")
+        compose.waitForIdle()
+        none("syncBack")
+        none("lumenSettingsList")
+    }
+
+    @Test
+    fun theTabletPencilCreatesInsideTheSelectedFolder() {
+        val library = fixture.repository.library
+        val folder = library.createFolder("", "Seminar")
+        frame(AppLayout.Sidebar, shell = true, also = listOf(LumenArea.Library))
+        waitForTag("newButton")
+        if (compose.onAllNodesWithTag("openDrawer").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("openDrawer").performClick()
+        }
+        waitForTag("folder-Seminar")
+        compose.onNode(hasText("Seminar") and hasAnyAncestor(hasTestTag("folder-Seminar"))).performScrollTo().performClick()
+        waitForTag("emptyState")
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("newButton").assertCountEquals(1)
+        compose.onNodeWithTag("newButton").performClick()
+        compose.onNodeWithTag("new-Note").performClick()
+        waitForTag("nameField")
+        compose.onNodeWithTag("nameField").performTextReplacement("Reading list")
+        compose.onNodeWithTag("nameConfirm").performClick()
+        waitForTag("markdownEditor")
+        none("wsStrip")
+        assertTrue(library.listFolder(folder.path, SortOrder.Default).any { it.path == "Seminar/Reading list.md" })
     }
 
     @Test

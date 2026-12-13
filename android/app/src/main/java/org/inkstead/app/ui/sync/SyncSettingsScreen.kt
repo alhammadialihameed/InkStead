@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui.sync
 
+import org.inkstead.app.lumen.extras.LumenPage
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -90,7 +91,6 @@ import org.inkstead.app.library.SyncMethod
 import org.inkstead.app.library.SyncPick
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncWays
-import org.inkstead.app.lumen.sync.LumenSyncAddDeviceRow
 import org.inkstead.app.lumen.sync.LumenSyncDeviceRow
 import org.inkstead.app.lumen.sync.LumenSyncKeyMissingCard
 import org.inkstead.app.lumen.sync.LumenSyncOffCard
@@ -163,34 +163,8 @@ fun SyncSettingsScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
-                            if (lumen && diagnostics) R.string.diag_title else when (page) {
-                                SyncPage.Main -> R.string.settings_sync_and_devices
-                                SyncPage.Join -> R.string.sync_join_title
-                                SyncPage.Recover -> R.string.recover_title
-                            },
-                        ),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                },
-                navigationIcon = {
-                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("syncBack"))
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = canvas,
-                    titleContentColor = ink.onSurface,
-                    navigationIconContentColor = ink.onSurface,
-                ),
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-        containerColor = canvas,
-    ) { padding ->
+    val mainPage = lumen && page == SyncPage.Main && !diagnostics
+    val body: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit = { padding ->
         Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             if (lumen && diagnostics) {
                 LumenCard(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(Spacing.s4).testTag("lumenDiagnostics")) {
@@ -200,10 +174,12 @@ fun SyncSettingsScreen(
                 }
             } else Column(
                 Modifier
-                    .widthIn(max = if ((page == SyncPage.Main && status.isOn) || page == SyncPage.Join) 960.dp else 640.dp)
+                    .then(if (mainPage) Modifier else Modifier.widthIn(
+                        max = if ((page == SyncPage.Main && status.isOn) || page == SyncPage.Join) 960.dp else 640.dp,
+                    ))
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Spacing.s4, vertical = Spacing.s4),
+                    .padding(horizontal = if (mainPage && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 32.dp else Spacing.s4, vertical = Spacing.s4),
             ) {
                 when (page) {
                     // ADR 0002: this device's keys are gone from the Keystore; the recovery code brings it back in.
@@ -257,6 +233,39 @@ fun SyncSettingsScreen(
             }
         }
     }
+    if (mainPage) {
+        LumenPage(
+            stringResource(R.string.settings_sync_and_devices), ::back, "syncBack", snackbar = snackbar,
+        ) { body(androidx.compose.foundation.layout.PaddingValues()) }
+    } else Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        stringResource(
+                            if (lumen && diagnostics) R.string.diag_title else when (page) {
+                                SyncPage.Main -> R.string.settings_sync_and_devices
+                                SyncPage.Join -> R.string.sync_join_title
+                                SyncPage.Recover -> R.string.recover_title
+                            },
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                },
+                navigationIcon = {
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), ::back, modifier = Modifier.testTag("syncBack"))
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = canvas,
+                    titleContentColor = ink.onSurface,
+                    navigationIconContentColor = ink.onSurface,
+                ),
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        containerColor = canvas,
+        content = body,
+    )
     recovery?.let { RecoveryCodeDialog(it, onSaved = { recovery = null }) }
     if (addDevice && status.isOn) AddDeviceDialog(repository, onDismiss = { addDevice = false })
     if (!lumen && diagnostics) DiagnosticsDialog(repository, coreVersion, onDismiss = { diagnostics = false })
@@ -403,7 +412,7 @@ private fun SyncOn(
             val ordered = SyncWays.ordered(devices)
             val devicesPart: @Composable (Modifier) -> Unit = { m ->
                 Column(m) {
-                    SectionTitle(stringResource(R.string.sync_devices))
+                    SectionTitle(stringResource(R.string.sync_devices) + if (lumen) " · " + maxOf(status.deviceCount, ordered.size) else "")
                     Card {
                         // A device that asked to join and still waits comes first; it opens the same question.
                         if (!appLocked) {
@@ -425,10 +434,8 @@ private fun SyncOn(
                                 }
                             }
                         }
-                        if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
-                        if (lumen) {
-                            LumenSyncAddDeviceRow(onAddDevice, Modifier.testTag("syncAddDeviceRow"))
-                        } else {
+                        if (!lumen) {
+                            if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
                             NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
                         }
                     }
@@ -464,7 +471,12 @@ private fun SyncOn(
                     }
                 }
             }
-            if (wide) {
+            if (lumen) {
+                devicesPart(Modifier.fillMaxWidth())
+                TransportsSection(repository, onFailed)
+                if (settings?.syncStopAlert == true) org.inkstead.app.lumen.sync.BatteryNotice()
+                optionsPart(Modifier.fillMaxWidth())
+            } else if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4)) {
                     devicesPart(Modifier.weight(1f))
                     optionsPart(Modifier.weight(1f))
@@ -476,7 +488,7 @@ private fun SyncOn(
         }
     }
 
-    TransportsSection(repository, onFailed)
+    if (!lumen) TransportsSection(repository, onFailed)
 
     // M8: other people in this library (SYN-24).
     if (onShareLibrary != null) {
@@ -1010,6 +1022,10 @@ private fun Card(content: @Composable () -> Unit) {
 
 @Composable
 private fun SectionTitle(text: String) {
+    if (lumenSyncOn()) {
+        LumenSectionTitle(text)
+        return
+    }
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
@@ -1088,3 +1104,12 @@ private fun onlyThisLine(): Int {
 
 /** How often the device list is read again while sync settings are open. */
 private const val DEVICES_REFRESH_MS = 20_000L
+
+@Composable
+internal fun LumenSectionTitle(text: String) {
+    Text(
+        text, Modifier.padding(top = Spacing.s6, bottom = Spacing.s3).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        color = LocalInkColors.current.onSurface,
+    )
+}

@@ -7,4 +7,8 @@
     <string name="lumen_md_start_writing">Begin met schrijven</string>
     <string name="lumen_md_use_template">Sjabloon gebruiken</string>
     <string name="lumen_md_hide_keyboard">Toetsenbord verbergen</string>
+    <string name="lumen_md_table_as_text">Tabel als tekst bewerken</string>
+    <string name="lumen_md_cell_edit">Cel bewerken</string>
+    <string name="lumen_md_cell_empty">Lege cel</string>
+    <string name="lumen_md_cell_refused">Dit past niet in een tabelcel. Bewerk de tabel als tekst.</string>
 </resources>

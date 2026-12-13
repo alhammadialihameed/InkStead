@@ -21,6 +21,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.audio.*
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.ReadingShot
+import org.inkstead.app.design.InWindowTextScale
+import org.inkstead.app.design.LocalTextScale
 import org.inkstead.app.speech.*
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
@@ -35,12 +38,18 @@ import org.junit.Test
 import java.io.File
 import java.util.Locale
 
-class LumenVoiceScreenTest {
+class LumenVoiceScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val args = InstrumentationRegistry.getArguments()
-    private val arabic = args.getString("voiceLanguage") == "ar"
-    private val title = if (arabic) "اجتماع المختبر" else "Lab meeting"
+    private var shot = when {
+        args.getString("voiceLanguage") == "ar" -> ReadingShot.Arabic
+        args.getString("voiceTheme") == "dark" -> ReadingShot.Dark
+        else -> ReadingShot.Light
+    }
+    private var scale = 100
+    private val arabic get() = shot == ReadingShot.Arabic
+    private val title get() = if (arabic) "اجتماع المختبر" else "Lab meeting"
     private val library = FlowLibrary("lumen-voice")
 
     @After fun cleanUp() = library.delete()
@@ -53,12 +62,13 @@ class LumenVoiceScreenTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
+                LocalTextScale provides scale,
                 LocalConfiguration provides config,
                 LocalResources provides resources,
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                InksteadTheme(darkTheme = args.getString("voiceTheme") == "dark") {
-                    LumenCanvas(Modifier.fillMaxSize().systemBarsPadding()) { content() }
+                InksteadTheme(darkTheme = shot == ReadingShot.Dark) {
+                    InWindowTextScale { LumenCanvas(Modifier.fillMaxSize().systemBarsPadding()) { content() } }
                 }
             }
         }
@@ -72,27 +82,84 @@ class LumenVoiceScreenTest {
         }
     }
 
-    private fun notes(enabled: Boolean) {
-        val repository = library.repository
-        val speech = requireNotNull(SpeechBridge.support?.library(repository.library))
-        val inbox = speech.voiceInbox()
-        speech.createVoiceConversation(title)
-        speech.createVoiceConversation(if (arabic) "مشروع التخرج" else "Thesis")
-        speech.addVoiceText(inbox, if (arabic) "مراجعة نتائج التجربة يوم الخميس." else "Review the results on Thursday.")
+    private fun addRecording(speech: SpeechLibrary, inbox: String) {
         // The same ADTS fixture as the core speech tests. No microphone or model required.
         val start = speech.startVoiceNote(inbox)
         instrumentation.context.assets.open("voice/tone.aac").use { input ->
             File(start.chunkPath).outputStream().use { input.copyTo(it) }
         }
         checkNotNull(speech.finishVoiceNote())
+    }
+
+    @Test fun anOpenBrowserPicksUpANewRecording() {
+        val repo = library.repository
+        val speech = checkNotNull(SpeechBridge.support?.library(repo.library))
+        val inbox = speech.voiceInbox()
+        show { VoiceNotesScreen(repo) {} }
+        val empty = instrumentation.targetContext.getString(org.inkstead.app.R.string.recording_empty)
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(empty).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(empty).assertIsDisplayed()
+        // Finish a real recording after the initial empty query. Only the normal core
+        // notifications can refresh this still-mounted screen.
+        addRecording(speech, inbox)
+        compose.waitForTag("voiceRecording", 15_000)
+        compose.onNodeWithTag("voiceRecording").assertIsDisplayed()
+        compose.onNodeWithText(empty).assertDoesNotExist()
+        compose.onNodeWithTag("voiceRecording").performClick()
+        compose.waitForTag("voicePlay")
+    }
+
+    private fun notes(enabled: Boolean) {
+        val repository = library.repository
+        val speech = requireNotNull(SpeechBridge.support?.library(repository.library))
+        val inbox = speech.voiceInbox()
+        val meeting = speech.createVoiceConversation(title)
+        speech.addVoiceText(meeting.path, if (arabic) "أحضر دفتر المختبر." else "Bring the lab notebook.")
+        speech.createVoiceConversation(if (arabic) "مشروع التخرج" else "Thesis")
+        speech.addVoiceText(inbox, if (arabic) "مراجعة نتائج التجربة يوم الخميس." else "Review the results on Thursday.")
+        addRecording(speech, inbox)
         show(enabled) { VoiceNotesScreen(repository) {} }
+        if (enabled) {
+            compose.waitForTag("voiceBrowser")
+            compose.waitForTag("voiceConversation")
+            // The recording overview loads separately from the conversation list.
+            // A large font can put the first recording outside the composed viewport.
+            compose.waitUntil(15_000) {
+                try {
+                    compose.onNodeWithTag("voiceBrowser").performScrollToNode(hasTestTag("voiceRecording"))
+                    true
+                } catch (_: AssertionError) {
+                    false
+                }
+            }
+            compose.onNodeWithTag("voiceRecording").assertIsDisplayed()
+            compose.onNodeWithTag("voiceBrowser").performScrollToIndex(0)
+            compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
+            capture("browser")
+            if (compose.onAllNodesWithTag("voiceThread").fetchSemanticsNodes().isEmpty()) {
+                val inboxRow = hasTestTag("voiceConversation") and hasText(if (arabic) "الوارد" else "Inbox")
+                compose.onNodeWithTag("voiceBrowser").performScrollToNode(inboxRow)
+                compose.onNode(inboxRow).performClick()
+            }
+        }
         compose.waitForTag("voicePlay")
         val control = compose.onNodeWithTag("voiceMic").fetchSemanticsNode().config
         org.junit.Assert.assertEquals(androidx.compose.ui.semantics.Role.Button, control[androidx.compose.ui.semantics.SemanticsProperties.Role])
         org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
         compose.onNodeWithTag("voiceMic").assertIsDisplayed()
-        compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
+        if (enabled) capture("thread") else compose.onNodeWithTag("voiceSearchField").assertIsDisplayed()
     }
+
+    private fun capture(name: String) {
+        if (args.getString("lumenShots") == "true") {
+            compose.onRoot().captureToImage()
+            shot.save("places-voice", if (scale == 200) "$name-200" else name)
+        }
+    }
+
+    @Test fun darkBrowser() { shot = ReadingShot.Dark; notes(true) }
+    @Test fun arabicBrowser() { shot = ReadingShot.Arabic; notes(true) }
+    @Test fun largeBrowser() { scale = 200; notes(true) }
 
     // A 1.6 s stereo 440 Hz sine with a linear fade-in, encoded as AAC in an M4A container.
     @Test fun risingToneWindowsAndConversation() {
@@ -144,8 +211,44 @@ class LumenVoiceScreenTest {
         review()
         compose.onNodeWithTag("voicePlay").performClick()
         compose.waitUntil(5000) { VoicePlayer.state.value != null }
+        if (compose.onAllNodesWithTag("voiceBack").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("voiceBack").performClick()
+        }
         compose.onNodeWithText(title).performClick()
         compose.waitUntil(5000) { VoicePlayer.state.value == null }
+    }
+
+    @Test fun searchOpensMatchingTextAndKeepsDraftWithItsConversation() {
+        val repo = library.repository
+        val speech = checkNotNull(SpeechBridge.support?.library(repo.library))
+        val inbox = speech.voiceInbox()
+        val lab = speech.createVoiceConversation("Lab")
+        speech.addVoiceText(lab.path, "Check the spectrum")
+        speech.addVoiceText(lab.path, "Review the slides")
+        speech.addVoiceText(inbox, "Lunch")
+        show { VoiceNotesScreen(repo) {} }
+        compose.waitForTag("voiceConversation")
+        compose.onNodeWithTag("voiceSearchField").performTextInput("spectrum")
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("voiceConversation") and hasText("Lab")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasTestTag("voiceConversation") and hasText("Lab")).performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Check the spectrum", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("voiceThreadSearch").assertTextContains("spectrum")
+        compose.onNodeWithTag("voiceText").performTextInput("Follow up")
+        if (compose.onAllNodesWithTag("voiceBack").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("voiceBack").performClick()
+        }
+        compose.onNodeWithTag("voiceSearchField").performTextClearance()
+        compose.onNode(hasTestTag("voiceConversation") and hasText("Inbox")).performClick()
+        compose.onNodeWithText("Follow up").assertDoesNotExist()
+        if (compose.onAllNodesWithTag("voiceBack").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("voiceBack").performClick()
+        }
+        compose.onNode(hasTestTag("voiceConversation") and hasText("Lab")).performClick()
+        compose.onNodeWithTag("voiceText").assertTextContains("Follow up")
     }
 
     @Test fun recording() {

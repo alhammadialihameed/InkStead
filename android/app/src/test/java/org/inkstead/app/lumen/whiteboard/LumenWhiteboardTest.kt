@@ -66,6 +66,7 @@ class LumenWhiteboardTest {
     fun framesKeepNegativeCoordinatesAndPresentInStableOrder() {
         val frame = StubCanvasObjects.fromJson(frameJson(InkRect(-300f, -200f, 400f, 200f), "One"))
         assertEquals(InkRect(-280f, -180f, 360f, 160f), frame.bounds)
+        assertEquals("One", frameName(frame))
         val first = StubCanvasObjects.withId(frame, "a")
         val second = StubCanvasObjects.withId(frame, "b")
         assertEquals(listOf(first, second), orderedFrames(listOf(second, first)))

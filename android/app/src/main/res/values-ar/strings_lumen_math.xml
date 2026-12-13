@@ -2,7 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="lumen_area_math">الرياضيات</string>
-    <string name="lumen_math_result">النتيجة</string>
     <string name="lumen_math_symbols">الرموز</string>
     <string-array name="lumen_math_key_names">
         <item>باي</item>
@@ -16,4 +15,8 @@
         <item>يساوي تقريبًا</item>
         <item>أصغر من أو يساوي</item>
     </string-array>
+    <string name="lumen_math_ink">خط يدك</string>
+    <string name="lumen_math_read_as">قُرئت على أنها</string>
+    <string name="lumen_math_copy_text">نسخ كنص</string>
+    <string name="lumen_math_or">%1$s أو %2$s</string>
 </resources>

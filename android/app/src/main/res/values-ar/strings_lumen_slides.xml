@@ -4,4 +4,16 @@
     <string name="lumen_slides_end">إنهاء</string>
     <string name="lumen_slides_split">تقسيم الشرائح حسب</string>
     <string name="lumen_slides_back">العودة إلى الملاحظة</string>
+    <string name="lumen_slides_manual">فواصل الشرائح (---)</string>
+    <string name="lumen_slides_h1">عناوين المستوى الأول</string>
+    <string name="lumen_slides_h2">عناوين المستوى الثاني</string>
+    <string name="lumen_slides_by_manual">حسب فواصل الشرائح</string>
+    <string name="lumen_slides_by_h1">حسب عناوين المستوى الأول</string>
+    <string name="lumen_slides_by_h2">حسب عناوين المستوى الثاني</string>
+    <string name="lumen_slides_count">%1$d شرائح</string>
+    <string name="lumen_slides_single">شريحة واحدة</string>
+    <string name="lumen_slides_source_tip">تأتي الشرائح من الملاحظة. استخدم --- لبدء شريحة جديدة و⁦Note:⁩ لملاحظات المتحدث. عدّل الملاحظة لتحديث الشرائح.</string>
+    <string name="lumen_slides_saved">محفوظ في خصائص الملاحظة بصيغة %1$s.</string>
+    <string name="lumen_slides_saves">يُحفظ اختيارك في خصائص الملاحظة.</string>
+    <string name="lumen_slides_kept">لهذه الملاحظة خاصية slides خاصة بها وستبقى كما هي. ينطبق اختيارك على هذا العرض فقط.</string>
 </resources>

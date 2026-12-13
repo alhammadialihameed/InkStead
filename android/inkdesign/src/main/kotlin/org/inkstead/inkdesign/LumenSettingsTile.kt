@@ -84,6 +84,8 @@ fun LumenSettingsTile(icon: Painter, hue: LumenTileHue, modifier: Modifier = Mod
  * Lumen tile with its soft light from the top, the white arch with the dot of the i cut out, and the yellow door.
  */
 object LumenBrandArt {
+    val headlineLight = listOf(Color(0xFF1F5EFF), Color(0xFF5B3FD6))
+    val headlineDark = listOf(Color(0xFF7DA3FF), Color(0xFFB9A8FF))
     val tile = listOf(Color(0xFF4F86FF), Color(0xFF1F5EFF), Color(0xFF1236B8))
     val highlight = listOf(Color(0x38FFFFFF), Color(0x00FFFFFF))
     val arch = Color(0xFFFFFFFF)

@@ -5,9 +5,12 @@ package org.inkstead.app.lumen.notebook
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
 import org.inkstead.app.display.ToolbarPlacement
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.PenDefaults
+import org.inkstead.app.ink.PenTool
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.inkstead.inkdesign.LumenMotionMode
@@ -25,6 +28,14 @@ import org.junit.Test
  * layout of each dock, the place kept per device class, the landing spring's start and the Settings choices.
  */
 class LumenNotebookTest {
+    @Test fun favoritesFollowSavedPenOrderWithoutDuplicateInks() {
+        val pens = PenDefaults.presets
+        val saved = listOf(pens[2], pens.last(), pens[2], pens[1])
+        assertEquals(listOf(pens[2].style.color, pens[1].style.color), trayFavorites(PenTool.Fountain, saved).take(2))
+        assertEquals(pens.last().style.color, trayFavorites(PenTool.Highlighter, saved).first())
+        assertEquals(PenDefaults.trayColors(PenTool.Tape).take(2), trayFavorites(PenTool.Tape, saved).take(2))
+    }
+
     @Test
     fun defaultToolsFollowTheWindowAndAvailableCanvas() {
         val phone = listOf(EditorTool.Fountain, EditorTool.Highlighter, EditorTool.Eraser, EditorTool.Lasso)
@@ -220,6 +231,39 @@ class LumenNotebookTest {
         assertFalse(LumenPageRoll.rollsUp(forward = false, rightToLeft = false))
         assertFalse(LumenPageRoll.rollsUp(forward = true, rightToLeft = true))
         assertTrue(LumenPageRoll.rollsUp(forward = false, rightToLeft = true))
+    }
+
+    @Test
+    fun phoneBottomTrayFitsAllToolsColoursFingerAndFold() {
+        val margin = LumenTrayLayout.margin(compact = true)
+        val narrowAvailable = (360f - 2f * margin).dp
+        assertTrue(
+            "360 dp phone tray fits all four tools, three colours, finger and fold",
+            phoneTrayTotalWidth(narrowAvailable) <= narrowAvailable,
+        )
+        val standardAvailable = (412f - 2f * margin).dp
+        assertTrue(
+            "412 dp phone tray fits all four tools, three colours, finger and fold",
+            phoneTrayTotalWidth(standardAvailable) <= standardAvailable,
+        )
+        // Compact tray shows four tools (pen, highlighter, eraser, lasso).
+        assertEquals(4, lumenTools(compact = true, shapes = true, current = org.inkstead.app.ink.EditorTool.Fountain).size)
+    }
+
+    @Test
+    fun writeHintHidesWhileABottomCardIsShown() {
+        assertTrue(
+            showsWriteHint(
+                hasTray = true, isBoard = false, bare = false, reading = false,
+                penBoxOpen = false, hasToast = false, hasBottomCard = false, hintRequested = true,
+            ),
+        )
+        assertFalse(
+            showsWriteHint(
+                hasTray = true, isBoard = false, bare = false, reading = false,
+                penBoxOpen = false, hasToast = false, hasBottomCard = true, hintRequested = true,
+            ),
+        )
     }
 
     /** The tray's rect in [area] at [dock], as the layer lays it out. */

@@ -28,6 +28,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
@@ -76,6 +77,9 @@ fun SearchFilters(
     shownCount: Int,
     inlineMenus: Boolean = false,
     knownFolders: Set<String> = emptySet(),
+    soft: Boolean = false,
+    horizontalPadding: Dp = Spacing.s4,
+    extraFilters: (@Composable () -> Unit)? = null,
 ) {
     val all = hits.orEmpty()
     var customDateDialog by remember { mutableStateOf(false) }
@@ -207,18 +211,20 @@ fun SearchFilters(
         val row = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.s4)
+            .padding(horizontal = horizontalPadding)
             .padding(bottom = Spacing.s2)
             .testTag("searchFilters")
         if (inlineMenus || maxWidth >= 600.dp) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = row) {
                 filters.forEach { f ->
+                    if (f.key == "color") extraFilters?.invoke()
                     if (f.key == "titles") {
                         InkFilterChip(
                             stringResource(R.string.search_titles_only),
                             titlesOnly,
                             { onQuery(SearchSyntax.withTitlesOnly(query, !titlesOnly)) },
                             modifier = Modifier.testTag("filter-titles"),
+                            soft = soft,
                         )
                     } else {
                         InkFilterMenuChip(
@@ -229,6 +235,7 @@ fun SearchFilters(
                             clearLabel = stringResource(R.string.search_clear_filter),
                             shown = if (f.isSet) stringResource(R.string.search_filter_shown, f.name, f.values[f.selected].first) else null,
                             modifier = Modifier.testTag("filter-${f.key}"),
+                            soft = soft,
                         )
                     }
                 }

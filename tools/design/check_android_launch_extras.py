@@ -46,7 +46,7 @@ READS = {
     # Exported: other apps can send these.
     APP + "capture/QuickCapture.kt": {"action", "dataString", "EXTRA_USE_STYLUS_MODE"},  # the notes role
     APP + "knowledge/KnowledgeHost.kt": {"dataString"},  # inkstead:// links; LinkSafety asks before it writes
-    APP + "reader/PendingShare.kt": {"action", "type", "Intent.EXTRA_TEXT", "Intent.EXTRA_SUBJECT", "Intent.EXTRA_STREAM"},  # shared links, text, images and PDFs
+    APP + "reader/PendingShare.kt": {"action", "data", "type", "Intent.EXTRA_TEXT", "Intent.EXTRA_SUBJECT", "Intent.EXTRA_STREAM"},  # shared links, text, images and PDFs
     APP + "sync/OAuthRedirectActivity.kt": {"data"},  # the core checks the sign-in's state
     APP + "tasks/ArrivedReminder.kt": {"Reminders.EXTRA_TASK", "Reminders.EXTRA_TITLE", "Reminders.EXTRA_PATH",
                                        "Reminders.EXTRA_LINE", "Reminders.EXTRA_AT"},  # KnowledgeLinkActivity
@@ -77,10 +77,15 @@ VIEW = "android.intent.action.VIEW"
 EXPORTED = {
     ".MainActivity": (
         None,
-        {"android.intent.action.MAIN", "android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE"},
-        set(),
-        {"text/plain", "image/*", "application/pdf"},
+        {VIEW, "android.intent.action.SEND", "android.intent.action.SEND_MULTIPLE"},
+        {"content"},
+        {"text/plain", "text/markdown", "image/*", "application/pdf", "application/epub+zip"},
     ),
+    ".launcher.LumenArch": (None, {"android.intent.action.MAIN"}, set(), set()),
+    ".launcher.PaperArch": (None, {"android.intent.action.MAIN"}, set(), set()),
+    ".launcher.LightOn": (None, {"android.intent.action.MAIN"}, set(), set()),
+    ".launcher.NibArch": (None, {"android.intent.action.MAIN"}, set(), set()),
+    ".launcher.OneStroke": (None, {"android.intent.action.MAIN"}, set(), set()),
     ".sync.OAuthRedirectActivity": (None, {VIEW}, {"org.inkstead.app"}, set()),
     ".knowledge.KnowledgeLinkActivity": (None, {VIEW}, {"inkstead"}, set()),
     ".capture.QuickCaptureActivity": (None, {"android.intent.action.CREATE_NOTE"}, set(), set()),

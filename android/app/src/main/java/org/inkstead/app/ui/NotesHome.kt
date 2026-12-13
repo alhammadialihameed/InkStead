@@ -83,7 +83,7 @@ fun NotesHome(
     canScan: Boolean,
     /** M8: the libraries on this device; null hides the row. */
     onOpenLibraries: (() -> Unit)? = null,
-    /** False hides Tags, a place outside the first Lumen release (LumenFlags.showsExtraPlaces). */
+    /** Whether Tags is enabled in the current navigation. */
     tags: Boolean = true,
 ) {
     val ink = LocalInkColors.current

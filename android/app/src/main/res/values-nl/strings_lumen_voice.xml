@@ -7,4 +7,5 @@
     <string name="recording_loading">Opnamen laden…</string>
     <string name="recording_retry">Opnamen laden mislukt. Probeer opnieuw</string>
     <string name="recording_more">Meer opnamen laden</string>
+    <string name="lumen_voice_new">Nieuw</string>
 </resources>

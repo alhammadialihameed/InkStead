@@ -6,7 +6,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import org.inkstead.app.design.ReadingFont
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.design.InkTokens
@@ -23,12 +26,18 @@ data class LumenMarkdownLook(val wide: Boolean)
 val LocalLumenMarkdown = staticCompositionLocalOf<LumenMarkdownLook?> { null }
 
 /**
- * The note text of the Lumen editor (board `Markdown`, tokens `md-*` and `ar-*`). The text stays in Inkstead Text,
+ * The note text of the Lumen editor (board `Markdown`, tokens `md-*` and `ar-*`). Live uses system sans for Latin and Inkstead Text for Arabic,
  * whose Arabic is Markazi Text scaled to the Latin's optical size, so one size serves both scripts; Arabic lines get
  * the taller `ar-*` line heights. No letter spacing anywhere in the note: Arabic letters join, and spacing would
  * break them apart. The core's spans do the Markdown; this only looks at which script a line starts in.
  */
 object LumenMarkdownText {
+    /**
+     * Whether Live draws a Markdown table as a grid of editable cells. Off in this round: after Redo of a cell edit
+     * with a pipe the table can stay as text, so the editor shows tables as their text, as before, until that is fixed.
+     */
+    const val TABLE_GRID = false
+
     /**
      * Each paragraph takes the direction of its first strong letter (an Arabic line reads from the right in an
      * English interface, and an English line from the left in Arabic); a line without one follows the interface.
@@ -37,6 +46,27 @@ object LumenMarkdownText {
 
     /** The body style on top of the editor's own (font and size from the `md-body` token). */
     fun body(base: TextStyle): TextStyle = base.copy(letterSpacing = 0.sp, textDirection = direction)
+
+    /** Only replace the bundled reading default. Preserve a style supplied by the user. */
+    fun liveBody(base: TextStyle, wide: Boolean): TextStyle {
+        val size = if (wide) 17f else 16f
+        return body(base).copy(
+            fontFamily = if (base.fontFamily == null || base.fontFamily == ReadingFont) FontFamily.SansSerif else base.fontFamily,
+            fontSize = size.sp,
+            lineHeight = (size * 1.62f).sp,
+            lineHeightStyle = liveLineHeight,
+        )
+    }
+
+    /**
+     * Minimum takes its height from the first line of a paragraph only. Live headings are their own paragraphs
+     * (see styleMarkdown), so the 32 sp title on top of a note does not set the height of every body line.
+     */
+    val liveLineHeight = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Proportional,
+        trim = LineHeightStyle.Trim.Both,
+        mode = LineHeightStyle.Mode.Minimum,
+    )
 
     /** The heading weight of the board: bold, where the classic editor uses semibold. */
     val headingWeight = androidx.compose.ui.text.font.FontWeight.Bold

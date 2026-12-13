@@ -17,8 +17,19 @@
     <string name="step_keep_nested">Remove “%1$s”? Any lines nested under this step will stay in the note.</string>
     <string name="task_steps_changed">The note changed. Reloading steps. Your edit was not applied.</string>
     <string name="step_invalid">Enter a step on one line.</string>
-    <string name="lumen_tasks_shortcuts">Shortcuts</string>
+    <string name="lumen_tasks_shortcuts">Text files</string>
     <string name="lumen_tasks_reminders">Reminders</string>
     <string name="lumen_tasks_week">This week</string>
     <string name="lumen_tasks_day">%1$s · Open tasks: %2$s</string>
+    <string name="lumen_tasks_root">Library root</string>
+    <string name="lumen_tasks_weekly">%1$d this week</string>
+    <string name="lumen_tasks_muted_notice">Notifications are off, so reminders cannot ring.</string>
+    <string name="lumen_tasks_turn_on">Turn on</string>
+    <string name="lumen_tasks_destination">Saved to %1$s</string>
+    <string name="lumen_tasks_sources">Sources</string>
+    <string name="lumen_tasks_sort_date">Sort: due date</string>
+    <string name="lumen_tasks_sort_priority">Sort: priority</string>
+    <string name="lumen_tasks_due">Due</string>
+    <string name="lumen_tasks_never">Never</string>
+    <string name="lumen_tasks_open_note">Open the note</string>
 </resources>

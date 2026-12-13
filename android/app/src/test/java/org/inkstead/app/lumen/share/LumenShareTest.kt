@@ -3,6 +3,9 @@
 package org.inkstead.app.lumen.share
 
 import java.io.File
+import org.inkstead.app.R
+import org.inkstead.app.collab.MemberRole
+import org.inkstead.app.collab.Membership
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.inkstead.app.ui.AppSettings
@@ -12,6 +15,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LumenShareTest {
+    @Test fun onlyOwnersSeeOutgoingMembership() {
+        assertEquals(R.string.lumen_share_by_me, Membership(MemberRole.Owner, emptyList()).heading)
+        for (role in listOf(MemberRole.Admin, MemberRole.Editor, MemberRole.Reader)) {
+            assertEquals(R.string.lumen_share_with_me, Membership(role, emptyList()).heading)
+        }
+    }
+
     @Test
     fun shareIsIndependentAndIncludedInAll() {
         val flags = AppSettings.inMemory().lumen
@@ -38,5 +48,14 @@ class LumenShareTest {
             "AppLockController", "KeyStore", "SecretStore", "FileProvider", "Intent.", "startActivity", "java.net", "uniffi")) {
             assertFalse(api, api in source)
         }
+    }
+
+    @Test
+    fun theExportSheetIsOneSurface() {
+        val sheet = File("src/main/java/org/inkstead/app/lumen/share/LumenShare.kt").readText()
+            .substringAfter("internal fun LumenExportSheet(").substringBefore("private fun FormatCards(")
+        // The boards draw the title, the options and Export on one sheet colour; the cards are raised on it.
+        assertFalse(sheet.contains("surfaceGrouped") || sheet.contains("background(ink.surfaceRaised)"))
+        assertTrue(sheet.contains("background(ink.sheetSurface)") && sheet.contains("containerColor = LocalInkColors.current.sheetSurface"))
     }
 }

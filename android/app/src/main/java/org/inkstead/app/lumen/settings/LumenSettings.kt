@@ -13,38 +13,38 @@ import org.inkstead.inkdesign.LumenTileHue
 // default. The Lumen rows show the same settings through the same calls as the classic ones: they change how a row
 // looks, never what it saves. The pure parts below are what the unit tests check against the classic rows.
 
-/** The groups as the Lumen list shows them: in six cards, each group with its coloured tile. */
+/** The groups as the Lumen list shows them: each group with its coloured tile. */
 object LumenSettingsRoot {
-    /** The cards of the list, top to bottom: every group once, in the classic order (as Apple Lumen). */
+    /** Android board order, keeping the additional editor and backup pages discoverable. */
     val sections: List<List<SettingsGroup>> = listOf(
-        listOf(SettingsGroup.General),
-        listOf(SettingsGroup.Appearance, SettingsGroup.Pen),
-        listOf(SettingsGroup.Toolbar, SettingsGroup.Gestures, SettingsGroup.Markdown, SettingsGroup.Documents),
-        listOf(SettingsGroup.Audio, SettingsGroup.Study),
-        listOf(SettingsGroup.Sync, SettingsGroup.Backup, SettingsGroup.Privacy),
-        listOf(SettingsGroup.Accessibility, SettingsGroup.About),
+        listOf(SettingsGroup.General, SettingsGroup.Appearance, SettingsGroup.Pen),
+        listOf(SettingsGroup.Study, SettingsGroup.Audio),
+        listOf(SettingsGroup.Sync, SettingsGroup.Privacy, SettingsGroup.Backup),
+        listOf(SettingsGroup.Accessibility, SettingsGroup.Gestures, SettingsGroup.Toolbar),
+        listOf(SettingsGroup.Markdown, SettingsGroup.Documents),
+        listOf(SettingsGroup.About),
     )
 
     /** Settings › Developer: only in a debug build, never in one for testers or the stores. */
     fun showsDeveloper(debugBuild: Boolean): Boolean = debugBuild
 }
 
-/** The group's tile hue on the Lumen list, the same as on Apple Lumen, so a group has one colour everywhere. */
+/** The group's tile hue on the Lumen list, matching the Android category list. */
 val SettingsGroup.lumenHue: LumenTileHue
     get() = when (this) {
-        SettingsGroup.General -> LumenTileHue.Gray
+        SettingsGroup.General -> LumenTileHue.Slate
         SettingsGroup.Appearance -> LumenTileHue.Blue
         SettingsGroup.Pen -> LumenTileHue.Orange
         SettingsGroup.Toolbar -> LumenTileHue.Slate
-        SettingsGroup.Gestures -> LumenTileHue.Teal
+        SettingsGroup.Gestures -> LumenTileHue.Slate
         SettingsGroup.Markdown -> LumenTileHue.Green
         SettingsGroup.Documents -> LumenTileHue.Red
-        SettingsGroup.Audio -> LumenTileHue.Pink
+        SettingsGroup.Audio -> LumenTileHue.Red
         SettingsGroup.Study -> LumenTileHue.Yellow
         SettingsGroup.Sync -> LumenTileHue.Cobalt
         SettingsGroup.Backup -> LumenTileHue.Brown
-        SettingsGroup.Privacy -> LumenTileHue.Navy
-        SettingsGroup.Accessibility -> LumenTileHue.Blue
+        SettingsGroup.Privacy -> LumenTileHue.Teal
+        SettingsGroup.Accessibility -> LumenTileHue.Slate
         SettingsGroup.About -> LumenTileHue.Gray
     }
 

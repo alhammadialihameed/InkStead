@@ -42,7 +42,7 @@ object LumenSync {
     fun deviceHue(platform: String): LumenTileHue = when (platform.lowercase()) {
         "ipados", "ios" -> LumenTileHue.Blue
         "android" -> LumenTileHue.Green
-        "harmonyos" -> LumenTileHue.Slate
+        "harmonyos", "eink", "e-ink", "boox" -> LumenTileHue.Slate
         else -> LumenTileHue.Gray
     }
 
@@ -56,6 +56,8 @@ object LumenSync {
         }
         device.platform.equals("ios", ignoreCase = true) -> R.drawable.ic_phone
         device.platform.equals("ipados", ignoreCase = true) -> R.drawable.ic_tablet
+        device.platform.lowercase() in setOf("chromeos", "macos", "linux", "windows") -> R.drawable.ic_laptop
+        device.platform.lowercase() in setOf("eink", "e-ink", "boox") -> R.drawable.ic_ereader
         else -> R.drawable.ic_device
     }
 

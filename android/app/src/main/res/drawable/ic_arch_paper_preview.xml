@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Logo Concepts / Paper Arch / preview. Original 120-unit SVG paths. -->
+<vector xmlns:aapt="http://schemas.android.com/aapt" xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M0 0H120V120H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="0" android:startY="0" android:endX="120" android:endY="120">
+                <item android:offset="0.00" android:color="#FFFFFFFF" />
+                <item android:offset="1.00" android:color="#FFEEF1F7" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0 96.5h120M0 108.5h120" android:strokeColor="#E4E9F1" android:strokeWidth="1" />
+    <group android:translateY="2.5">
+        <path android:pathData="M32 96V58a28 28 0 0 1 56 0v38z" android:fillColor="#0A1A55" android:fillAlpha="0.03" android:strokeColor="#0A1A55" android:strokeAlpha="0.03" android:strokeWidth="5" />
+        <path android:pathData="M32 96V58a28 28 0 0 1 56 0v38z" android:fillColor="#0A1A55" android:fillAlpha="0.03" android:strokeColor="#0A1A55" android:strokeAlpha="0.03" android:strokeWidth="4" />
+        <path android:pathData="M32 96V58a28 28 0 0 1 56 0v38z" android:fillColor="#0A1A55" android:fillAlpha="0.03" android:strokeColor="#0A1A55" android:strokeAlpha="0.03" android:strokeWidth="3" />
+        <path android:pathData="M32 96V58a28 28 0 0 1 56 0v38z" android:fillColor="#0A1A55" android:fillAlpha="0.03" android:strokeColor="#0A1A55" android:strokeAlpha="0.03" android:strokeWidth="2" />
+        <path android:pathData="M32 96V58a28 28 0 0 1 56 0v38z" android:fillColor="#0A1A55" android:fillAlpha="0.03" android:strokeColor="#0A1A55" android:strokeAlpha="0.03" android:strokeWidth="1" />
+    </group>
+    <path android:pathData="M32 96V58a28 28 0 0 1 56 0v38z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M32 96V58a28 28 0 0 1 56 0v38zM54.5 46a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0 -11 0z" android:fillType="evenOdd" android:fillColor="#1F5EFF" />
+    <path android:pathData="M50.5 96V73a9.5 9.5 0 0 1 19 0v23z" android:fillColor="#FFE24D" />
+</vector>

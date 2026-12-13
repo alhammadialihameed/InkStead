@@ -98,4 +98,21 @@ class TodayLumenModelTest {
         val bare = java.text.Bidi("\u0645 09:00–10:30", java.text.Bidi.DIRECTION_RIGHT_TO_LEFT)
         assertEquals(1, bare.getLevelAt(7) % 2)
     }
+
+    @Test
+    fun todayLumenSplitsDayIndependentReadsAndIsolatedRetries() {
+        val source = java.io.File("src/main/java/org/inkstead/app/lumen/today/TodayLumen.kt").readText()
+        val body = source.substringAfter("fun TodayLumen(").substringBefore("LumenCanvas(")
+        val recentCall = body.substringAfter("val recentRead = repository.overview(").substringBefore(")")
+        val weekCall = body.substringAfter("val weekMarkedRead = repository.overview(").substringBefore(")")
+        val dayCall = body.substringAfter("val dayRead = repository.overview(").substringBefore(")")
+        assertFalse("recentRead must not depend on day", recentCall.contains("day"))
+        assertFalse("weekMarkedRead must not depend on day", weekCall.contains("day"))
+        assertTrue("weekMarkedRead must key on week", weekCall.contains("week"))
+        assertFalse("dayRead must not re-read on individual retries",
+            listOf("noteRetry", "recentRetry", "taskRetry", "agendaRetry").any { dayCall.contains(it) })
+        assertTrue(body.contains("val retriedSummary = if (noteRetry > 0)"))
+        assertTrue(body.contains("val retriedTasks = if (taskRetry > 0)"))
+        assertTrue(body.contains("val retriedAgenda = if (agendaRetry > 0)"))
+    }
 }

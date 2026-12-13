@@ -7,4 +7,5 @@
     <string name="recording_loading">Loading recordings…</string>
     <string name="recording_retry">Could not load recordings. Try again</string>
     <string name="recording_more">Load more recordings</string>
+    <string name="lumen_voice_new">New</string>
 </resources>

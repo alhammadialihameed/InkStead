@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -74,7 +75,10 @@ class LumenImportSheetTest {
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Import, enabled) }
         flow = ImportFlow(localized, repository, scope, SnackbarHostState()).apply { start("") }
         compose.setContent {
+            // The localized context is no activity: the permission launcher keeps the activity's registry.
+            val registry = checkNotNull(androidx.activity.compose.LocalActivityResultRegistryOwner.current)
             CompositionLocalProvider(
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides registry,
                 LocalAppSettings provides settings,
                 LocalContext provides localized,
                 LocalResources provides localized.resources,
@@ -108,7 +112,14 @@ class LumenImportSheetTest {
     fun sourcesOptionsAndPartialResult() {
         show(true)
         node("lumenImport").assertIsDisplayed()
+        node("importApp-Goodnotes").assertIsDisplayed()
+        check(node("importHistory").fetchSemanticsNode().positionInRoot.y >
+            node("importApp-Other").fetchSemanticsNode().positionInRoot.y)
         holdForReview()
+        node("importSearch").assertDoesNotExist()
+        node("importApp-Noteful").assertDoesNotExist()
+        node("importAll").performScrollTo().performClick()
+        node("importSearch").performTextReplacement("Noteful")
         node("importApp-Noteful").performScrollTo().performClick()
         node("importChoose").assertIsDisplayed()
         node("importStart").assertIsNotEnabled()
@@ -117,6 +128,7 @@ class LumenImportSheetTest {
         node("importStart").performScrollTo()
         holdForReview()
         node("importBack").performClick()
+        node("importAllBack").performClick()
         node("importApp-Other").performScrollTo().performClick()
 
         File(dir, "Lecture.md").writeText("# Lecture")
@@ -126,9 +138,18 @@ class LumenImportSheetTest {
         compose.runOnIdle { flow.onPicked(files, tree = false) }
         compose.waitUntil(10_000) { flow.picked != null }
         node("importPicked").assertExists()
-        node("importStart").performScrollTo().performClick()
-        compose.waitUntil(15_000) { flow.outcome != null }
+        node("importStart").performScrollTo()
+        node("importStart").assertIsEnabled().assertIsDisplayed()
+        val start = android.os.SystemClock.elapsedRealtime()
+        node("importStart").performClick()
+        compose.waitUntil(15_000) { flow.outcome != null || !flow.open }
+        checkNotNull(flow.outcome) { "Import closed without a result at ${flow.step}" }
+        val imported = android.os.SystemClock.elapsedRealtime()
         node("lumenImportResult").assertIsDisplayed()
+        val visible = android.os.SystemClock.elapsedRealtime()
+        InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+            putString("importMs", "partial ${imported - start} ${visible - imported}")
+        })
         assertEquals(1, flow.outcome?.count)
         assertEquals(listOf("Missing.md"), flow.outcome?.failed)
         compose.onNodeWithText("Missing.md").assertExists()
@@ -137,7 +158,7 @@ class LumenImportSheetTest {
         node("reportShow").assertExists()
         holdForReview()
         node("reportMore").performScrollTo().performClick()
-        node("importSearch").assertExists()
+        node("importAll").assertExists()
         compose.runOnIdle {
             assertEquals(null, flow.picked)
             assertEquals(null, flow.outcome)
