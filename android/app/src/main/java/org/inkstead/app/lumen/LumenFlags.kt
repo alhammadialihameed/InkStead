@@ -40,7 +40,7 @@ enum class LumenArea(val key: String) {
 }
 
 /**
- * The Lumen flags of this device (AppSettings.lumen): local and never synced, all off by default. A debug build started
+ * The Lumen flags of this device (AppSettings.lumen): local and never synced, all on by default ([DEFAULT_ON]). A debug build started
  * with the `lumen.all` launch extra turns every area on for that run without storing it, and
  * `lumen.on` (such as `shell,today`) only the areas it names; a release build reads no launch extra (DebugExtras).
  */
@@ -50,7 +50,7 @@ class LumenFlags(
     private val write: (String, String?) -> Unit,
     private val debugBuild: Boolean = BuildConfig.DEBUG,
 ) {
-    private val stored = LumenArea.entries.associateWith { mutableStateOf(read(it.key) == "true") }
+    private val stored = LumenArea.entries.associateWith { mutableStateOf(read(it.key)?.let { v -> v == "true" } ?: DEFAULT_ON) }
 
     /** Launch overrides apply only to debug builds. Saved switches work in every build. */
     fun isOn(area: LumenArea): Boolean =
@@ -59,10 +59,10 @@ class LumenFlags(
     /** Whether `lumen.all` is on for this run, in a debug build (Settings › Developer says so). */
     val allOnForThisRun: Boolean get() = debugBuild && allForThisRun
 
-    /** Turns [area] on or off on this device; off removes the setting. */
+    /** Turns [area] on or off on this device; the default removes the setting, so a later default applies again. */
     fun set(area: LumenArea, on: Boolean) {
         stored.getValue(area).value = on
-        write(area.key, if (on) "true" else null)
+        write(area.key, if (on == DEFAULT_ON) null else on.toString())
     }
 
     val shell: Boolean get() = isOn(LumenArea.Shell)
@@ -96,6 +96,9 @@ class LumenFlags(
     val showsExtraPlaces: Boolean get() = !shell || isOn(LumenArea.ExtraPlaces)
 
     companion object {
+        /** Lumen and the extra places are on until a device turns an area off (Settings › Developer). */
+        const val DEFAULT_ON = true
+
         /** The areas `lumen.all` turns on. */
         val ALL_FOR_THIS_RUN: Set<LumenArea> = LumenArea.entries.toSet()
 
