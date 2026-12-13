@@ -129,6 +129,16 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         compose.waitForTag("noteTitle")
         compose.onNodeWithTag("wsStrip").assertDoesNotExist()
         checkpoint(shot, "document")
+        if (compose.onAllNodesWithTag("lumenEditingFrame").fetchSemanticsNodes().isNotEmpty()) {
+            // Lumen's tablet editor: the note's tab and New beside the sidebar or rail, no Library in More; the
+            // system Back leads to the library.
+            compose.onNodeWithTag("lumenDocTabs").assertIsDisplayed()
+            compose.onNodeWithTag("lumenDocTabNew").assertIsDisplayed()
+            compose.onAllNodesWithTag("lumenDocTab").assertCountEquals(1)
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitForTag("lumenLargeTitle")
+            return
+        }
         compose.onNodeWithTag("noteMore").performClick()
         compose.onNodeWithTag("wsLibrary").assertIsDisplayed()
         compose.onNodeWithTag("wsNewTab").assertIsDisplayed()
