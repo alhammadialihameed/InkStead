@@ -13,4 +13,6 @@
     <string name="lumen_md_cell_edit">Edit cell</string>
     <string name="lumen_md_cell_empty">Empty cell</string>
     <string name="lumen_md_cell_refused">This does not fit in a table cell. Edit the table as text.</string>
+    <string name="lumen_md_task_check">Mark “%1$s” done</string>
+    <string name="lumen_md_task_uncheck">Mark “%1$s” not done</string>
 </resources>

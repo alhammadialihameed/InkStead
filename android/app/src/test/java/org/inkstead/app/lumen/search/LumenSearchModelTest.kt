@@ -85,6 +85,21 @@ class LumenSearchModelTest {
     }
 
     @Test
+    fun deduplicateDropsBlankTitleHitWhenSameItemHasPdfOrTextContentHit() {
+        val pdfTitle = hit("Physics/Carnot diagrams.pdf", ItemKind.File, HitSource.Title, snippet = "")
+        val pdfBody = hit("Physics/Carnot diagrams.pdf", ItemKind.File, HitSource.Pdf, snippet = "Carnot cycle")
+        val notebookTitleOnly = hit("Physics/Carnot lecture", ItemKind.Notebook, HitSource.Title, snippet = "")
+        val deduped = LumenSearchModel.deduplicate(listOf(notebookTitleOnly, pdfTitle, outline, outlineName, pdfBody))
+        assertEquals(listOf(notebookTitleOnly, outline, pdfBody), deduped)
+    }
+
+    @Test
+    fun titleHitsAreLabelledTitleNotTypedText() {
+        assertEquals(org.inkstead.app.R.string.lumen_search_source_title, sourceName(HitSource.Title))
+        assertEquals(org.inkstead.app.ui.sourceLabel(SearchTab.Typed), sourceName(HitSource.Text))
+    }
+
+    @Test
     fun theLumenSearchIsOffUntilItsFlagIsOn() {
         val settings = AppSettings.inMemory().apply { LumenArea.entries.forEach { lumen.set(it, false) } }
         assertFalse(settings.lumen.search)

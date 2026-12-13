@@ -4,4 +4,5 @@
 <resources>
     <string name="lumen_search_nothing_yet">Nog niets om te zoeken</string>
     <string name="lumen_search_nothing_yet_detail">Zodra je schrijft, typt of importeert, vind je het hier terug, handschrift ook.</string>
+    <string name="lumen_search_source_title">Titel</string>
 </resources>

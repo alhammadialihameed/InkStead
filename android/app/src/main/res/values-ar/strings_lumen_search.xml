@@ -4,4 +4,5 @@
 <resources>
     <string name="lumen_search_nothing_yet">لا يوجد ما يُبحث عنه بعد</string>
     <string name="lumen_search_nothing_yet_detail">عندما تكتب بالقلم أو بلوحة المفاتيح أو تستورد ملفات، ستجدها هنا، بما فيها خط اليد.</string>
+    <string name="lumen_search_source_title">العنوان</string>
 </resources>

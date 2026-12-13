@@ -45,6 +45,8 @@ internal data class TimelineEntry(
     val title: String,
     val start: String?,
     val end: String?,
+    val place: String? = null,
+    val projects: List<String> = emptyList(),
     val note: AgendaItem? = null,
     val event: PlannerEvent? = null,
 ) {
@@ -54,7 +56,10 @@ internal data class TimelineEntry(
 }
 
 internal fun timeline(agenda: List<AgendaItem>, events: List<PlannerEvent>, day: LocalDate, zone: ZoneId): List<TimelineEntry> {
-    val notes = agenda.map { TimelineEntry(TodayLumenModel.agendaTitle(it.title, it.start != null), it.start, it.end, note = it) }
+    val notes = agenda.map {
+        val details = TodayLumenModel.agendaDetails(it.title, it.start != null)
+        TimelineEntry(details.title, it.start, it.end, place = details.place, projects = details.projects, note = it)
+    }
     val device = events.map {
         fun time(ms: Long): String? {
             if (it.allDay) return null
@@ -72,8 +77,14 @@ internal fun timeline(agenda: List<AgendaItem>, events: List<PlannerEvent>, day:
 
 @Composable
 internal fun AgendaSection(
-    agenda: List<AgendaItem>, events: List<PlannerEvent>, day: LocalDate, zone: ZoneId,
-    now: LocalTime?, onOpen: (AgendaItem) -> Unit,
+    agenda: List<AgendaItem>,
+    events: List<PlannerEvent>,
+    day: LocalDate,
+    zone: ZoneId,
+    now: LocalTime?,
+    folderColors: Map<String, Color> = emptyMap(),
+    onAddToCalendar: (() -> Unit)? = null,
+    onOpen: (AgendaItem) -> Unit,
 ) {
     val ink = LocalInkColors.current
     val entries = timeline(agenda, events, day, zone)
@@ -95,19 +106,48 @@ internal fun AgendaSection(
                         Box(Modifier.weight(1f).height(2.dp).background(ink.danger, CircleShape))
                     }
                 }
-                entries.getOrNull(index)?.let { AgendaRow(it, onOpen) }
+                entries.getOrNull(index)?.let { AgendaRow(it, folderColors, onOpen) }
+            }
+        }
+        if (onAddToCalendar != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClick = onAddToCalendar)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .testTag("todayAddCalendar"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(20.dp), tint = ink.accent)
+                Text(
+                    stringResource(R.string.lumen_today_add_calendar),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ink.accent,
+                )
             }
         }
     }
 }
 
+internal fun resolveFolderColor(key: String?, folderColors: Map<String, Color>): Color? {
+    if (key.isNullOrBlank()) return null
+    val lower = key.lowercase(Locale.ROOT)
+    folderColors[lower]?.let { return it }
+    return folderColors.entries.firstOrNull { it.key.startsWith(lower) || lower.startsWith(it.key) }?.value
+}
+
 @Composable
-private fun AgendaRow(entry: TimelineEntry, onOpen: (AgendaItem) -> Unit) {
+private fun AgendaRow(entry: TimelineEntry, folderColors: Map<String, Color>, onOpen: (AgendaItem) -> Unit) {
     val ink = LocalInkColors.current
     val modifier = if (entry.note != null) Modifier.clickable(role = Role.Button) { onOpen(entry.note) }
         else Modifier.testTag("todaySystemEvent:${entry.event?.id}")
     val mono = LocalEink.current
-    val bar = entry.event?.color?.takeIf { it != 0 && !mono }?.let { Color(it) } ?: ink.accent
+    val projectColor = if (!mono) resolveFolderColor(entry.projects.firstOrNull(), folderColors) else null
+    val bar = entry.event?.color?.takeIf { it != 0 && !mono }?.let { Color(it) } ?: projectColor ?: ink.accent
+    val subtitle = entry.place ?: if (entry.event != null) stringResource(R.string.lumen_today_from_calendar) else null
     Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(46.dp * LocalDensity.current.fontScale.coerceIn(1f, 2f))) {
@@ -116,7 +156,12 @@ private fun AgendaRow(entry: TimelineEntry, onOpen: (AgendaItem) -> Unit) {
             entry.end?.let { Text(TodayLumenModel.ltr(it), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted) }
         }
         Box(Modifier.width(4.dp).fillMaxHeight().background(bar, CircleShape))
-        Text(entry.title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(entry.title, style = MaterialTheme.typography.titleSmall, color = ink.onSurface)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            }
+        }
     }
 }
 

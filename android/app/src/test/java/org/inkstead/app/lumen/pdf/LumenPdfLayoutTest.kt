@@ -75,4 +75,15 @@ class LumenPdfLayoutTest {
         // A docked tray already pushed the pages and their bars up.
         assertEquals(0f, LumenPdfLayout.lift(LumenTrayDock.Bottom, area, row, 12f, folded = false, band = band), 0f)
     }
+
+    @Test
+    fun lumenShowsAtMostOneRightEdgeHandleAtATime() {
+        // In Lumen Read mode, PageScrubber is visible so the margin handle stays hidden.
+        org.junit.Assert.assertFalse(LumenPdfLayout.showMarginHandle(lumenPdf = true, annotating = false, tool = org.inkstead.app.reader.ReaderTool.Ink))
+        org.junit.Assert.assertFalse(LumenPdfLayout.showMarginHandle(lumenPdf = true, annotating = false, tool = org.inkstead.app.reader.ReaderTool.Select))
+        // In Lumen Write mode, PageScrubber is hidden so the margin handle is shown.
+        assertTrue(LumenPdfLayout.showMarginHandle(lumenPdf = true, annotating = true, tool = org.inkstead.app.reader.ReaderTool.Ink))
+        // Old design is unchanged.
+        assertTrue(LumenPdfLayout.showMarginHandle(lumenPdf = false, annotating = false, tool = org.inkstead.app.reader.ReaderTool.Ink))
+    }
 }

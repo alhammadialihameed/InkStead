@@ -281,6 +281,7 @@ fun LumenPhoneFrame(
                     onSearch = if (selected == LumenTab.Search) null else ({ onPlace(Place.Search) }),
                     onSettings = if (notes && !overflow) null else onOpenSettings,
                     overflow = overflow,
+                    showActions = LumenShell.showsPhoneBarActions(barPlace, settings.lumen.extrasEnabled),
                     deckSettings = if (selected == LumenTab.Study) studyBar.deckSettings else null,
                     todayActions = if (selected == LumenTab.Today) todayBar.actions else null,
                 ) {
@@ -423,7 +424,7 @@ fun LumenTabletFrame(
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         org.inkstead.app.audio.LibraryMiniPlayer(Modifier.padding(horizontal = 12.dp).widthIn(max = 520.dp).fillMaxWidth())
                     }
-                    if (expanded) newButton(false)
+                    if (expanded && LumenShell.showsNewButton(place)) newButton(false)
                 }
             },
             snackbarHost = { SnackbarHost(snackbar) },

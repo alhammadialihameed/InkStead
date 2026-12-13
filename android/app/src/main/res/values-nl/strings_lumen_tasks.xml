@@ -32,4 +32,8 @@
     <string name="lumen_tasks_due">Deadline</string>
     <string name="lumen_tasks_never">Nooit</string>
     <string name="lumen_tasks_open_note">Open de notitie</string>
+    <plurals name="lumen_tasks_open_from_sources">
+        <item quantity="one">%1$d open, uit %2$d notitie of bestand</item>
+        <item quantity="other">%1$d open, uit %2$d notities en bestanden</item>
+    </plurals>
 </resources>

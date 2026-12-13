@@ -117,6 +117,7 @@ import org.inkstead.app.knowledge.isolate
 import org.inkstead.app.knowledge.know
 import org.inkstead.app.lumen.library.LumenLibraryLook
 import org.inkstead.app.lumen.tasks.LumenQuickAdd
+import org.inkstead.app.lumen.tasks.openFromSources
 import org.inkstead.app.lumen.tasks.LumenTaskGroupRow
 import org.inkstead.app.lumen.tasks.LumenTaskRow
 import org.inkstead.app.lumen.tasks.LumenTaskSort
@@ -597,7 +598,8 @@ private fun TasksContent(
         val split = lumen && maxWidth >= INSPECTOR_WIDTH + LIST_MIN_WIDTH * LocalDensity.current.fontScale
         val inset = if (split && inspected != null) INSPECTOR_WIDTH else 0.dp
         // Keep the entire quick-add row reachable at every scroll position and text scale.
-        val showFab = LocalNewAsFab.current && file == null && (!phone || overview)
+        // The phone board has no FAB on Tasks: tasks are added in the list's quick-add row.
+        val showFab = LocalNewAsFab.current && file == null && !phone
         val reserveFab = lumen && showFab
         val body = Modifier.fillMaxSize().padding(end = inset, bottom = if (reserveFab) FabClearance else 0.dp)
         if (overview) {
@@ -611,11 +613,11 @@ private fun TasksContent(
                     val subtitle = when {
                         loadFailed -> stringResource(R.string.kb_action_failed)
                         counts == null -> stringResource(R.string.round7_reading)
-                        else -> stringResource(R.string.kb_open_from_sources, counts.open, counts.sources)
+                        else -> openFromSources(counts.open, counts.sources)
                     }
                     LumenTasksHead(subtitle) {
                         KbIconButton(R.drawable.ic_search, stringResource(R.string.search), tag = "tasksSearch") { KnowledgeNav.go(Place.Search) }
-                        if (!showFab && !org.inkstead.app.ui.LocalNewInRail.current) {
+                        if (!showFab && !phone && !org.inkstead.app.ui.LocalNewInRail.current) {
                             KbIconButton(R.drawable.ic_plus, stringResource(R.string.kb_new_task), tag = "newTask") { adding = true }
                         }
                     }
@@ -650,7 +652,7 @@ private fun TasksContent(
                             loadFailed -> stringResource(R.string.kb_action_failed)
                             counts == null -> stringResource(R.string.round7_reading)
                             LocalDensity.current.fontScale > 1.4f -> null
-                            else -> stringResource(R.string.kb_open_from_sources, counts.open, counts.sources)
+                            else -> openFromSources(counts.open, counts.sources)
                         }
                         TaskListBar(subtitle, back, { KnowledgeNav.go(Place.Search) }) {
                             if (view != null) ViewOptions({ renaming = true }, ::deleteView)
@@ -818,7 +820,7 @@ private fun TasksHead(
     val subtitle = when {
         failed -> stringResource(R.string.kb_action_failed)
         reading -> stringResource(R.string.round7_reading)
-        lumen -> stringResource(R.string.kb_open_from_sources, open, sourceCount)
+        lumen -> openFromSources(open, sourceCount)
         view != null -> stringResource(R.string.kb_saved_view_open, open)
         filtered -> stringResource(R.string.kb_open_filtered, open)
         else -> stringResource(R.string.kb_open_from_sources, open, sourceCount)

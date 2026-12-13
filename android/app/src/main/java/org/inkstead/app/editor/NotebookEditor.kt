@@ -1008,6 +1008,13 @@ fun NotebookEditorScreen(
                 boardContext = if (lumenBoard && cv != null) {
                     { FollowPage({ cv.transform }) { org.inkstead.app.lumen.whiteboard.BoardContext(it.scale) } }
                 } else null,
+                boardMinimap = if (lumenBoard && cv != null) {
+                    cv.state.prefs.showMinimap to {
+                        val next = cv.state.prefs.copy(showMinimap = !cv.state.prefs.showMinimap)
+                        org.inkstead.app.canvas.CanvasPrefsStore(context).save(next)
+                        cv.canvas.setPrefs(next)
+                    }
+                } else null,
                 state = state.on(open),
                 readOnly = reading,
                 // Across a fold the bar takes its phone form; Draw with finger moves to the floating tray.
@@ -2519,6 +2526,7 @@ fun NotebookEditorScreen(
 @Composable
 private fun TitleBar(
     boardContext: (@Composable () -> Unit)? = null,
+    boardMinimap: Pair<Boolean, () -> Unit>? = null,
     state: EditorState,
     compact: Boolean,
     panelOpen: Boolean,
@@ -2649,6 +2657,16 @@ private fun TitleBar(
                     .testTag("readOnlyChip"),
             )
             onFind?.let { BarButton(R.drawable.ic_search, R.string.find_in_notebook, pressed = findOpen, tag = "readFind", onClick = it) }
+        } else if (lumen && boardContext != null) {
+            // Lumen Whiteboard top bar (Tablet-Whiteboard / Phone-Whiteboard boards): no Notebook Pages/Bookmark/Mic buttons.
+            BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
+            if (!compact) {
+                BarButton(R.drawable.ic_redo, R.string.redo, enabled = state.canRedo, onClick = onRedo, tag = "redo")
+                BarDivider()
+                boardMinimap?.let { (shown, toggle) ->
+                    BarButton(R.drawable.ic_lumen_map, R.string.cv_minimap, pressed = shown, tag = "whiteboard.minimap", onClick = toggle)
+                }
+            }
         } else if (lumen) {
             BarButton(R.drawable.ic_undo, R.string.undo, enabled = state.canUndo, onClick = onUndo, tag = "undo")
             if (!compact) {
@@ -2691,7 +2709,7 @@ private fun TitleBar(
         }
         if (!compact) {
             if (!lumen) BarDivider()
-            onShare?.let { BarButton(R.drawable.ic_share, R.string.nb_share, tag = "shareNotebook", onClick = it) }
+            onShare?.let { BarButton(if (lumen) R.drawable.ic_lumen_share else R.drawable.ic_share, R.string.nb_share, tag = "shareNotebook", onClick = it) }
         }
         Box {
             BarButton(if (lumen) R.drawable.ic_lumen_more_vert else R.drawable.ic_more, R.string.more, pressed = more, onClick = { more = true }, tag = "more")
@@ -2758,7 +2776,7 @@ private fun TitleBar(
                 onNotebookSettings?.let { settings -> add { MoreItem(R.drawable.ic_settings, stringResource(R.string.notebook_settings), "notebookSettings", close, onClick = settings) } }
                 onInfo?.let { info -> add { MoreItem(R.drawable.ic_info, stringResource(R.string.more_info), "moreNotebookInfo", close, onClick = info) } }
                 notebookItems?.let { items -> add { items(close) } }
-                if (compact) onShare?.let { share -> add { MoreItem(R.drawable.ic_share, stringResource(R.string.nb_share), "moreShare", close, onClick = share) } }
+                if (compact) onShare?.let { share -> add { MoreItem(if (lumen) R.drawable.ic_lumen_share else R.drawable.ic_share, stringResource(R.string.nb_share), "moreShare", close, onClick = share) } }
                 onCopyLink?.let { copyLink -> add { MoreItem(R.drawable.ic_link, stringResource(R.string.share_copy_link_item), "moreCopyLink", close, onClick = copyLink) } }
                 onExportThisPage?.let { exportPage -> add { MoreItem(R.drawable.ic_kb_export, stringResource(R.string.share_export_this_page), "exportThisPage", close, onClick = exportPage) } }
                 onExport?.let { export -> add { MoreItem(R.drawable.ic_kb_export, stringResource(R.string.more_export), "exportPdf", close, onClick = export) } }

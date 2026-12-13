@@ -14,6 +14,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.ReadingFont
@@ -33,6 +34,8 @@ data class MarkdownColors(
     val highlight: Color,
     /** The syntax marks off the cursor's line in live view: the muted text mixed into the page, opaque. */
     val faded: Color = muted,
+    /** Lumen Live: the marks on the cursor's line (board `.md-mk`, label 4), quieter than the words. */
+    val mark: Color = muted,
 ) {
     companion object {
         fun from(ink: InkTokens.Colors, dark: Boolean) = MarkdownColors(
@@ -45,6 +48,7 @@ data class MarkdownColors(
             // The yellow highlighter mixed into the page (opaque), dimmed in the dark theme so the light text stays readable.
             highlight = androidx.compose.ui.graphics.lerp(ink.surface, InkTokens.Ink.hlYellow, if (dark) 0.35f else 0.6f),
             faded = androidx.compose.ui.graphics.lerp(ink.surface, ink.onSurfaceMuted, FADED_MIX),
+            mark = androidx.compose.ui.graphics.lerp(ink.surface, ink.onSurfaceMuted, MARK_MIX),
         )
     }
 }
@@ -86,6 +90,8 @@ fun styleMarkdown(
     val code = SpanStyle(fontFamily = FontFamily.Monospace, fontSize = InkTokens.TypeSize.code, background = colors.codeBackground)
 
     val hidden = mutableListOf<MdSpan>()
+    // Lumen Live task boxes, applied last like the hidden marks: (start, end, style).
+    val taskMarks = mutableListOf<Triple<Int, Int, SpanStyle>>()
     val liveLine = revealLine != null
     val bodySize = if (wide) 17f else 16f
     if (liveLine && LumenMarkdownText.firstStrongIsRtl(text) == true) {
@@ -132,8 +138,21 @@ fun styleMarkdown(
             MdSpanKind.InlineCode, MdSpanKind.CodeBlock, MdSpanKind.Math -> code
             MdSpanKind.Quote -> SpanStyle(color = colors.muted, fontStyle = FontStyle.Italic)
             MdSpanKind.ListMarker -> SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)
-            MdSpanKind.TaskOpen -> null
-            MdSpanKind.TaskDone -> SpanStyle(color = colors.muted, textDecoration = TextDecoration.LineThrough)
+            MdSpanKind.TaskOpen, MdSpanKind.TaskDone -> {
+                if (lumen && liveLine && org.inkstead.app.lumen.markdown.LiveTasks.isBox(text, start)) {
+                    if (revealLine == true) {
+                        taskMarks += Triple(start, start + 3, SpanStyle(color = colors.mark))
+                    } else {
+                        // Off the cursor's line the box is drawn (LiveTasks): the bullet goes, the brackets stay in
+                        // the text, clear, and make room for the box.
+                        org.inkstead.app.lumen.markdown.LiveTasks.bulletBefore(text, start)?.let { bullet ->
+                            taskMarks += Triple(bullet, start, HiddenMark)
+                        }
+                        taskMarks += Triple(start, start + 3, TaskBoxRoom)
+                    }
+                }
+                if (s.kind == MdSpanKind.TaskDone) SpanStyle(color = colors.muted, textDecoration = TextDecoration.LineThrough) else null
+            }
             MdSpanKind.Link, MdSpanKind.Url -> SpanStyle(color = colors.accent, textDecoration = TextDecoration.Underline)
             MdSpanKind.Wikilink, MdSpanKind.Embed -> if (lumen && live) {
                 SpanStyle(color = colors.tagText, background = colors.tagBackground, fontWeight = FontWeight.Medium)
@@ -167,6 +186,10 @@ fun styleMarkdown(
                     null
                 } else if (live && !active) {
                     SpanStyle(color = colors.faded)
+                } else if (lumen && liveLine) {
+                    // The board's active block: its marks quiet (label 4), never bold or italic with their words.
+                    taskMarks += Triple(start, end, SpanStyle(color = colors.mark, fontWeight = FontWeight.Normal, fontStyle = FontStyle.Normal))
+                    null
                 } else {
                     SpanStyle(color = colors.muted)
                 }
@@ -175,6 +198,7 @@ fun styleMarkdown(
         if (style != null) builder.addStyle(style, start, end)
     }
     for (s in hidden) builder.addStyle(HiddenMark, s.start.coerceAtLeast(0), s.end.coerceAtMost(text.length))
+    for ((from, to, style) in taskMarks) builder.addStyle(style, from.coerceIn(0, text.length), to.coerceIn(0, text.length))
     if (lumen) addArabicLines(builder, text, headingLines, foldedRanges)
     return builder.toAnnotatedString()
 }
@@ -197,6 +221,10 @@ private fun addArabicLines(builder: AnnotatedString.Builder, text: String, headi
 }
 
 private const val FADED_MIX = 0.18f
+private const val MARK_MIX = 0.5f
+
+/** The brackets of a drawn task box: clear, spaced out to the box's width and the board's 12 dp gap. */
+private val TaskBoxRoom = SpanStyle(color = Color.Transparent, letterSpacing = 0.3.em)
 
 /** A mark Simple hides: still in the text, one to one, drawn clear and almost without width. */
 private val HIDDEN_SIZE = 0.1.sp

@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.knowledge
 
+import androidx.compose.ui.graphics.Color
 import java.io.File
 import org.inkstead.app.graph.GraphNode
 import org.inkstead.app.graph.GraphNodeKind
@@ -97,5 +98,26 @@ class LumenKnowledgeTest {
             val code = file.readText()
             for (word in forbidden) assertFalse("${file.name} uses $word", word in code)
         }
+    }
+
+    @Test
+    fun dailyNotesSplitsIntoTwoColumnsOnWideTablets() {
+        assertFalse(splitDaily(412f))
+        assertFalse(splitDaily(800f))
+        assertTrue(splitDaily(840f))
+        assertTrue(splitDaily(1280f))
+    }
+
+    @Test
+    fun dailyPreviewRendersWikilinksWithoutRawBracketsAndStylesThem() {
+        val formatted = formatDailyPreview("Review [[Waves]] and [[Ch3|Kinetic theory]] before seminar.", Color.Blue)
+        assertEquals("Review Waves and Kinetic theory before seminar.", formatted.text)
+        assertEquals(2, formatted.spanStyles.size)
+        val first = formatted.spanStyles[0]
+        assertEquals("Waves", formatted.text.substring(first.start, first.end))
+        assertEquals(Color.Blue, first.item.color)
+        val second = formatted.spanStyles[1]
+        assertEquals("Kinetic theory", formatted.text.substring(second.start, second.end))
+        assertEquals(Color.Blue, second.item.color)
     }
 }

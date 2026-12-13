@@ -11,4 +11,6 @@
     <string name="lumen_md_cell_edit">Cel bewerken</string>
     <string name="lumen_md_cell_empty">Lege cel</string>
     <string name="lumen_md_cell_refused">Dit past niet in een tabelcel. Bewerk de tabel als tekst.</string>
+    <string name="lumen_md_task_check">“%1$s” afvinken</string>
+    <string name="lumen_md_task_uncheck">Vinkje bij “%1$s” weghalen</string>
 </resources>

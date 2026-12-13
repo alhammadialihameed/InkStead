@@ -32,4 +32,8 @@
     <string name="lumen_tasks_due">Due</string>
     <string name="lumen_tasks_never">Never</string>
     <string name="lumen_tasks_open_note">Open the note</string>
+    <plurals name="lumen_tasks_open_from_sources">
+        <item quantity="one">%1$d open, from %2$d note or file</item>
+        <item quantity="other">%1$d open, from %2$d notes and files</item>
+    </plurals>
 </resources>

@@ -2,6 +2,12 @@
 
 package org.inkstead.app.lumen.tasks
 
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -147,13 +153,28 @@ private fun SmartTile(tile: TaskSummary, count: Int, selected: Boolean, modifier
  */
 @Composable
 private fun IconAndCount(modifier: Modifier, content: @Composable () -> Unit) {
-    Layout(content, modifier) { measurables, constraints ->
+    Layout(content, modifier, IconAndCountPolicy)
+}
+
+/**
+ * Side by side when both fit the width, else the count under the icon. The tiles' rows ask for their height
+ * through intrinsics (`IntrinsicSize.Min`), so those follow the same rule: without them every tile was measured
+ * stacked and grew by a line.
+ */
+private object IconAndCountPolicy : MeasurePolicy {
+    private fun IntrinsicMeasureScope.fits(measurables: List<IntrinsicMeasurable>, width: Int): Boolean {
+        if (width == Constraints.Infinity) return true
+        val gap = 6.dp.roundToPx()
+        return measurables[0].maxIntrinsicWidth(Constraints.Infinity) + gap + measurables[1].maxIntrinsicWidth(Constraints.Infinity) <= width
+    }
+
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val icon = measurables[0].measure(loose)
         val count = measurables[1].measure(loose.copy(maxWidth = Constraints.Infinity))
         val gap = 6.dp.roundToPx()
         val width = constraints.maxWidth.takeIf { it != Constraints.Infinity } ?: (icon.width + gap + count.width)
-        if (icon.width + gap + count.width <= width) {
+        return if (icon.width + gap + count.width <= width) {
             val height = maxOf(icon.height, count.height)
             layout(width, height) {
                 icon.placeRelative(0, (height - icon.height) / 2)
@@ -166,6 +187,21 @@ private fun IconAndCount(modifier: Modifier, content: @Composable () -> Unit) {
             }
         }
     }
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int {
+        val icon = measurables[0].minIntrinsicHeight(Constraints.Infinity)
+        val count = measurables[1].minIntrinsicHeight(Constraints.Infinity)
+        return if (fits(measurables, width)) maxOf(icon, count) else icon + count
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int =
+        minIntrinsicHeight(measurables, width)
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        maxOf(measurables[0].minIntrinsicWidth(height), measurables[1].minIntrinsicWidth(height))
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int =
+        measurables[0].maxIntrinsicWidth(height) + 6.dp.roundToPx() + measurables[1].maxIntrinsicWidth(height)
 }
 
 internal fun visibleTask(id: String?, shown: List<TaskItem>?): TaskItem? =
