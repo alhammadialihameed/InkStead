@@ -4,10 +4,13 @@ package org.inkstead.app.lumen.markdown
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.sp
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.markdown.LiveDocument
 import org.inkstead.app.markdown.LiveMarkdownStyler
 import org.inkstead.app.markdown.MarkdownColors
+import org.inkstead.app.markdown.styleMarkdown
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -73,6 +76,28 @@ class LiveTasksTest {
         assertTrue(on.clear().none { it == "[ ]" })
         val box = text.indexOf("[ ]")
         assertTrue(on.spanStyles.any { it.start == box && it.end == box + 3 && it.item.color == mark })
+    }
+
+    @Test
+    fun doneTaskStrikeStartsAtTheWordAndRowsUseBoardSpacing() {
+        val styler = LiveMarkdownStyler(colors, wide = false)
+        val ls = lines(text)
+        val styled = styler.style(ls, text.length..text.length)
+        val word = text.indexOf("Call")
+        val strikes = styled.spanStyles.filter { it.item.textDecoration == TextDecoration.LineThrough }
+        assertEquals(1, strikes.size)
+        assertEquals(word, strikes.single().start)
+        assertEquals("Call the dentist", styled.text.substring(strikes.single().start, strikes.single().end))
+
+        val taskLineStarts = listOf(text.indexOf("- [ ]"), text.indexOf("- [x]"))
+        for (start in taskLineStarts) {
+            val para = styled.paragraphStyles.firstOrNull { it.start == start }
+            assertEquals("task row at $start", 38.sp, para?.item?.lineHeight)
+        }
+
+        // Classic (lumen = false) stays untouched.
+        val classic = styleMarkdown(text, core.markdownSpans(text), colors, live = true, selection = text.length..text.length, lumen = false)
+        assertTrue(classic.paragraphStyles.none { it.start in taskLineStarts })
     }
 
     @Test
