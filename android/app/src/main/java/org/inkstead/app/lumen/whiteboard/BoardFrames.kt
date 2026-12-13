@@ -6,13 +6,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import org.inkstead.app.design.InkBottomSheet
+import org.inkstead.app.lumen.notebook.CanvasSheet
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -27,7 +26,6 @@ import androidx.compose.ui.res.stringResource
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
-import org.inkstead.app.design.sheetSurface
 import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.Json
@@ -119,7 +117,12 @@ internal data class BoardExport(val area: InkRect?, val paper: Boolean, val png:
 internal fun exportAreas(view: InkRect, frames: List<CanvasObject>): List<InkRect?> =
     listOf(null, view) + frames.map { it.visualBounds }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Export board (Tablet-Whiteboard and Phone-Whiteboard boards): a side panel at the end of the board on a tablet,
+ * a bottom sheet on a phone (both through [CanvasSheet]). Format chips, the area as pills, the background switch
+ * on a card, then Save to Files and Share. SVG is left out: the core has no SVG export of a board.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun BoardExportSheet(
     areas: List<InkRect?>,
@@ -131,65 +134,55 @@ internal fun BoardExportSheet(
     frameNames: List<String?> = emptyList(),
 ) {
     var area by remember { mutableIntStateOf(0) }
-    var png by remember { mutableStateOf(false) }
+    var png by remember { mutableStateOf(true) }
     var paper by remember { mutableStateOf(true) }
     val choice = BoardExport(areas[area], paper, png)
     val ink = LocalInkColors.current
-    val card = RoundedCornerShape(20.dp)
-    InkBottomSheet(
-        onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = ink.sheetSurface,
-    ) {
-        Column(Modifier.fillMaxWidth().background(ink.sheetSurface).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.lumen_board_export), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("PDF", "PNG").forEachIndexed { index, format ->
-                    val active = png == (index == 1)
-                    Box(
-                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(50))
-                            .background(if (active) ink.accent else ink.accentContainer)
-                            .testTag("whiteboard.${format.lowercase()}")
-                            .selectable(active, enabled = !busy, role = Role.RadioButton) { png = index == 1 },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(format, color = if (active) ink.onAccent else ink.onAccentContainer, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
+    CanvasSheet(stringResource(R.string.lumen_board_export), "whiteboard.exportSheet", onClose, panelWidth = 420.dp) {
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(true to stringResource(R.string.lumen_board_png), false to "PDF").forEach { (isPng, label) ->
+                InkFilterChip(label, png == isPng, { if (!busy) png = isPng },
+                    Modifier.testTag(if (isPng) "whiteboard.png" else "whiteboard.pdf")
+                        .semantics { role = Role.RadioButton }, enabled = !busy)
             }
-            Column(Modifier.selectableGroup().clip(card).background(ink.surfaceRaised)) {
-                areas.indices.forEach { index ->
-                    val (label, tag) = when (index) {
-                        0 -> stringResource(R.string.lumen_board_all) to "whole"
-                        1 -> stringResource(R.string.lumen_board_view) to "view"
-                        else -> (frameNames.getOrNull(index - 2) ?: stringResource(R.string.canvas_frame_name, index - 1)) to
-                            "frame.${index - 1}"
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("whiteboard.$tag")
-                            .background(if (area == index) ink.accentContainer else ink.surfaceRaised)
-                            .selectable(area == index, enabled = !busy, role = Role.RadioButton) { area = index }
-                            .padding(horizontal = 16.dp, vertical = Spacing.s2),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.s3),
-                    ) {
-                        InkRadio(area == index, null, enabled = !busy)
-                        Text(label, color = if (area == index) ink.onAccentContainer else ink.onSurface)
-                    }
-                }
-            }
-            InkSwitchRow(stringResource(R.string.lumen_board_paper), paper, { paper = it },
-                modifier = Modifier.background(ink.surfaceRaised, card).padding(horizontal = 12.dp).testTag("whiteboard.paper"), enabled = !busy)
-            if (failed) Text(stringResource(R.string.ex_export_failed), Modifier.testTag("whiteboard.failed"))
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-                InkButton(stringResource(R.string.save), { onExport(choice, true) },
-                    Modifier.weight(1f).testTag("whiteboard.save"), enabled = !busy)
-                InkButton(stringResource(R.string.nb_share), { onExport(choice, false) },
-                    Modifier.weight(1f).background(ink.accentContainer, RoundedCornerShape(50)).testTag("whiteboard.share"),
-                    enabled = !busy, style = InkButtonStyle.Quiet)
-            }
-            InkButton(stringResource(R.string.canvas_notebook_export), onNotebook, Modifier.fillMaxWidth().testTag("whiteboard.notebook"),
-                enabled = !busy, style = InkButtonStyle.Quiet)
         }
+        Text(stringResource(R.string.lumen_board_area), color = ink.onSurface, style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 4.dp))
+        FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            areas.indices.forEach { index ->
+                val (label, tag) = when (index) {
+                    0 -> stringResource(R.string.lumen_board_all) to "whole"
+                    1 -> stringResource(R.string.lumen_board_view) to "view"
+                    else -> (frameNames.getOrNull(index - 2) ?: stringResource(R.string.canvas_frame_name, index - 1)) to
+                        "frame.${index - 1}"
+                }
+                val active = area == index
+                Box(
+                    Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                        .background(if (active) ink.accentFill else ink.accentContainer)
+                        .testTag("whiteboard.$tag")
+                        .selectable(active, enabled = !busy, role = Role.RadioButton) { area = index }
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, color = if (active) ink.onAccentFill else ink.onAccentContainer,
+                        style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        InkSwitchRow(stringResource(R.string.lumen_board_paper), paper, { paper = it },
+            modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(ink.surfaceRaised).padding(horizontal = 16.dp)
+                .testTag("whiteboard.paper"), enabled = !busy)
+        if (failed) Text(stringResource(R.string.ex_export_failed), Modifier.testTag("whiteboard.failed"), color = ink.danger)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+            InkButton(stringResource(R.string.lumen_board_save), { onExport(choice, true) },
+                Modifier.testTag("whiteboard.save"), enabled = !busy, icon = painterResource(R.drawable.ic_folder))
+            InkButton(stringResource(R.string.nb_share), { onExport(choice, false) },
+                Modifier.background(ink.accentContainer, RoundedCornerShape(50)).testTag("whiteboard.share"),
+                enabled = !busy, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_share))
+        }
+        InkButton(stringResource(R.string.canvas_notebook_export), onNotebook, Modifier.testTag("whiteboard.notebook"),
+            enabled = !busy, style = InkButtonStyle.Quiet)
     }
 }

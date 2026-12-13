@@ -38,6 +38,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.sheetSurface
 import org.inkstead.app.reader.ReaderSheetOrDialog
 import org.inkstead.app.ui.currentWidthClass
 import org.inkstead.inkdesign.InkButton
@@ -85,13 +86,15 @@ internal fun LumenExportSheet(
 ) {
     val body: @Composable () -> Unit = {
         val ink = LocalInkColors.current
-        Column(Modifier.fillMaxWidth().background(ink.surfaceRaised).testTag("lumenExport")) {
+        // One surface from the title to the Export button, as the boards draw it: the cards carry the contrast,
+        // not a lighter strip above and below the options.
+        Column(Modifier.fillMaxWidth().background(ink.sheetSurface).testTag("lumenExport")) {
             Row(Modifier.padding(horizontal = Spacing.s4), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
                 InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.cancel), onDismiss, Modifier.testTag("exportCancel"))
             }
             Column(
-                Modifier.weight(1f, fill = false).background(ink.surfaceGrouped)
+                Modifier.weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()).padding(Spacing.s4),
                 verticalArrangement = Arrangement.spacedBy(Spacing.s3),
             ) {
@@ -112,7 +115,10 @@ internal fun LumenExportSheet(
         }
     }
     if (currentWidthClass().isCompact) {
-        InkBottomSheet(onDismiss, Modifier.testTag(tag), rememberModalBottomSheetState(skipPartiallyExpanded = true)) { body() }
+        InkBottomSheet(
+            onDismiss, Modifier.testTag(tag), rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = LocalInkColors.current.sheetSurface,
+        ) { body() }
     } else {
         ReaderSheetOrDialog(onDismiss, tag) { body() }
     }

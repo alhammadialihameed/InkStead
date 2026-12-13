@@ -277,9 +277,15 @@ private fun Modifier.lumenCover(item: LibraryItem, picked: Boolean?): Modifier {
 /** Whether [item] is the sample notebook the first run made. */
 @Composable
 internal fun isSample(item: LibraryItem): Boolean {
-    val context = LocalContext.current
-    val sample = remember { AppSettings.forApp(context).sampleFolder }
-    return item.kind == ItemKind.Notebook && item.path == sample
+    if (item.kind != ItemKind.Notebook) return false
+    // The app's one AppSettings: building a new one per tile reads every preference and calls the core
+    // for the pen table, on the main thread, each time a tile scrolls in.
+    val shared = org.inkstead.app.ui.LocalAppSettings.current
+    val sample = if (shared != null) shared.sampleFolder else {
+        val context = LocalContext.current
+        remember(context) { AppSettings.forApp(context).sampleFolder }
+    }
+    return item.path == sample
 }
 
 /** "Physics · 3 Dec" in All notes, where the folder says where a note lives; the date alone in a folder. */

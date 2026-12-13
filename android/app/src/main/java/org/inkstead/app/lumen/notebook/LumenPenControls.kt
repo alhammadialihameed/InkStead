@@ -40,6 +40,12 @@ import org.inkstead.app.ink.Watercolor
 import org.inkstead.app.inktools.FingerModifiers
 import org.inkstead.app.inktools.InkToolsBridge
 import org.inkstead.app.ui.LocalAppSettings
+import org.inkstead.app.ui.PalmSize
+import org.inkstead.app.canvas.CanvasPrefs
+import org.inkstead.app.canvas.CanvasPrefsStore
+import org.inkstead.app.editor.HoldToShape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import org.inkstead.app.ui.pressureCurveTitle
 import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.inkdesign.InkSlider
@@ -183,6 +189,60 @@ internal fun PenPreferences(state: EditorState, actions: PenBoxActions) {
                 hint = stringResource(if (on) R.string.lumen_nb_finger_on else R.string.lumen_nb_hint))
         }
     }
+    StylusPreferences()
+}
+
+/**
+ * The Stylus group of the pen settings (Tablet-Notebook board): what holding the side button does, the palm size the
+ * touch rules use and Hold to make a shape. The same values as Settings › Pen and handwriting; an open page takes a
+ * change at its next touch.
+ */
+@Composable
+private fun StylusPreferences() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember(context) { CanvasPrefsStore(context) }
+    var prefs by remember(store) { mutableStateOf(store.load()) }
+    fun set(next: CanvasPrefs) {
+        prefs = next
+        store.save(next)
+        CanvasPrefsStore.changed(next)
+    }
+    val muted = LocalInkColors.current.onSurfaceMuted
+    Text(stringResource(R.string.lumen_pen_stylus), style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() })
+    PenGroup {
+        val buttons = listOf("eraser" to R.string.tool_eraser, "lasso" to R.string.tool_lasso,
+            "highlighter" to R.string.tool_highlighter, "nothing" to R.string.cv_nothing)
+        Text(stringResource(R.string.lumen_pen_side_button), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.lumen_pen_side_button_hint), style = MaterialTheme.typography.bodySmall, color = muted)
+        PenChoices(
+            buttons.map { stringResource(it.second) }, buttons.indexOfFirst { it.first == prefs.sideButtonHold }.coerceAtLeast(0),
+            { set(prefs.copy(sideButtonHold = buttons[it].first)) }, Modifier.testTag("pen.sideButton"),
+        )
+        LocalAppSettings.current?.let { settings ->
+            val palms = PalmSize.entries
+            Text(stringResource(R.string.lumen_pen_palm), style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.lumen_pen_palm_hint), style = MaterialTheme.typography.bodySmall, color = muted)
+            PenChoices(
+                listOf(R.string.palm_small, R.string.palm_medium, R.string.palm_large).map { stringResource(it) },
+                palms.indexOf(settings.palm), { settings.updatePalm(palms[it]) }, Modifier.testTag("pen.palm"),
+            )
+        }
+        val holds = HoldToShape.entries
+        Text(stringResource(R.string.cv_set_hold_for_shape), style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(top = 8.dp))
+        PenChoices(
+            holds.map { stringResource(holdLabel(it)) }, holds.indexOf(prefs.holdToShape),
+            { set(prefs.copy(holdToShape = holds[it])) }, Modifier.testTag("pen.holdToShape"),
+        )
+    }
+}
+
+internal fun holdLabel(hold: HoldToShape): Int = when (hold) {
+    HoldToShape.Off -> R.string.cv_off
+    HoldToShape.Short -> R.string.cv_hold_short
+    HoldToShape.Long -> R.string.cv_hold_long
 }
 
 @Composable
