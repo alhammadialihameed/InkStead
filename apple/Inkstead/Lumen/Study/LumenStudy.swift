@@ -57,7 +57,7 @@ struct LumenStudyHero<Actions: View>: View {
                     : AnyLayout(HStackLayout(spacing: 12))
                 facts {
                     if showsStreak { streakFacts.frame(maxWidth: .infinity, alignment: .leading).lumenCard() }
-                    if goal > 0 { LumenGoalRing(done: goalDone, goal: goal).lumenCard() }
+                    if goal > 0 { LumenGoalRing(done: goalDone, goal: goal).frame(maxWidth: .infinity, alignment: .leading).lumenCard() }
                 }
             }
         }
