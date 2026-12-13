@@ -189,7 +189,11 @@ class LumenNoteTabsTest {
         }
         compose.setContent {
             CompositionLocalProvider(LocalInkRepository provides library.repository, LocalAppSettings provides app) {
-                InksteadTheme { org.inkstead.app.ui.AppFrame(org.inkstead.app.ui.TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+                // The Lumen shell's layout: the rail from 600 dp (an upright tablet), the drawer from 840 dp.
+                val layout = org.inkstead.app.lumen.shell.LumenShell.appLayout(
+                    org.inkstead.app.ui.WidthClass.of(androidx.compose.ui.unit.Dp(org.inkstead.app.ui.TestWindow.widthDp.toFloat())),
+                )
+                InksteadTheme { org.inkstead.app.ui.AppFrame(layout) { CoreBridge.Version("9.9.9", isNative = true) } }
             }
         }
         compose.waitForIdle()
