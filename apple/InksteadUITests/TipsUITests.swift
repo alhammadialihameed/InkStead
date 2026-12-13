@@ -48,12 +48,12 @@ final class TipsUITests: XCTestCase {
         XCTAssertFalse(gotIt.waitForExistence(timeout: 2), "a seen tip came back")
     }
 
-    /// Chooses the lasso: in the tray, or in More tools on a phone, whose tray keeps whole tools only and moved the
-    /// lasso there (train 6, 0c49adb7d).
+    /// Chooses the lasso: in the tray (the classic phone tray scrolls it into view), or in More tools where the
+    /// Lumen phone tray, which keeps whole tools only, moved it (train 6, 0c49adb7d).
     @MainActor
     private func chooseLasso(_ app: XCUIApplication) -> Bool {
         let lasso = app.buttons["tool.lasso"].firstMatch
-        if lasso.waitForExistence(timeout: 3), lasso.isHittable {
+        if lasso.waitForExistence(timeout: 3) {
             lasso.tap()
             return true
         }

@@ -1030,6 +1030,19 @@ final class ReadingPencilRecognizer: UIGestureRecognizer {
     }
 }
 
+extension PDFReaderContainer {
+    /// The reader's own views, then the marks on the pages in view (PDFPageOverlayView.markElements): PDFKit's view
+    /// leaves the overlays out of the tree, so the marks are listed here, beside it.
+    override var accessibilityElements: [Any]? {
+        get {
+            let views: [Any] = subviews.filter { !$0.isHidden && $0.alpha > 0.01 && !$0.accessibilityElementsHidden }
+            let marks: [Any] = overlays.values.flatMap { $0.markElements(in: self) }
+            return views + marks
+        }
+        set {}
+    }
+}
+
 extension PDFReaderContainer: UIGestureRecognizerDelegate {
     /// The word fallback listens alongside PDFKit's own recognizers.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

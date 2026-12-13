@@ -752,21 +752,18 @@ final class FieldTextField: UITextField {
 // MARK: Accessibility of the marks
 
 extension PDFPageOverlayView {
-    /// Each highlight, underline or strike on this page is an element of its own, after which come the overlay's
-    /// note buttons and form fields: VoiceOver could read the words under a mark but had no way to open the mark's
-    /// menu, which a tap on it opens (and UI tests found no mark to tap but a fixed spot of a page that moves).
-    override var accessibilityElements: [Any]? {
-        get {
-            guard model.tool == .select else { return subviews.filter { !$0.isHidden } }
-            let marks: [Any] = highlights.map { PDFMarkElement(overlay: self, highlight: $0) }
-            return marks + subviews.filter { !$0.isHidden }
-        }
-        set {}
+    /// Each highlight, underline or strike on this page as an element for `container` (the reader, PDFReaderContainer):
+    /// PDFKit's view reads only its own text and leaves this overlay out, so VoiceOver could read the words under a
+    /// mark but had no way to open the mark's menu, which a tap on it opens (and UI tests found no mark to tap but a
+    /// fixed spot of a page that moves). Only in Select, where a tap opens a mark, and only while this page is shown.
+    func markElements(in container: Any) -> [UIAccessibilityElement] {
+        guard model.tool == .select, window != nil, !isHidden else { return [] }
+        return highlights.map { PDFMarkElement(container: container, overlay: self, highlight: $0) }
     }
 
-    /// The mark's area in this view's coordinates.
-    fileprivate func frame(of highlight: DocHighlight) -> CGRect {
-        highlight.bounds.applying(toLocal)
+    /// The mark's area on screen.
+    fileprivate func screenFrame(of highlight: DocHighlight) -> CGRect {
+        UIAccessibility.convertToScreenCoordinates(highlight.bounds.applying(toLocal), in: self)
     }
 
     /// Opens the mark's menu, as a tap on it does.
@@ -781,17 +778,17 @@ private final class PDFMarkElement: UIAccessibilityElement {
     private weak var overlay: PDFPageOverlayView?
     private let highlight: DocHighlight
 
-    init(overlay: PDFPageOverlayView, highlight: DocHighlight) {
+    init(container: Any, overlay: PDFPageOverlayView, highlight: DocHighlight) {
         self.overlay = overlay
         self.highlight = highlight
-        super.init(accessibilityContainer: overlay)
+        super.init(accessibilityContainer: container)
         accessibilityLabel = highlight.quote
         accessibilityTraits = .button
         accessibilityIdentifier = "pdf.mark"
     }
 
-    override var accessibilityFrameInContainerSpace: CGRect {
-        get { overlay?.frame(of: highlight) ?? .zero }
+    override var accessibilityFrame: CGRect {
+        get { overlay?.screenFrame(of: highlight) ?? .zero }
         set {}
     }
 
