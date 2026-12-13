@@ -86,6 +86,7 @@ import org.inkstead.app.library.DailyPreview
 import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.LumenRoll
 import org.inkstead.app.design.inkToastHold
@@ -103,6 +104,9 @@ import org.inkstead.app.knowledge.know
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.ReadingPlace
+import org.inkstead.app.looks.LooksPalette
+import org.inkstead.app.looks.inkIsDark
 import org.inkstead.app.lumen.shell.lumenLargeTitle
 import org.inkstead.app.planner.CalendarEvents
 import org.inkstead.app.planner.PlannerEvent
@@ -115,6 +119,7 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.LocalNewAsFab
 import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
+import org.inkstead.app.ui.isLockedNotebook
 import org.inkstead.app.ui.isolate
 import org.inkstead.app.ui.sync.relativeTime
 import org.inkstead.inkdesign.InkButton
@@ -204,6 +209,9 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     var revision by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var monthOpen by remember { mutableStateOf(false) }
+    var addCalendarOpen by remember { mutableStateOf(false) }
+    var dismissedHero by rememberSaveable { mutableStateOf<String?>(null) }
+    val dark = inkIsDark()
     val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         calendarPermissionTick++
     }
@@ -212,6 +220,19 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     val recentRead = repository.overview(repository.recentRevision, recentRetry) {
         val access = shelfAccess()
         recent(RECENT_LOOKED_AT).filter(access::visible)
+    }
+    val foldersRead = repository.overview(repository.revision) {
+        val access = shelfAccess()
+        runCatching {
+            listFolder(LibraryPaths.ROOT, org.inkstead.app.library.SortOrder.Default)
+                .filter { it.kind == ItemKind.Folder && access.visible(it) }
+        }.getOrDefault(emptyList())
+    }
+    val folderColors = remember(foldersRead, dark) {
+        foldersRead?.getOrNull().orEmpty().mapNotNull { folder ->
+            val tint = LooksPalette.color(folder.color, dark) ?: return@mapNotNull null
+            folder.name.lowercase(Locale.ROOT) to tint
+        }.toMap()
     }
     val weekMarkedRead = repository.overview(week, calendar, revision) {
         val kb = KnowledgeBridge.library(this)
@@ -459,8 +480,14 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     if (recentRead?.isSuccess != true) {
                         TodayReadStatus(R.string.lumen_today_continue, recentRead == null, "Recent") { recentRetry++ }
                     }
-                    hero?.let { item ->
-                        HeroCard(repository, item, live = TodayLumenModel.live(repository.syncStatus), onOpen = { onOpenPath(item.path, null) })
+                    hero?.takeIf { it.path != dismissedHero }?.let { item ->
+                        HeroCard(
+                            repository = repository,
+                            item = item,
+                            live = TodayLumenModel.live(repository.syncStatus),
+                            onOpen = { onOpenPath(item.path, null) },
+                            onDismiss = { dismissedHero = item.path },
+                        )
                     }
                     val note: @Composable ColumnScope.() -> Unit = {
                         if (summary?.isSuccess != true) {
@@ -478,14 +505,22 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                         } else if (study != null) StudyCard(study, onOpenStudy)
                         if (taskRead?.isSuccess != true) {
                             TodayReadStatus(R.string.lumen_today_tasks, taskRead == null, "Tasks") { taskRetry++ }
-                        } else TasksSection(tasks, struck, today, locale, onTick = ::tick, onOpen = { onOpenPath(it.path, it.line) })
+                        } else TasksSection(tasks, struck, today, locale, folderColors, onTick = ::tick, onOpen = { onOpenPath(it.path, it.line) })
                     }
                     val plan: @Composable ColumnScope.() -> Unit = {
                         if (agendaRead?.isSuccess != true) {
                             TodayReadStatus(R.string.lumen_today_agenda, agendaRead == null, "Agenda") { agendaRetry++ }
                         }
                         if (agendaRead?.isSuccess == true || systemEvents.isNotEmpty()) {
-                            AgendaSection(agenda, systemEvents, day, zone, clock.toLocalTime().takeIf { day == today }) {
+                            AgendaSection(
+                                agenda = agenda,
+                                events = systemEvents,
+                                day = day,
+                                zone = zone,
+                                now = clock.toLocalTime().takeIf { day == today },
+                                folderColors = folderColors,
+                                onAddToCalendar = { addCalendarOpen = true },
+                            ) {
                                 onOpenPath(it.path, it.line)
                             }
                         }
@@ -545,6 +580,23 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             monthOpen = false
             selected = day.toString()
         }
+    }
+
+    if (addCalendarOpen) {
+        AddCalendarEntryDialog(
+            onDismiss = { addCalendarOpen = false },
+            onAdd = { entry ->
+                addCalendarOpen = false
+                scope.launch {
+                    runCatching { repository.know { calendarAdd(calendar, day.toString(), entry) } }
+                        .onSuccess {
+                            repository.changed()
+                            revision++
+                        }
+                        .onFailure { toasts.show(failed) }
+                }
+            },
+        )
     }
 }
 
@@ -651,32 +703,81 @@ private fun TodayActions(
 
 /** The one hero card of Today: the item to continue, in the Lumen glow. */
 @Composable
-private fun HeroCard(repository: InkRepository, item: LibraryItem, live: Boolean, onOpen: () -> Unit) {
+private fun HeroCard(
+    repository: InkRepository,
+    item: LibraryItem,
+    live: Boolean,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val ink = LocalInkColors.current
     val now = remember(item.path) { System.currentTimeMillis() }
+    val supportsPosition = !isLockedNotebook(item) &&
+        (item.kind == ItemKind.Notebook || item.path.endsWith(".pdf", true) || item.path.endsWith(".epub", true))
+    val positionRead = if (supportsPosition) {
+        repository.overview(item.path, repository.recentRevision) { readingPosition(item.path) }
+    } else null
+    val place: ReadingPlace? = positionRead?.getOrNull()
     val progress = readingLabel(repository, item)
+    val percent = TodayLumenModel.percentRead(place)
     val folder = item.parent.takeIf { it.isNotEmpty() }?.let { LibraryPaths.fileName(it) }
     val edited = stringResource(R.string.lumen_today_edited, relativeTime(item.modifiedMs, now))
+    val title = TodayLumenModel.displayTitle(item)
     Column(Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")
         .lumenCard(radius = 28.dp).lumenHeroLight(live).padding(horizontal = 22.dp, vertical = 20.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val separate = maxWidth >= 520.dp * LocalDensity.current.fontScale && progress != null
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(painterResource(kindIcon(item)), null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.lumen_today_continue).uppercase(LocalConfiguration.current.locales[0]),
                             style = lumenOverline(), color = ink.onSurfaceMuted)
                     }
-                    Text(item.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                         color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                     Text(listOfNotNull(folder?.let(::isolate), progress.takeUnless { separate }, edited).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    InkButton(stringResource(R.string.doc_continue), onOpen, icon = painterResource(kindIcon(item)),
-                        modifier = Modifier.padding(top = 14.dp).testTag("todayLumenContinue"))
+                    Row(
+                        modifier = Modifier.padding(top = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        InkButton(stringResource(R.string.doc_continue), onOpen, icon = painterResource(kindIcon(item)),
+                            modifier = Modifier.testTag("todayLumenContinue"))
+                        if (percent != null) {
+                            Text(
+                                stringResource(R.string.lumen_today_percent_read, percent),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ink.onSurfaceMuted,
+                                modifier = Modifier.testTag("todayHeroPercent"),
+                            )
+                        }
+                    }
                 }
-                if (separate && progress != null) Text(progress, Modifier.width(144.dp).testTag("todayPosition"),
-                    style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = ink.onSurface)
+                if (separate && progress != null) {
+                    val pageNum = place?.pageNumber
+                    val total = place?.total
+                    if (pageNum != null && total != null) {
+                        Row(
+                            Modifier.width(120.dp).align(Alignment.CenterVertically).testTag("todayPosition"),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text(pageNum.toString(), style = MaterialTheme.typography.displaySmall, color = ink.onSurface)
+                            Text(" / $total", style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(bottom = 6.dp))
+                        }
+                    } else {
+                        Text(progress, Modifier.width(144.dp).align(Alignment.CenterVertically).testTag("todayPosition"),
+                            style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = ink.onSurface)
+                    }
+                }
+                InkIconButton(
+                    painterResource(R.drawable.ic_close),
+                    stringResource(R.string.lumen_today_dismiss),
+                    onDismiss,
+                    modifier = Modifier.testTag("todayHeroDismiss"),
+                )
             }
         }
     }
@@ -707,10 +808,12 @@ private fun TasksSection(
     struck: Set<String>,
     today: LocalDate,
     locale: Locale,
+    folderColors: Map<String, Color>,
     onTick: (TaskItem) -> Unit,
     onOpen: (TaskItem) -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val mono = LocalEink.current
     SectionTitle(stringResource(R.string.lumen_today_tasks), TodayLumenModel.openCount(tasks, struck))
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (tasks.isEmpty()) {
@@ -726,6 +829,9 @@ private fun TasksSection(
             val done = task.done || task.id in struck
             val due = TaskGroups.dateOf(task)
             val overdue = due?.isBefore(today) == true && !done
+            val cleanText = TodayLumenModel.taskTitle(task)
+            val subtitle = TodayLumenModel.taskSubtitle(task)
+            val dotColor = if (!mono) resolveFolderColor(TodayLumenModel.taskFolderKey(task), folderColors) else null
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -737,7 +843,7 @@ private fun TasksSection(
                     .testTag("todayTask:${task.id}"),
             ) {
                 Box(Modifier.size(48.dp).toggleable(value = done, enabled = !done, role = Role.Checkbox,
-                    onValueChange = { onTick(task) }).semantics { contentDescription = task.text },
+                    onValueChange = { onTick(task) }).semantics { contentDescription = cleanText },
                     contentAlignment = Alignment.Center) {
                     val edge = if (overdue) ink.danger else ink.onSurfaceMuted
                     Box(Modifier.size(28.dp).then(if (done) Modifier.background(ink.accent, CircleShape)
@@ -753,27 +859,67 @@ private fun TasksSection(
                         .padding(vertical = Spacing.s1),
                 ) {
                     Text(
-                        task.text,
+                        cleanText,
                         style = MaterialTheme.typography.bodyLarge,
                         color = ink.onSurface,
                         modifier = Modifier.lumenStrike(done, ink.onSurfaceMuted),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         if (overdue && due != null) {
                             Text(due.format(dayFormat), style = MaterialTheme.typography.bodyMedium, color = ink.danger)
                         }
-                        Text(
-                            isolate(LibraryPaths.stem(task.path)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ink.onSurfaceMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (dotColor != null) {
+                            Box(Modifier.size(8.dp).background(dotColor, CircleShape))
+                        }
+                        if (subtitle.isNotEmpty()) {
+                            Text(
+                                isolate(subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ink.onSurfaceMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (task.recurrence != null) {
+                            Icon(painterResource(R.drawable.ic_kb_repeat), null, Modifier.size(14.dp), tint = ink.onSurfaceMuted)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun AddCalendarEntryDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.lumen_today_add_calendar)) },
+        text = {
+            InkTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = stringResource(R.string.lumen_today_calendar_entry),
+                placeholder = stringResource(R.string.lumen_today_calendar_hint),
+                modifier = Modifier.fillMaxWidth().testTag("todayCalendarInput"),
+            )
+        },
+        confirmButton = {
+            InkButton(
+                stringResource(R.string.kb_add_entry),
+                onClick = { if (text.isNotBlank()) onAdd(text.trim()) },
+                enabled = text.isNotBlank(),
+                modifier = Modifier.testTag("todayCalendarConfirm"),
+            )
+        },
+        dismissButton = {
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
+        },
+    )
 }
 
 /** Go to a date: a month of daily notes; a day selects its week. */

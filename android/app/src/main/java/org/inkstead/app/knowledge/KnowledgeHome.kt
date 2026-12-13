@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -481,55 +482,58 @@ private fun DailyCalendar(repository: InkRepository, open: (String) -> Unit) {
         runCatching { repository.know { dailyNoteDates(month.toString()) }.map { LocalDate.parse(it.take(10)) }.toSet() }
             .onSuccess { dates = it; failed = false }.onFailure { failed = true }
     }
-    LazyColumn(Modifier.widthIn(max = 560.dp).testTag("dayList"), contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Column(Modifier.fillMaxWidth().lumenCard().padding(vertical = 12.dp)) {
-                Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = LocalInkColors.current.onSurface)
-                    KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { select(selectedDay.minusMonths(1)) }
-                    KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { select(selectedDay.plusMonths(1)) }
-                }
-                if (failed) KbNotice(stringResource(R.string.kb_action_failed), warning = true)
-                val first = WeekFields.of(locale).firstDayOfWeek
-                val ink = LocalInkColors.current
-                val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
-                val numbers = java.text.NumberFormat.getIntegerInstance(locale)
-                val hasNote = stringResource(R.string.lk_has_note)
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val calendarWidth = maxOf(maxWidth, 336.dp, 236.dp * LocalDensity.current.fontScale)
-                    Column(Modifier.horizontalScroll(rememberScrollState()).width(calendarWidth).testTag("knowledgeMonth")) {
-                        Row {
-                            repeat(7) { i ->
-                                Text(first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, locale).uppercase(locale),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = ink.onSurfaceMuted)
-                            }
+    val calendarCard: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().lumenCard().padding(vertical = 12.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = LocalInkColors.current.onSurface)
+                KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { select(selectedDay.minusMonths(1)) }
+                KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { select(selectedDay.plusMonths(1)) }
+            }
+            if (failed) KbNotice(stringResource(R.string.kb_action_failed), warning = true)
+            val first = WeekFields.of(locale).firstDayOfWeek
+            val ink = LocalInkColors.current
+            val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
+            val numbers = java.text.NumberFormat.getIntegerInstance(locale)
+            val hasNote = stringResource(R.string.lk_has_note)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val calendarWidth = maxOf(maxWidth, 336.dp, 236.dp * LocalDensity.current.fontScale)
+                Column(Modifier.horizontalScroll(rememberScrollState()).width(calendarWidth).testTag("knowledgeMonth")) {
+                    Row {
+                        repeat(7) { i ->
+                            Text(first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, locale).uppercase(locale),
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = ink.onSurfaceMuted)
                         }
-                        TaskDates.monthGrid(month, first).forEach { week ->
-                            Row {
-                                week.forEach { date ->
-                                    if (date == null) Spacer(Modifier.weight(1f)) else {
-                                        val today = date == LocalDate.now()
-                                        val marked = date in dates
-                                        val description = date.format(format) + if (marked) ", $hasNote" else ""
+                    }
+                    TaskDates.monthGrid(month, first).forEach { week ->
+                        Row {
+                            week.forEach { date ->
+                                if (date == null) Spacer(Modifier.weight(1f)) else {
+                                    val today = date == LocalDate.now()
+                                    val marked = date in dates
+                                    val chosen = date == selectedDay
+                                    val description = date.format(format) + if (marked) ", $hasNote" else ""
+                                    Box(
+                                        Modifier.weight(1f).heightIn(min = 48.dp)
+                                            .clickable(role = Role.Button) { select(date) }
+                                            .semantics { contentDescription = description; selected = chosen }
+                                            .testTag("day-$date"),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        val foreground = when {
+                                            chosen -> ink.onAccentFill
+                                            today -> ink.accent
+                                            else -> ink.onSurface
+                                        }
                                         Column(
-                                            Modifier.weight(1f).heightIn(min = 48.dp)
-                                                .then(if (date == selectedDay) Modifier.background(ink.accentFill, CircleShape) else Modifier)
-                                                .clickable(role = Role.Button) { select(date) }
-                                                .semantics { contentDescription = description; selected = date == selectedDay }
-                                                .testTag("day-$date"),
+                                            Modifier.size(44.dp)
+                                                .then(if (chosen) Modifier.background(ink.accentFill, CircleShape) else Modifier),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center,
                                         ) {
-                                            val foreground = when {
-                                                date == selectedDay -> ink.onAccentFill
-                                                today -> ink.accent
-                                                else -> ink.onSurface
-                                            }
                                             Text(numbers.format(date.dayOfMonth), color = foreground, fontWeight = FontWeight.SemiBold)
-                                            Box(Modifier.size(5.dp).background(if (!marked) Color.Transparent else if (date == selectedDay) ink.onAccentFill else ink.accent, CircleShape))
+                                            Box(Modifier.size(5.dp).background(if (!marked) Color.Transparent else if (chosen) ink.onAccentFill else ink.accent, CircleShape))
                                         }
                                     }
                                 }
@@ -537,14 +541,33 @@ private fun DailyCalendar(repository: InkRepository, open: (String) -> Unit) {
                         }
                     }
                 }
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(5.dp).background(ink.accent, CircleShape))
-                    Text(stringResource(R.string.lk_day_key), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                }
+            }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(5.dp).background(ink.accent, CircleShape))
+                Text(stringResource(R.string.lk_day_key), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
         }
-        item { DayCard(repository, selectedDay, open, ::select) }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (org.inkstead.app.lumen.knowledge.splitDaily(maxWidth.value)) {
+            Row(
+                Modifier.fillMaxSize().padding(16.dp).testTag("dayList"),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { calendarCard() }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { DayCard(repository, selectedDay, open, ::select) }
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxWidth().testTag("dayList"),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item { calendarCard() }
+                item { DayCard(repository, selectedDay, open, ::select) }
+            }
+        }
     }
 }
 

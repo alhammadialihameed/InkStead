@@ -1029,7 +1029,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 ReaderTool.Ink -> Unit
                             }
                             // Margin A2: the handle on the page edge, while writing or selecting text.
-                            if (session.tool == ReaderTool.Ink || session.tool == ReaderTool.Select) {
+                            if (LumenPdfLayout.showMarginHandle(lumenPdf, annotating, session.tool)) {
                                 val size = session.notebook.pageSize(pageNumber)
                                 MarginPullHandle(
                                     transform = transform,
@@ -1049,6 +1049,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                             session.insertedShown?.let { id -> InsertedPageView(session, id, ::show, penSettings, canvasColors) }
                             val writingBar = lumenPdf && annotating
                             if (writingBar && !chromeHidden) {
+                                org.inkstead.app.lumen.pdf.PdfBoundBadge(pageNumber, Modifier.align(Alignment.TopStart).padding(Spacing.s2))
                                 PdfWritingBar(toggleAnnotate, Modifier.align(Alignment.TopEnd).padding(Spacing.s2))
                             }
                             // Lumen: the bars at the bottom rise over a floating tray low on the page.
