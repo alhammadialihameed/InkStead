@@ -144,7 +144,6 @@ import org.inkstead.app.ui.LocalNewAsFab
 import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.Place
-import org.inkstead.app.ui.WidthClass
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkFilterChip
@@ -592,8 +591,11 @@ private fun TasksContent(
     val standalone = phone && !org.inkstead.app.lumen.shell.LocalLumenShell.current && !LocalNewAsFab.current
     BoxWithConstraints(modifier.fillMaxSize().background(if (lumen) ink.surfaceGrouped else ink.surface)
         .then(if (standalone) Modifier.statusBarsPadding() else Modifier).testTag("tasksScreen")) {
-        val split = lumen && WidthClass.of(maxWidth).hasSidePanels
-        val inset = if (split && inspected != null) minOf(360.dp, maxWidth * 0.45f) else 0.dp
+        // Tablet-Tasks-Portrait: the inspector sits beside the list only when the list keeps its own
+        // room next to it. Decided by this pane's width, not the orientation, so split screen and
+        // large text get the full-page inspector with Back as well.
+        val split = lumen && maxWidth >= INSPECTOR_WIDTH + LIST_MIN_WIDTH * LocalDensity.current.fontScale
+        val inset = if (split && inspected != null) INSPECTOR_WIDTH else 0.dp
         // Keep the entire quick-add row reachable at every scroll position and text scale.
         val showFab = LocalNewAsFab.current && file == null && (!phone || overview)
         val reserveFab = lumen && showFab
@@ -1630,3 +1632,9 @@ internal fun taskHeaderCounts(shown: List<TaskItem>?): TaskHeaderCounts? {
     val open = shown?.filterNot { it.done } ?: return null
     return TaskHeaderCounts(open.size, open.distinctBy { it.path }.size)
 }
+
+/** The side inspector's width on wide panes (Tablet-Tasks board). */
+private val INSPECTOR_WIDTH = 360.dp
+
+/** The narrowest list kept beside the inspector at 100 % text; it grows with the font scale. */
+private val LIST_MIN_WIDTH = 480.dp

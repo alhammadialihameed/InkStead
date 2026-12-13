@@ -5,7 +5,6 @@ package org.inkstead.app.lumen.tasks
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,8 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -37,7 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
@@ -91,16 +89,19 @@ internal fun TaskTiles(tasks: List<TaskItem>, today: LocalDate, active: TaskSumm
     }
     BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
         val width = maxOf(90.dp, 86.dp * LocalDensity.current.fontScale)
-        val fits = maxWidth >= width * 5 + 40.dp
-        Row(
-            (if (fits) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState()))
-                .height(IntrinsicSize.Min).selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            TaskSummary.entries.forEach { tile ->
-                val cell = if (fits) Modifier.weight(1f) else Modifier.widthIn(min = width)
-                SmartTile(tile, counts.getValue(tile), active == tile,
-                    cell.fillMaxHeight(), compact = true) { select(tile) }
+        val gap = 10.dp
+        // Decide by the width this list really has (inspector, split screen, text size): as many tiles
+        // per row as fit, wrapping the rest to the next row, so no tile slides out of view.
+        val perRow = ((maxWidth + gap) / (width + gap)).toInt().coerceIn(2, TaskSummary.entries.size)
+        Column(Modifier.fillMaxWidth().selectableGroup().testTag("taskTileRow"), verticalArrangement = Arrangement.spacedBy(gap)) {
+            for (chunk in TaskSummary.entries.chunked(perRow)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    chunk.forEach { tile ->
+                        SmartTile(tile, counts.getValue(tile), active == tile,
+                            Modifier.weight(1f).fillMaxHeight(), compact = true) { select(tile) }
+                    }
+                    repeat(perRow - chunk.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
@@ -125,17 +126,45 @@ private fun SmartTile(tile: TaskSummary, count: Int, selected: Boolean, modifier
             .testTag("taskTile${tile.name}").padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 10.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(if (compact) 28.dp else 32.dp).background(fill, CircleShape), contentAlignment = Alignment.Center) {
+        IconAndCount(Modifier.fillMaxWidth()) {
+            Box(Modifier.size(if (compact) 28.dp else 32.dp).background(fill, CircleShape).testTag("taskTileIcon${tile.name}"),
+                contentAlignment = Alignment.Center) {
                 val glyph = if (tile == TaskSummary.Done) Modifier.size(18.dp).border(1.5.dp, tint, CircleShape)
                     .padding(2.dp) else Modifier.size(20.dp)
                 Icon(painterResource(tile.icon), null, glyph, tint = tint)
             }
-            Text(number.format(count), Modifier.weight(1f), color = color, textAlign = TextAlign.End,
+            Text(number.format(count), Modifier.testTag("taskTileCount${tile.name}"), color = color, maxLines = 1, softWrap = false,
                 fontSize = if (compact) 22.sp else 28.sp, lineHeight = if (compact) 28.sp else 32.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(stringResource(tile.label), color = if (selected) color else ink.onSurfaceMuted,
             fontSize = if (compact) 13.sp else 15.sp, lineHeight = if (compact) 18.sp else 20.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/**
+ * The icon at the start and the count at the end of one line; when both do not fit (a narrow tile,
+ * large text), the count moves under the icon instead of drawing over it.
+ */
+@Composable
+private fun IconAndCount(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val icon = measurables[0].measure(loose)
+        val count = measurables[1].measure(loose.copy(maxWidth = Constraints.Infinity))
+        val gap = 6.dp.roundToPx()
+        val width = constraints.maxWidth.takeIf { it != Constraints.Infinity } ?: (icon.width + gap + count.width)
+        if (icon.width + gap + count.width <= width) {
+            val height = maxOf(icon.height, count.height)
+            layout(width, height) {
+                icon.placeRelative(0, (height - icon.height) / 2)
+                count.placeRelative(width - count.width, (height - count.height) / 2)
+            }
+        } else {
+            layout(width, icon.height + count.height) {
+                icon.placeRelative(0, 0)
+                count.placeRelative(0, icon.height)
+            }
+        }
     }
 }
 
