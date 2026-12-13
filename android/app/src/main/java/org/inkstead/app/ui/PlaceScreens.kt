@@ -69,10 +69,13 @@ private fun <T> rememberLoaded(
     repository: InkRepository,
     vararg keys: Any?,
     refresh: Int = 0,
+    index: Boolean = false,
     load: suspend () -> List<T>,
 ): List<T>? {
     var value by remember(repository, *keys) { mutableStateOf<List<T>?>(null) }
-    LaunchedEffect(repository, repository.revision, refresh, *keys) {
+    LaunchedEffect(repository, repository.revision, refresh, if (index) repository.indexRevision else 0, *keys) {
+        // A read from the index while the core still fills it is shown, then read again when it is ready.
+        val filling = index && repository.indexFilling()
         value = try {
             load()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -80,6 +83,7 @@ private fun <T> rememberLoaded(
         } catch (_: Exception) {
             emptyList()
         }
+        if (filling) repository.awaitIndex()
     }
     return value
 }
@@ -245,12 +249,16 @@ fun TagsScreen(
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState? = null,
 ) {
-    val tags = rememberLoaded<TagCount>(repository, repository.librarySwitches, repository.encryptionRevision) { repository.io { tags() } } ?: return
+    val tags = rememberLoaded<TagCount>(repository, repository.librarySwitches, repository.encryptionRevision, index = true) { repository.io { tags() } } ?: return
     val lumenTags = LocalAppSettings.current?.lumen?.knowledge == true || extrasOn
     val canRemove = org.inkstead.app.lumen.knowledge.knowledgeOn
     var removing by remember(repository, repository.librarySwitches, repository.encryptionRevision) { mutableStateOf<String?>(null) }
     if (canRemove) removing?.let { TagRemoval(repository, it) { removing = null } }
     if (tags.isEmpty()) {
+        if (repository.indexWaiting) {
+            Text(stringResource(R.string.lk_indexing), modifier.padding(16.dp).testTag("tagsIndexing"), color = LocalInkColors.current.onSurfaceMuted)
+            return
+        }
         if (lumenTags) LumenEmptyBlock(stringResource(if (extrasOn) R.string.lumen_extras_empty_tags else R.string.tags), modifier, R.drawable.ic_tag, stringResource(R.string.tags_intro))
         else EmptyState(stringResource(R.string.empty_tags), modifier, icon = R.drawable.ic_tag)
         return

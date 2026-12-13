@@ -201,7 +201,9 @@ fun LumenPhoneFrame(
     repository: InkRepository,
 ) {
     val ink = LocalInkColors.current
-    val tabs = LumenShell.phoneTabs(extraPlaces)
+    // One list per setting: a new list on every tab change made the page lambdas new as well, so the page
+    // being left (the whole Notes home) composed again during the switch.
+    val tabs = remember(extraPlaces) { LumenShell.phoneTabs(extraPlaces) }
     var chosen by rememberSaveable { mutableStateOf(LumenShell.startTab(settings.phoneTab, tabs)) }
     // Notes when the extra places were turned off while one of them was open.
     val selected = LumenShell.phoneSelection(chosen, place, tabs)

@@ -230,7 +230,15 @@ class LumenMarkdownLiveTest {
         val long = mixed + "\n" + (1..2000).joinToString("\n") { if (it % 7 == 0) "سطر $it مع **كلمات**" else "Line $it with **bold** words." }
         open("Long", long)
         compose.waitForTag("liveTable", 20_000)
-        compose.onNodeWithTag("cell-1-0").performClick()
+        // A tap while the long note is still being laid out can miss: by hand the first tap opens the cell, so wait
+        // for a quiet frame and tap again at most twice.
+        var tries = 0
+        while (compose.onAllNodesWithTag("cellField").fetchSemanticsNodes().isEmpty() && tries++ < 3) {
+            compose.waitForIdle()
+            compose.onNodeWithTag("cell-1-0").performClick()
+            runCatching { compose.waitUntil(3_000) { compose.onAllNodesWithTag("cellField").fetchSemanticsNodes().isNotEmpty() } }
+        }
+        android.util.Log.i("LumenMarkdownLive", "cell opened after $tries taps")
         compose.waitForTag("cellField")
         val took = ArrayList<Long>()
         val field = compose.onNodeWithTag("cellField")

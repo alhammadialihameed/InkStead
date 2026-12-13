@@ -134,8 +134,11 @@ fun GraphPanel(
         options = GraphOptions.fromJson(runCatching { repository.io { setting(GraphOptions.SETTING_KEY) } }.getOrNull())
     }
     val current = options
-    LaunchedEffect(centre, repository.revision, current, protection, lock) {
+    // A finished reindex does not change revision: key on indexRevision too, or a graph read while
+    // the core was still filling its index keeps showing one node.
+    LaunchedEffect(centre, repository.revision, repository.indexRevision, current, protection, lock) {
         if (current == null) return@LaunchedEffect
+        val filling = repository.indexFilling()
         val result = runCatching {
             repository.io {
                 val raw = api.localGraph(centre, current)
@@ -156,6 +159,7 @@ fun GraphPanel(
         })
         if (next.nodes.map { it.path } != graph?.nodes?.map { it.path }) view = ViewState()
         graph = next
+        if (filling) repository.awaitIndex()
     }
     fun change(next: GraphOptions, synced: Boolean) {
         options = next
@@ -197,7 +201,8 @@ fun GraphPanel(
             } else if (lumen) {
                 GraphSurface(g, dailyFolder, embedded, reset, ::tap, onOpen)
                 if (g.nodes.size <= 1) {
-                    Text(stringResource(R.string.graph_no_links), color = ink.onSurfaceMuted,
+                    // While the core fills its index the links are not known yet.
+                    Text(stringResource(if (repository.indexWaiting) R.string.lk_indexing else R.string.graph_no_links), color = ink.onSurfaceMuted,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).testTag("graphEmpty"))
                 }
             } else {

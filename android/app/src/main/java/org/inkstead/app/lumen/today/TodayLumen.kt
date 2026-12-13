@@ -866,8 +866,11 @@ private fun CalendarOptions(showSystemCalendar: Boolean, onToggleSystemCalendar:
 }
 
 /** "Friday 11 December" in the reader's language. */
-private fun overLine(date: LocalDate, locale: Locale): String =
-    date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale))
+private fun overLine(date: LocalDate, locale: Locale): String = date.format(overLineFormat(locale))
+
+/** "Sunday 13 December" in the locale's own order; building it asks ICU for a pattern, so the week keeps one. */
+private fun overLineFormat(locale: Locale): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)
 
 private fun kindIcon(item: LibraryItem): Int = when {
     item.kind == ItemKind.Notebook -> R.drawable.ic_notebook
@@ -903,11 +906,12 @@ private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, 
         val dayStyle = if (LocalDensity.current.fontScale > 1.15f || locale.language == "ar") {
             java.time.format.TextStyle.NARROW
         } else java.time.format.TextStyle.SHORT
+        val format = remember(locale) { overLineFormat(locale) }
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             week.forEach { date ->
                 val chosen = date == day
                 val hasEntry = date.toString() in marked
-                val description = overLine(date, locale) + if (hasEntry) ", " + stringResource(R.string.daily_marked) else ""
+                val description = date.format(format) + if (hasEntry) ", " + stringResource(R.string.daily_marked) else ""
                 val color = if (chosen) ink.onAccent else ink.onSurface
                 Column(
                     Modifier.width(width).heightIn(min = 58.dp)

@@ -717,17 +717,9 @@ private fun NoteEditor(
         val before = value
         action()?.let { cursor ->
             val text = session.text
-            val at = cursor.coerceIn(0, text.length)
-            // A cell's edit stays in the table: the caret does not go in, which would open the table as text.
-            val change = MarkdownEditing.diff(before.text, text)
-            // Where the tables lie, also those whose grid waits for the core: a step that takes back a cell with a pipe
-            // leaves the table unparsed for a moment.
-            val tables = if (drawsTables) noteTables.forText(before.text).forText(text).bounds.map { it.first to it.last } else emptyList()
-            val inTable = tables.any { (start, end) -> at > start && at <= end && before.selection.min !in (start + 1)..end }
-            val selection = if (inTable) {
-                fun move(p: Int) = (if (change != null && p >= change.start + change.len) p + change.inserted.length - change.len else p).coerceIn(0, text.length)
-                TextRange(move(before.selection.start), move(before.selection.end))
-            } else TextRange(at)
+            val selection = org.inkstead.app.lumen.markdown.selectionAfterStep(
+                before, text, cursor, if (drawsTables) noteTables else null,
+            )
             value = TextFieldValue(text, selection)
         }
         refreshHistory()
@@ -1937,7 +1929,9 @@ private fun rememberNoteInfo(
         ?: org.inkstead.app.encryption.EncryptionStatus.NONE else null
     // Drop cached excerpts immediately on lock, before the next IO result arrives.
     var refs by remember(repository, path, encryption) { mutableStateOf(MentionSources()) }
-    LaunchedEffect(repository, path, repository.revision, encryption) {
+    LaunchedEffect(repository, path, repository.revision, repository.indexRevision, encryption) {
+        // Mentions come from the index: read again once the core has finished filling it.
+        val filling = repository.indexFilling()
         refs = runCatching {
             repository.io {
                 val linked = backlinks(path)
@@ -1946,6 +1940,7 @@ private fun rememberNoteInfo(
                 else visibleSources(linked, unlinked, encryption) { item(it) }
             }
         }.getOrDefault(MentionSources())
+        if (filling) repository.awaitIndex()
     }
     // Tags from the core's spans and the "tags" property; the app does not parse Markdown itself.
     val tags = remember(text, spans, properties) {

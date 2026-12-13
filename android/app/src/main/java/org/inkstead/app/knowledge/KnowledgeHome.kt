@@ -119,7 +119,7 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
     val phone = currentWidthClass().isCompact
     val status = LocalEncryption.current?.model?.status ?: EncryptionStatus.NONE
     val section = if (wide && choice == Section.Mentions) Section.Graph else choice ?: if (phone) null else Section.Graph
-    val bases = if (section == null || section == Section.Bases) repository.overview { baseSources() } else null
+    val bases = if (section == null || section == Section.Bases) repository.overview(index = true) { baseSources() } else null
     val notes = if (section == Section.Graph || section == Section.Mentions) {
         val recent = repository.overview(repository.recentRevision, status) { recent(100).filter { it.visibleNote(status) } } ?: return
         if (recent.isFailure) {
@@ -279,12 +279,12 @@ private fun Explore(repository: InkRepository, focus: String?, choose: (Section)
         recent(100).firstOrNull { it.visibleNote(status) }?.path
     }?.getOrNull()
     val counts = path?.let { target ->
-        repository.overview(target, status) {
+        repository.overview(target, status, index = true) {
             val refs = visibleSources(backlinks(target), unlinkedMentions(target), status) { item(it) }
             refs.linked.size to refs.unlinked.size
         }?.getOrNull()
     }
-    val tags = repository.overview { tags().take(3).joinToString(" ") { isolate("#" + it.tag) } }?.getOrNull()
+    val tags = repository.overview(index = true) { tags().take(3).joinToString(" ") { isolate("#" + it.tag) } }?.getOrNull()
     Column(Modifier.clip(RoundedCornerShape(20.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         ExploreRow(R.drawable.ic_lumen_knowledge_hub, stringResource(R.string.graph), "knowledgeGraph", LumenTileHue.Blue,
             path?.let { stringResource(R.string.lk_around, isolate(LibraryPaths.stem(it))) }) { choose(Section.Graph) }
@@ -397,11 +397,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.databaseRows(
         return
     }
     if (bases.hasSkipped) item { KbNotice(stringResource(R.string.lk_skipped, bases.locked, bases.unreadable)) }
-    if (bases.sources.isEmpty()) item { KbNotice(stringResource(R.string.lk_no_bases)) }
+    if (bases.sources.isEmpty()) item {
+        KbNotice(stringResource(if (repository.indexWaiting) R.string.lk_indexing else R.string.lk_no_bases))
+    }
     val rows = bases.sources.flatMap { base -> base.views.map { base to it } }
     items(rows.size, key = { "view-${rows[it].first.source}-${rows[it].second}" }) { index ->
         val (base, view) = rows[index]
-        val count by produceState<Int?>(null, repository, repository.revision, base.source, view) {
+        val count by produceState<Int?>(null, repository, repository.revision, repository.indexRevision, base.source, view) {
             // The core returns a page, not a total. Do not report a truncated page as a count.
             value = runCatching { repository.know { baseQuery(base.source, view, 0, 200) } }.getOrNull()
                 ?.takeIf { it.unsupported == null && it.rows.size < 200 }?.rows?.size
@@ -562,7 +564,7 @@ private fun Mentions(
     val status = LocalEncryption.current?.model?.status ?: EncryptionStatus.NONE
     val context = LocalContext.current
     val folder = remember(context) { KnowledgeSettings.forApp(context) }[KnowledgeSettings.DAILY_FOLDER]
-    val loaded = repository.overview(path, status) {
+    val loaded = repository.overview(path, status, index = true) {
         val sources = mutableMapOf<String, LibraryItem>()
         val visible = visibleSources(backlinks(path), unlinkedMentions(path), status) { name ->
             item(name).also { sources[name] = it }
@@ -598,7 +600,12 @@ private fun Mentions(
         loaded?.getOrNull().orEmpty().forEach { (title, refs) ->
             item(key = title) { DatabaseHeading(stringResource(title) + " · " + java.text.NumberFormat.getIntegerInstance(
                 LocalConfiguration.current.locales[0]).format(refs.size)) }
-            if (refs.isEmpty()) item { KbNotice(stringResource(if (title == R.string.backlinks) R.string.empty_backlinks else R.string.unlinked_mentions_empty)) }
+            // While the core still fills its index an empty list says nothing yet.
+            if (refs.isEmpty()) item { KbNotice(stringResource(when {
+                repository.indexWaiting -> R.string.lk_indexing
+                title == R.string.backlinks -> R.string.empty_backlinks
+                else -> R.string.unlinked_mentions_empty
+            })) }
             items(refs.size, key = { "$title-${refs[it].link.sourcePath}-${refs[it].link.line}-$it" }) { index ->
                 val (ref, source) = refs[index]
                 val kind = when (source.kind) {
