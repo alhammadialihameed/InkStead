@@ -130,7 +130,7 @@ internal fun LumenTable(table: MdTable, text: String, live: LiveTables, style: T
     val asText = stringResource(R.string.lumen_md_table_as_text)
     fun open(range: MdRange, at: Int = range.end - range.start) {
         // What the patch cannot write back exactly (an escape, TeX) is edited as the text it is.
-        if (!editing.open(range, at)) onSource()
+        if (!editing.open(range, at, base = text)) onSource()
     }
     fun go(row: Int, column: Int) {
         val next = table.rows.getOrNull(row)?.cells?.getOrNull(column)

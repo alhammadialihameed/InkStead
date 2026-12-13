@@ -105,6 +105,30 @@ internal class NoteTables(
     }
 }
 
+/**
+ * Where the caret goes after Undo or Redo ([cursor] is the core's place for it in [text]). A cell's edit stays in the
+ * table: the caret does not go in when it was outside before, which would open the table as text. [tables] are the
+ * parsed tables of the editor ([before]'s text or an earlier one), null without the grid; their bounds count also for a
+ * table whose grid waits for the core, as after a step that brings back a cell with a pipe. The caret before the step is
+ * compared with the tables of the text before it: after a Redo that lengthens a cell, a caret just past the table lies
+ * inside the new bounds, and it is not in the table for that.
+ */
+internal fun selectionAfterStep(before: TextFieldValue, text: String, cursor: Int, tables: NoteTables?): TextRange {
+    val at = cursor.coerceIn(0, text.length)
+    val change = MarkdownEditing.diff(before.text, text)
+    val was = tables?.forText(before.text)
+    val old = was?.bounds.orEmpty()
+    val now = was?.forText(text)?.bounds.orEmpty()
+    val inTable = now.indices.any { i ->
+        val was = old.getOrNull(i) ?: now[i]
+        at > now[i].first && at <= now[i].last && before.selection.min !in (was.first + 1)..was.last
+    }
+    if (!inTable) return TextRange(at)
+    fun move(p: Int) = (if (change != null && p >= change.start + change.len) p + change.inserted.length - change.len else p)
+        .coerceIn(0, text.length)
+    return TextRange(move(before.selection.start), move(before.selection.end))
+}
+
 /** Follows the edits one by one from the last parse: each step is small, so a table rarely has to wait for the core. */
 internal class TableFollower(private val parsed: NoteTables) {
     private var last: NoteTables = parsed
@@ -214,15 +238,7 @@ internal class LiveTableEditing(
         internal val changed get() = field.text != original
 
         /** The cell's range in [now], or null when an edit from elsewhere went through it. */
-        internal fun rangeIn(now: String): MdRange? {
-            val change = MarkdownEditing.diff(base, now) ?: return MdRange(start, end)
-            val delta = change.inserted.length - change.len
-            return when {
-                change.start + change.len <= start && change.start < maxOf(start, 1) -> MdRange(start + delta, end + delta)
-                change.start > end || (change.start == end && end > start) -> MdRange(start, end)
-                else -> null
-            }
-        }
+        internal fun rangeIn(now: String): MdRange? = moved(base, now, start, end)
     }
 
     /** The note's text now, and how an edit gets into it; the open editor sets them. */
@@ -236,9 +252,18 @@ internal class LiveTableEditing(
         private set
     private var pending by mutableStateOf<Cell?>(null)
 
-    /** Opens the cell at [range] with the caret at [sourceOffset] of its source; false when it can only be edited as text. */
-    fun open(range: MdRange, sourceOffset: Int = range.end - range.start): Boolean {
+    /**
+     * Opens the cell at [range] with the caret at [sourceOffset] of its source; false when it can only be edited as text.
+     * [base] is the text [range] was read from: the grid on screen can be a frame behind a cell's edit that just went
+     * into the note, and that range must move with the edit before it is read, or it would open words that are no cell.
+     */
+    fun open(range: MdRange, sourceOffset: Int = range.end - range.start, base: String? = null): Boolean {
         val now = text()
+        val at = if (base == null || base == now) range else moved(base, now, range.start, range.end) ?: return true
+        return openAt(now, at, sourceOffset)
+    }
+
+    private fun openAt(now: String, range: MdRange, sourceOffset: Int): Boolean {
         if (active?.rangeIn(now) == range) return true
         val words = CellValue.of(now.substring(range.start, range.end))
         leave()
@@ -325,5 +350,16 @@ internal class LiveTableEditing(
     private companion object {
         /** What the core trims from the edges of a cell. */
         const val TRIMMED = " \t\u000b\u000c"
+
+        /** The range [start]..[end] of [base] in [now], or null when the edit between them went through it. */
+        fun moved(base: String, now: String, start: Int, end: Int): MdRange? {
+            val change = MarkdownEditing.diff(base, now) ?: return MdRange(start, end)
+            val delta = change.inserted.length - change.len
+            return when {
+                change.start + change.len <= start && change.start < maxOf(start, 1) -> MdRange(start + delta, end + delta)
+                change.start > end || (change.start == end && end > start) -> MdRange(start, end)
+                else -> null
+            }
+        }
     }
 }
