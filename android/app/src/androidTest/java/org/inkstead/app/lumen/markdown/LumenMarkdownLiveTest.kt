@@ -117,7 +117,8 @@ class LumenMarkdownLiveTest {
         compose.onNodeWithTag("cellField").performTextReplacement("Introduction")
         // Enter goes down the column, Next along the row.
         compose.onNodeWithTag("cellField").performTextInput("\n")
-        compose.onNodeWithTag("cellField").assertTextEquals("**Theory**")
+        // The next cell opens once the core has read the table again, off the main thread.
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("cellField").assertTextEquals("**Theory**") }.isSuccess }
         compose.onNodeWithTag("cellField").performImeAction()
         compose.onNodeWithTag("cellField").assertTextEquals("draft مع شرح")
         compose.onNodeWithTag("cellField").performTextReplacement("جاهز ready | ok")
