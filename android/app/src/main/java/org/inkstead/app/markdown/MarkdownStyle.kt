@@ -140,6 +140,15 @@ fun styleMarkdown(
             MdSpanKind.ListMarker -> SpanStyle(color = colors.accent, fontWeight = FontWeight.SemiBold)
             MdSpanKind.TaskOpen, MdSpanKind.TaskDone -> {
                 if (lumen && liveLine && org.inkstead.app.lumen.markdown.LiveTasks.isBox(text, start)) {
+                    val lineStart = MarkdownEditing.lineStart(text, start)
+                    val lineEnd = MarkdownEditing.lineEnd(text, start)
+                    if (lineEnd > lineStart && headingLines.add(lineStart)) {
+                        // Board `.md-tasks li`: 38 px row height on 16 px body (2.375x), centered vertically.
+                        builder.addStyle(
+                            ParagraphStyle(lineHeight = (bodySize * 2.375f).sp, lineHeightStyle = LumenMarkdownText.liveLineHeight),
+                            lineStart, minOf(lineEnd + 1, text.length),
+                        )
+                    }
                     if (revealLine == true) {
                         taskMarks += Triple(start, start + 3, SpanStyle(color = colors.mark))
                     } else {
@@ -150,8 +159,17 @@ fun styleMarkdown(
                         }
                         taskMarks += Triple(start, start + 3, TaskBoxRoom)
                     }
+                    if (s.kind == MdSpanKind.TaskDone) {
+                        var word = start + 3
+                        while (word < end && (text[word] == ' ' || text[word] == '\t')) word++
+                        if (word < end) {
+                            builder.addStyle(SpanStyle(color = colors.muted, textDecoration = TextDecoration.LineThrough), word, end)
+                        }
+                    }
+                    null
+                } else {
+                    if (s.kind == MdSpanKind.TaskDone) SpanStyle(color = colors.muted, textDecoration = TextDecoration.LineThrough) else null
                 }
-                if (s.kind == MdSpanKind.TaskDone) SpanStyle(color = colors.muted, textDecoration = TextDecoration.LineThrough) else null
             }
             MdSpanKind.Link, MdSpanKind.Url -> SpanStyle(color = colors.accent, textDecoration = TextDecoration.Underline)
             MdSpanKind.Wikilink, MdSpanKind.Embed -> if (lumen && live) {

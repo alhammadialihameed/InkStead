@@ -43,7 +43,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import org.inkstead.inkdesign.InkTextField
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +83,6 @@ import org.inkstead.app.R
 import org.inkstead.app.lumen.library.overview
 import org.inkstead.app.library.DailyPreview
 import org.inkstead.app.design.InkAlertDialog
-import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
@@ -128,7 +126,6 @@ import org.inkstead.inkdesign.InkEmptyState
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenCanvas
 import org.inkstead.inkdesign.lumenCard
-import org.inkstead.app.lumen.shell.LocalHomeQuickOpen
 import org.inkstead.inkdesign.lumenHeroLight
 import org.inkstead.app.lumen.shell.lumenOverline
 import org.inkstead.inkdesign.LumenToastStack
@@ -207,7 +204,6 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     var systemEvents by remember(day) { mutableStateOf<List<PlannerEvent>>(emptyList()) }
     var calendarPermissionTick by remember { mutableIntStateOf(0) }
     var revision by remember { mutableIntStateOf(0) }
-    var menu by remember { mutableStateOf(false) }
     var monthOpen by remember { mutableStateOf(false) }
     var addCalendarOpen by remember { mutableStateOf(false) }
     var dismissedHero by rememberSaveable { mutableStateOf<String?>(null) }
@@ -443,18 +439,13 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     .padding(start = side, end = side, top = if (LocalTodayBar.current != null) 0.dp else Spacing.s4, bottom = if (fab) FabClearance else Spacing.s6),
             ) {
                 val weekStrip: @Composable () -> Unit = {
-                    WeekRow(week, day, marked, locale) { selected = it.toString() }
+                    WeekRow(week, day, today, marked, locale) { selected = it.toString() }
                 }
                 TodayTitle(
                     week = if (wide) weekStrip else null,
                     over = over,
                     current = day == today,
                     onGoToDate = { monthOpen = true },
-                    menu = menu,
-                    onMenu = { menu = it },
-                    showSystemCalendar = showSystemCalendar,
-                    onToggleSystemCalendar = { toggleSystemCalendar(!showSystemCalendar) },
-                    onOpenCalendarTxt = { onOpenPath(settings[KnowledgeSettings.CALENDAR_PATH], null) },
                 )
                 if (!wide) weekStrip()
                 if (day == today && loaded && study == null && recording == null && preview?.canCreate == true && preview.agenda.isEmpty() &&
@@ -564,8 +555,8 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             repository = repository,
             today = day,
             locale = locale,
-            // The phone's bar has these in its More menu. Without that bar the week strip has only the calendar button.
-            options = if (LocalTodayBar.current != null) null else ({
+            // Board Phone-Today and Tablet-Today have only the calendar button (no overflow menu); options live here.
+            options = {
                 CalendarOptions(
                     showSystemCalendar = showSystemCalendar,
                     onToggleSystemCalendar = { toggleSystemCalendar(!showSystemCalendar) },
@@ -574,7 +565,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                         onOpenPath(calendar, null)
                     },
                 )
-            }),
+            },
             onDismiss = { monthOpen = false },
         ) { day ->
             monthOpen = false
@@ -607,24 +598,23 @@ internal class TodayBar {
 
 internal val LocalTodayBar = staticCompositionLocalOf<TodayBar?> { null }
 
-/** The places' large title: the date as the over-line, "Today" under it, and the place's two actions. */
+/** The places' large title: the date as the over-line, "Today" under it, and the calendar action. */
 @Composable
 private fun TodayTitle(
     week: (@Composable () -> Unit)?,
     over: String,
     current: Boolean,
     onGoToDate: () -> Unit,
-    menu: Boolean,
-    onMenu: (Boolean) -> Unit,
-    showSystemCalendar: Boolean,
-    onToggleSystemCalendar: () -> Unit,
-    onOpenCalendarTxt: () -> Unit,
 ) {
     val ink = LocalInkColors.current
     val bar = LocalTodayBar.current
-    val quickOpen = LocalHomeQuickOpen.current
     val buttons: @Composable () -> Unit = {
-        TodayActions(onGoToDate, menu, onMenu, showSystemCalendar, onToggleSystemCalendar, onOpenCalendarTxt, quickOpen)
+        InkIconButton(
+            painterResource(R.drawable.ic_kb_calendar),
+            stringResource(R.string.lumen_today_go_to_date),
+            onGoToDate,
+            modifier = Modifier.testTag("todayGoToDate"),
+        )
     }
     if (bar != null) {
         val latest by rememberUpdatedState(buttons)
@@ -644,59 +634,7 @@ private fun TodayTitle(
             // Align with the title baseline even when an Arabic line is taller.
             // Tablet keeps only the calendar button beside the week strip; calendar options live in its dialog.
             val baseline: (Measured) -> Int = { it.measuredHeight * 3 / 4 }
-            Row(Modifier.alignBy(baseline)) {
-                InkIconButton(
-                    painterResource(R.drawable.ic_kb_calendar),
-                    stringResource(R.string.lumen_today_go_to_date),
-                    onGoToDate,
-                    modifier = Modifier.testTag("todayGoToDate"),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TodayActions(
-    onGoToDate: () -> Unit,
-    menu: Boolean,
-    onMenu: (Boolean) -> Unit,
-    showSystemCalendar: Boolean,
-    onToggleSystemCalendar: () -> Unit,
-    onOpenCalendarTxt: () -> Unit,
-    quickOpen: (() -> Unit)?,
-) {
-    InkIconButton(
-        painterResource(R.drawable.ic_kb_calendar),
-        stringResource(R.string.lumen_today_go_to_date),
-        onGoToDate,
-        modifier = Modifier.testTag("todayGoToDate"),
-    )
-    Box {
-        InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { onMenu(true) }, modifier = Modifier.testTag("todayMenu"))
-        InkDropdownMenu(expanded = menu, onDismissRequest = { onMenu(false) }) {
-            if (quickOpen != null) DropdownMenuItem(
-                text = { Text(stringResource(R.string.quick_open)) },
-                onClick = { onMenu(false); quickOpen() },
-                modifier = Modifier.testTag("quickOpen"),
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.kb_today_show_calendar)) },
-                trailingIcon = { if (showSystemCalendar) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                onClick = {
-                    onMenu(false)
-                    onToggleSystemCalendar()
-                },
-                modifier = Modifier.testTag("todayShowCalendar"),
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.kb_open_calendar_txt)) },
-                onClick = {
-                    onMenu(false)
-                    onOpenCalendarTxt()
-                },
-                modifier = Modifier.testTag("todayOpenCalendar"),
-            )
+            Row(Modifier.alignBy(baseline)) { buttons() }
         }
     }
 }
@@ -1044,7 +982,7 @@ internal fun dailySuffix(body: String, line: String): String {
 }
 
 @Composable
-private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, locale: Locale, pick: (LocalDate) -> Unit) {
+private fun WeekRow(week: List<LocalDate>, day: LocalDate, today: LocalDate, marked: Set<String>, locale: Locale, pick: (LocalDate) -> Unit) {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(Spacing.s4)
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("todayWeek")) {
@@ -1056,9 +994,16 @@ private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, 
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             week.forEach { date ->
                 val chosen = date == day
+                val isToday = date == today
                 val hasEntry = date.toString() in marked
                 val description = date.format(format) + if (hasEntry) ", " + stringResource(R.string.daily_marked) else ""
-                val color = if (chosen) ink.onAccent else ink.onSurface
+                val dayColor = if (chosen) ink.onAccent else ink.onSurfaceMuted
+                val numColor = when {
+                    chosen -> ink.onAccent
+                    isToday -> ink.accent
+                    else -> ink.onSurface
+                }
+                val dotColor = if (chosen) ink.onAccent else ink.outlineStrong
                 Column(
                     Modifier.width(width).heightIn(min = 58.dp)
                         .selectable(chosen, role = Role.RadioButton) { pick(date) }
@@ -1069,11 +1014,17 @@ private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, 
                         .semantics(mergeDescendants = true) { contentDescription = description }
                         .testTag("week-$date"),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
                     Text(date.dayOfWeek.getDisplayName(dayStyle, locale),
-                        style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(String.format(locale, "%d", date.dayOfMonth), style = MaterialTheme.typography.titleMedium, color = color)
-                    Box(Modifier.size(5.dp).background(if (hasEntry) color else Color.Transparent, CircleShape))
+                        style = MaterialTheme.typography.labelSmall, color = dayColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        String.format(locale, "%d", date.dayOfMonth),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = numColor,
+                    )
+                    Box(Modifier.size(4.dp).background(if (hasEntry) dotColor else Color.Transparent, CircleShape))
                 }
             }
         }
