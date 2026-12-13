@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,7 +54,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -124,7 +127,7 @@ internal fun ReaderSheet(
             containerColor = ink.surfaceGrouped, tightHandle = true,
         ) {
             Column(
-                Modifier.fillMaxWidth().heightIn(max = config.screenHeightDp.dp * 0.86f)
+                Modifier.fillMaxWidth().heightIn(max = config.screenHeightDp.dp * 0.86f).imePadding()
                     .semantics { paneTitle = title }.testTag(tag),
             ) {
                 heading(Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, bottom = 8.dp))
@@ -133,11 +136,15 @@ internal fun ReaderSheet(
         }
     } else {
         InkDialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+            val view = LocalView.current
+            // Avoid Android's translucent dialog enter fade so the trailing side sheet is opaque immediately.
+            SideEffect { (view.parent as? DialogWindowProvider)?.window?.setWindowAnimations(0) }
             Row(Modifier.fillMaxSize().imePadding()) {
                 Spacer(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = close, onClick = onClose))
                 Surface(
                     Modifier.width(panelWidth.coerceAtMost(config.screenWidthDp.dp - 64.dp)).fillMaxHeight(),
                     color = ink.surfaceGrouped,
+                    tonalElevation = 0.dp,
                     shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
                 ) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().semantics { paneTitle = title }.testTag(tag)) {

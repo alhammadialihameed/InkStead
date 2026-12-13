@@ -316,4 +316,23 @@ class LumenNotebookTest {
         assertEquals(Size(411f - 68f - 24f - 12f, 700f - 24f), LumenTrayLayout.cardRoom(true, phone, Size(68f, 520f), 12f, 12f))
         assertEquals(Size(411f - 24f, 700f - 68f - 24f - 12f), LumenTrayLayout.cardRoom(false, phone, Size(387f, 68f), 12f, 12f))
     }
+
+    @Test
+    fun compactPhoneTrayFitsAllToolsSwatchesWheelFingerAndFold() {
+        assertTrue(phoneTrayTotalWidth(379.dp) <= 379.dp)
+        assertTrue(phoneTrayTotalWidth(328.dp) <= 328.dp)
+        val source = java.io.File("src/main/java/org/inkstead/app/lumen/notebook/LumenToolTray.kt").readText()
+        assertTrue(source.contains("LocalMinimumInteractiveComponentSize provides minInteractive"))
+    }
+
+    @Test
+    fun lumenPenOptionsWrapColorsAndFavouriteChipsWithoutClipping() {
+        val controls = java.io.File("src/main/java/org/inkstead/app/lumen/notebook/LumenPenControls.kt").readText()
+            .substringAfter("internal fun LumenPenControls(").substringBefore("private fun PenChoices(")
+        assertTrue(controls.contains("FlowRow("))
+        assertFalse(controls.contains("horizontalScroll"))
+        val penBox = java.io.File("src/main/java/org/inkstead/app/editor/PenBox.kt").readText()
+        assertTrue(penBox.contains("PresetRow(state, actions, localizeDefaults, wrap = true)"))
+        assertTrue(penBox.contains("testTag(\"presetFlow\")"))
+    }
 }

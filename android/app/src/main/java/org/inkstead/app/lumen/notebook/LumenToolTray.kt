@@ -21,8 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,8 +99,8 @@ internal fun trayRowMetrics(compact: Boolean, availableWidth: Dp): TrayRowMetric
     // Phones: the board's slots, so pen, highlighter, eraser, lasso, two colours, the wheel, finger and fold fit
     // without scrolling. Each slot is 68 dp deep (48 dp and more to touch), narrower than 48 dp across.
     availableWidth < 368.dp -> TrayRowMetrics(
-        toolWidth = 35.dp, swatchWidth = 29.dp, swatchDiameter = 22.dp,
-        sepWidth = 5.dp, actionWidth = 36.dp, foldWidth = 34.dp, endPadding = 4.dp,
+        toolWidth = 34.dp, swatchWidth = 28.dp, swatchDiameter = 22.dp,
+        sepWidth = 5.dp, actionWidth = 35.dp, foldWidth = 34.dp, endPadding = 4.dp,
     )
     else -> TrayRowMetrics(
         toolWidth = 38.dp, swatchWidth = 30.dp, swatchDiameter = 22.dp,
@@ -228,9 +230,14 @@ internal fun LumenToolTray(
                         colors(metrics)
                     }
                     // The finger switch stays in view beside More and Fold; only the tools and colours scroll.
-                    finger(metrics)
-                    moreTools?.invoke()
-                    fold(metrics.foldWidth)
+                    // On compact phones, let the 68 dp-tall IconButton/IconToggleButton honor the narrower slot widths
+                    // instead of expanding to 48 dp wide and clipping the second swatch / colour wheel.
+                    val minInteractive = if (compact) Dp.Unspecified else LocalMinimumInteractiveComponentSize.current
+                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides minInteractive) {
+                        finger(metrics)
+                        moreTools?.invoke()
+                        fold(metrics.foldWidth)
+                    }
                     Spacer(Modifier.size(width = metrics.endPadding, height = 1.dp))
                 }
             }

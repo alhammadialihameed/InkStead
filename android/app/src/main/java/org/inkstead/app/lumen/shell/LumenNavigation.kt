@@ -104,6 +104,11 @@ object LumenShellSize {
 
     /** How small the place coming in starts when the places switch (fade through). */
     const val SWITCH_SCALE: Float = 0.92f
+
+    /** Cap bottom navigation bar label scaling at 1.3x so 5 destinations never collide at 200% text (M3). */
+    const val NAV_BAR_MAX_FONT_SCALE: Float = 1.3f
+
+    fun navBarFontScale(fontScale: Float): Float = fontScale.coerceAtMost(NAV_BAR_MAX_FONT_SCALE)
 }
 
 /**
@@ -142,6 +147,8 @@ fun Modifier.lumenPlaceGrow(scope: AnimatedVisibilityScope): Modifier {
 @Composable
 fun LumenNavigationBar(tabs: List<LumenTab>, selected: LumenTab, onSelect: (LumenTab) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val labelDensity = androidx.compose.ui.unit.Density(density.density, LumenShellSize.navBarFontScale(density.fontScale))
     NavigationBar(
         containerColor = ink.surfaceRaised,
         tonalElevation = 0.dp,
@@ -154,13 +161,19 @@ fun LumenNavigationBar(tabs: List<LumenTab>, selected: LumenTab, onSelect: (Lume
                 onClick = { onSelect(tab) },
                 icon = { DestinationIcon(tab, tab == selected) },
                 label = {
-                    Text(
-                        stringResource(tab.label),
-                        fontWeight = if (on) FontWeight.SemiBold else null,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides labelDensity,
+                    ) {
+                        Text(
+                            stringResource(tab.label),
+                            fontWeight = if (on) FontWeight.SemiBold else null,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                    }
                 },
                 colors = NavigationBarItemDefaults.colors(
                     // The filled glyph and heavier label also distinguish selection without color.
@@ -337,6 +350,7 @@ fun LumenTopBar(
     onSearch: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
     overflow: Boolean = false,
+    showActions: Boolean = true,
     deckSettings: (() -> Unit)? = null,
     todayActions: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
@@ -378,6 +392,7 @@ fun LumenTopBar(
             }
         },
         actions = {
+            if (!showActions) return@TopAppBar
             actions()
             val search = onSearch.takeIf { searchEntry == null }
             if (overflow) {

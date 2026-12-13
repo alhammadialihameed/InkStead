@@ -71,4 +71,20 @@ class LumenWhiteboardTest {
         val second = StubCanvasObjects.withId(frame, "b")
         assertEquals(listOf(first, second), orderedFrames(listOf(second, first)))
     }
+
+    @Test
+    fun decisionDiamondIsUprightAndSymmetric() {
+        val fit = org.inkstead.app.ink.StubCanvasGeometry.panelShape("diamond", InkRect(530f, 276f, 210f, 140f))
+        assertEquals(listOf(635f, 276f, 740f, 346f, 635f, 416f, 530f, 346f, 635f, 276f), fit.outline.toList())
+    }
+
+    @Test
+    fun tabletWhiteboardTopBarUsesMinimapInsteadOfNotebookButtons() {
+        val editor = File("src/main/java/org/inkstead/app/editor/NotebookEditor.kt").readText()
+        val branch = editor.substringAfter("} else if (lumen && boardContext != null) {").substringBefore("} else if (lumen) {")
+        assertTrue(branch.contains("whiteboard.minimap"))
+        assertFalse(branch.contains("togglePanel"))
+        assertFalse(branch.contains("editor.bookmark"))
+        assertFalse(branch.contains("audio_record"))
+    }
 }

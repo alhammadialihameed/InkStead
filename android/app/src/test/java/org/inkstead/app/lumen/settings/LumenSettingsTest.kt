@@ -98,4 +98,12 @@ class LumenSettingsTest {
         assertTrue(flags.showsExtraPlaces)
         assertEquals("true", store["lumen.extraPlaces"])
     }
+
+    @Test
+    fun android13LumenGeneralUsesSingleLanguageRow() {
+        assertTrue(org.inkstead.app.ui.lumenSingleLanguageRow(lumenSettings = true, systemLanguagePicker = true))
+        assertFalse(org.inkstead.app.ui.lumenSingleLanguageRow(lumenSettings = true, systemLanguagePicker = false))
+        assertFalse(org.inkstead.app.ui.lumenSingleLanguageRow(lumenSettings = false, systemLanguagePicker = true))
+        assertFalse(org.inkstead.app.ui.lumenSingleLanguageRow(lumenSettings = false, systemLanguagePicker = false))
+    }
 }

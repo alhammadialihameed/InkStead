@@ -288,6 +288,22 @@ internal fun isSample(item: LibraryItem): Boolean {
     return item.path == sample
 }
 
+/** Strip `.pdf` and `.epub` extensions on Lumen Library shelves, matching the Phone/Tablet Library boards. */
+internal fun lumenDisplayName(name: String, kind: ItemKind): String {
+    if (kind != ItemKind.File) return name
+    val lower = name.lowercase()
+    val stripped = when {
+        lower.endsWith(".pdf") -> name.dropLast(4)
+        lower.endsWith(".epub") -> name.dropLast(5)
+        else -> name
+    }
+    return stripped.ifBlank { name }
+}
+
+@Composable
+internal fun lumenShownName(item: LibraryItem): String =
+    if (item.titleHidden) stringResource(R.string.applock_locked_notebook) else lumenDisplayName(item.name, item.kind)
+
 /** "Physics · 3 Dec" in All notes, where the folder says where a note lives; the date alone in a folder. */
 @Composable
 private fun tileMeta(item: LibraryItem, showFolder: Boolean): String {
@@ -341,13 +357,13 @@ fun LumenItemTile(
                 Modifier.fillMaxWidth().padding(top = 8.dp, end = if (menuActions != null) 36.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                ShelfTitle(shownName(item), maxLines = 2)
+                ShelfTitle(lumenShownName(item), maxLines = 2)
                 ShelfSubtitle(tileMeta(item, showFolder))
             }
             if (menuActions != null) {
                 InkIconButton(
                     painterResource(R.drawable.ic_more),
-                    stringResource(R.string.lib_item_more, shownName(item)),
+                    stringResource(R.string.lib_item_more, lumenShownName(item)),
                     { menu = true },
                     modifier = Modifier.align(Alignment.BottomEnd).size(48.dp).testTag("itemMore-${item.name}"),
                     tint = ink.onSurfaceMuted,
@@ -420,7 +436,7 @@ fun LumenRecentShelf(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = Spacing.s1, bottom = Spacing.s2),
         ) {
             items(items, key = { "recent\u0000" + it.path }) { item ->
-                val name = shownName(item)
+                val name = lumenShownName(item)
                 Column(
                     modifier = inkShelfItem()
                         .width(if (phone) 96.dp else 120.dp)
