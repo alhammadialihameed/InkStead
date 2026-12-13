@@ -17,18 +17,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import org.inkstead.inkdesign.LumenTrayColors
@@ -96,23 +102,68 @@ internal fun trayRowMetrics(compact: Boolean, availableWidth: Dp): TrayRowMetric
         toolWidth = 48.dp, swatchWidth = 48.dp, swatchDiameter = 24.dp,
         sepWidth = 13.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 4.dp,
     )
-    // Phones: the board's slots, so pen, highlighter, eraser, lasso, two colours, the wheel, finger and fold fit
-    // without scrolling. Each slot is 68 dp deep (48 dp and more to touch), narrower than 48 dp across.
+    // Phones: the board's slots for the tools and colours. Finger and Fold keep the full 48 dp touch target
+    // (Material minimum); the tools and colours give up width instead (see [fitTrayMiddle]).
     availableWidth < 368.dp -> TrayRowMetrics(
         toolWidth = 34.dp, swatchWidth = 28.dp, swatchDiameter = 22.dp,
-        sepWidth = 5.dp, actionWidth = 35.dp, foldWidth = 34.dp, endPadding = 4.dp,
+        sepWidth = 5.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 4.dp,
     )
     else -> TrayRowMetrics(
         toolWidth = 38.dp, swatchWidth = 30.dp, swatchDiameter = 22.dp,
-        sepWidth = 7.dp, actionWidth = 38.dp, foldWidth = 36.dp, endPadding = 6.dp,
+        sepWidth = 7.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 6.dp,
     )
+}
+
+/** How the tools and colours share the room between the grip and the finger switch on a phone row. */
+internal data class TrayMiddleFit(
+    val toolWidth: Dp,
+    val swatchWidth: Dp,
+    val swatchDiameter: Dp,
+    /** Null when everything fits; otherwise the viewport width, cut at a slot edge so no swatch shows half. */
+    val viewport: Dp?,
+)
+
+internal const val TRAY_MIN_TOOL_WIDTH = 29f
+internal const val TRAY_MIN_SWATCH_WIDTH = 26f
+
+/**
+ * Narrows the tool and colour slots (never below 29 and 26 dp) until they fit [room]. When even that is too wide
+ * (split screen), the row scrolls and its viewport ends on a slot edge, so at rest no swatch is cut mid-circle.
+ */
+internal fun fitTrayMiddle(room: Dp, metrics: TrayRowMetrics, toolCount: Int, swatchCount: Int): TrayMiddleFit {
+    fun need(tool: Float, swatch: Float) = toolCount * tool + metrics.sepWidth.value + swatchCount * swatch
+    val maxTool = metrics.toolWidth.value
+    val maxSwatch = metrics.swatchWidth.value
+    val minTool = minOf(TRAY_MIN_TOOL_WIDTH, maxTool)
+    val minSwatch = minOf(TRAY_MIN_SWATCH_WIDTH, maxSwatch)
+    val excess = need(maxTool, maxSwatch) - room.value
+    if (excess <= 0f) return TrayMiddleFit(metrics.toolWidth, metrics.swatchWidth, metrics.swatchDiameter, null)
+    val give = toolCount * (maxTool - minTool) + swatchCount * (maxSwatch - minSwatch)
+    val f = if (give <= 0f) 1f else (excess / give).coerceAtMost(1f)
+    // Whole tenths of a dp, rounded down, so rounding never pushes the row past the room.
+    fun down(v: Float) = kotlin.math.floor(v * 10f) / 10f
+    val tool = down(maxTool - (maxTool - minTool) * f)
+    val swatch = down(maxSwatch - (maxSwatch - minSwatch) * f)
+    val diameter = minOf(metrics.swatchDiameter.value, swatch - 6f).dp
+    if (need(tool, swatch) <= room.value) return TrayMiddleFit(tool.dp, swatch.dp, diameter, null)
+    val edges = buildList {
+        var x = 0f
+        repeat(toolCount) { x += tool; add(x) }
+        x += metrics.sepWidth.value
+        repeat(swatchCount) { x += swatch; add(x) }
+    }
+    val viewport = edges.lastOrNull { it <= room.value } ?: room.value
+    return TrayMiddleFit(tool.dp, swatch.dp, diameter, viewport.dp)
 }
 
 internal fun phoneTrayTotalWidth(availableWidth: Dp, toolCount: Int = 4, swatchCount: Int = 3, hasFinger: Boolean = true): Dp {
     val m = trayRowMetrics(compact = true, availableWidth = availableWidth)
     val grip = 22.dp
     val finger = if (hasFinger) m.sepWidth + m.actionWidth else 0.dp
-    return grip + m.toolWidth * toolCount + m.sepWidth + m.swatchWidth * swatchCount + finger + m.foldWidth + m.endPadding
+    val fixed = grip + finger + m.foldWidth + m.endPadding
+    val fit = fitTrayMiddle(availableWidth - fixed, m, toolCount, swatchCount)
+    val middle = fit.viewport ?: (fit.toolWidth * toolCount + m.sepWidth + fit.swatchWidth * swatchCount)
+    return fixed + middle
 }
 // Saved pens are ordered by the user. Keep marker and tape palettes separate from writing ink.
 internal fun trayFavorites(pen: PenTool, presets: List<PenPreset>): List<String> {
@@ -160,7 +211,7 @@ internal fun LumenToolTray(
         if (onExcerpt != null) ToolSlot(EditorTool.Highlighter, ink.accent, excerptSelected, dock, compact, excerpt = true, toolWidth = toolWidth, onClick = onExcerpt)
     }
     @Composable
-    fun colors(metrics: TrayRowMetrics) {
+    fun colors(metrics: TrayRowMetrics, fit: TrayMiddleFit? = null) {
         separator(metrics.sepWidth)
         val pen = state.lastPen
         val current = state.styles.getValue(pen).color
@@ -170,12 +221,14 @@ internal fun LumenToolTray(
         quick.forEach { color ->
             Swatch(
                 color, !excerptSelected && state.tool.pen != null && current.equals(color, true),
-                diameter = metrics.swatchDiameter, slotWidth = metrics.swatchWidth, slotHeight = if (vertical) 48.dp else 68.dp,
+                diameter = fit?.swatchDiameter ?: metrics.swatchDiameter, slotWidth = fit?.swatchWidth ?: metrics.swatchWidth,
+                slotHeight = if (vertical) 48.dp else 68.dp,
             ) { onColor(color) }
         }
         Swatch(
             null, quick.none { it.equals(current, true) } && state.tool.pen != null && !excerptSelected,
-            "openPenBox", diameter = metrics.swatchDiameter, slotWidth = metrics.swatchWidth, slotHeight = if (vertical) 48.dp else 68.dp,
+            "openPenBox", diameter = fit?.swatchDiameter ?: metrics.swatchDiameter, slotWidth = fit?.swatchWidth ?: metrics.swatchWidth,
+            slotHeight = if (vertical) 48.dp else 68.dp,
             onClick = onOpenPenBox,
         )
     }
@@ -225,19 +278,26 @@ internal fun LumenToolTray(
                 // let the middle scroll in narrow split windows so nothing is cut off.
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     grip()
-                    Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        pens(metrics.toolWidth)
-                        colors(metrics)
+                    // The tools and colours take what Finger, More and Fold leave (those keep 48 dp to touch).
+                    BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+                        val toolCount = trayTools(tools, state.tool).size + if (onExcerpt != null) 1 else 0
+                        val swatchCount = trayFavorites(state.lastPen, state.presets).take(if (compact) 2 else 4).size + 1
+                        val fit = if (compact) fitTrayMiddle(maxWidth, metrics, toolCount, swatchCount) else null
+                        val scroll = rememberScrollState()
+                        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+                        val viewport = fit?.viewport
+                        val width = if (viewport != null) Modifier.width(viewport) else Modifier
+                        Row(
+                            width.trayEndFade(scroll.canScrollForward, rtl).horizontalScroll(scroll),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            pens(fit?.toolWidth ?: metrics.toolWidth)
+                            colors(metrics, fit)
+                        }
                     }
-                    // The finger switch stays in view beside More and Fold; only the tools and colours scroll.
-                    // On compact phones, let the 68 dp-tall IconButton/IconToggleButton honor the narrower slot widths
-                    // instead of expanding to 48 dp wide and clipping the second swatch / colour wheel.
-                    val minInteractive = if (compact) Dp.Unspecified else LocalMinimumInteractiveComponentSize.current
-                    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides minInteractive) {
-                        finger(metrics)
-                        moreTools?.invoke()
-                        fold(metrics.foldWidth)
-                    }
+                    finger(metrics)
+                    moreTools?.invoke()
+                    fold(metrics.foldWidth)
                     Spacer(Modifier.size(width = metrics.endPadding, height = 1.dp))
                 }
             }
@@ -319,3 +379,16 @@ private fun ToolSlot(
         }
     }
 }
+
+/** Fades the trailing edge of a scrolling tray row while more slots lie past it, so the cut reads as "scroll". */
+private fun Modifier.trayEndFade(more: Boolean, rtl: Boolean): Modifier = if (!more) this else this
+    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+    .drawWithContent {
+        drawContent()
+        val fade = 20.dp.toPx().coerceAtMost(size.width)
+        val start = if (rtl) 0f else size.width - fade
+        val colors = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent)
+        drawRect(Brush.horizontalGradient(colors, startX = start, endX = start + fade),
+            topLeft = androidx.compose.ui.geometry.Offset(start, 0f),
+            size = androidx.compose.ui.geometry.Size(fade, size.height), blendMode = BlendMode.DstIn)
+    }
