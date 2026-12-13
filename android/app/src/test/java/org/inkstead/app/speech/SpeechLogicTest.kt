@@ -176,4 +176,28 @@ class SpeechLogicTest {
         assertEquals(TranscribeWhen.Manual, SpeechSettings(afterStop = AfterStop.Never).whenToRun)
         assertNull(AfterStop.of("later"))
     }
+
+    @Test
+    fun openingVoiceWithoutFolderDoesNotCreateOne() {
+        val root = java.nio.file.Files.createTempDirectory("voice-empty").toFile()
+        try {
+            var touchedCore = false
+            val lib = java.lang.reflect.Proxy.newProxyInstance(
+                SpeechLibrary::class.java.classLoader,
+                arrayOf(SpeechLibrary::class.java),
+            ) { _, method, _ ->
+                touchedCore = true
+                error("Unexpected call to ${method.name}")
+            } as SpeechLibrary
+            val (conversations, path, messages) = loadVoiceConversations(lib, root, VoiceConversation.INBOX)
+            assertFalse(touchedCore)
+            assertFalse(java.io.File(root, VOICE_FOLDER).exists())
+            assertEquals(VoiceConversation.INBOX, path)
+            assertEquals(1, conversations.size)
+            assertTrue(conversations.single().isInbox)
+            assertTrue(messages.isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

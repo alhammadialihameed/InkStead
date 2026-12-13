@@ -78,7 +78,8 @@ object VoiceNoteRecorder {
         VoicePlayer.stop()
         val encoder = MicEncoder(context.applicationContext, AudioSettings(quality = AudioQuality.Speech), listener)
         return try {
-            val start = library.startVoiceNote(conversation)
+            val target = if (conversation == VoiceConversation.INBOX) library.voiceInbox() else conversation
+            val start = library.startVoiceNote(target)
             try {
                 // One chunk: a voice note never reaches the core's rotation size.
                 encoder.start(start.chunkPath, MAX_MS, AudioQuality.Speech.bitrate) { error("One chunk only") }
@@ -88,7 +89,7 @@ object VoiceNoteRecorder {
             }
             mic = encoder
             lib = library
-            _live.value = Live(conversation, SystemClock.elapsedRealtime(), locked)
+            _live.value = Live(target, SystemClock.elapsedRealtime(), locked)
             if (settings.liveTranscript) startLive(context.applicationContext, library, settings.language)
             null
         } catch (e: Exception) {

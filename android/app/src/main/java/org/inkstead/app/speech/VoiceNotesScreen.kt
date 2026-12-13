@@ -178,6 +178,27 @@ object VoiceNotesRequest {
     var recordOnOpen = false
 }
 
+internal const val VOICE_FOLDER = "Voice notes"
+
+/**
+ * Loads voice conversations without creating the "Voice notes" folder on disk: opening Voice for
+ * the first time shows an empty Inbox until something is actually recorded or sent.
+ */
+internal fun loadVoiceConversations(
+    lib: SpeechLibrary,
+    libraryRoot: File,
+    wanted: String,
+): Triple<List<VoiceConversation>, String, List<VoiceMessage>> {
+    if (!File(libraryRoot, VOICE_FOLDER).isDirectory) {
+        val inbox = VoiceConversation(VoiceConversation.INBOX, "Inbox", messages = 0, lastMs = 0L)
+        return Triple(listOf(inbox), VoiceConversation.INBOX, emptyList())
+    }
+    val inbox = lib.voiceInbox()
+    val list = lib.voiceConversations()
+    val path = if (list.any { it.path == wanted }) wanted else inbox
+    return Triple(list, path, lib.voiceMessages(path))
+}
+
 internal enum class VoiceRead {
     Loading, Failed, Loaded;
 
@@ -224,12 +245,7 @@ class VoiceNotesState(val lib: SpeechLibrary, val repository: InkRepository, pri
     suspend fun load(lumen: Boolean = false) {
         val wanted = current
         val result = withContext(Dispatchers.IO) {
-            runCatching {
-                val inbox = lib.voiceInbox()
-                val list = lib.voiceConversations()
-                val path = if (list.any { it.path == wanted }) wanted else inbox
-                Triple(list, path, lib.voiceMessages(path))
-            }
+            runCatching { loadVoiceConversations(lib, File(repository.libraryRoot), wanted) }
         }
         if (wanted != current) return
         result.onSuccess { (list, path, items) ->
@@ -1017,7 +1033,10 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                     }
                 }.getOrNull()
             } ?: return@launch
-            state.io { addVoicePhoto(state.current, tmp.path, "") }
+            state.io {
+                val target = if (state.current == VoiceConversation.INBOX) voiceInbox() else state.current
+                addVoicePhoto(target, tmp.path, "")
+            }
             tmp.delete()
             state.load()
         }
@@ -1070,7 +1089,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         if (!state.loaded || !VoiceNotesRequest.recordOnOpen) return@LaunchedEffect
         VoiceNotesRequest.recordOnOpen = false
         // Into the inbox: a new voice note, as the prototype's Record does.
-        state.current = state.lib.let { runCatching { withContext(Dispatchers.IO) { it.voiceInbox() } }.getOrDefault(state.current) }
+        state.current = VoiceConversation.INBOX
         if (live != null) return@LaunchedEffect
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             startWhenAllowed = true
@@ -1082,7 +1101,13 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         val t = text.trim()
         if (t.isEmpty()) return
         updateDraft("")
-        scope.launch { state.io { addVoiceText(path, t) }; state.load() }
+        scope.launch {
+            state.io {
+                val target = if (path == VoiceConversation.INBOX) voiceInbox() else path
+                addVoiceText(target, t)
+            }
+            state.load()
+        }
     }
 
     // Flow 5: the field and the 64 dp microphone in one row, "Hold to talk · tap to lock" over the
