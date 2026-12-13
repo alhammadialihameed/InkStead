@@ -94,15 +94,15 @@ internal fun trayRowMetrics(compact: Boolean, availableWidth: Dp): TrayRowMetric
         toolWidth = 48.dp, swatchWidth = 48.dp, swatchDiameter = 24.dp,
         sepWidth = 13.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 4.dp,
     )
-    // Phones keep 48 dp targets (Android accessibility) where the board packs the slots tighter: the dividers sit on
-    // the boundary between two targets, and the middle scrolls when the colours and finger do not all fit.
+    // Phones: the board's slots, so pen, highlighter, eraser, lasso, two colours, the wheel, finger and fold fit
+    // without scrolling. Each slot is 68 dp deep (48 dp and more to touch), narrower than 48 dp across.
     availableWidth < 368.dp -> TrayRowMetrics(
-        toolWidth = 48.dp, swatchWidth = 48.dp, swatchDiameter = 22.dp,
-        sepWidth = 0.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 4.dp,
+        toolWidth = 35.dp, swatchWidth = 29.dp, swatchDiameter = 22.dp,
+        sepWidth = 5.dp, actionWidth = 36.dp, foldWidth = 34.dp, endPadding = 4.dp,
     )
     else -> TrayRowMetrics(
-        toolWidth = 48.dp, swatchWidth = 48.dp, swatchDiameter = 22.dp,
-        sepWidth = 0.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 6.dp,
+        toolWidth = 38.dp, swatchWidth = 30.dp, swatchDiameter = 22.dp,
+        sepWidth = 7.dp, actionWidth = 38.dp, foldWidth = 36.dp, endPadding = 6.dp,
     )
 }
 
