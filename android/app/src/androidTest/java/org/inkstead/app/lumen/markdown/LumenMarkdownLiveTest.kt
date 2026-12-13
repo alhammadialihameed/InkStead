@@ -306,14 +306,16 @@ class LumenMarkdownLiveTest {
             }
         }
         capture("active")
-        compose.waitForTag("liveTable")
-        compose.onNodeWithTag("cell-1-1").performScrollTo().performClick()
-        compose.waitForTag("cellField")
-        capture("cell")
-        compose.onNodeWithTag("cellField").performImeAction()
-        compose.waitForIdle()
-        compose.onNodeWithTag("fmtHideKeyboard").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
+        if (LumenMarkdownText.TABLE_GRID) {
+            compose.waitForTag("liveTable")
+            compose.onNodeWithTag("cell-1-1").performScrollTo().performClick()
+            compose.waitForTag("cellField")
+            capture("cell")
+            compose.onNodeWithTag("cellField").performImeAction()
+            compose.waitForIdle()
+            compose.onNodeWithTag("fmtHideKeyboard").performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+        }
         compose.onNodeWithTag("toggleInfo").performClick()
         compose.waitForTag("infoTab-Links")
         compose.onNodeWithTag("infoTab-Links").performClick()
