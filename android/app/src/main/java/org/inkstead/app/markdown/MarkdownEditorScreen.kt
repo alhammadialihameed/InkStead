@@ -2,6 +2,9 @@
 
 package org.inkstead.app.markdown
 
+import androidx.compose.ui.layout.onSizeChanged
+import org.inkstead.app.lumen.markdown.liveHeadingGutter
+import org.inkstead.app.lumen.markdown.liveTaskBoxes
 import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.selection.selectableGroup
 import org.inkstead.inkdesign.rememberFoldWatch
@@ -1260,10 +1263,14 @@ private fun NoteEditor(
                         val colors = MarkdownColors.from(ink, dark)
                         val selection = minOf(value.selection.start, value.selection.end)..maxOf(value.selection.start, value.selection.end)
                         val live = indexLive
+                        var taskBoxes = emptyList<org.inkstead.app.lumen.markdown.LiveTaskBox>()
+                        var headings = emptyList<org.inkstead.app.lumen.markdown.LiveHeading>()
                         val styled = if (live) {
                             val styler = remember(session, colors, phoneBar) { LiveMarkdownStyler(colors, wide = !phoneBar) }
                             val lines = remember(value.text, liveDocument) { liveDocument.forText(value.text) }
                             val active = MarkdownEditing.lineStart(value.text, selection.first)..MarkdownEditing.lineEnd(value.text, selection.last)
+                            taskBoxes = remember(lines, active) { org.inkstead.app.lumen.markdown.LiveTasks.boxes(lines, active) }
+                            headings = remember(lines) { org.inkstead.app.lumen.markdown.LiveGutter.headings(lines) }
                             remember(styler, lines, active) { styler.style(lines, active) }
                         } else remember(value.text, spans, view, selection, colors, editorMode, lumen) {
                             styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection, hideMarks = editorMode == EditorMode.Simple, lumen = lumen)
@@ -1282,6 +1289,29 @@ private fun NoteEditor(
                             horizontal = if (phoneBar) 18.dp else 20.dp, vertical = if (phoneBar) 4.dp else 8.dp,
                         ) else Modifier.padding(horizontal = Spacing.s6, vertical = Spacing.s4)
                         val liveCursor = value.selection.start.takeIf { live && value.selection.collapsed }
+                        // Tablet: H1 and H2 in the page margin (board `.md-gut`), where the column leaves room for them:
+                        // the column is at most 720 dp with 20 dp padding, so the screen must be 2 × 34 dp wider.
+                        var gutterRoom by remember { mutableStateOf(false) }
+                        val gutterDensity = androidx.compose.ui.platform.LocalDensity.current
+                        val gutterMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+                        val gutterHeadings = if (live && !phoneBar && gutterRoom) headings else emptyList()
+                        val taskColors = org.inkstead.app.lumen.markdown.LiveTaskColors(
+                            ring = ink.onSurfaceMuted,
+                            fill = if (org.inkstead.app.design.LocalEink.current) ink.onSurface else ink.accent,
+                            check = if (org.inkstead.app.design.LocalEink.current) ink.surface else Color.White,
+                        )
+                        val checkLabel = stringResource(R.string.lumen_md_task_check)
+                        val uncheckLabel = stringResource(R.string.lumen_md_task_uncheck)
+                        val taskAction: (org.inkstead.app.lumen.markdown.LiveTaskBox) -> String = { box ->
+                            String.format(if (box.done) uncheckLabel else checkLabel, box.label)
+                        }
+                        // A tap on a drawn box: the one character between its brackets, one undo step; the caret stays.
+                        val toggleTask: (Int) -> Unit = { box ->
+                            cells.flush()
+                            org.inkstead.app.lumen.markdown.LiveTasks.toggled(value.text, box)?.let { text ->
+                                apply(TextEdit(text, value.selection.start, value.selection.end))
+                            }
+                        }
                         // Inline `$…$` drawn as formulas off the cursor's lines (MD-13 step 2).
                         val formulas = rememberInlineFormulas(
                             text = value.text,
@@ -1307,7 +1337,8 @@ private fun NoteEditor(
                                 // No stretch overscroll: it draws the column into an offscreen
                                 // layer, and a math WebView inside a layer crashes HWUI's GL
                                 // pipeline (GLFunctorDrawable) at the end of the note.
-                                .verticalScroll(noteScroll, overscrollEffect = null),
+                                .verticalScroll(noteScroll, overscrollEffect = null)
+                                .onSizeChanged { gutterRoom = it.width >= with(gutterDensity) { (720 + 2 * 34).dp.toPx() } },
                         ) {
                             val blocks = noteBlocks.forText(value.text)
                             // Flow 3: in the live view the properties are a line of chips under the title.
@@ -1332,6 +1363,13 @@ private fun NoteEditor(
                                         },
                                         onValueChange = ::onValueChange,
                                         styled = styled,
+                                        taskBoxes = taskBoxes,
+                                        headings = gutterHeadings,
+                                        gutterColor = colors.mark,
+                                        gutterMeasurer = gutterMeasurer,
+                                        taskColors = taskColors,
+                                        taskAction = taskAction,
+                                        onToggleTask = toggleTask,
                                         formulas = formulas,
                                         blocks = blocks,
                                         env = blockEnv,
@@ -1388,6 +1426,8 @@ private fun NoteEditor(
                                     Box(
                                         Modifier
                                             .liveCursorBlock(value.text, liveCursor, formulas, ink.outlineStrong, dark) { textLayout }
+                                            .liveTaskBoxes(taskBoxes, value.text.length, formulas, taskColors, taskAction, { textLayout }, toggleTask)
+                                            .liveHeadingGutter(gutterHeadings, value.text.length, formulas, colors.mark, gutterMeasurer) { textLayout }
                                             .authorTint(if (collabState.showAuthors) authorSpans else emptyList(), value.text.length, mapping) { textLayout }
                                             .peerCursors(peersHere, value.text.length, mapping) { textLayout },
                                     ) {

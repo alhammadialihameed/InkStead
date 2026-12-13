@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -153,6 +155,38 @@ class LumenMarkdownLiveTest {
         close()
         val saved = mixed.replace("Intro ", "Introduction ").replace("| 10 |", "| 11 |")
         compose.waitOrSay("the saved note to match the grid", 5_000) { file.readText() == saved }
+    }
+
+    @Test fun aTaskBoxTicksTheFileByOneCharacterAndOneUndo() {
+        val text = "# Errands\n\n- [ ] Buy milk\n- [x] Call the dentist\n\nEnd\n"
+        val file = open("Errands", text)
+        compose.waitForTag("noteText")
+        compose.waitForIdle()
+        val field = compose.onNodeWithTag("noteText")
+        fun shown() = field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        // A tap on the drawn box, where the text field lays out the "[ ]" of "Buy milk".
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        field.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.first()
+        val box = text.indexOf("[ ]")
+        val line = layout.getLineForOffset(box)
+        val x = minOf(layout.getBoundingBox(box).left, layout.getBoundingBox(box + 2).left) + 8f
+        val y = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f
+        field.performTouchInput { click(androidx.compose.ui.geometry.Offset(x, y)) }
+        val ticked = text.replace("- [ ] Buy", "- [x] Buy")
+        compose.waitOrSay("the box ticked, the text is ${shown()}", 5_000) { shown() == ticked }
+        // One undo step takes it back, character for character.
+        bar("noteUndo")
+        compose.waitOrSay("undo to give the note back, it is ${shown()}", 5_000) { shown() == text }
+        // TalkBack's action on the other box unticks it.
+        val actions = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { it.config[SemanticsActions.CustomActions] }
+        val untick = actions.first { "Call the dentist" in it.label }
+        compose.runOnIdle { untick.action() }
+        val unticked = text.replace("- [x] Call", "- [ ] Call")
+        compose.waitOrSay("the second box unticked, the text is ${shown()}", 5_000) { shown() == unticked }
+        close()
+        compose.waitOrSay("the saved note to be exact, it is ${file.readText()}", 5_000) { file.readText() == unticked }
     }
 
     /** Undo or Redo as a writer reaches it: in the bar, or under More on a phone. */

@@ -11,4 +11,6 @@
     <string name="lumen_md_cell_edit">تحرير الخلية</string>
     <string name="lumen_md_cell_empty">خلية فارغة</string>
     <string name="lumen_md_cell_refused">لا يمكن وضع هذا في خلية جدول. حرّر الجدول كنص.</string>
+    <string name="lumen_md_task_check">تحديد «%1$s» كمنجزة</string>
+    <string name="lumen_md_task_uncheck">إلغاء تحديد «%1$s» كمنجزة</string>
 </resources>
