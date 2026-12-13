@@ -148,13 +148,14 @@ class RoundSevenADeviceTest {
         // The Lumen tablet title has no count line (board Tablet-Tasks): there the rows are counted.
         val wide = settings.lumen.tasks && context.resources.configuration.screenWidthDp >= 600
         fun rows(n: Int) = compose.waitUntil(10_000) { compose.onAllNodes(hasTagStarting("task-t-")).fetchSemanticsNodes().size == n }
-        // The Lumen phone eyebrow counts in a plural and in capitals (board Phone-Tasks).
-        fun count(n: Int) = if (settings.lumen.tasks) {
-            context.resources.getQuantityString(R.plurals.lumen_tasks_open_from_sources, n, n, n).uppercase(context.resources.configuration.locales[0])
+        // Lumen counts in a plural; the overview's eyebrow in capitals, a list's bar as written (board Phone-Tasks).
+        fun count(n: Int, eyebrow: Boolean = false) = if (settings.lumen.tasks) {
+            context.resources.getQuantityString(R.plurals.lumen_tasks_open_from_sources, n, n, n)
+                .let { if (eyebrow) it.uppercase(context.resources.configuration.locales[0]) else it }
         } else {
             context.getString(R.string.kb_open_from_sources, n, n)
         }
-        if (wide) rows(2) else compose.waitForText(count(2))
+        if (wide) rows(2) else compose.waitForText(count(2, eyebrow = true))
         compose.onNodeWithTag("taskTileToday").performClick()
         if (wide) rows(1) else compose.waitForText(count(1))
         shot("tasks-today-count")
