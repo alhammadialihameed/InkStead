@@ -13,4 +13,8 @@
     <string name="lk_today_missing">لا توجد ملاحظة لليوم بعد.</string>
     <string name="lk_create_today">إنشاء ملاحظة اليوم</string>
     <string name="lk_centre">مركز الرسم البياني</string>
+    <string name="lk_daily_kind">ملاحظة يومية</string>
+    <string name="lk_filters_depth">عوامل التصفية · العمق %1$d</string>
+    <string name="lk_views">طرق عرض قواعد البيانات</string>
+    <string name="lk_day_key">أيام لها ملاحظة يومية</string>
 </resources>

@@ -23,6 +23,18 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkSwitchRow
 
+/** Show only one bottom card at a time: hide the write hint while an audio player, recording bar, or card draft sits there. */
+internal fun showsWriteHint(
+    hasTray: Boolean,
+    isBoard: Boolean,
+    bare: Boolean,
+    reading: Boolean,
+    penBoxOpen: Boolean,
+    hasToast: Boolean,
+    hasBottomCard: Boolean,
+    hintRequested: Boolean,
+): Boolean = hasTray && !isBoard && !bare && !reading && !penBoxOpen && !hasToast && !hasBottomCard && hintRequested
+
 @Composable
 internal fun LumenWriteHint(
     first: Boolean,

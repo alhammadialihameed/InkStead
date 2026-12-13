@@ -40,8 +40,10 @@ class ScanFlow(
     /** The open notebook the pages go into, for a scan started in a notebook. */
     val notebook: EditorController? = null,
     val smartScan: Boolean = false,
+    firstId: Long = 1L,
 ) {
     /** Starts waiting; the host moves on to the camera or Camera access is off. */
+    var unavailable by mutableStateOf(false)
     var screen by mutableStateOf(ScanScreen.Scanner)
     var pages by mutableStateOf<List<ScanPage>>(emptyList())
     var selected by mutableIntStateOf(0)
@@ -54,12 +56,14 @@ class ScanFlow(
     var saveOpen by mutableStateOf(false)
     var discardOpen by mutableStateOf(false)
     var saving by mutableStateOf(false)
+    internal var copyWork by mutableStateOf<kotlinx.coroutines.Deferred<Boolean>?>(null)
+    internal var saveWork by mutableStateOf<kotlinx.coroutines.Deferred<Result<ScanSaved>>?>(null)
     /** Error message shown in Save scan when saving fails, offering Pick another folder. */
     var saveError by mutableStateOf<String?>(null)
 
     /** Inkstead's camera: flash (one toggle, C6: off means no flash), filter and grid. */
-    var flash by mutableStateOf(Flash.Off)
-    var cameraFilter by mutableStateOf(ScanFilter.Original)
+    var flash by mutableStateOf(if (smartScan) Flash.Auto else Flash.Off)
+    var cameraFilter by mutableStateOf(if (smartScan) ScanFilter.Colour else ScanFilter.Original)
     var autoCapture by mutableStateOf(smartScan)
     var mode by mutableStateOf(ScanMode.Document)
         private set
@@ -68,12 +72,12 @@ class ScanFlow(
     fun chooseMode(value: ScanMode) {
         stability.reset()
         mode = value
-        cameraFilter = if (value == ScanMode.Whiteboard) ScanFilter.Colour else ScanFilter.Original
+        cameraFilter = if (value == ScanMode.Whiteboard || (smartScan && value == ScanMode.Document)) ScanFilter.Colour else ScanFilter.Original
     }
 
     var grid by mutableStateOf(false)
 
-    private var nextId = 1L
+    private var nextId = firstId
 
     @Synchronized fun newId(): Long = nextId++
 
@@ -130,10 +134,11 @@ class ScanFlow(
     /** Copies picked or scanned pictures into the scan as pages. Not on the main thread. */
     fun importPhotos(context: Context, uris: List<Uri>): List<ScanPage> =
         uris.flatMap { uri ->
-            val page = ScanImages.importPhoto(context, uri, dir, newId()) ?: return@flatMap emptyList()
+            val page = runCatching { ScanImages.importPhoto(context, uri, dir, newId()) }.getOrNull()
+                ?: return@flatMap emptyList()
             if (!smartScan) return@flatMap listOf(page)
             val split = mode == ScanMode.Book && retake < 0
-            val detected = ScanImages.boundary(page, split)
+            val detected = runCatching { ScanImages.boundary(page, split) }.getOrNull()
             val quad = detected?.quad() ?: ScanQuad.WHOLE
             val crops = detected?.fold?.let { quad.splitAt(it) } ?: listOf(quad)
             crops.mapIndexed { i, crop ->
@@ -149,7 +154,7 @@ class ScanFlow(
     /** The bytes of all photos, for "4 pages, 2.4 MB". */
     fun photoBytes(): Long = pages.distinctBy { it.file }.sumOf { File(it.file).length() }
 
-    enum class Flash { On, Off }
+    enum class Flash { Auto, On, Off }
 }
 
 /** A raw shot can arrive after the scan directory has been discarded. */

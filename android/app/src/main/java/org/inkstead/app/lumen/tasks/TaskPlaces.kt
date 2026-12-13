@@ -45,6 +45,7 @@ import org.inkstead.app.tasks.TaskGroups
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkFilterChip
+import org.inkstead.inkdesign.bleedHorizontal
 import org.inkstead.inkdesign.lumen.tasks.TaskColors
 import org.inkstead.inkdesign.lumen.tasks.TaskFilterChip
 
@@ -107,11 +108,15 @@ internal fun TaskListChips(tasks: List<TaskItem>, today: LocalDate, scope: TaskS
             scroll.requestScrollToItem(selectedIndex)
         }
     }
-    LazyRow(Modifier.fillMaxWidth().testTag("taskScopes"), state = scroll,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(
+        Modifier.bleedHorizontal(16.dp).fillMaxWidth().testTag("taskScopes"),
+        state = scroll,
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (scope.shortcut != null) item("shortcut") {
             InkFilterChip(scope.label().orEmpty(), true, { select(TaskScope(TaskSummary.All)) },
-                count = numbers.format(tasks.count { scope.shortcut.includes(it) }), modifier = Modifier.testTag("taskActiveShortcut"))
+                count = numbers.format(tasks.count { scope.shortcut.includes(it) }), soft = true, modifier = Modifier.testTag("taskActiveShortcut"))
         }
         for (tile in TaskSummary.entries) item(tile.name) {
             val label = stringResource(tile.label) + " " + numbers.format(counts.getValue(tile))
@@ -120,7 +125,7 @@ internal fun TaskListChips(tasks: List<TaskItem>, today: LocalDate, scope: TaskS
         }
     }
     if (scope.summary == TaskSummary.Upcoming || scope.shortcut is TaskShortcut.Day) {
-        InkFilterChip(stringResource(R.string.lumen_tasks_week), week, { week = it }, Modifier.testTag("taskWeekToggle"))
+        InkFilterChip(stringResource(R.string.lumen_tasks_week), week, { week = it }, Modifier.testTag("taskWeekToggle"), soft = true)
         if (week) TaskWeek(today, tasks, scope.shortcut) {
             week = false
             select(TaskScope(shortcut = it))

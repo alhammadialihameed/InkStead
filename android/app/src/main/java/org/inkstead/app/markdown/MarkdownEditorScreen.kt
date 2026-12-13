@@ -64,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
@@ -99,6 +100,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.inkstead.app.R
+import org.inkstead.app.lumen.markdown.LiveLines
+import org.inkstead.app.lumen.markdown.LiveTableEditing
+import org.inkstead.app.lumen.markdown.LiveTables
 import org.inkstead.app.lumen.markdown.MarkdownGlyph
 import org.inkstead.app.lumen.markdown.painter
 import org.inkstead.app.collab.authorTint
@@ -134,6 +138,7 @@ import org.inkstead.app.design.InkAlertDialog
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkTextField
+import org.inkstead.app.knowledge.KnowledgeBridge
 import org.inkstead.app.knowledge.KnowledgeNav
 import org.inkstead.app.knowledge.KnowledgeRoutes
 import org.inkstead.app.knowledge.KnowledgeSettings
@@ -244,6 +249,9 @@ fun MarkdownEditorScreen(
     NoteEditor(repository, settings, session, line, dark, snackbar, navigation, modifier)
 }
 
+/** What the formatting bar puts before a line: a heading, a quote or a list. */
+private val LINE_MARK = Regex("^\\s*(#{1,6}|>|[-*+]( \\[.])?|\\d+[.)]) $")
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NoteEditor(
@@ -264,6 +272,14 @@ private fun NoteEditor(
     val path = session.path
     val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
     var value by remember(session) { mutableStateOf(TextFieldValue(session.text, TextRange(initialCursor))) }
+    // Lumen's live tables: what is typed in a cell goes into the note as one edit when the writer leaves it.
+    val cells = remember(session) { LiveTableEditing(scope, KnowledgeBridge.core::markdownCellPatch) }
+    val noteFocus = remember(session) { NoteFocus() }
+    val cellChanged by remember(cells) { androidx.compose.runtime.derivedStateOf { cells.active?.changed == true } }
+    fun saveNow() {
+        cells.flush(keep = true)
+        session.saveNow()
+    }
     var spans by remember(session) { mutableStateOf<List<MdSpan>>(emptyList()) }
     var liveDocument by remember(session) { mutableStateOf(LiveDocument("", emptyList())) }
     var textLayout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
@@ -303,6 +319,9 @@ private fun NoteEditor(
     var suggestions by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var page by remember { mutableStateOf<String?>(null) }
     val noteBlocks = rememberNoteBlocks(value.text)
+    val drawsTables = org.inkstead.app.lumen.markdown.LumenMarkdownText.TABLE_GRID && settings.lumen.markdown &&
+        view == NoteView.Live && editorMode == EditorMode.Advanced
+    val noteTables = rememberNoteTables(value.text, drawsTables)
     val checklist = remember(value.text.take(300)) { isChecklist(value.text) }
     var checklistAsText by remember(session) { mutableStateOf(false) }
     var insertingTemplate by remember { mutableStateOf(false) }
@@ -311,7 +330,7 @@ private fun NoteEditor(
     var showsHistory by remember { mutableStateOf(false) }
     var initialVersion by remember { mutableStateOf<String?>(null) }
     fun openHistory(id: String?) {
-        session.saveNow()
+        saveNow()
         initialVersion = id
         showsHistory = true
     }
@@ -490,6 +509,35 @@ private fun NoteEditor(
         onDispose { repository.removeDocumentListener(listener) }
     }
 
+    // The app wrote in this note from another screen (the slides' choice beside it): the open text takes it in.
+    // Only the Lumen slides write there; with them off the classic editor keeps taking remote edits through its listener.
+    LaunchedEffect(repository.revision) {
+        if (!settings.lumen.slides) return@LaunchedEffect
+        val before = value
+        if (session.takeCoreEdit()) {
+            val change = MarkdownEditing.diff(before.text, session.text)
+            fun move(p: Int) = (if (change != null && p >= change.start + change.len) p + change.inserted.length - change.len else p).coerceIn(0, session.text.length)
+            value = TextFieldValue(session.text, TextRange(move(before.selection.start), move(before.selection.end)))
+            refreshHistory()
+        }
+    }
+
+    cells.text = { value.text }
+    cells.apply = { change ->
+        val t = value.text
+        val end = change.start + change.len
+        val delta = change.inserted.length - change.len
+        fun move(p: Int) = if (p >= end) p + delta else p.coerceAtMost(change.start)
+        val next = t.substring(0, change.start) + change.inserted + t.substring(end)
+        if (next != t) session.edit(next)
+        value = TextFieldValue(next, TextRange(move(value.selection.start), move(value.selection.end)))
+        refreshHistory()
+    }
+    cells.refused = { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.lumen_md_cell_refused)) } }
+    // A cell still open when the app goes to the background or the note closes is written first, before the note saves.
+    androidx.lifecycle.compose.LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { cells.flush(keep = true) }
+    DisposableEffect(cells) { onDispose { cells.flush() } }
+
     fun apply(edit: TextEdit) {
         val next = TextFieldValue(edit.text, TextRange(edit.selStart, edit.selEnd))
         if (next.text != value.text) session.edit(next.text)
@@ -498,6 +546,29 @@ private fun NoteEditor(
     }
 
     fun current() = TextEdit(value.text, value.selection.start, value.selection.end)
+
+    /** A button of the formatting bar or a shortcut: in an open cell it works on the cell's words. */
+    fun act(action: (TextEdit) -> TextEdit) {
+        val cell = cells.active ?: return apply(action(current()))
+        val before = TextEdit(cell.field.text, cell.field.selection.start, cell.field.selection.end)
+        val after = action(before)
+        val inserted = MarkdownEditing.diff(before.text, after.text)?.inserted.orEmpty()
+        when {
+            '\n' in inserted -> {
+                // A block cannot stand in a cell: it goes under the table.
+                // The table's end is read before the cell is written: words with a pipe or a line break leave the
+                // table unparsed until the core has seen it. The cell's edit lies inside, so the end moves by its size.
+                val textBefore = value.text
+                val tableEnd = noteTables.forText(textBefore).tables.firstOrNull { t -> t.rows.any { row -> row.cells.any { cells.isActive(it, textBefore) != null } } }?.end
+                cells.flush()
+                val end = tableEnd?.let { (it + value.text.length - textBefore.length).coerceIn(0, value.text.length) } ?: value.text.length
+                apply(action(TextEdit(value.text, end)))
+            }
+            // Headings, lists and quotes mark a line; a cell has none.
+            LINE_MARK.containsMatchIn(inserted) && after.text.startsWith(inserted) -> Unit
+            else -> cell.field = TextFieldValue(after.text, TextRange(after.selStart, after.selEnd))
+        }
+    }
 
     fun onValueChange(new: TextFieldValue) {
         var next = new
@@ -613,7 +684,7 @@ private fun NoteEditor(
 
     /** Move to trash (`f3_md_more`): the note closes; the library says so, with Undo. */
     fun trashNote() {
-        session.saveNow()
+        saveNow()
         scope.launch {
             runCatching { repository.io { trashItem(path) } }
                 .onSuccess { entry ->
@@ -628,17 +699,34 @@ private fun NoteEditor(
         }
     }
 
-    fun undo() {
-        session.undo()?.let { cursor -> value = TextFieldValue(session.text, TextRange(cursor.coerceIn(0, session.text.length))) }
+    fun step(action: () -> Int?) {
+        // An open cell is the last edit: it is written first, so this takes that one back.
+        cells.flush()
+        val before = value
+        action()?.let { cursor ->
+            val text = session.text
+            val at = cursor.coerceIn(0, text.length)
+            // A cell's edit stays in the table: the caret does not go in, which would open the table as text.
+            val change = MarkdownEditing.diff(before.text, text)
+            // Where the tables lie, also those whose grid waits for the core: a step that takes back a cell with a pipe
+            // leaves the table unparsed for a moment.
+            val tables = if (drawsTables) noteTables.forText(before.text).forText(text).bounds.map { it.first to it.last } else emptyList()
+            val inTable = tables.any { (start, end) -> at > start && at <= end && before.selection.min !in (start + 1)..end }
+            val selection = if (inTable) {
+                fun move(p: Int) = (if (change != null && p >= change.start + change.len) p + change.inserted.length - change.len else p).coerceIn(0, text.length)
+                TextRange(move(before.selection.start), move(before.selection.end))
+            } else TextRange(at)
+            value = TextFieldValue(text, selection)
+        }
         refreshHistory()
     }
 
-    fun redo() {
-        session.redo()?.let { cursor -> value = TextFieldValue(session.text, TextRange(cursor.coerceIn(0, session.text.length))) }
-        refreshHistory()
-    }
+    fun undo() = step(session::undo)
+
+    fun redo() = step(session::redo)
 
     fun setView(new: NoteView) {
+        cells.flush()
         if (editorMode == EditorMode.Simple && new != NoteView.Live) {
             // Source or Reading asked for in Simple (Note info › Edit as YAML): this note goes to
             // Advanced, which has them (#184).
@@ -754,6 +842,7 @@ private fun NoteEditor(
 
     val shortcuts = Modifier.onPreviewKeyEvent { e ->
         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        if (e.key == Key.Tab && cells.active != null) return@onPreviewKeyEvent false
         if (e.key == Key.Tab && view != NoteView.Reading && !e.isCtrlPressed) {
             val edit = current()
             val lineStart = MarkdownEditing.lineStart(edit.text, edit.selMin)
@@ -771,10 +860,10 @@ private fun NoteEditor(
             e.key == Key.Y -> { redo(); true }
             e.key == Key.E && editorMode == EditorMode.Advanced -> { setView(if (view == NoteView.Reading) lastEditView else NoteView.Reading); true }
             view == NoteView.Reading -> false
-            e.key == Key.B -> { apply(MarkdownEditing.wrap(current(), "**")); true }
-            e.key == Key.I -> { apply(MarkdownEditing.wrap(current(), "*")); true }
-            e.key == Key.K -> { apply(MarkdownEditing.insertLink(current())); true }
-            e.key == Key.L -> { apply(MarkdownEditing.insertWikilink(current())); true }
+            e.key == Key.B -> { act { MarkdownEditing.wrap(it, "**") }; true }
+            e.key == Key.I -> { act { MarkdownEditing.wrap(it, "*") }; true }
+            e.key == Key.K -> { act { MarkdownEditing.insertLink(it) }; true }
+            e.key == Key.L -> { act { MarkdownEditing.insertWikilink(it) }; true }
             else -> false
         }
     }
@@ -807,7 +896,7 @@ private fun NoteEditor(
     /** A source in another note opens it; one in this note is here already. */
     fun openViewSource(sourcePath: String) {
         if (sourcePath.isEmpty() || sourcePath == path) return
-        session.saveNow()
+        saveNow()
         viewsOpen = false
         navigation.onOpenPath(sourcePath, null)
     }
@@ -820,7 +909,7 @@ private fun NoteEditor(
     /** Listen to this note (AUD-26); a recording of it is kept next to the note. */
     fun listenToNote() {
         val service = aiSheets.service ?: return
-        session.saveNow()
+        saveNow()
         openSide(
             org.inkstead.app.study.NoteSide.Listen(
                 org.inkstead.app.listen.ListenModel(
@@ -843,7 +932,7 @@ private fun NoteEditor(
     /** "Make cards from this note" (LRN-16): the deck named like its folder, the drafts made at once. */
     fun makeCardsFromThisNote(view: org.inkstead.app.ai.SavedView? = null) {
         val service = aiSheets.service ?: return
-        session.saveNow()
+        saveNow()
         scope.launch {
             // From a note view (LRN-16): the view's file is the source; the deck still follows the note's folder.
             val item = view?.let { org.inkstead.app.study.CardDraftText.viewItem(it.path, it.name) }
@@ -975,7 +1064,7 @@ private fun NoteEditor(
                 title = title,
                 folder = LibraryPaths.parentOf(path),
                 view = view,
-                canUndo = canUndo,
+                canUndo = canUndo || cellChanged,
                 canRedo = canRedo,
                 outlineOpen = outlineOpen,
                 infoOpen = infoOpen,
@@ -1006,7 +1095,7 @@ private fun NoteEditor(
                         InsertMenuButton(
                             env = blockEnv,
                             notePath = path,
-                            onAction = { action -> apply(action(current())) },
+                            onAction = ::act,
                             onTemplate = { insertingTemplate = true },
                             onEmbed = { embedding = true },
                             openNow = slashInsert,
@@ -1020,7 +1109,7 @@ private fun NoteEditor(
                         org.inkstead.app.ai.ViewsBarButton(viewsOpen, phoneBar) {
                             viewsOpen = !viewsOpen
                             if (viewsOpen) {
-                                session.saveNow()
+                                saveNow()
                                 infoOpen = false
                                 noteSide = null
                             }
@@ -1029,7 +1118,7 @@ private fun NoteEditor(
                     NoteMoreMenu(
                         onInsertTemplate = if (view != NoteView.Reading) ({ insertingTemplate = true }) else null,
                         onPresent = {
-                            session.saveNow()
+                            saveNow()
                             KnowledgeNav.openDoc(OpenDoc.Knowledge(KnowledgeRoutes.SLIDES, path))
                         },
                         // M8: Export as PDF is in Present; M12: one AI item, "Summarize and ask".
@@ -1068,9 +1157,9 @@ private fun NoteEditor(
                         onHistory = { openHistory(null) },
                         editorLabel = stringResource(if (editorMode == EditorMode.Simple) R.string.md_editor_simple else R.string.md_editor_advanced),
                         onEditor = { editorSheet = true },
-                        onRename = { session.saveNow(); renaming = true },
+                        onRename = { saveNow(); renaming = true },
                         onMove = {
-                            session.saveNow()
+                            saveNow()
                             scope.launch { moving = runCatching { repository.io { item(path) } }.getOrNull() }
                         },
                         onGraph = { graphFullScreen = true },
@@ -1079,7 +1168,7 @@ private fun NoteEditor(
                         phoneItems = if (phoneBar) { close ->
                             if (lumen) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.undo)) }, enabled = canUndo,
+                                    text = { Text(stringResource(R.string.undo)) }, enabled = canUndo || cellChanged,
                                     onClick = { close(); undo() }, modifier = Modifier.testTag("noteUndo"),
                                 )
                                 DropdownMenuItem(
@@ -1175,6 +1264,10 @@ private fun NoteEditor(
                         } else remember(value.text, spans, view, selection, colors, editorMode, lumen) {
                             styleMarkdown(value.text, spans, colors, live = view == NoteView.Live, selection = selection, hideMarks = editorMode == EditorMode.Simple, lumen = lumen)
                         }
+                        val tables = if (live && noteTables.tables.isNotEmpty()) {
+                            val lines = remember(value.text, liveDocument) { LiveLines(liveDocument.forText(value.text)) }
+                            remember(noteTables, lines, colors, cells) { LiveTables(noteTables.tables, lines, colors, cells) }
+                        } else null
                         val base = MarkdownBodyStyle.copy(color = ink.onSurface)
                         val bodyStyle = when {
                             live -> org.inkstead.app.lumen.markdown.LumenMarkdownText.liveBody(base, wide = !phoneBar)
@@ -1216,12 +1309,23 @@ private fun NoteEditor(
                             // Flow 3: in the live view the properties are a line of chips under the title.
                             // #184: Simple has no chips; the properties stay in Note info.
                             val chipLine = view == NoteView.Live && properties.isNotEmpty() && editorMode == EditorMode.Advanced
-                            if (view == NoteView.Live && (blocks.isNotEmpty() || chipLine)) {
+                            if (view == NoteView.Live && (blocks.isNotEmpty() || chipLine || tables != null)) {
                                 CompositionLocalProvider(LocalBlockEnv provides blockEnv) {
                                     LiveBlocksField(
                                         value = value,
                                         liveCursor = liveCursor,
                                         lumenLive = live,
+                                        tables = tables,
+                                        noteFocus = if (live) noteFocus else null,
+                                        onTableSource = { table ->
+                                            cells.flush()
+                                            // The caret inside is what opens a block's text, here as everywhere.
+                                            value = value.copy(selection = TextRange(value.text.offsetByCodePoints(table.start, 1)))
+                                            scope.launch {
+                                                androidx.compose.runtime.withFrameNanos { }
+                                                runCatching { focus.requestFocus() }
+                                            }
+                                        },
                                         onValueChange = ::onValueChange,
                                         styled = styled,
                                         formulas = formulas,
@@ -1265,6 +1369,10 @@ private fun NoteEditor(
                                         transformation.filter(androidx.compose.ui.text.AnnotatedString(value.text)).offsetMapping
                                     }
                                 }
+                                if (live) {
+                                    val carries = remember { noteFocus.held }
+                                    LaunchedEffect(Unit) { if (carries) runCatching { focus.requestFocus() } }
+                                }
                                 BasicTextField(
                                 value = value,
                                 onValueChange = ::onValueChange,
@@ -1294,6 +1402,7 @@ private fun NoteEditor(
                                     .fillMaxWidth()
                                     .then(pagePadding)
                                     .focusRequester(focus)
+                                    .onFocusChanged { noteFocus.held = it.isFocused }
                                     .then(toolsMenu)
                                     .testTag("noteText"),
                                 )
@@ -1351,7 +1460,7 @@ private fun NoteEditor(
                             SimpleBar(
                                 text = value.text,
                                 cursor = value.selection.start,
-                                onAction = { action -> apply(action(current())) },
+                                onAction = ::act,
                                 onPhoto = {
                                     imagePicker.launch(
                                         androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -1366,7 +1475,7 @@ private fun NoteEditor(
                                 modifier = Modifier.imePadding(),
                             )
                         } else FormattingBar(
-                            onAction = { action -> apply(action(current())) },
+                            onAction = ::act,
                             link = MarkdownEditing.wikilinkAt(value.text, value.selection.start),
                             tag = tagAt(value.text, spans, value.selection.start),
                             onOpenLink = ::openTarget,
@@ -1388,7 +1497,7 @@ private fun NoteEditor(
                                     InsertMenuButton(
                                         env = blockEnv,
                                         notePath = path,
-                                        onAction = { action -> apply(action(current())) },
+                                        onAction = ::act,
                                         onTemplate = { insertingTemplate = true },
                                         onEmbed = { embedding = true },
                                         openNow = slashInsert,
@@ -1407,7 +1516,7 @@ private fun NoteEditor(
                                     env = blockEnv,
                                     notePath = path,
                                     onAction = { action ->
-                                        apply(action(current()))
+                                        act(action)
                                         done()
                                     },
                                     onTaskDate = if (taskLine != null) ({

@@ -13,4 +13,8 @@
     <string name="lk_today_missing">No note for today yet.</string>
     <string name="lk_create_today">Create today’s note</string>
     <string name="lk_centre">Centre of the graph</string>
+    <string name="lk_daily_kind">Daily note</string>
+    <string name="lk_filters_depth">Filters · depth %1$d</string>
+    <string name="lk_views">Database views</string>
+    <string name="lk_day_key">Days with a daily note</string>
 </resources>

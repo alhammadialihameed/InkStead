@@ -90,6 +90,7 @@ internal class ImportHistory(
     private var work: Job? = null
     private var failedRun: String? = null
     private var applying = false
+    private var fromRecent = false
 
     suspend fun recent(): List<HistoryRun> = withContext(io) {
         try {
@@ -121,6 +122,15 @@ internal class ImportHistory(
 
     fun retryList() {
         failedRun?.let { select(it) } ?: load()
+    }
+
+    fun openRecent(run: HistoryRun) {
+        if (busy || page != null) return
+        page = HistoryPage.ListRuns
+        fromRecent = true
+        more = false
+        rows = listOf(run)
+        select(run.id)
     }
 
     fun select(id: String) {
@@ -156,7 +166,7 @@ internal class ImportHistory(
         cancelRead()
         when (current) {
             is HistoryPage.Preview -> page = HistoryPage.Report(current.report)
-            is HistoryPage.Report -> page = HistoryPage.ListRuns
+            is HistoryPage.Report -> if (fromRecent) close() else page = HistoryPage.ListRuns
             is HistoryPage.Result, is HistoryPage.Unfinished -> {
                 close()
                 open()
@@ -168,6 +178,7 @@ internal class ImportHistory(
     fun close() {
         if (applying) return
         cancelRead()
+        fromRecent = false
         page = null
         rows = emptyList()
     }

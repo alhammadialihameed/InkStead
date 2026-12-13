@@ -2,6 +2,11 @@
 
 package org.inkstead.app.lumen.shell
 
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import org.inkstead.app.lumen.library.LibraryBar
+import org.inkstead.app.lumen.library.LocalLibraryBar
+import org.inkstead.app.lumen.study.LocalStudyBar
+import org.inkstead.app.lumen.study.StudyBar
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -34,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -134,16 +140,7 @@ fun LumenFrame(
                 onOpenSettings = onOpenSettings,
                 newButton = newButton,
                 openTabs = openTabs,
-                syncButton = {
-                    val status = repository.syncStatus
-                    InkIconButton(
-                        painterResource(org.inkstead.app.ui.sync.syncIcon(status)),
-                        org.inkstead.app.ui.sync.syncTitle(status),
-                        onOpenSync,
-                        modifier = Modifier.testTag("railSync"),
-                        tint = org.inkstead.app.ui.sync.syncTint(status),
-                    )
-                },
+                syncButton = { LumenRailSync(repository, onOpenSync) },
                 // + (New flashcard) on Study (#185, decision 11A).
                 actions = { if (place == Place.Study) org.inkstead.app.study.NewFlashcardAction() },
             )
@@ -219,7 +216,7 @@ fun LumenPhoneFrame(
             if (empty) chosen = LumenTab.Notes
         }
     }
-    // Search is a tab of its own on the phone; the app opens on one of the other tabs.
+    // Search never replaces the saved start destination.
     LaunchedEffect(selected) { if (selected != LumenTab.Search) settings.phoneTab = selected.name }
     // Where Notes is: the frame's place, unless that is another tab's place.
     val routed = LumenShell.tabOf(place, tabs)
@@ -234,6 +231,15 @@ fun LumenPhoneFrame(
         }
     }
     val todayBar = remember { TodayBar() }
+    val studyBar = remember { StudyBar() }
+    val pages = androidx.compose.runtime.key(repository.libraryRoot, repository.librarySwitches, repository.encryptionRevision) {
+        rememberSaveableStateHolder()
+    }
+    // Retain the current Notes destination while switching tabs, without accumulating every visited folder.
+    androidx.compose.runtime.DisposableEffect(pages, notesCode) {
+        val key = LumenTab.Notes.name + ":" + notesCode
+        onDispose { pages.removeState(key) }
+    }
     val atHome = selected == LumenTab.Notes && notesPlace == Place.Home
     val shown = PhoneShown(selected, notesPlace.takeIf { selected == LumenTab.Notes })
     val back = LumenShell.back(notesPlace, root, selected)
@@ -244,12 +250,26 @@ fun LumenPhoneFrame(
             val barPlace = if (notes) notesPlace else LumenShell.placeOf(selected, root)
             // Compact Tasks supplies its own search, back and list actions.
             val taskBar = barPlace == Place.Tasks && settings.lumen.tasks && currentWidthClass().isCompact
-            if (!atHome && !PhoneBars.selecting && !taskBar) {
+            val searchBar = selected == LumenTab.Search && settings.lumen.search
+            val overflow = when (selected) {
+                LumenTab.Notes -> settings.lumen.library
+                LumenTab.Voice -> settings.lumen.voice
+                LumenTab.Study -> settings.lumen.study
+                else -> false
+            }
+            if (!atHome && !PhoneBars.selecting && !taskBar && !searchBar) {
+                // The large title reports its place on every scroll frame; only its crossing into the bar
+                // may recompose the bar.
+                val titleInBar by remember(titles, shown) { derivedStateOf { titles.of(shown).inBar } }
                 LumenTopBar(
-                    title = if (notes) title(notesPlace) else stringResource(selected.label),
+                    title = when {
+                        notes -> title(notesPlace)
+                        selected == LumenTab.Voice && settings.lumen.voice -> stringResource(R.string.voice_notes)
+                        else -> stringResource(selected.label)
+                    },
                     modifier = titles.bar,
                     library = barPlace is Place.Folder,
-                    titleShown = !ownsTitle(barPlace) || titles.of(shown).inBar,
+                    titleShown = !ownsTitle(barPlace) || titleInBar,
                     onBack = when {
                         temporarySearch -> ({ onPlace(notesPlace) })
                         notes -> ({ onPlace(LumenShell.up(notesPlace, root)) })
@@ -257,11 +277,18 @@ fun LumenPhoneFrame(
                     },
                     onQuickOpen = onQuickOpen,
                     onSearch = if (selected == LumenTab.Search) null else ({ onPlace(Place.Search) }),
-                    // Settings sits in the top app bar of every place but Notes (`f9_today_phone`).
-                    onSettings = if (notes) null else onOpenSettings,
+                    onSettings = if (notes && !overflow) null else onOpenSettings,
+                    overflow = overflow,
+                    deckSettings = if (selected == LumenTab.Study) studyBar.deckSettings else null,
                     todayActions = if (selected == LumenTab.Today) todayBar.actions else null,
                 ) {
-                    if (selected == LumenTab.Study) org.inkstead.app.study.NewFlashcardAction()
+                    if (selected == LumenTab.Study) {
+                        org.inkstead.app.study.NewFlashcardAction()
+                        studyBar.statistics?.let {
+                            InkIconButton(painterResource(R.drawable.ic_study_statistics), stringResource(R.string.study_statistics),
+                                it, Modifier.testTag("studyBarStatistics"))
+                        }
+                    }
                 }
             }
         },
@@ -272,7 +299,7 @@ fun LumenPhoneFrame(
                 openTabs()
                 // What keeps playing after leaving its notebook sits above the tabs (R11).
                 org.inkstead.app.audio.LibraryMiniPlayer(Modifier.fillMaxWidth().padding(horizontal = InkTokens.Spacing.s3).padding(bottom = InkTokens.Spacing.s2))
-                LumenNavigationBar(tabs, selected, onSelect = { tab ->
+                LumenNavigationBar(tabs, LumenShell.barSelection(chosen, selected, tabs), onSelect = { tab ->
                     // Notes again goes back to its home (M3: reselecting a destination).
                     if (tab == LumenTab.Notes && selected == LumenTab.Notes) onPlace(root)
                     if (temporarySearch) onPlace(notesPlace)
@@ -289,6 +316,8 @@ fun LumenPhoneFrame(
         CompositionLocalProvider(
             LocalNewAsFab provides true,
             LocalTodayBar provides todayBar,
+            LocalStudyBar provides studyBar,
+            LocalHomeSettings provides onOpenSettings,
             LocalOpenStudy provides openStudy,
             LocalHomeQuickOpen provides onQuickOpen,
         ) {
@@ -307,15 +336,17 @@ fun LumenPhoneFrame(
                         modifier = Modifier.fillMaxSize().lumenPlaceGrow(this),
                         key = page,
                     ) {
-                        LumenTitlePage(titles, page) {
-                            when (page.tab) {
-                                LumenTab.Notes -> {
-                                    val p = page.place ?: root
-                                    // Recording from the Notes home goes to Voice, a tab only with the extra places.
-                                    if (p == Place.Home) home { if (LumenTab.Voice in tabs) chosen = LumenTab.Voice else onPlace(Place.VoiceNotes) } else placeContent(p)
+                        pages.SaveableStateProvider(page.tab.name + ":" + page.place?.encode()) {
+                            LumenTitlePage(titles, page) {
+                                when (page.tab) {
+                                    LumenTab.Notes -> {
+                                        val p = page.place ?: root
+                                        // Recording from the Notes home goes to Voice, a tab only with the extra places.
+                                        if (p == Place.Home) home { if (LumenTab.Voice in tabs) chosen = LumenTab.Voice else onPlace(Place.VoiceNotes) } else placeContent(p)
+                                    }
+                                    LumenTab.Search -> placeContent(Place.Search)
+                                    else -> tabContent(page.tab)
                                 }
-                                LumenTab.Search -> placeContent(Place.Search)
-                                else -> tabContent(page.tab)
                             }
                         }
                     }
@@ -357,20 +388,23 @@ fun LumenTabletFrame(
 ) {
     val ink = LocalInkColors.current
     val titles = rememberLumenTitleCollapses()
+    val libraryBar = remember { LibraryBar() }
     var collapsed by rememberSaveable { mutableStateOf(false) }
     val expanded = nav == LumenNav.Drawer && !collapsed
     val openStudy: (() -> Unit)? = if (extraPlaces) ({ onPlace(Place.Study) }) else null
     val main: @Composable (Modifier) -> Unit = { modifier ->
         Scaffold(
             topBar = {
+                val titleInBar by remember(titles, place) { derivedStateOf { titles.of(place).inBar } }
                 LumenTopBar(
                     title = title,
                     modifier = titles.bar,
                     library = place is Place.Folder,
-                    titleShown = !ownsTitle || titles.of(place).inBar,
+                    titleShown = !ownsTitle || titleInBar,
                     onQuickOpen = onQuickOpen,
                     onSearch = if (place == Place.Search) null else ({ onPlace(Place.Search) }),
                     actions = actions,
+                    trailing = { if (place is Place.Folder) libraryBar.actions?.invoke() },
                 )
             },
             // Scaffold measures this row, including scaled text and system insets, before
@@ -395,7 +429,7 @@ fun LumenTabletFrame(
             modifier = modifier,
         ) { padding ->
             Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-                CompositionLocalProvider(LocalNewInRail provides true, LocalOpenStudy provides openStudy) {
+                CompositionLocalProvider(LocalNewInRail provides true, LocalOpenStudy provides openStudy, LocalLibraryBar provides libraryBar) {
                     AnimatedContent(targetState = place, transitionSpec = lumenPlaceSwitch(), label = "lumenTabletPlace") { p ->
                         val back = LumenShell.back(p, root, tab = null)
                         LumenPredictiveBackPane(
@@ -443,8 +477,8 @@ fun LumenTabletFrame(
 
 /** The rail and, from its menu, the drawer over the screen; see [LumenTabletFrame]. */
 @Composable
-private fun LumenRailFrame(
-    place: Place,
+internal fun LumenRailFrame(
+    place: Place?,
     extraPlaces: Boolean,
     root: Place,
     sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit,
@@ -490,7 +524,7 @@ private fun LumenRailFrame(
         Row(Modifier.fillMaxSize()) {
             LumenNavigationRail(
                 tabs = tabs,
-                selected = LumenShell.tabOf(place, tabs),
+                selected = place?.let { LumenShell.tabOf(it, tabs) },
                 onSelect = { onPlace(LumenShell.placeOf(it, root)) },
                 header = {
                     InkIconButton(
@@ -519,4 +553,16 @@ private fun LumenRailFrame(
             main(Modifier.weight(1f))
         }
     }
+}
+
+@Composable
+internal fun LumenRailSync(repository: InkRepository, onOpenSync: () -> Unit) {
+    val status = repository.syncStatus
+    InkIconButton(
+        painterResource(org.inkstead.app.ui.sync.syncIcon(status)),
+        org.inkstead.app.ui.sync.syncTitle(status),
+        onOpenSync,
+        modifier = Modifier.testTag("railSync"),
+        tint = org.inkstead.app.ui.sync.syncTint(status),
+    )
 }

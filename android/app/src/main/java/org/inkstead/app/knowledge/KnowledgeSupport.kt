@@ -4,6 +4,7 @@ package org.inkstead.app.knowledge
 
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.TextChange
 
 /**
  * The M6 part of the core as the app sees it: the free functions here, the library calls in
@@ -16,6 +17,18 @@ interface KnowledgeCore {
 
     /** Math, Mermaid, code, callouts, columns and other divs, bases, Dataview and ink blocks. */
     fun markdownBlocks(text: String): List<MdBlock>
+
+    /** The tables of [text] that can be drawn and edited cell by cell; others stay text. */
+    fun markdownTables(text: String): List<MdTable> = emptyList()
+
+    /** The edit that puts [value] in the cell from [start] to [end] of this same [text], or null when that is not safe. */
+    fun markdownCellPatch(text: String, start: Int, end: Int, value: String): TextChange? = null
+
+    /** Where [text] starts its slides; null without the native core. */
+    fun slideSplitInfo(text: String): SlideSplitInfo? = null
+
+    /** The edit that writes [choice] in the note's properties, or null when they cannot be changed safely. */
+    fun slideSplitPatch(text: String, choice: SlideSplit): TextChange? = null
 
     /** Highlights lines [firstLine] to [lastLine] (counted from 0, inclusive) of [code]. */
     fun highlightCode(lang: String, code: String, dark: Boolean, firstLine: Int, lastLine: Int): List<CodeSpan>

@@ -20,4 +20,13 @@
     <string name="lumen_import_pdf_notebook">إنشاء دفتر</string>
     <string name="lumen_import_pdf_restricted">لا يسمح الملف %1$s بالنسخ. افتحه بصيغة PDF.</string>
     <string name="lumen_import_pdf_large">الملف %1$s كبير جدًا لتحويله إلى دفتر. افتحه بصيغة PDF.</string>
+    <string name="lumen_import_more_apps">تطبيقات أخرى</string>
+    <string name="lumen_import_earlier">عمليات الاستيراد السابقة</string>
+    <string name="lumen_import_files">ملفات PDF وملفات أخرى</string>
+    <string name="lumen_import_files_hint">PDF وePub وMarkdown وصور</string>
+    <string name="lumen_import_vault">Obsidian أو Markdown</string>
+    <string name="lumen_import_archive">أرشيف Inkstead</string>
+    <string name="lumen_import_contents">العناصر المستوردة</string>
+    <string name="lumen_import_issues">تحتاج إلى مراجعة</string>
+    <string name="lumen_import_count">%1$s · %2$d</string>
 </resources>

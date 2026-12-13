@@ -2,6 +2,9 @@
 
 package org.inkstead.inkdesign
 
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.drawscope.scale
+import org.inkstead.app.design.LocalEink
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +51,34 @@ fun LumenGlow(live: Boolean, modifier: Modifier = Modifier, content: @Composable
             }
         }
         Column(Modifier.padding(20.dp), content = content)
+    }
+}
+
+/** The board sizes each ellipse relative to both edges of the card, including on wide screens. */
+@Composable
+fun Modifier.lumenHeroLight(live: Boolean = false): Modifier {
+    val ink = LocalInkColors.current
+    if (LocalEink.current || !LumenGlowLight.shows(ink)) return this
+    val level = rememberLumenBreathe(live)
+    return drawWithCache {
+        fun center(x: Float, y: Float): Offset {
+            val fraction = if (layoutDirection == LayoutDirection.Rtl) 1f - x else x
+            return Offset(size.width * fraction, size.height * y)
+        }
+        val start = center(.28f, 1.05f)
+        val end = center(.86f, .15f)
+        val radius = (size.width * .46f).coerceAtLeast(1f)
+        val small = (size.width * .26f).coerceAtLeast(1f)
+        val middle = ink.glow.copy(alpha = if (ink.glow.alpha > .38f) .16f else .15f)
+        val main = Brush.radialGradient(
+            0f to ink.glow, .55f to middle, 1f to Color.Transparent,
+            center = start, radius = radius,
+        )
+        val secondary = Brush.radialGradient(listOf(ink.glow, Color.Transparent), end, small)
+        onDrawBehind {
+            scale(1f, size.height * 1.15f / radius, start) { drawCircle(main, radius, start, alpha = level()) }
+            scale(1f, size.height * .85f / small, end) { drawCircle(secondary, small, end, alpha = level() * .5f) }
+        }
     }
 }
 

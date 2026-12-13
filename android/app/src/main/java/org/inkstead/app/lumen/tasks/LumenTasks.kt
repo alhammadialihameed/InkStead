@@ -82,11 +82,13 @@ import org.inkstead.inkdesign.lumen.tasks.TaskAddButton
 import org.inkstead.inkdesign.lumen.tasks.TaskColors
 
 @Composable
-internal fun LumenTasksHead(subtitle: String, actions: @Composable () -> Unit) {
+internal fun LumenTasksHead(subtitle: String?, actions: @Composable () -> Unit) {
     val ink = LocalInkColors.current
     val heading: @Composable () -> Unit = {
-        Text(subtitle, Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted,
-            style = MaterialTheme.typography.labelMedium)
+        if (subtitle != null) {
+            Text(subtitle, Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted,
+                style = MaterialTheme.typography.labelMedium)
+        }
         LumenLargeTitle(stringResource(R.string.tasks), null)
     }
     val buttons: @Composable () -> Unit = {
@@ -171,7 +173,7 @@ internal fun LumenTaskSort(byPriority: Boolean, onSort: () -> Unit) {
     Box(Modifier.semantics(mergeDescendants = true) { stateDescription = current }) {
         org.inkstead.inkdesign.InkFilterChip(
             stringResource(if (byPriority) R.string.lumen_tasks_sort_priority else R.string.lumen_tasks_sort_date),
-            false, { open = true }, modifier = Modifier.testTag("taskSort"),
+            false, { open = true }, modifier = Modifier.testTag("taskSort"), soft = true,
         )
         InkListMenu(
             expanded = open,
@@ -232,10 +234,10 @@ internal fun LumenTaskRow(
             .then(if (highlighted) Modifier.background(TaskColors.current().tonal)
                 .semantics { selected = true } else Modifier)
             .combinedClickable(role = Role.Button, onClick = onOpen, onLongClick = onDate?.let { edit -> { edit(null) } })
-            .padding(start = Spacing.s2, end = Spacing.s4, top = Spacing.s1, bottom = Spacing.s1)
+            .padding(start = 6.dp, end = Spacing.s4, top = 8.dp, bottom = 8.dp)
             .testTag("task-${task.id}"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Box(
             Modifier.size(InkTokens.Size.hitTarget).clip(CircleShape)
@@ -291,13 +293,18 @@ private fun CompactTaskBody(
     val due = date?.let { TaskDisplay.due(LocalResources.current, it, today) } ?: stringResource(R.string.kb_add_date)
     val reminder = task.reminder?.let { reminderText(TaskDates.reminderLabel(it, date, TaskDisplay::weekday) ?: it) }
     val color = if (overdue) ink.danger else ink.onSurfaceMuted
-    Column(modifier.padding(top = 4.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge, color = if (task.done) ink.onSurfaceMuted else ink.onSurface,
             textDecoration = if (task.done) TextDecoration.LineThrough else null)
         val edit = if (onDate == null) Modifier else Modifier.clickable(role = Role.Button,
             onClickLabel = stringResource(R.string.kb_change_date)) { onDate(null) }
-        Row(Modifier.then(edit).sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("editTask"),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            // The date opens its picker: a 48 dp target, as every control (the board draws only the words).
+            Modifier.then(edit).then(if (onDate == null) Modifier.padding(vertical = 2.dp) else Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp))
+                .testTag("editTask"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Icon(painterResource(if (reminder == null) R.drawable.ic_kb_calendar
                 else if (notificationsOn) R.drawable.ic_kb_bell else R.drawable.ic_kb_bell_off),
                 if (reminder != null && !notificationsOn) stringResource(R.string.lumen_tasks_muted, reminder) else null,

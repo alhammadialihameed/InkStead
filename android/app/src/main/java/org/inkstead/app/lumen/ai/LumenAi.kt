@@ -135,9 +135,12 @@ internal fun LumenTurnOnCard(message: String, onTurnOn: () -> Unit, onDismiss: (
             Text(stringResource(R.string.ai_turn_on_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
         }
         Text(message, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            InkButton(stringResource(R.string.ai_turn_on), onTurnOn, Modifier.weight(1f))
-            InkButton(stringResource(R.string.ai_not_now), onDismiss, Modifier.weight(1f), style = InkButtonStyle.Secondary)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
+        ) {
+            InkButton(stringResource(R.string.ai_turn_on), onTurnOn)
+            org.inkstead.inkdesign.LumenTonalAction(stringResource(R.string.ai_not_now), onDismiss)
         }
     }
 }

@@ -57,13 +57,18 @@ class RoundSevenADeviceTest {
             compose.waitForTag("tab-$tab")
             val origin = compose.onNodeWithTag("tab-$tab")
             origin.performClick()
+            if (tab == "Study" || tab == "Voice") {
+                compose.waitForTag("frameMore")
+                compose.onNodeWithTag("frameMore").performClick()
+            }
             // Compact Tasks hosts its own search action above the overview.
             val search = if (tab == "Tasks" && TestWindow.compact) "tasksSearch" else "topSearch"
             compose.waitForTag(search)
             compose.onNodeWithTag(search).performClick()
             compose.waitForTag("searchField")
             shot("search-from-$tab")
-            compose.onNodeWithTag("placeBack").performClick()
+            origin.assertIsSelected()
+            compose.onNodeWithTag("searchBack").performClick()
             compose.waitForNoTag("searchField")
             origin.assertIsSelected()
             origin.performKeyInput {
@@ -72,7 +77,8 @@ class RoundSevenADeviceTest {
                 keyUp(Key.CtrlLeft)
             }
             compose.waitForTag("searchField")
-            compose.onNodeWithTag("placeBack").performClick()
+            origin.assertIsSelected()
+            compose.onNodeWithTag("searchBack").performClick()
             compose.waitForNoTag("searchField")
             origin.assertIsSelected()
         }
@@ -139,10 +145,12 @@ class RoundSevenADeviceTest {
             }
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        compose.waitForText(context.getString(R.string.kb_open_from_sources, 2, 2))
+        // The Lumen tablet title has no count line (board Tablet-Tasks): there the rows are counted.
+        val wide = settings.lumen.tasks && context.resources.configuration.screenWidthDp >= 600
+        fun rows(n: Int) = compose.waitUntil(10_000) { compose.onAllNodes(hasTagStarting("task-t-")).fetchSemanticsNodes().size == n }
+        if (wide) rows(2) else compose.waitForText(context.getString(R.string.kb_open_from_sources, 2, 2))
         compose.onNodeWithTag("taskTileToday").performClick()
-        val expected = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.kb_open_from_sources, 1, 1)
-        compose.waitForText(expected)
+        if (wide) rows(1) else compose.waitForText(context.getString(R.string.kb_open_from_sources, 1, 1))
         shot("tasks-today-count")
     }
 

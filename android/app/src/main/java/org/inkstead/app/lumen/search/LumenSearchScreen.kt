@@ -121,6 +121,9 @@ import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenSettingsTile
 import org.inkstead.inkdesign.LumenTileHue
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import org.inkstead.inkdesign.LumenTones
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -207,23 +210,27 @@ fun LumenSearchScreen(
         active.results = SourceResults(hits = result.hits.map { it.hit }, pendingPages = result.pendingPages)
         completed = request
     }
+    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     LumenCanvas(modifier.fillMaxSize().testTag("search")) {
-        BoxWithConstraints(Modifier.fillMaxSize().testTag("lumenSearch")) {
+        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().testTag("lumenSearch")) {
             val side = if (maxWidth >= 600.dp) 28.dp else Spacing.s4
             Column(Modifier.fillMaxSize()) {
-                val shape = RoundedCornerShape(28.dp)
+                val shape = RoundedCornerShape(50)
                 val edge = if (LocalEink.current || !org.inkstead.inkdesign.LumenGlowLight.shows(ink)) {
                     Modifier.border(1.dp, ink.outlineStrong, shape)
                 } else Modifier
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = side, vertical = Spacing.s2)
-                        .background(ink.surfaceSunken, shape).then(edge).heightIn(min = 56.dp).padding(horizontal = 8.dp),
+                        .background(LumenTones.searchSurface(ink), shape).then(edge).heightIn(min = 56.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(R.drawable.ic_search), null, Modifier.padding(12.dp), tint = ink.onSurfaceMuted)
+                    if (back != null) InkIconButton(
+                        painterResource(R.drawable.ic_back), stringResource(R.string.back),
+                        { keyboard?.hide(); back.onBackPressed() }, Modifier.testTag("searchBack"),
+                    )
                     BasicTextField(
                         value = field,
                         onValueChange = { field = it; query = it.text },
@@ -259,10 +266,49 @@ fun LumenSearchScreen(
                         spoken = null
                     }
                 }
+                val raw = outcome?.hits.orEmpty()
+                var media by remember(query, active.libraryScope) { mutableStateOf<MediaFilter?>(null) }
+                val available = MediaFilter.entries.filter { option -> raw.any { option.matches(it, metadata.audioPaths) } }
+                val selected = media?.takeIf { it in available }
+                val all = if (selected == null) raw else raw.filter { selected.matches(it, metadata.audioPaths) }
+                val kinds = LumenSearchModel.kinds(all)
+                val kindShown = LumenSearchModel.kindInUse(kind, all)
                 SearchFilters(
                     query, { query = it }, hits, false, active.tab, { active.tab = it },
-                    metadata.tags, hits?.size ?: 0, inlineMenus = true, knownFolders = metadata.folders,
-                )
+                    metadata.tags, hits?.size ?: 0, inlineMenus = true, knownFolders = metadata.folders, soft = true,
+                    horizontalPadding = side,
+                ) {
+                    if (outcome != null) {
+                        if (LumenSearchModel.needsKindChips(kinds, kindShown)) {
+                            val options = listOf<ItemKind?>(null) + kinds
+                            LumenSelectionPillRow(
+                                options = options.map { stringResource(kindLabel(it)) },
+                                selected = options.indexOf(kindShown).coerceAtLeast(0),
+                                onSelect = { kindName = options[it]?.name },
+                                fill = false,
+                                tags = options.map { "lumenSearchKind-${it?.name ?: "All"}" },
+                            )
+                        }
+                        available.forEach { option ->
+                            val label = when (option) {
+                                MediaFilter.Pdf -> R.string.lumen_lib_kind_pdfs
+                                MediaFilter.Recording -> R.string.info_recordings
+                                MediaFilter.HasAudio -> R.string.daily_has_audio
+                            }
+                            InkFilterChip(stringResource(label), selected == option, { enabled ->
+                                media = if (enabled) option else null
+                                kindName = null
+                                active.tab = SearchTab.All
+                            }, soft = true, modifier = Modifier.testTag("media-${option.name}"))
+                        }
+                        InkFilterChip(
+                            label = stringResource(R.string.search_scope_all_libraries),
+                            selected = active.libraryScope == SearchLibraryScope.AllLibraries,
+                            onSelectedChange = { on -> active.libraryScope = if (on) SearchLibraryScope.AllLibraries else SearchLibraryScope.ThisLibrary },
+                            modifier = Modifier.testTag("searchScopeAllLibraries"), soft = true,
+                        )
+                    }
+                }
                 when {
                     query.isBlank() -> Home(
                         everywhere = everywhere,
@@ -295,10 +341,9 @@ fun LumenSearchScreen(
                         outcome = outcome,
                         query = query,
                         searched = request,
-                        kind = kind,
-                        onKind = { kindName = it?.name },
+                        kindShown = kindShown,
+                        all = all,
                         state = active,
-                        audioPaths = metadata.audioPaths,
                         side = side,
                         indexing = repository.indexStatus?.takeIf { !it.ready }?.percent,
                         onSave = if (spoken == null) ({ savingDialog = true }) else null,
@@ -468,11 +513,10 @@ private fun SectionHeader(text: String) {
 @Composable
 private fun Results(
     outcome: CrossLibrarySearchOutcome,
-    audioPaths: Map<String, Set<String>>,
+    all: List<ScopedSearchHit>,
     query: String,
     searched: SearchRequestKey,
-    kind: ItemKind?,
-    onKind: (ItemKind?) -> Unit,
+    kindShown: ItemKind?,
     state: SearchState,
     side: androidx.compose.ui.unit.Dp,
     indexing: Int?,
@@ -481,13 +525,7 @@ private fun Results(
     onOpenHit: (ScopedSearchHit) -> Unit,
 ) {
     val ink = LocalInkColors.current
-    var media by remember(query, state.libraryScope) { mutableStateOf<MediaFilter?>(null) }
-    val available = MediaFilter.entries.filter { option -> outcome.hits.any { option.matches(it, audioPaths) } }
-    val selected = media?.takeIf { it in available }
-    val all = if (selected == null) outcome.hits else outcome.hits.filter { selected.matches(it, audioPaths) }
-    val kinds = LumenSearchModel.kinds(all)
     val sources = LumenSearchModel.sources(all)
-    val kindShown = LumenSearchModel.kindInUse(kind, all)
     val tab = LumenSearchModel.tabInUse(state.tab, all)
     val shown = LumenSearchModel.shown(all, kindShown, tab)
 
@@ -497,36 +535,7 @@ private fun Results(
         count = { LumenSearchModel.tabCount(all, kindShown, it) },
         onSelect = { state.tab = it },
         side = side,
-    ) {
-        if (LumenSearchModel.needsKindChips(kinds, kindShown)) {
-            val options = listOf<ItemKind?>(null) + kinds
-            LumenSelectionPillRow(
-                options = options.map { stringResource(kindLabel(it)) },
-                selected = options.indexOf(kindShown).coerceAtLeast(0),
-                onSelect = { onKind(options[it]) },
-                fill = false,
-                tags = options.map { "lumenSearchKind-${it?.name ?: "All"}" },
-            )
-        }
-        available.forEach { option ->
-            val label = when (option) {
-                MediaFilter.Pdf -> R.string.lumen_lib_kind_pdfs
-                MediaFilter.Recording -> R.string.info_recordings
-                MediaFilter.HasAudio -> R.string.daily_has_audio
-            }
-            InkFilterChip(stringResource(label), selected == option, { enabled ->
-                media = if (enabled) option else null
-                onKind(null)
-                state.tab = SearchTab.All
-            }, modifier = Modifier.testTag("media-${option.name}"))
-        }
-        InkFilterChip(
-            label = stringResource(R.string.search_scope_all_libraries),
-            selected = state.libraryScope == SearchLibraryScope.AllLibraries,
-            onSelectedChange = { on -> state.libraryScope = if (on) SearchLibraryScope.AllLibraries else SearchLibraryScope.ThisLibrary },
-            modifier = Modifier.testTag("searchScopeAllLibraries"),
-        )
-    }
+    )
     val badge = state.libraryScope == SearchLibraryScope.AllLibraries
     // A new query starts the stagger again; a refresh of the same query (an edit elsewhere) does not.
     key(searched) {
@@ -627,7 +636,6 @@ private fun SourceTabs(
     count: (SearchTab) -> Int,
     onSelect: (SearchTab) -> Unit,
     side: androidx.compose.ui.unit.Dp,
-    filters: @Composable () -> Unit,
 ) {
     val ink = LocalInkColors.current
     Column(Modifier.fillMaxWidth()) {
@@ -671,9 +679,8 @@ private fun SourceTabs(
                     }
                 }
             }
-            Row(Modifier.testTag("lumenSearchChips"), horizontalArrangement = Arrangement.spacedBy(8.dp)) { filters() }
         }
-        HorizontalDivider(color = ink.outline, modifier = Modifier.padding(horizontal = side))
+        HorizontalDivider(color = ink.outline)
     }
 }
 

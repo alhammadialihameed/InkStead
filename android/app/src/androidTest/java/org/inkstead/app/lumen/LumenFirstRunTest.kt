@@ -59,8 +59,8 @@ class LumenFirstRunTest {
         var ended: FirstRunEnd? = null
         show(settings) { ended = it }
         compose.onNodeWithTag("lumenFirstRunMark").assertIsDisplayed()
-        compose.onNodeWithText("Your notes, by pen,").assertIsDisplayed()
-        compose.onNodeWithText("in plain files.").assertIsDisplayed()
+        // One heading that reads as the one sentence: "Your notes, by pen," and "in plain files." on two lines.
+        compose.onNodeWithText("Your notes, by pen,\nin plain files.").assertIsDisplayed()
         compose.onNodeWithText("Every notebook is a file you can open without us").assertIsDisplayed()
         // The welcome has no step bar, as before it said "Step 1" with nothing to go back to.
         assertTrue(compose.onAllNodesWithTag("onboardingBack").fetchSemanticsNodes().isEmpty())

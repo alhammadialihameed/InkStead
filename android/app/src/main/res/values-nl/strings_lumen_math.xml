@@ -2,7 +2,6 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
     <string name="lumen_area_math">Wiskunde</string>
-    <string name="lumen_math_result">Uitkomst</string>
     <string name="lumen_math_symbols">Symbolen</string>
     <string-array name="lumen_math_key_names">
         <item>Pi</item>
@@ -17,4 +16,7 @@
         <item>Kleiner dan of gelijk aan</item>
     </string-array>
     <string name="lumen_math_ink">Je handschrift</string>
+    <string name="lumen_math_read_as">Gelezen als</string>
+    <string name="lumen_math_copy_text">Kopiëren als tekst</string>
+    <string name="lumen_math_or">%1$s of %2$s</string>
 </resources>

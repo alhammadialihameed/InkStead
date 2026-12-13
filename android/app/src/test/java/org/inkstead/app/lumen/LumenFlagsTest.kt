@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen
 
+import org.inkstead.app.lumen.shell.LumenShell
+import org.inkstead.app.lumen.shell.LumenTab
 import org.inkstead.app.ui.AppSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -57,12 +59,13 @@ class LumenFlagsTest {
     }
 
     @Test
-    fun extraPlacesHideBehindTheLumenShellOutsideDebugBuilds() {
+    fun storedPlacesWorkInReleaseAndDebug() {
         val tester = flags(debug = false)
         tester.set(LumenArea.Shell, true)
         assertFalse(tester.showsExtraPlaces)
         tester.set(LumenArea.ExtraPlaces, true)
-        assertFalse(tester.showsExtraPlaces)
+        assertTrue(tester.showsExtraPlaces)
+        assertTrue(flags(debug = false).showsExtraPlaces)
         store.remove("lumen.extraPlaces")
         val debug = flags(debug = true)
         assertFalse(debug.showsExtraPlaces)
@@ -71,18 +74,13 @@ class LumenFlagsTest {
     }
 
     @Test
-    fun theLaunchExtraTurnsEveryAreaButTheExtraPlacesOnInDebugBuildsOnly() {
+    fun theLaunchExtraTurnsEveryAreaOnInDebugBuildsOnly() {
         LumenFlags.allForThisRun = true
         val debug = flags(debug = true)
-        for (area in LumenArea.entries - LumenArea.ExtraPlaces) assertTrue(area.name, debug.isOn(area))
+        for (area in LumenArea.entries) assertTrue(area.name, debug.isOn(area))
         assertTrue(debug.allOnForThisRun)
-        // lumen.all is the Lumen build as testers get it: the extra places stay hidden under the shell.
-        assertFalse(debug.isOn(LumenArea.ExtraPlaces))
-        assertFalse(debug.showsExtraPlaces)
-        // Their own switch (Settings › Developer) brings them back for this device.
-        debug.set(LumenArea.ExtraPlaces, true)
         assertTrue(debug.showsExtraPlaces)
-        debug.set(LumenArea.ExtraPlaces, false)
+        assertEquals(LumenArea.entries.toSet(), LumenFlags.ALL_FOR_THIS_RUN)
         // Nothing is stored: the next plain start has the stored flags.
         assertTrue(store.isEmpty())
         val release = flags(debug = false)
@@ -92,8 +90,7 @@ class LumenFlagsTest {
 
     @Test
     fun theOnExtraCanStillNameTheExtraPlaces() {
-        LumenFlags.allForThisRun = true
-        LumenFlags.onForThisRun = LumenFlags.areasIn("extraPlaces")
+        LumenFlags.onForThisRun = LumenFlags.areasIn("shell,extraPlaces")
         val debug = flags(debug = true)
         assertTrue(debug.isOn(LumenArea.ExtraPlaces))
         assertTrue(debug.showsExtraPlaces)
@@ -108,11 +105,49 @@ class LumenFlagsTest {
         val debug = flags(debug = true)
         assertTrue(debug.shell)
         assertFalse(debug.library)
-        // The Lumen shell alone hides the extra places: what testers see.
+        // The Lumen shell alone hides the extra places until ExtraPlaces is turned on.
         assertFalse(debug.showsExtraPlaces)
         assertTrue(store.isEmpty())
         val release = flags(debug = false)
         assertFalse(release.shell)
         assertTrue(release.showsExtraPlaces)
+    }
+
+    @Test
+    fun shellNavigationFollowsFlagOffOnAndLumenAll() {
+        val five = listOf(LumenTab.Today, LumenTab.Notes, LumenTab.Study, LumenTab.Tasks, LumenTab.Voice)
+        val three = listOf(LumenTab.Today, LumenTab.Notes, LumenTab.Search)
+
+        // Default off: Lumen stays off and classic navigation keeps all places and tags.
+        val off = flags(debug = true)
+        assertFalse(off.shell)
+        assertFalse(off.isOn(LumenArea.ExtraPlaces))
+        assertTrue(off.showsExtraPlaces)
+        assertTrue(LumenShell.showsTags(off.shell, off.showsExtraPlaces))
+
+        // Stored flags on (shell alone vs shell + ExtraPlaces) in both debug and release builds.
+        val on = flags(debug = false)
+        on.set(LumenArea.Shell, true)
+        assertEquals(three, LumenShell.phoneTabs(on.showsExtraPlaces))
+        assertFalse(LumenShell.showsTags(on.shell, on.showsExtraPlaces))
+        on.set(LumenArea.ExtraPlaces, true)
+        assertEquals(five, LumenShell.phoneTabs(on.showsExtraPlaces))
+        assertEquals(LumenTab.entries, LumenShell.railTabs(on.showsExtraPlaces))
+        assertTrue(LumenShell.showsTags(on.shell, on.showsExtraPlaces))
+
+        // lumen.all includes ExtraPlaces in debug builds without persisting, leaving release unchanged.
+        store.clear()
+        LumenFlags.allForThisRun = true
+        val debugAll = flags(debug = true)
+        assertTrue(debugAll.shell)
+        assertTrue(debugAll.isOn(LumenArea.ExtraPlaces))
+        assertTrue(debugAll.showsExtraPlaces)
+        assertEquals(five, LumenShell.phoneTabs(debugAll.showsExtraPlaces))
+        assertEquals(LumenTab.entries, LumenShell.railTabs(debugAll.showsExtraPlaces))
+        assertTrue(LumenShell.showsTags(debugAll.shell, debugAll.showsExtraPlaces))
+        val releaseAll = flags(debug = false)
+        assertFalse(releaseAll.shell)
+        assertFalse(releaseAll.isOn(LumenArea.ExtraPlaces))
+        assertTrue(releaseAll.showsExtraPlaces)
     }
 }

@@ -6,4 +6,19 @@
     <string name="lumen_pdf_next_page">Next page</string>
     <string name="lumen_pdf_filter_error">Could not load annotated pages.</string>
     <string name="lumen_pdf_filter_empty">No annotated pages yet.</string>
+    <string name="lumen_pdf_inspector">Pen, page and info</string>
+    <string name="lumen_pdf_info">Document info</string>
+    <string name="lumen_pdf_info_title">Title</string>
+    <string name="lumen_pdf_info_pages">Pages</string>
+    <string name="lumen_pdf_info_pages_own">%1$s, plus %2$s of yours</string>
+    <string name="lumen_pdf_info_size">Size</string>
+    <string name="lumen_pdf_info_page_size">Page size</string>
+    <string name="lumen_pdf_info_text">Text on this page</string>
+    <string name="lumen_pdf_info_text_yes">Yes</string>
+    <string name="lumen_pdf_info_text_no">No</string>
+    <string name="lumen_pdf_info_marks">Highlights</string>
+    <string name="lumen_pdf_info_annotated">Annotated pages</string>
+    <string name="lumen_pdf_info_saved">Saved in</string>
+    <string name="lumen_pdf_paper">Template for your pages</string>
+    <string name="lumen_pdf_margin_hint">Room for notes beside the page</string>
 </resources>

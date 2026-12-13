@@ -38,10 +38,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Motion
+import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 
-/** The selection pill's measures: the edge carries the 3:1, so the fill never shows selection alone. */
+/**
+ * Whether a selected chip, icon toggle, or pill draws an accent border around its tonal fill.
+ * Standard Lumen themes (light, dark, paper) show the filled tonal shape without an outline, as on
+ * the boards; high-contrast text, Increase contrast, high-contrast themes, and e-ink keep the edge.
+ */
+fun needsSelectedEdge(colors: InkTokens.Colors, eink: Boolean, lumen: Boolean = true): Boolean =
+    !lumen || eink || !LumenGlowLight.shows(colors)
+
+/**
+ * Whether the app shows Lumen anywhere. The classic look keeps its accent edge on every selected control; the app sets
+ * false while every Lumen area is off. True by default, so a Lumen screen on its own (a test, the gallery) is as on its board.
+ */
+val LocalLumenSelection = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/** The selection pill's measures: the edge carries the 3:1 when high contrast or e-ink is active. */
 object LumenPill {
     /** The 1.5 dp accent edge around the fill (selection-pill.json, Edge). */
     val edge: Dp = 1.5.dp
@@ -72,9 +88,10 @@ object LumenPill {
 
 /**
  * The selected look of a one-of-many item that lays itself out (a sidebar or drawer row, a settings group, a theme
- * card): the pill's fill with a short accent bar at the leading edge (board .m-di.on; no outline around the item). The
- * fill alone is too faint to show the state (1.15 to 1.57:1); the accent bar carries the 3:1 (WCAG 1.4.11), as the
- * 1.5 dp edge does on the selection pill row. The bar mirrors in right-to-left. Nothing when not [selected].
+ * card): the pill's tonal fill (board .m-di.on; no outline around the item). Where [needsSelectedEdge] asks for it (high
+ * contrast and e-ink) a short accent bar at the leading edge carries the 3:1 (WCAG 1.4.11), as the 1.5 dp edge does on
+ * the selection pill row. The bar mirrors in right-to-left. Nothing when not [selected]; the caller sets the selected
+ * semantics.
  */
 @Composable
 @ReadOnlyComposable
@@ -82,8 +99,10 @@ fun Modifier.lumenSelected(selected: Boolean, corner: Dp = 999.dp): Modifier {
     if (!selected) return this
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(corner)
+    val fill = background(SelectionPillTokens.fill(ink), shape)
+    if (!needsSelectedEdge(ink, LocalEink.current, LocalLumenSelection.current)) return fill
     val edge = SelectionPillTokens.edge(ink)
-    return background(SelectionPillTokens.fill(ink), shape).drawBehind {
+    return fill.drawBehind {
         val bar = LumenPill.leadingEdge.toPx()
         val (left, top, right, bottom) = LumenPill.leadingEdgeBounds(
             size.width,
@@ -146,6 +165,7 @@ fun LumenSelectionPillRow(
         }
     }
     val fillColor = SelectionPillTokens.fill(ink)
+    val needsEdge = needsSelectedEdge(ink, LocalEink.current, LocalLumenSelection.current)
     val edgeColor = if (enabled) SelectionPillTokens.edge(ink) else SelectionPillTokens.disabled(ink)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -161,14 +181,16 @@ fun LumenSelectionPillRow(
                 val topLeft = Offset(start.value, top)
                 val box = Size(width.value, height)
                 drawRoundRect(fillColor, topLeft, box, corner, alpha = shown.value)
-                drawRoundRect(
-                    edgeColor,
-                    Offset(topLeft.x + stroke / 2, topLeft.y + stroke / 2),
-                    Size(box.width - stroke, box.height - stroke),
-                    CornerRadius(corner.x - stroke / 2),
-                    style = Stroke(stroke),
-                    alpha = shown.value,
-                )
+                if (needsEdge) {
+                    drawRoundRect(
+                        edgeColor,
+                        Offset(topLeft.x + stroke / 2, topLeft.y + stroke / 2),
+                        Size(box.width - stroke, box.height - stroke),
+                        CornerRadius(corner.x - stroke / 2),
+                        style = Stroke(stroke),
+                        alpha = shown.value,
+                    )
+                }
             },
     ) {
         options.forEachIndexed { i, option ->

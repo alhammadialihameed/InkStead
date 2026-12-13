@@ -76,7 +76,7 @@ private fun SourceTile(app: ImportApp) {
         ImportApp.Obsidian -> R.drawable.ic_folder to LumenTileHue.Purple
         ImportApp.Evernote -> R.drawable.ic_note to LumenTileHue.Green
         ImportApp.Niman -> R.drawable.ic_folder to LumenTileHue.Slate
-        ImportApp.Other -> R.drawable.ic_file to LumenTileHue.Blue
+        ImportApp.Other -> R.drawable.ic_pdf to LumenTileHue.Red
         ImportApp.Inkstead -> R.drawable.ic_import to LumenTileHue.Teal
     }
     LumenSettingsTile(painterResource(icon), hue, Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)))
@@ -91,6 +91,9 @@ private val sourceOrder = listOf(
 internal fun orderedSources(apps: List<ImportApp>): List<ImportApp> =
     apps.sortedBy { app -> sourceOrder.indexOf(app).takeIf { it >= 0 } ?: Int.MAX_VALUE }
 
+internal fun featuredSources(apps: List<ImportApp>): List<ImportApp> =
+    sourceOrder.take(6).filter { it in apps }
+
 internal fun importColumns(widthDp: Float, fontScale: Float): Int =
     ((widthDp + 12) / (144 * fontScale.coerceAtLeast(1f) + 12)).toInt().coerceIn(1, if (widthDp >= 520) 3 else 2)
 
@@ -98,6 +101,7 @@ internal fun importColumns(widthDp: Float, fontScale: Float): Int =
 internal fun LumenImportSources(apps: List<ImportApp>, onChoose: (ImportApp) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columns = importColumns(maxWidth.value, LocalDensity.current.fontScale)
+        val inset = if (maxWidth < 520.dp) 12.dp else 20.dp
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
             orderedSources(apps).chunked(columns).forEach { row ->
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
@@ -105,12 +109,19 @@ internal fun LumenImportSources(apps: List<ImportApp>, onChoose: (ImportApp) -> 
                         Column(
                             Modifier.weight(1f).fillMaxHeight().lumenCard()
                                 .clickable(role = Role.Button) { onChoose(app) }
-                                .testTag("importApp-${app.name}").padding(Spacing.s4),
+                                .testTag("importApp-${app.name}").padding(inset),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             SourceTile(app)
-                            Text(app.name(), style = MaterialTheme.typography.titleMedium)
+                            val name = when (app) {
+                                ImportApp.Other -> stringResource(R.string.lumen_import_files)
+                                ImportApp.Obsidian -> stringResource(R.string.lumen_import_vault)
+                                ImportApp.Inkstead -> stringResource(R.string.lumen_import_archive)
+                                else -> app.name()
+                            }
+                            Text(name, style = MaterialTheme.typography.titleMedium)
                             val description = when (app) {
+                                ImportApp.Other -> R.string.lumen_import_files_hint
                                 ImportApp.OneNote -> R.string.imp_accepts_onenote
                                 ImportApp.Goodnotes -> R.string.imp_accepts_goodnotes
                                 ImportApp.Inkstead -> R.string.imp_accepts_inkstead

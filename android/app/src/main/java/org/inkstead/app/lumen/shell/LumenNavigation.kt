@@ -2,6 +2,11 @@
 
 package org.inkstead.app.lumen.shell
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import org.inkstead.app.design.InkDropdownMenu
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
@@ -331,8 +336,12 @@ fun LumenTopBar(
     onQuickOpen: () -> Unit,
     onSearch: (() -> Unit)? = null,
     onSettings: (() -> Unit)? = null,
+    overflow: Boolean = false,
+    deckSettings: (() -> Unit)? = null,
     todayActions: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
+    /** The place's own buttons after search and quick open: More is last. */
+    trailing: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val searchEntry = if (library && !titleShown) onSearch else null
@@ -370,13 +379,20 @@ fun LumenTopBar(
         },
         actions = {
             actions()
-            if (onSearch != null && searchEntry == null) {
-                InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), onSearch, modifier = Modifier.testTag("topSearch"))
-            }
-            if (todayActions != null) todayActions()
-            InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
-            if (onSettings != null) {
-                InkIconButton(painterResource(R.drawable.ic_lumen_nav_settings), stringResource(R.string.settings), onSettings, modifier = Modifier.testTag("todaySettings"))
+            val search = onSearch.takeIf { searchEntry == null }
+            if (overflow) {
+                FrameOverflow(onQuickOpen, onSettings, search, deckSettings)
+            } else {
+                if (search != null) {
+                    InkIconButton(painterResource(R.drawable.ic_search), stringResource(R.string.search), search, modifier = Modifier.testTag("topSearch"))
+                }
+                if (todayActions != null) todayActions() else {
+                    InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), onQuickOpen, modifier = Modifier.testTag("quickOpen"))
+                }
+                trailing()
+                if (onSettings != null) {
+                    InkIconButton(painterResource(R.drawable.ic_lumen_nav_settings), stringResource(R.string.settings), onSettings, modifier = Modifier.testTag("todaySettings"))
+                }
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
@@ -388,4 +404,36 @@ fun LumenTopBar(
         ),
         modifier = modifier.fillMaxWidth(),
     )
+}
+
+@Composable
+internal fun FrameOverflow(
+    onQuickOpen: () -> Unit,
+    onSettings: (() -> Unit)?,
+    onSearch: (() -> Unit)? = null,
+    deckSettings: (() -> Unit)? = null,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more),
+            { expanded = true }, Modifier.testTag("frameMore"))
+        InkDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (onSearch != null) DropdownMenuItem(
+                text = { Text(stringResource(R.string.search)) },
+                onClick = { expanded = false; onSearch() }, modifier = Modifier.testTag("topSearch"),
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.quick_open)) },
+                onClick = { expanded = false; onQuickOpen() }, modifier = Modifier.testTag("quickOpen"),
+            )
+            if (deckSettings != null) DropdownMenuItem(
+                text = { Text(stringResource(R.string.study_deck_settings)) },
+                onClick = { expanded = false; deckSettings() }, modifier = Modifier.testTag("studyDeckSettings"),
+            )
+            if (onSettings != null) DropdownMenuItem(
+                text = { Text(stringResource(R.string.settings)) },
+                onClick = { expanded = false; onSettings() }, modifier = Modifier.testTag("frameSettings"),
+            )
+        }
+    }
 }

@@ -50,8 +50,9 @@ object ScanImages {
         // With inJustDecodeBounds the decoder returns null and only fills in the size.
         (open() ?: return null).use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, PHOTO_MAX) }
+        val options = decodeOptions(bounds, PHOTO_MAX)
         val raw = open()?.use { BitmapFactory.decodeStream(it, null, options) } ?: return null
+        raw.density = Bitmap.DENSITY_NONE
         val degrees = open()?.use { orientation(it) } ?: 0
         val upright = scaleAndTurn(raw, PHOTO_MAX, degrees)
         dir.mkdirs()
@@ -71,10 +72,14 @@ object ScanImages {
     fun render(page: ScanPage, maxSide: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(page.file, bounds)
-        if (bounds.outWidth <= 0) return null
-        // The crop may keep only part of the photo, so read it a little larger than the result.
-        val photo = BitmapFactory.decodeFile(page.file, BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxSide * 3 / 2) })
-            ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        // A tight crop needs enough source pixels to fill the target, but a thumbnail must
+        // never request a full camera frame merely because the crop is tiny.
+        val (w, h) = CropMath.outputSize(page.quad, bounds.outWidth, bounds.outHeight)
+        val longSide = maxOf(bounds.outWidth, bounds.outHeight)
+        val target = (maxSide.toLong() * longSide / maxOf(w, h)).coerceIn(1L, maxSide * 2L).toInt()
+        val photo = BitmapFactory.decodeFile(page.file, decodeOptions(bounds, target)) ?: return null
+        photo.density = Bitmap.DENSITY_NONE
         val straight = straighten(photo, page.quad, maxSide)
         if (straight !== photo) photo.recycle()
         val turned = turn(straight, page.rotation)
@@ -86,8 +91,9 @@ object ScanImages {
     fun photo(page: ScanPage, maxSide: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(page.file, bounds)
-        if (bounds.outWidth <= 0) return null
-        val raw = BitmapFactory.decodeFile(page.file, BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxSide) }) ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val raw = BitmapFactory.decodeFile(page.file, decodeOptions(bounds, maxSide)) ?: return null
+        raw.density = Bitmap.DENSITY_NONE
         return scaleAndTurn(raw, maxSide, 0)
     }
 
@@ -151,8 +157,8 @@ object ScanImages {
             val px = IntArray(w * h)
             bitmap.getPixels(px, 0, w, 0, 0, w, h)
             bitmap.recycle()
-            val gray = IntArray(w * h) { luma(px[it]) }
-            val bw = ScanThreshold.adaptive(gray, w, h)
+            for (i in px.indices) px[i] = luma(px[i])
+            val bw = ScanThreshold.adaptive(px, w, h)
             for (i in px.indices) px[i] = if (bw[i]) BLACK else WHITE
             Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
         }
@@ -162,13 +168,17 @@ object ScanImages {
     fun grayPixels(bitmap: Bitmap): ByteArray {
         val w = bitmap.width
         val h = bitmap.height
-        val px = IntArray(w * h)
-        bitmap.getPixels(px, 0, w, 0, 0, w, h)
-        return ByteArray(w * h) { luma(px[it]).toByte() }
+        val row = IntArray(w)
+        val out = ByteArray(w * h)
+        for (y in 0 until h) {
+            bitmap.getPixels(row, 0, w, 0, y, w, 1)
+            for (x in row.indices) out[y * w + x] = luma(row[x]).toByte()
+        }
+        return out
     }
 
     fun jpeg(bitmap: Bitmap, quality: Int = 85): ByteArray =
-        java.io.ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
+        java.io.ByteArrayOutputStream().also { check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it)) }.toByteArray()
 
     private fun luma(c: Int): Int = ((c shr 16 and 0xFF) * 299 + (c shr 8 and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
 
@@ -184,11 +194,18 @@ object ScanImages {
         else -> 0
     }
 
-    private fun sampleSize(w: Int, h: Int, maxSide: Int): Int {
-        var s = 1
-        while (maxOf(w, h) / (s * 2) >= maxSide) s *= 2
-        return s
-    }
+    private fun decodeOptions(bounds: BitmapFactory.Options, maxSide: Int): BitmapFactory.Options =
+        BitmapFactory.Options().apply {
+            require(maxSide > 0)
+            val side = maxOf(bounds.outWidth, bounds.outHeight)
+            inSampleSize = 1
+            while (side / inSampleSize / 2 >= maxSide) inSampleSize *= 2
+            // Let the decoder do the last fractional scale instead of retaining a second,
+            // sometimes almost four times larger, source bitmap for the view.
+            inDensity = side / inSampleSize
+            inTargetDensity = minOf(inDensity, maxSide)
+            inScaled = true
+        }
 
     private fun scaleAndTurn(raw: Bitmap, maxSide: Int, degrees: Int): Bitmap {
         val (w, h) = CropMath.fit(raw.width, raw.height, maxSide)
@@ -213,24 +230,28 @@ object ScanThreshold {
 
     /** [gray] is 0 to 255 per pixel, row by row; true means black. */
     fun adaptive(gray: IntArray, w: Int, h: Int): BooleanArray {
-        val integral = LongArray((w + 1) * (h + 1))
-        for (y in 0 until h) {
-            var row = 0L
-            for (x in 0 until w) {
-                row += gray[y * w + x]
-                integral[(y + 1) * (w + 1) + x + 1] = integral[y * (w + 1) + x + 1] + row
-            }
-        }
+        // A rolling sum of columns gives the same clipped mean without a second full-page LongArray.
         val r = maxOf(4, maxOf(w, h) / 32)
+        val columns = IntArray(w)
         val out = BooleanArray(w * h)
+        var top = 0
+        var bottom = 0
         for (y in 0 until h) {
-            val y0 = maxOf(0, y - r)
-            val y1 = minOf(h, y + r + 1)
+            while (top < y - r) {
+                for (x in columns.indices) columns[x] -= gray[top * w + x]
+                top++
+            }
+            while (bottom < minOf(h, y + r + 1)) {
+                for (x in columns.indices) columns[x] += gray[bottom * w + x]
+                bottom++
+            }
+            var sum = 0L
+            var left = 0
+            var right = 0
             for (x in 0 until w) {
-                val x0 = maxOf(0, x - r)
-                val x1 = minOf(w, x + r + 1)
-                val sum = integral[y1 * (w + 1) + x1] - integral[y0 * (w + 1) + x1] - integral[y1 * (w + 1) + x0] + integral[y0 * (w + 1) + x0]
-                val mean = sum.toFloat() / ((x1 - x0) * (y1 - y0))
+                while (left < x - r) sum -= columns[left++]
+                while (right < minOf(w, x + r + 1)) sum += columns[right++]
+                val mean = sum.toFloat() / ((right - left) * (bottom - top))
                 out[y * w + x] = gray[y * w + x] < mean * DARKER
             }
         }

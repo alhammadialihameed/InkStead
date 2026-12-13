@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.library
 
+import org.inkstead.app.lumen.shell.FrameOverflow
+import org.inkstead.app.lumen.shell.LocalHomeSettings
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,7 +65,7 @@ class LumenHomeCounts(
 /**
  * The phone's Notes home in Lumen (board Phone-Library, view "home"): the large "Notes", the sync line, then the places
  * (Search, Recent, Pinned, All notes) and the folders as groups of rows on the grouped canvas, as on the iPhone. Tags
- * shows only where the places outside the first Lumen release show ([showTags]). The libraries and Trash stay last, in
+ * follows the navigation setting ([showTags]). The libraries and Trash stay last, in
  * a group of their own. The FAB is the caller's.
  */
 @Composable
@@ -87,7 +89,7 @@ fun LumenNotesHome(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = margin, vertical = Spacing.s2),
                 ) {
                     LocalHomeQuickOpen.current?.let { open ->
-                        InkIconButton(painterResource(R.drawable.ic_quick_open), stringResource(R.string.quick_open), open, modifier = Modifier.testTag("quickOpen"))
+                        FrameOverflow(open, LocalHomeSettings.current)
                     }
                     if (onOpenLibraries != null) {
                         InkIconButton(painterResource(R.drawable.ic_book), stringResource(R.string.collab_my_library), onOpenLibraries, modifier = Modifier.testTag("homeLibrarySwitcher"))

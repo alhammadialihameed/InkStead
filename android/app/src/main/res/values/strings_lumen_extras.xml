@@ -7,4 +7,6 @@
     <string name="trash_restore_plan">Restore: %1$d. Skip: %2$d. Locked items and entire folders containing locked items stay in Trash until you unlock them.</string>
     <string name="trash_restore_result">Restored: %1$d · Skipped because locked: %2$d · Failed: %3$d</string>
     <string name="trash_close">Close</string>
+    <string name="lumen_trash_empty">Empty trash…</string>
+    <string name="lumen_trash_retention">Emptied after 30 days</string>
 </resources>

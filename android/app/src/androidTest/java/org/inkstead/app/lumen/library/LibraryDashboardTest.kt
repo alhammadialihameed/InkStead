@@ -192,6 +192,24 @@ class LibraryDashboardTest {
         }
     }
 
+    @Test fun tabletTopBarHostsSelectAndMoreWithRecentActions() {
+        org.junit.Assume.assumeTrue(TestWindow.widthDp >= 600)
+        fixture.populateShelf()
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides repo) {
+                ReadingShot.Light.Theme { AppFrame(AppLayout.Sidebar) { CoreBridge.Version("9.9.9", isNative = true) } }
+            }
+        }
+        compose.waitForTag("recentStrip", 20_000)
+        compose.onNodeWithTag("recentShowAll").assertDoesNotExist()
+        compose.onNodeWithTag("clearRecent").assertDoesNotExist()
+        compose.onNodeWithTag("selectButton").assertExists()
+        compose.onNodeWithTag("libraryMore").performClick()
+        compose.waitForTag("importButton", 5_000)
+        compose.waitForTag("recentShowAll", 5_000)
+        compose.waitForTag("clearRecent", 5_000)
+    }
+
     @Test fun startFromTodayOpensStudy() {
         fixture.populateShelf()
         var studying by mutableStateOf(false)

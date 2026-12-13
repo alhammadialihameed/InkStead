@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="icon_picker_title">App icon</string>
+    <string name="icon_lumen_arch">Lumen Arch</string>
+    <string name="icon_paper_arch">Paper Arch</string>
+    <string name="icon_light_on">Light On</string>
+    <string name="icon_nib_arch">Nib Arch</string>
+    <string name="icon_one_stroke">One Stroke</string>
+    <string name="icon_picker_notice">When the icon changes in the background, Android may close Inkstead and move its home screen icon or pinned shortcuts.</string>
+</resources>

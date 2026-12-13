@@ -9,4 +9,9 @@
     <string name="lumen_pen_fountain_black">Black fountain pen</string>
     <string name="lumen_pen_pencil_gray">Gray pencil</string>
     <string name="lumen_pen_highlighter_yellow">Yellow highlighter</string>
+    <string name="lumen_pen_stylus">Stylus</string>
+    <string name="lumen_pen_side_button">Stylus button</string>
+    <string name="lumen_pen_side_button_hint">Held while writing. S Pen, USI pens and the BOOX side button.</string>
+    <string name="lumen_pen_palm">Palm rejection</string>
+    <string name="lumen_pen_palm_hint">Touches at least this wide are a resting hand, not a finger.</string>
 </resources>

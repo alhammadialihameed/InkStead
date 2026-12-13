@@ -166,7 +166,9 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         compose.onNodeWithTag("quickTaskText").performScrollTo().performTextInput(title)
         compose.onNodeWithTag("quickTaskText").performImeAction()
         compose.waitForTag("editTask")
-        if (has("taskListBar")) compose.onNodeWithTag("taskFilters").performClick()
+        // The filters sit behind their button where the bar has no room for them (phone list, tablet top bar).
+        if (has("taskListBar") || !has("showDone")) compose.onNodeWithTag("taskFilters").performClick()
+        compose.waitForTag("showDone")
         compose.onNodeWithTag("showDone").performScrollTo().performClick()
         val checkbox = hasContentDescription(title)
         compose.onNodeWithTag("taskList").performScrollToNode(checkbox)
@@ -396,6 +398,7 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         list.performScrollToIndex(0)
         capture("tasks-quick-add")
         if (!phone) {
+            compose.onNodeWithTag("tasksSubtitle").assertDoesNotExist()
             compose.onNodeWithTag("taskWeek").assertDoesNotExist()
             compose.onNodeWithTag("taskShortcutReminders").assertDoesNotExist()
             return
@@ -489,7 +492,12 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
             compose.onNodeWithTag("taskInspectorDate").assertTextContains("غدًا", substring = true)
         }
         capture("inspector")
-        if (compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
+        if (phone && compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
+            // The phone shows the inspector as a page of its own; Close goes back to the list.
+            compose.onNodeWithTag("taskInspectorClose").performClick()
+            compose.waitForNoTag("taskInspector")
+            compose.waitForTag("taskList")
+        } else if (compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
             val list = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
             val inspector = compose.onNodeWithTag("taskInspector").fetchSemanticsNode().boundsInRoot
             assertTrue(list.right <= inspector.left || inspector.right <= list.left)

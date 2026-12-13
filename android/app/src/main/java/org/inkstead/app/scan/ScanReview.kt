@@ -91,8 +91,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalConfiguration
+import org.inkstead.app.design.InkDropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import org.inkstead.app.R
 import org.inkstead.app.lumen.scan.ScanActions
 import org.inkstead.app.lumen.scan.ScanStrip
@@ -114,21 +120,30 @@ internal val ScanDark = InkTokens.Theme.DARK.colors
 /** The dark desk the pages lie on (crop-handles.json's desk, in the dark set). */
 internal val ScanDesk = CropHandlesTokens.desk(ScanDark)
 
-/** The page as it will be saved, read off the main thread; null while it loads. */
-@Composable
-internal fun rememberRendered(page: ScanPage, maxSide: Int): ImageBitmap? {
-    var image by remember(page) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(page, maxSide) {
-        image = withContext(Dispatchers.Default) { runCatching { ScanImages.render(page, maxSide)?.asImageBitmap() }.getOrNull() }
-    }
-    return image
-}
+// A lazy strip can request many decodes at once. Keep peak memory independent of scroll speed.
+private val previewWorker = Dispatchers.Default.limitedParallelism(1)
 
 @Composable
-private fun rememberPhoto(page: ScanPage, maxSide: Int): ImageBitmap? {
-    var image by remember(page.file) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(page.file, maxSide) {
-        image = withContext(Dispatchers.Default) { runCatching { ScanImages.photo(page, maxSide)?.asImageBitmap() }.getOrNull() }
+internal fun rememberRendered(page: ScanPage, maxSide: Int): ImageBitmap? =
+    rememberPreview(page, maxSide, original = false)
+
+@Composable
+private fun rememberPreview(page: ScanPage, maxSide: Int, original: Boolean): ImageBitmap? {
+    var image by remember(page, maxSide, original) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(page, maxSide, original) {
+        var unpublished: android.graphics.Bitmap? = null
+        try {
+            withContext(previewWorker) {
+                unpublished = runCatching {
+                    if (original) ScanImages.photo(page, maxSide) else ScanImages.render(page, maxSide)
+                }.getOrNull()
+            }
+            // Published images still belong to the render thread until its last display list is gone.
+            image = unpublished?.asImageBitmap()
+            unpublished = null
+        } finally {
+            unpublished?.recycle()
+        }
     }
     return image
 }
@@ -161,22 +176,64 @@ internal fun ScanReviewScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = Spacing.s3, vertical = Spacing.s2),
         ) {
             InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.scan_discard_a11y), onClose, modifier = Modifier.testTag("scanClose"), tint = ink.onSurface)
-            Column(Modifier.weight(1f)) {
-                Text(subtitle, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("scanSubtitle"))
-                Text(
-                    stringResource(R.string.scan_review_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ink.onSurface,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
             if (lumen) {
-                InkButton(
-                    stringResource(R.string.save), onSave, enabled = count > 0 && flow.draft == null,
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("scanSaveOpen"),
-                )
+                val resources = androidx.compose.ui.platform.LocalResources.current
+                val scope = rememberCoroutineScope()
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.lumen_scan_review), style = MaterialTheme.typography.titleMedium, fontSize = 20.sp, lineHeight = 26.sp,
+                        color = ink.onSurface, modifier = Modifier.semantics { heading() })
+                    Text(if (count == 0) subtitle else stringResource(R.string.lumen_scan_position, flow.selected + 1, count),
+                        style = MaterialTheme.typography.bodySmall, fontSize = 13.sp, lineHeight = 17.sp, color = ink.onSurfaceMuted, modifier = Modifier.testTag("scanSubtitle"))
+                }
+                if (flow.draft == null && count > 0) {
+                    InkIconButton(painterResource(R.drawable.ic_camera), stringResource(R.string.scan_add_pages), onAddPages,
+                        modifier = Modifier.testTag("scanAddCamera"), tint = ink.onSurface)
+                    if (LocalConfiguration.current.screenWidthDp >= 600) {
+                        InkIconButton(painterResource(R.drawable.ic_trash), stringResource(R.string.scan_delete),
+                            { deletePage(flow, resources, onUndoToast) }, modifier = Modifier.testTag("scanDelete"), tint = ink.onSurface)
+                    }
+                    val page = flow.selectedPage
+                    if (page != null) Box {
+                        var more by remember(page.id) { mutableStateOf(false) }
+                        InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { more = true },
+                            modifier = Modifier.testTag("scanMore"), tint = ink.onSurface)
+                        InkDropdownMenu(more, { more = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.scan_use_for_all)) },
+                                modifier = Modifier.testTag("scanFilterAll"),
+                                onClick = {
+                                    more = false
+                                    flow.pages = ScanPages.filterAll(flow.pages, page.filter)
+                                    onToast(resources.getString(R.string.scan_filter_all_done, resources.getString(filterName(page.filter))))
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.lumen_scan_edges_action)) },
+                                modifier = Modifier.testTag("scanDetectEdges"),
+                                onClick = {
+                                    more = false
+                                    scope.launch {
+                                        val result = withContext(previewWorker) { runCatching { ScanImages.boundary(page, false)?.quad() }.getOrNull() }
+                                        if (flow.selectedPage != page || flow.draft != null || flow.saveOpen) return@launch
+                                        flow.draft = result ?: page.quad
+                                        if (result == null) onToast(resources.getString(R.string.lumen_scan_no_edges))
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
             } else {
+                Column(Modifier.weight(1f)) {
+                    Text(subtitle, style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("scanSubtitle"))
+                    Text(
+                        stringResource(R.string.scan_review_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ink.onSurface,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
                 InkButton(stringResource(R.string.scan_add_pages), onAddPages, style = InkButtonStyle.Secondary, enabled = flow.draft == null, icon = painterResource(R.drawable.ic_scan), modifier = Modifier.heightIn(min = 44.dp).testTag("scanAddPages"))
                 InkButton(pluralStringResource(R.plurals.scan_save_pages, count, count), onSave, enabled = count > 0 && flow.draft == null, modifier = Modifier.heightIn(min = 44.dp).testTag("scanSaveOpen"))
             }
@@ -186,7 +243,7 @@ internal fun ScanReviewScreen(
             if (!lumen) PageStrip(flow)
             val frame = if (lumen) Modifier.padding(horizontal = Spacing.s4) else Modifier.background(ink.surfaceSunken).padding(Spacing.s4)
             Box(Modifier.weight(1f).fillMaxHeight().then(frame)) {
-                val desk = if (lumen && flow.draft == null) ink.surfaceSunken else ScanDesk
+                val desk = if (lumen) ink.surfaceSunken else ScanDesk
                 Box(Modifier.fillMaxSize().clip(RoundedCornerShape(if (lumen) 28.dp else 18.dp)).background(desk)) {
                     val page = flow.selectedPage
                     val draft = flow.draft
@@ -233,8 +290,8 @@ internal fun ScanReviewScreen(
                 org.inkstead.app.lumen.scan.ScanFooter(
                     actions = { ToolBar(flow, page, onRetake, onToast, onUndoToast) },
                     strip = {
-                        ScanStrip(flow.pages, flow.selected, flow::move, { flow.selected = it }, onAddPages) {
-                            rememberRendered(it, ScanImages.THUMB_MAX)
+                        ScanStrip(flow.pages, flow.selected, flow::move, { flow.selected = it }, onAddPages, onSave) {
+                            rememberRendered(it, with(LocalDensity.current) { 76.dp.roundToPx() })
                         }
                     },
                 )
@@ -329,10 +386,32 @@ private fun thumbRatio(page: ScanPage): Float {
 /** The page on the desk, as it will be saved, with "Page 2 of 4 · Whole photo" over it. */
 @Composable
 private fun PagePreview(page: ScanPage, index: Int, count: Int) {
+    if (lumenScan()) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+            val (w, h) = CropMath.outputSize(page.quad, page.photoWidth, page.photoHeight, page.rotation)
+            val config = LocalConfiguration.current
+            val density = LocalDensity.current
+            val limit = when {
+                config.smallestScreenWidthDp < 600 -> 414.dp
+                config.screenWidthDp > config.screenHeightDp -> 442.dp
+                else -> 635.dp
+            }
+            val scale = minOf(constraints.maxWidth.toFloat() / w, constraints.maxHeight.toFloat() / h,
+                with(density) { limit.toPx() } / maxOf(w, h))
+            val side = (maxOf(w, h) * scale).roundToInt().coerceIn(1, ScanImages.PREVIEW_MAX)
+            val label = stringResource(R.string.scan_scanned_page, index + 1)
+            rememberRendered(page, side)?.let {
+                Image(it, label, contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(with(density) { (w * scale).toDp() }, with(density) { (h * scale).toDp() })
+                        .shadow(8.dp).testTag("scanPagePreview"))
+            }
+        }
+        return
+    }
     val image = rememberRendered(page, ScanImages.PREVIEW_MAX)
     val state = stringResource(if (page.quad.isWhole) R.string.scan_crop_whole_state else R.string.scan_crop_hand_state)
     val label = stringResource(R.string.scan_scanned_page, index + 1)
-    val margin = if (lumenScan()) Spacing.s3 else Spacing.s8
+    val margin = Spacing.s8
     Box(Modifier.fillMaxSize().padding(start = margin, end = margin, top = 64.dp, bottom = margin), contentAlignment = Alignment.Center) {
         image?.let {
             Image(
@@ -344,11 +423,7 @@ private fun PagePreview(page: ScanPage, index: Int, count: Int) {
         }
     }
     Box(Modifier.fillMaxWidth().padding(top = Spacing.s4), contentAlignment = Alignment.TopCenter) {
-        if (lumenScan()) {
-            org.inkstead.app.design.LumenRoll(index + 1) { number ->
-                Pill(stringResource(R.string.scan_page_pill, number, count, state), Modifier.testTag("scanPill"))
-            }
-        } else Pill(stringResource(R.string.scan_page_pill, index + 1, count, state), Modifier.testTag("scanPill"))
+        Pill(stringResource(R.string.scan_page_pill, index + 1, count, state), Modifier.testTag("scanPill"))
     }
 }
 
@@ -410,7 +485,7 @@ internal fun ScanToast(text: String, modifier: Modifier = Modifier, action: Pair
 @Composable
 private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, onDraft: (ScanQuad) -> Unit) {
     val ink = LocalInkColors.current
-    val photo = rememberPhoto(page, ScanImages.PREVIEW_MAX)
+    val lumen = lumenScan()
     val current by rememberUpdatedState(draft)
     val names = listOf(R.string.scan_corner_top_start, R.string.scan_corner_top_end, R.string.scan_corner_bottom_end, R.string.scan_corner_bottom_start).map { stringResource(it) }
     Box(Modifier.fillMaxWidth().padding(top = Spacing.s4), contentAlignment = Alignment.TopCenter) {
@@ -425,6 +500,8 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
         val k = minOf(boxW / pw, boxH / ph)
         val w = pw * k
         val h = ph * k
+        val side = if (lumen) maxOf(w, h).roundToInt().coerceIn(1, ScanImages.PREVIEW_MAX) else ScanImages.PREVIEW_MAX
+        val photo = rememberPreview(page, side, original = true)
         val left = (boxW - w) / 2
         val top = (boxH - h) / 2
         Box(Modifier.matchParentSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
@@ -435,7 +512,7 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
                     contentScale = ContentScale.FillBounds,
                     modifier = Modifier
                         .absoluteOffset { IntOffset(left.roundToInt(), top.roundToInt()) }
-                        .size(with(density) { w.toDp() }, with(density) { h.toDp() }),
+                        .size(with(density) { w.toDp() }, with(density) { h.toDp() }).testTag("scanCropPhoto"),
                 )
             }
             Canvas(Modifier.matchParentSize()) {
@@ -449,10 +526,11 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
                 clipPath(edge, ClipOp.Difference) {
                     drawRect(ScanDark.scrim, Offset(left, top), androidx.compose.ui.geometry.Size(w, h))
                 }
-                drawPath(edge, CropHandlesTokens.handleFill(ScanDark), style = Stroke(width = 3.dp.toPx()))
-                drawPath(edge, CropHandlesTokens.edge(ScanDark), style = Stroke(width = 1.5.dp.toPx()))
+                if (lumen) drawPath(edge, ink.accentFill, style = Stroke(width = 2.dp.toPx()))
+                else drawPath(edge, CropHandlesTokens.handleFill(ScanDark), style = Stroke(width = 3.dp.toPx()))
+                if (!lumen) drawPath(edge, CropHandlesTokens.edge(ScanDark), style = Stroke(width = 1.5.dp.toPx()))
             }
-            val handle = 44.dp
+            val handle = if (lumen) 48.dp else 44.dp
             val half = with(density) { handle.toPx() / 2 }
             // Flow 10 bug (crop-handles.json): TalkBack moves a corner with actions, no dragging needed.
             val moveWords = listOf(R.string.scan_move_up, R.string.scan_move_down, R.string.scan_move_left, R.string.scan_move_right).map { stringResource(it) }
@@ -484,7 +562,7 @@ private fun CropEditor(page: ScanPage, index: Int, count: Int, draft: ScanQuad, 
                         }
                         .testTag("scanCorner-$i"),
                 ) {
-                    Box(Modifier.size(22.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(CropHandlesTokens.handleFill(ScanDark)).border(2.dp, CropHandlesTokens.handle(ScanDark), CircleShape))
+                    Box(Modifier.size(22.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(CropHandlesTokens.handleFill(ScanDark)).border(if (lumen) 3.dp else 2.dp, if (lumen) ink.accentFill else CropHandlesTokens.handle(ScanDark), CircleShape))
                 }
             }
         }
@@ -509,24 +587,28 @@ private fun CropBar(onWhole: () -> Unit, onCancel: () -> Unit, onDone: () -> Uni
     }
 }
 
+private fun deletePage(flow: ScanFlow, resources: android.content.res.Resources, toast: (String, () -> Unit) -> Unit) {
+    val message = if (flow.pages.size == 1) resources.getString(R.string.scan_last_deleted)
+        else resources.getString(R.string.scan_page_deleted, flow.selected + 1)
+    flow.delete()
+    toast(message) { flow.undoDelete() }
+}
+
+private fun filterName(filter: ScanFilter) = when (filter) {
+    ScanFilter.Original -> R.string.scan_filter_original
+    ScanFilter.Colour -> R.string.lumen_scan_colour
+    ScanFilter.Greyscale -> R.string.scan_filter_grey
+    ScanFilter.BlackAndWhite -> R.string.scan_filter_bw
+}
+
 /** Crop, Rotate, the three filters with "Use for all pages", Retake and Delete (Review A1). */
 @Composable
 private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToast: (String) -> Unit, onUndoToast: (String, () -> Unit) -> Unit) {
     val ink = LocalInkColors.current
-    val names = mapOf(
-        ScanFilter.Original to stringResource(R.string.scan_filter_original),
-        ScanFilter.Colour to stringResource(R.string.lumen_scan_colour),
-        ScanFilter.Greyscale to stringResource(R.string.scan_filter_grey),
-        ScanFilter.BlackAndWhite to stringResource(R.string.scan_filter_bw),
-    )
-    val deleted = stringResource(R.string.scan_page_deleted, flow.selected + 1)
+    val names = ScanFilter.entries.associateWith { stringResource(filterName(it)) }
     val allDone = stringResource(R.string.scan_filter_all_done, names.getValue(page.filter))
-    val lastDeleted = stringResource(R.string.scan_last_deleted)
-    val delete = {
-        val last = flow.pages.size == 1
-        flow.delete()
-        onUndoToast(if (last) lastDeleted else deleted) { flow.undoDelete() }
-    }
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    val delete = { deletePage(flow, resources, onUndoToast) }
     val applyAll = {
         flow.pages = ScanPages.filterAll(flow.pages, page.filter)
         onToast(allDone)
@@ -534,7 +616,7 @@ private fun ToolBar(flow: ScanFlow, page: ScanPage, onRetake: () -> Unit, onToas
     if (lumenScan()) {
         ScanActions(
             page.filter, names, onPick = { filter -> flow.update { it.copy(filter = filter) } },
-            onAll = applyAll, onCrop = { flow.draft = page.quad }, onRotate = { flow.update { it.rotatedLeft() } },
+            onCrop = { flow.draft = page.quad }, onRotate = { flow.update { it.rotatedLeft() } },
             onRetake = onRetake, onDelete = delete,
         )
         return

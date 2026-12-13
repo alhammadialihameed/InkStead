@@ -700,7 +700,14 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }
-                if (showType) {
+                if (showType && lumen) org.inkstead.app.lumen.epub.LumenTextDisplay(
+                    settings = settings,
+                    onChange = {
+                        touched = true
+                        settings = it
+                    },
+                    onClose = { showType = false },
+                ) else if (showType) {
                     Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { showType = false })
                     TextDisplayPanel(
                         settings = settings,
@@ -1271,19 +1278,14 @@ private fun flatten(links: List<Link>, level: Int): List<Pair<Link, Int>> =
 @Composable
 private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
-    val lumen = LocalAppSettings.current?.lumen?.epub == true
     Surface(
         color = ink.surfaceRaised,
-        shape = RoundedCornerShape(if (lumen) 28.dp else 16.dp),
+        shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, ink.outline),
-        shadowElevation = if (lumen && org.inkstead.app.design.LocalEink.current) 0.dp else 8.dp,
+        shadowElevation = 8.dp,
         modifier = modifier.width(360.dp).testTag("typographySheet"),
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
-            if (lumen) Text(
-                stringResource(R.string.doc_typography), style = MaterialTheme.typography.titleLarge,
-                color = ink.onSurface, modifier = Modifier.padding(bottom = 16.dp),
-            )
             // Text size on InkSlider, with its percent (epub-reader-settings).
             org.inkstead.inkdesign.InkSlider(
                 label = stringResource(R.string.doc_font_size),
@@ -1396,10 +1398,10 @@ private fun TextDisplayPanel(settings: ReaderSettings, onChange: (ReaderSettings
                             .semantics(mergeDescendants = true) { role = Role.RadioButton; selected = on; contentDescription = name }
                             .testTag("theme-$t"),
                     ) {
-                        val swatch = if (lumen) androidx.compose.foundation.shape.CircleShape else RoundedCornerShape(12.dp)
+                        val swatch = RoundedCornerShape(12.dp)
                         Box(
                             contentAlignment = Alignment.Center,
-                            modifier = (if (lumen) Modifier.size(48.dp) else Modifier.fillMaxWidth().height(44.dp))
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
                                 .clip(swatch)
                                 .background(bg)
                                 .border(if (on) 2.dp else 1.dp, if (on) ink.accent else ink.outline, swatch),

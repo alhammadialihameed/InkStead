@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import org.inkstead.inkdesign.InkTextField
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -121,7 +122,10 @@ import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkEmptyState
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenCanvas
-import org.inkstead.inkdesign.LumenGlow
+import org.inkstead.inkdesign.lumenCard
+import org.inkstead.app.lumen.shell.LocalHomeQuickOpen
+import org.inkstead.inkdesign.lumenHeroLight
+import org.inkstead.app.lumen.shell.lumenOverline
 import org.inkstead.inkdesign.LumenToastStack
 import org.inkstead.inkdesign.LumenToastState
 
@@ -368,7 +372,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = side, end = side, top = Spacing.s4, bottom = if (fab) FabClearance else Spacing.s6),
+                    .padding(start = side, end = side, top = if (LocalTodayBar.current != null) 0.dp else Spacing.s4, bottom = if (fab) FabClearance else Spacing.s6),
             ) {
                 val weekStrip: @Composable () -> Unit = {
                     WeekRow(week, day, marked, locale) { selected = it.toString() }
@@ -474,7 +478,23 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     }
 
     if (monthOpen) {
-        GoToDateDialog(repository, day, locale, onDismiss = { monthOpen = false }) { day ->
+        GoToDateDialog(
+            repository = repository,
+            today = day,
+            locale = locale,
+            // The phone's bar has these in its More menu. Without that bar the week strip has only the calendar button.
+            options = if (LocalTodayBar.current != null) null else ({
+                CalendarOptions(
+                    showSystemCalendar = showSystemCalendar,
+                    onToggleSystemCalendar = { toggleSystemCalendar(!showSystemCalendar) },
+                    onOpenCalendarTxt = {
+                        monthOpen = false
+                        onOpenPath(calendar, null)
+                    },
+                )
+            }),
+            onDismiss = { monthOpen = false },
+        ) { day ->
             monthOpen = false
             selected = day.toString()
         }
@@ -503,8 +523,9 @@ private fun TodayTitle(
 ) {
     val ink = LocalInkColors.current
     val bar = LocalTodayBar.current
+    val quickOpen = LocalHomeQuickOpen.current
     val buttons: @Composable () -> Unit = {
-        TodayActions(onGoToDate, menu, onMenu, showSystemCalendar, onToggleSystemCalendar, onOpenCalendarTxt)
+        TodayActions(onGoToDate, menu, onMenu, showSystemCalendar, onToggleSystemCalendar, onOpenCalendarTxt, quickOpen)
     }
     if (bar != null) {
         val latest by rememberUpdatedState(buttons)
@@ -516,14 +537,22 @@ private fun TodayTitle(
     }
     Row(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).alignBy(LastBaseline).semantics(mergeDescendants = true) { heading() }) {
-            Text(over.uppercase(LocalConfiguration.current.locales[0]), style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayLumenDate"))
+            Text(over.uppercase(LocalConfiguration.current.locales[0]), style = lumenOverline(), color = ink.onSurfaceMuted, modifier = Modifier.testTag("todayLumenDate"))
             Text(stringResource(if (current) R.string.kb_today else R.string.kb_daily_note), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = ink.onSurface, modifier = Modifier.testTag("todayLumenTitle").lumenLargeTitle())
         }
         if (week != null) Box(Modifier.width(350.dp).align(Alignment.CenterVertically)) { week() }
         if (bar == null) {
             // Align with the title baseline even when an Arabic line is taller.
+            // Tablet keeps only the calendar button beside the week strip; calendar options live in its dialog.
             val baseline: (Measured) -> Int = { it.measuredHeight * 3 / 4 }
-            Row(Modifier.alignBy(baseline)) { buttons() }
+            Row(Modifier.alignBy(baseline)) {
+                InkIconButton(
+                    painterResource(R.drawable.ic_kb_calendar),
+                    stringResource(R.string.lumen_today_go_to_date),
+                    onGoToDate,
+                    modifier = Modifier.testTag("todayGoToDate"),
+                )
+            }
         }
     }
 }
@@ -536,6 +565,7 @@ private fun TodayActions(
     showSystemCalendar: Boolean,
     onToggleSystemCalendar: () -> Unit,
     onOpenCalendarTxt: () -> Unit,
+    quickOpen: (() -> Unit)?,
 ) {
     InkIconButton(
         painterResource(R.drawable.ic_kb_calendar),
@@ -546,6 +576,11 @@ private fun TodayActions(
     Box {
         InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { onMenu(true) }, modifier = Modifier.testTag("todayMenu"))
         InkDropdownMenu(expanded = menu, onDismissRequest = { onMenu(false) }) {
+            if (quickOpen != null) DropdownMenuItem(
+                text = { Text(stringResource(R.string.quick_open)) },
+                onClick = { onMenu(false); quickOpen() },
+                modifier = Modifier.testTag("quickOpen"),
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.kb_today_show_calendar)) },
                 trailingIcon = { if (showSystemCalendar) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
@@ -575,22 +610,23 @@ private fun HeroCard(repository: InkRepository, item: LibraryItem, live: Boolean
     val progress = readingLabel(repository, item)
     val folder = item.parent.takeIf { it.isNotEmpty() }?.let { LibraryPaths.fileName(it) }
     val edited = stringResource(R.string.lumen_today_edited, relativeTime(item.modifiedMs, now))
-    LumenGlow(live = live, modifier = Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")) {
+    Column(Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")
+        .lumenCard(radius = 28.dp).lumenHeroLight(live).padding(horizontal = 22.dp, vertical = 20.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val separate = maxWidth >= 520.dp * LocalDensity.current.fontScale && progress != null
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(painterResource(kindIcon(item)), null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.lumen_today_continue).uppercase(LocalConfiguration.current.locales[0]),
-                            style = MaterialTheme.typography.labelMedium, color = ink.onSurfaceMuted)
+                            style = lumenOverline(), color = ink.onSurfaceMuted)
                     }
-                    Text(item.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
-                        color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    Text(item.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                        color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                     Text(listOfNotNull(folder?.let(::isolate), progress.takeUnless { separate }, edited).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     InkButton(stringResource(R.string.doc_continue), onOpen, icon = painterResource(kindIcon(item)),
-                        modifier = Modifier.padding(top = 10.dp).testTag("todayLumenContinue"))
+                        modifier = Modifier.padding(top = 14.dp).testTag("todayLumenContinue"))
                 }
                 if (separate && progress != null) Text(progress, Modifier.width(144.dp).testTag("todayPosition"),
                     style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = ink.onSurface)
@@ -699,6 +735,7 @@ private fun GoToDateDialog(
     repository: InkRepository,
     today: LocalDate,
     locale: Locale,
+    options: (@Composable () -> Unit)?,
     onDismiss: () -> Unit,
     onPick: (LocalDate) -> Unit,
 ) {
@@ -713,7 +750,8 @@ private fun GoToDateDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.lumen_today_go_to_date)) },
         text = {
-            Column {
+            // The options and large text can be taller than a low window.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         month.atDay(1).format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)),
@@ -725,11 +763,59 @@ private fun GoToDateDialog(
                     InkIconButton(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.kb_next_month), { month = month.plusMonths(1) })
                 }
                 MonthGrid(month, WeekFields.of(locale).firstDayOfWeek, locale, selected = today, today = LocalDate.now(), marked = dates, onPick = onPick)
+                if (options != null) options()
             }
         },
         confirmButton = {},
         dismissButton = { InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet) },
     )
+}
+
+/** What the phone keeps in Today's More menu: your Android calendar in the agenda, and calendar.txt. */
+@Composable
+private fun CalendarOptions(showSystemCalendar: Boolean, onToggleSystemCalendar: () -> Unit, onOpenCalendarTxt: () -> Unit) {
+    val ink = LocalInkColors.current
+    HorizontalDivider(Modifier.padding(vertical = Spacing.s2), color = ink.outline)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(Spacing.s2))
+            .toggleable(value = showSystemCalendar, role = Role.Checkbox) { onToggleSystemCalendar() }
+            .padding(horizontal = Spacing.s2)
+            .testTag("todayShowCalendar"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+    ) {
+        Text(
+            stringResource(R.string.kb_today_show_calendar),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (showSystemCalendar) {
+            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = ink.accent, modifier = Modifier.size(18.dp))
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(Spacing.s2))
+            .clickable(role = Role.Button, onClick = onOpenCalendarTxt)
+            .padding(horizontal = Spacing.s2)
+            .testTag("todayOpenCalendar"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+    ) {
+        Icon(painterResource(R.drawable.ic_kb_calendar), contentDescription = null, tint = ink.onSurfaceMuted, modifier = Modifier.size(18.dp))
+        Text(
+            stringResource(R.string.kb_open_calendar_txt),
+            style = MaterialTheme.typography.bodyMedium,
+            color = ink.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }
 
 /** "Friday 11 December" in the reader's language. */

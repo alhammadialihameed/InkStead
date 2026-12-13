@@ -39,8 +39,12 @@ internal fun canSendCopy(item: LibraryItem): Boolean =
 @Composable
 internal fun SendCopy(repository: InkRepository, exchange: Exchange) {
     var choosing by remember(repository.librarySwitches, repository.encryptionRevision) { mutableStateOf(false) }
-    InkButton(stringResource(if (choosing) R.string.cancel else R.string.round7_copy),
-        { choosing = !choosing }, modifier = Modifier.testTag("sendCopy"))
+    org.inkstead.app.lumen.sync.LumenSyncRow(
+        R.drawable.ic_copy, org.inkstead.inkdesign.LumenTileHue.Blue, { choosing = !choosing },
+        Modifier.testTag("sendCopy"),
+    ) {
+        Text(stringResource(if (choosing) R.string.cancel else R.string.lumen_share_copy_pick))
+    }
     ExchangeDialogs(exchange)
     if (!choosing) return
     var retry by remember { mutableStateOf(0) }

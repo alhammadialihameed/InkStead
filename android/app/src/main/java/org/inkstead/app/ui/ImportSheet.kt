@@ -6,7 +6,12 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import org.inkstead.app.lumen.extras.LumenPage
+import org.inkstead.app.lumen.extras.TonalAction
+import org.inkstead.app.lumen.importer.featuredSources
+import org.inkstead.inkdesign.InkSearchField
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -33,6 +38,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.toggleable
@@ -264,6 +270,7 @@ class ImportFlow internal constructor(
         private set
     var step by mutableStateOf(ImportStep.Pick)
         private set
+    internal var allSources by mutableStateOf(false)
     var query by mutableStateOf("")
     var app by mutableStateOf<ImportApp?>(null)
         private set
@@ -603,6 +610,7 @@ class ImportFlow internal constructor(
         selectionJob?.cancel()
         this.folder = folder
         query = ""
+        allSources = false
         app = null
         picked = null
         outcome = null
@@ -1392,33 +1400,51 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
     val lumen = LocalAppSettings.current?.lumen?.importer == true
     val ink = LocalInkColors.current
     val history = if (lumen && flow.step == ImportStep.Pick) flow.history.page else null
-    val picker = lumen && flow.step == ImportStep.Pick && history == null
-    InkDialog(
-        onDismissRequest = { if (history != null) flow.history.back() else flow.close() },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        BoxWithConstraints(if (picker) Modifier.fillMaxSize() else Modifier.padding(Spacing.s4), contentAlignment = Alignment.Center) {
-            Surface(
-                color = if (lumen) ink.surfaceGrouped else ink.surfaceRaised,
-                contentColor = ink.onSurface,
-                shape = RoundedCornerShape(if (picker) 0.dp else 20.dp),
-                modifier = if (picker) Modifier.fillMaxSize().testTag("importSheet") else Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxWidth()
-                    .heightIn(max = minOf(maxHeight, 720.dp))
-                    .testTag("importSheet"),
-            ) {
-                if (history != null) {
-                    LumenImportHistory(flow.history, history, flow::close)
-                } else Column {
-                    if (!picker && flow.step != ImportStep.Report) SheetHeader(flow, lumen)
-                    when (flow.step) {
-                        ImportStep.Pick -> PickStep(flow, onExportLibrary, lumen)
-                        ImportStep.Source -> SourceStep(flow, lumen)
-                        ImportStep.Importing -> ImportingStep(flow, lumen)
-                        ImportStep.Report -> flow.outcome?.let { ReportStep(flow, it, lumen) }
-                    }
+    val contents: @Composable () -> Unit = {
+        if (history != null) {
+            LumenImportHistory(flow.history, history, flow::close)
+        } else Column {
+            if (flow.step != ImportStep.Report && !(lumen && flow.step == ImportStep.Pick)) SheetHeader(flow, lumen)
+            when (flow.step) {
+                ImportStep.Pick -> PickStep(flow, onExportLibrary, lumen)
+                ImportStep.Source -> SourceStep(flow, lumen)
+                ImportStep.Importing -> ImportingStep(flow, lumen)
+                ImportStep.Report -> flow.outcome?.let { ReportStep(flow, it, lumen) }
+            }
+        }
+    }
+    if (lumen) {
+        fun back() {
+            when {
+                history != null -> flow.history.back()
+                flow.step == ImportStep.Source -> flow.back()
+                flow.step == ImportStep.Pick && flow.allSources -> {
+                    flow.query = ""
+                    flow.allSources = false
                 }
+                else -> flow.close()
+            }
+        }
+        BackHandler(onBack = ::back)
+        Surface(Modifier.fillMaxSize().testTag("importSheet"), color = ink.surfaceGrouped, contentColor = ink.onSurface) {
+            if (flow.step == ImportStep.Pick && history == null) {
+                LumenPage(
+                    stringResource(if (flow.allSources) R.string.lumen_import_more_apps else R.string.imp_banner_title),
+                    ::back, if (flow.allSources) "importAllBack" else "importClose", Modifier.testTag("lumenImport"),
+                ) { androidx.compose.runtime.key(flow.allSources) { contents() } }
+            } else {
+                Box(Modifier.systemBarsPadding()) { contents() }
+            }
+        }
+    } else {
+        InkDialog(onDismissRequest = flow::close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            BoxWithConstraints(Modifier.padding(Spacing.s4), contentAlignment = Alignment.Center) {
+                Surface(
+                    color = ink.surfaceRaised, contentColor = ink.onSurface, shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+                        .heightIn(max = minOf(maxHeight, 720.dp)).testTag("importSheet"),
+                    content = contents,
+                )
             }
         }
     }
@@ -1477,7 +1503,8 @@ private fun PdfImportButton(choice: PdfImport, style: InkButtonStyle, onClick: (
         PdfImport.Recover -> R.string.lumen_import_recover
         PdfImport.Notebook -> R.string.lumen_import_pdf_notebook
     }
-    InkButton(stringResource(label), onClick, style = style, modifier = Modifier.testTag("importPdf${choice.name}"))
+    if (style == InkButtonStyle.Secondary) TonalAction(stringResource(label), onClick, Modifier.testTag("importPdf${choice.name}"))
+    else InkButton(stringResource(label), onClick, style = style, modifier = Modifier.testTag("importPdf${choice.name}"))
 }
 
 @Composable
@@ -1567,7 +1594,9 @@ private fun ArchivePasswordDialog(
                     error = prompt.error,
                     fieldModifier = Modifier.testTag("importArchivePassword"),
                 )
-                InkButton(
+                if (lumen) TonalAction(
+                    stringResource(R.string.imp_zip_dont_know), onSkip, Modifier.fillMaxWidth().testTag("importArchiveDontKnow"),
+                ) else InkButton(
                     stringResource(R.string.imp_zip_dont_know),
                     onSkip,
                     style = InkButtonStyle.Secondary,
@@ -1645,17 +1674,17 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?, lumen: Bo
         verticalArrangement = Arrangement.spacedBy(if (lumen) Spacing.s3 else Spacing.s4),
     ) {
         if (lumen) {
-            Row(Modifier.fillMaxWidth().testTag("lumenImport"), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.imp_banner_title), Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                )
-                InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), flow::close, Modifier.testTag("importClose"))
-            }
             ImportAvailability()
-            Text(stringResource(R.string.lumen_import_hint), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
-        } else Banner()
-        SearchBox(flow.query, onChange = { flow.query = it }, lumen = lumen)
+            if (flow.allSources) {
+                InkSearchField(
+                    flow.query, { flow.query = it }, stringResource(R.string.imp_search_hint),
+                    stringResource(R.string.clear_search), fieldModifier = Modifier.testTag("importSearch"), lumen = true,
+                )
+            } else Text(stringResource(R.string.lumen_import_hint), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
+        } else {
+            Banner()
+            SearchBox(flow.query, onChange = { flow.query = it }, lumen = false)
+        }
         if (groups.isEmpty()) {
             Text(
                 stringResource(R.string.imp_no_match),
@@ -1665,8 +1694,15 @@ private fun PickStep(flow: ImportFlow, onExportLibrary: (() -> Unit)?, lumen: Bo
             )
         }
         if (lumen) {
-            LumenImportSources(groups.flatMap { it.apps }, flow::choose)
-            EarlierImports(flow.history)
+            val visible = groups.flatMap { it.apps }
+            LumenImportSources(if (flow.allSources) visible else featuredSources(visible), flow::choose)
+            if (!flow.allSources) {
+                InkButton(
+                    stringResource(R.string.lumen_import_more_apps), { flow.allSources = true },
+                    Modifier.testTag("importAll"), style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_more),
+                )
+                EarlierImports(flow.history)
+            }
         } else BoxWithConstraints {
             val columns = if (maxWidth >= 480.dp && LocalDensity.current.fontScale < 1.5f) 2 else 1
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
@@ -2198,7 +2234,8 @@ private fun ImportingStep(flow: ImportFlow, lumen: Boolean) {
                 enabled = !flow.stopping,
                 modifier = Modifier.heightIn(min = 48.dp).testTag("importStop"),
             )
-            InkButton(stringResource(R.string.imp_background), { flow.close() }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp).testTag("importBackground"))
+            if (lumen) TonalAction(stringResource(R.string.imp_background), { flow.close() }, Modifier.testTag("importBackground"))
+            else InkButton(stringResource(R.string.imp_background), { flow.close() }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp).testTag("importBackground"))
         }
     }
 }
@@ -2254,7 +2291,9 @@ fun ImportProgressBanner(
                     enabled = !state.stopping,
                     modifier = Modifier.heightIn(min = if (lumen) 48.dp else 40.dp).testTag("importBannerStop"),
                 )
-                InkButton(
+                if (lumen && !state.needsDecision) TonalAction(
+                    actionLabel, onShowProgress, Modifier.testTag("importBannerShowProgress"),
+                ) else InkButton(
                     actionLabel,
                     onShowProgress,
                     style = if (state.needsDecision) InkButtonStyle.Primary else InkButtonStyle.Secondary,
@@ -2510,7 +2549,7 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome, lumen: Boolean)
         }
         if (!lumen) HorizontalDivider(color = ink.surfaceSunken)
         Column(Modifier.padding(start = Spacing.s6, end = Spacing.s6, top = 18.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(Spacing.s4)) {
-            val stats = outcome.stats
+            val stats = if (lumen) outcome.stats.filter { it.count > 0 || it.skipped > 0 } else outcome.stats
             val columns = when {
                 !lumen -> 3
                 LocalDensity.current.fontScale >= 1.3f -> 1
@@ -2560,11 +2599,14 @@ private fun ReportStep(flow: ImportFlow, outcome: ImportOutcome, lumen: Boolean)
                 }
             }
             if (lumen) {
-                InkButton(stringResource(R.string.lumen_import_more), flow::importMore, style = InkButtonStyle.Secondary,
+                TonalAction(stringResource(R.string.lumen_import_more), flow::importMore,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("reportMore"))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s3)) {
-                InkButton(stringResource(R.string.ex_report_save), { saveReport(context, outcome, title, rows) }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"))
+                if (lumen) TonalAction(
+                    stringResource(R.string.ex_report_save), { saveReport(context, outcome, title, rows) },
+                    Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"),
+                ) else InkButton(stringResource(R.string.ex_report_save), { saveReport(context, outcome, title, rows) }, style = InkButtonStyle.Secondary, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportSave"))
                 InkButton(stringResource(R.string.ex_report_show), { flow.showInLibrary() }, modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("reportShow"))
             }
         }
@@ -2599,7 +2641,10 @@ private fun LookRowView(row: LookRow, modifier: Modifier, onAction: (LookAction)
             }
         }
         row.action?.let { action ->
-            InkButton(stringResource(if (action is LookAction.Open) R.string.import_finding_open else R.string.import_finding_unlock), { onAction(action) }, style = InkButtonStyle.Secondary, modifier = Modifier.heightIn(min = 48.dp).testTag(if (action is LookAction.Open) "findingOpen" else "findingUnlock"))
+            val label = stringResource(if (action is LookAction.Open) R.string.import_finding_open else R.string.import_finding_unlock)
+            val button = Modifier.heightIn(min = 48.dp).testTag(if (action is LookAction.Open) "findingOpen" else "findingUnlock")
+            if (LocalAppSettings.current?.lumen?.importer == true) TonalAction(label, { onAction(action) }, button)
+            else InkButton(label, { onAction(action) }, button, style = InkButtonStyle.Secondary)
         }
     }
 }

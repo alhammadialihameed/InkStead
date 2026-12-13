@@ -123,6 +123,22 @@ class LumenKitTest {
     }
 
     @Test
+    fun selectedEdgeShowsOnlyInHighContrastAndEink() {
+        assertFalse(needsSelectedEdge(InkTokens.light, eink = false))
+        assertFalse(needsSelectedEdge(InkTokens.dark, eink = false))
+        assertFalse(needsSelectedEdge(InkTokens.paper, eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.light, eink = true))
+        assertTrue(needsSelectedEdge(InkTokens.eink, eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.eink, eink = true))
+        assertTrue(needsSelectedEdge(InkTokens.hcLight, eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.hcDark, eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.light.withMoreContrast(), eink = false))
+        assertTrue(needsSelectedEdge(InkTokens.dark.withMoreContrast(), eink = false))
+        // The classic look (every Lumen area off) keeps the edge in every theme.
+        for (theme in InkTokens.Theme.entries) assertTrue(needsSelectedEdge(theme.colors, eink = false, lumen = false))
+    }
+
+    @Test
     fun atMostTwoToastsStayAndOnlyTheFrontOneActs() {
         val state = LumenToastState()
         var undone = 0

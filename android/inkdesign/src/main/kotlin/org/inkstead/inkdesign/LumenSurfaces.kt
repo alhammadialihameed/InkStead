@@ -16,6 +16,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.InkTokens
@@ -52,9 +54,9 @@ fun LumenCanvas(modifier: Modifier = Modifier, content: @Composable BoxScope.() 
 /** The fill, shape and shadow of a Lumen card, for a card that lays out its own content. */
 @Composable
 @ReadOnlyComposable
-fun Modifier.lumenCard(): Modifier {
+fun Modifier.lumenCard(radius: Dp = LumenSurfaces.cardRadius): Modifier {
     val ink = LocalInkColors.current
-    val shape = RoundedCornerShape(LumenSurfaces.cardRadius)
+    val shape = RoundedCornerShape(radius)
     val eink = LocalEink.current
     val shadow = LumenSurfaces.cardShadow(ink, eink)
     val lifted = if (shadow > 0.dp) {
@@ -72,3 +74,20 @@ fun Modifier.lumenCard(): Modifier {
 fun LumenCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.lumenCard(), content = content)
 }
+
+/**
+ * Lets a horizontally scrolling row inside a padded list extend across [margin] on both edges
+ * so chips scroll cleanly under the screen edge instead of clipping inside the page margin.
+ */
+fun Modifier.bleedHorizontal(margin: Dp): Modifier =
+    if (margin <= 0.dp) this else layout { measurable, constraints ->
+        val extra = margin.roundToPx()
+        val wide = constraints.copy(
+            minWidth = (constraints.minWidth + extra * 2).coerceAtLeast(0),
+            maxWidth = if (constraints.maxWidth == Constraints.Infinity) Constraints.Infinity else constraints.maxWidth + extra * 2,
+        )
+        val placeable = measurable.measure(wide)
+        layout(constraints.maxWidth, placeable.height) {
+            placeable.placeRelative(-extra, 0)
+        }
+    }

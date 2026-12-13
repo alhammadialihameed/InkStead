@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.ui.test.assertIsSelected
 import android.content.Intent
 import android.os.SystemClock
 import android.os.Bundle
@@ -112,11 +113,9 @@ class LaunchAppearanceTest {
                 }
                 return
             }
-            // The default preview has Search in the bar. The five-tab board explicitly
-            // enables the additional places, which are outside the first release.
             ActivityScenario.launch<MainActivity>(intent).use {
-                compose.waitForTag("tab-Search", 20_000)
-                compose.onNodeWithTag("tab-Search").performClick()
+                compose.waitForTag("topSearch", 20_000)
+                compose.onNodeWithTag("topSearch").performClick()
                 compose.waitForTag("searchField")
                 compose.onNodeWithTag("searchField").performTextInput("Thesis")
                 compose.onNodeWithTag("searchField").performImeAction()
@@ -124,10 +123,10 @@ class LaunchAppearanceTest {
                 compose.waitForIdle()
                 SystemClock.sleep(900)
                 ReadingShot.Light.save("main-tabs", "Search")
-            }
-            settings.phoneTab = "Notes"
-            intent.putExtra("lumen.on", "extraPlaces")
-            ActivityScenario.launch<MainActivity>(intent).use {
+                compose.onNodeWithTag("tab-Notes").assertIsSelected()
+                compose.onNodeWithTag("searchBack").performClick()
+                compose.waitForTag("notesHome")
+                compose.onNodeWithTag("tab-Notes").assertIsSelected()
                 for ((name, ready) in listOf(
                     "Notes" to "homeFolder-Physics 201", "Today" to "openDaily", "Study" to "lumenStudy",
                     "Tasks" to "tasksScreen", "Voice" to "voiceBrowser",

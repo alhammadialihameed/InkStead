@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="icon_picker_title">App-symbool</string>
+    <string name="icon_lumen_arch">Lumenboog</string>
+    <string name="icon_paper_arch">Papieren boog</string>
+    <string name="icon_light_on">Licht aan</string>
+    <string name="icon_nib_arch">Penpuntboog</string>
+    <string name="icon_one_stroke">Eén streek</string>
+    <string name="icon_picker_notice">Als het symbool op de achtergrond verandert, kan Android Inkstead sluiten en het symbool of vastgezette snelkoppelingen op het startscherm verplaatsen.</string>
+</resources>

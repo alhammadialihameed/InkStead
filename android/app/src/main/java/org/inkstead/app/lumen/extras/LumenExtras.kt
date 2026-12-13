@@ -12,7 +12,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.DropdownMenuItem
+import org.inkstead.app.design.InkDropdownMenu
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -39,8 +46,6 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.folderLabel
 import org.inkstead.app.ui.formatDate
 import org.inkstead.app.ui.iconFor
-import org.inkstead.inkdesign.InkButton
-import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenCanvas
 import org.inkstead.inkdesign.lumenCard
@@ -63,23 +68,33 @@ internal fun LumenTrash(
     if (org.inkstead.app.design.LocalAppLocked.current) return
     val ink = LocalInkColors.current
     val context = LocalContext.current
-    // Both app frames already put the place title in their top bar.
-    val framed = org.inkstead.app.lumen.shell.LocalLumenShell.current ||
-        org.inkstead.app.ui.LocalNewInRail.current || org.inkstead.app.ui.LocalNewAsFab.current
     val tablet = LocalConfiguration.current.screenWidthDp >= 600
-    LumenCanvas(modifier.fillMaxSize().testTag("trash")) {
+    var menu by remember { mutableStateOf(false) }
+    LumenPage(
+        stringResource(R.string.trash), null, "", modifier.testTag("trash"),
+        actions = {
+            if (entries.any { !it.locked }) Box {
+                InkIconButton(
+                    painterResource(R.drawable.ic_more), stringResource(R.string.more),
+                    { menu = true }, Modifier.testTag("trashMenu"),
+                )
+                InkDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.trash_restore_all)) },
+                        onClick = { menu = false; onRestoreAll() }, modifier = Modifier.testTag("restoreAll"),
+                    )
+                }
+            }
+        },
+    ) {
         LazyColumn(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().testTag("lumenTrash"),
+            Modifier.fillMaxWidth().testTag("lumenTrash"),
             contentPadding = PaddingValues(horizontal = if (tablet) 32.dp else 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item {
                 Column(Modifier.padding(bottom = 14.dp).testTag("trashRetention")) {
-                    if (!framed) Text(
-                        stringResource(R.string.trash), Modifier.semantics { heading() },
-                        style = MaterialTheme.typography.headlineMedium, color = ink.onSurface,
-                    )
-                    Text(stringResource(R.string.trash_hint), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+                    Text(stringResource(R.string.lumen_trash_retention), style = MaterialTheme.typography.bodyLarge, color = ink.onSurfaceMuted)
                 }
             }
             itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
@@ -100,7 +115,7 @@ internal fun LumenTrash(
                         )
                         if (!entry.locked) Text(
                             trashDetail(
-                                folderLabel(context, entry.originalParent),
+                                entry.originalParent.ifBlank { folderLabel(context, entry.originalParent) },
                                 stringResource(R.string.trashed_on, formatDate(context, entry.trashedMs)),
                                 pluralStringResource(R.plurals.days_left, entry.daysLeft, entry.daysLeft),
                             ),
@@ -110,26 +125,20 @@ internal fun LumenTrash(
                     }
                     val name = "\u2068${title}\u2069"
                     if (!entry.locked) InkIconButton(
-                        painterResource(R.drawable.ic_undo), stringResource(R.string.restore) + ", " + name,
-                        { onRestore(entry) }, modifier = Modifier.testTag("restore"), tint = ink.accent,
+                        painterResource(R.drawable.ic_lumen_restore), stringResource(R.string.restore) + ", " + name,
+                        { onRestore(entry) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("restore"), tint = ink.onSurface,
                     )
                     InkIconButton(
-                        painterResource(R.drawable.ic_trash), stringResource(R.string.delete_permanently) + ", " + name,
-                        { onRequestDelete(entry) }, modifier = Modifier.testTag("deletePermanently"), tint = ink.danger,
+                        painterResource(R.drawable.ic_lumen_delete), stringResource(R.string.delete_permanently) + ", " + name,
+                        { onRequestDelete(entry) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("deletePermanently"), tint = ink.onSurface,
                     )
                 }
             }
             item {
-                FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InkButton(
-                        stringResource(R.string.empty_trash_action), onRequestEmpty, style = InkButtonStyle.QuietDanger,
-                        icon = painterResource(R.drawable.ic_trash), modifier = Modifier.testTag("emptyTrash"),
-                    )
-                    InkButton(
-                        stringResource(R.string.trash_restore_all), onRestoreAll, Modifier.testTag("restoreAll"),
-                        style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_undo),
-                    )
-                }
+                TonalAction(
+                    stringResource(R.string.lumen_trash_empty), onRequestEmpty,
+                    Modifier.padding(top = 18.dp).testTag("emptyTrash"), R.drawable.ic_trash,
+                )
             }
         }
     }

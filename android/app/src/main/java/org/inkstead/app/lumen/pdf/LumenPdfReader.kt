@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -51,9 +49,12 @@ import org.inkstead.app.editor.label
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.lumen.notebook.LumenTrayDock
 import org.inkstead.app.lumen.notebook.LumenTrayLayout
+import org.inkstead.app.lumen.reader.ReaderButtonGroup
 import org.inkstead.app.reader.BarRule
 import org.inkstead.app.reader.ReaderButton
 import org.inkstead.app.ui.isolate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.LumenTones
 
 internal fun pdfSubtitle(page: String, parent: String): String {
     val folder = parent.substringAfterLast('/')
@@ -77,26 +78,10 @@ private fun PdfPosition(page: Int, count: Int, onPages: () -> Unit) {
 
 @Composable
 private fun PdfModes(writing: Boolean, toggle: () -> Unit) {
-    val ink = LocalInkColors.current
-    Row(Modifier.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-        listOf(R.string.canvas_read, R.string.canvas_write).forEachIndexed { index, label ->
-            val active = writing == (index == 1)
-            Box(
-                Modifier.sizeIn(minHeight = 48.dp, minWidth = 64.dp)
-                    .testTag(if (index == 0) "pdf.mode.read" else "pdf.mode.write")
-                    .selectable(active, role = Role.RadioButton) { if (!active) toggle() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(label),
-                    Modifier.then(if (active) Modifier.background(ink.accentFill, RoundedCornerShape(50)) else Modifier)
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                    color = if (active) ink.onAccentFill else ink.onSurface,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
-    }
+    ReaderButtonGroup(
+        listOf(stringResource(R.string.canvas_read), stringResource(R.string.canvas_write)), if (writing) 1 else 0,
+        listOf("pdf.mode.read", "pdf.mode.write"), small = true,
+    ) { if ((it == 1) != writing) toggle() }
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -123,23 +108,13 @@ internal fun PdfPagesSheet(title: String, onClose: () -> Unit, content: @Composa
 /** While writing, the tray takes the pager's place. The mode controls stay clear of the docked pens. */
 @Composable
 internal fun PdfWritingBar(onDone: () -> Unit, modifier: Modifier) {
-    val ink = LocalInkColors.current
     Row(
-        modifier.horizontalScroll(rememberScrollState()).background(ink.surfaceSunken, RoundedCornerShape(50)),
+        modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PdfModes(writing = true, toggle = onDone)
-        Box(
-            Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp).testTag("toolAnnotate")
-                .clickable(role = Role.Button, onClick = onDone),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                stringResource(R.string.done),
-                Modifier.background(ink.accentFill, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 7.dp),
-                style = MaterialTheme.typography.labelLarge, color = ink.onAccentFill,
-            )
-        }
+        InkButton(stringResource(R.string.done), onDone, Modifier.testTag("toolAnnotate"))
     }
 }
 
@@ -229,7 +204,7 @@ fun LumenPdfPageBar(
             modifier = Modifier
                 .shadow(if (eink) 0.dp else 8.dp, shape)
                 .clip(shape)
-                .background(ink.surfaceSunken, shape)
+                .background(LumenTones.searchSurface(ink), shape)
                 .then(if (eink) Modifier.border(1.5.dp, ink.onSurface, shape) else Modifier)
                 .testTag("lumen.pdfBar")
                 .horizontalScroll(rememberScrollState())

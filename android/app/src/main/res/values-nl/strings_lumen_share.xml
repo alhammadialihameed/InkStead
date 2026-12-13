@@ -10,4 +10,9 @@
     <string name="lumen_share_result">%1$s · %2$s</string>
     <string name="lumen_share_by_me">Door mij gedeeld</string>
     <string name="lumen_share_with_me">Met mij gedeeld</string>
+    <string name="lumen_share_folder">Een map delen</string>
+    <string name="lumen_share_setup">Synchronisatie instellen</string>
+    <string name="lumen_share_only_me">Alleen jij</string>
+    <string name="lumen_share_copy_pick">Kies een notitie of notitieboek</string>
+    <string name="lumen_share_participants">%1$s · %2$d personen</string>
 </resources>

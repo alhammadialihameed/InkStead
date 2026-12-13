@@ -66,6 +66,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -254,11 +255,16 @@ fun LibraryScreen(
     var view by remember(folder) { mutableStateOf(settings.folderView(folder)) }
     val lumen = settings.lumen.library
     val accessKey = if (lumen) repository.encryptionRevision else null
-    // A cached legacy listing may contain names from before a lock or library switch.
+    // A cached listing may contain names from before a lock or library switch: Lumen keys it by the
+    // encryption revision too (bumped by every lock and unlock), so a lock never shows an older list,
+    // while a tab switch back to the same folder draws its last list in the first frame.
+    val cacheKey = listingCacheKey(folder, view.sort, accessKey)
     var items by remember(repository, repository.librarySwitches, folder, accessKey) {
-        mutableStateOf(if (lumen) null else repository.cachedListing(listingKey(folder, view.sort)))
+        mutableStateOf(repository.cachedListing(cacheKey))
     }
-    var roots by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf(emptyList<LibraryItem>()) }
+    var roots by remember(repository, repository.librarySwitches, folder, accessKey) {
+        mutableStateOf(if (lumen) repository.cachedListing("$cacheKey#roots").orEmpty() else emptyList())
+    }
     var failed by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf(false) }
     var dialog by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf<FolderDialog?>(null) }
     // All notes: how many folders the library has, so that folders without notes don't read as an empty library.
@@ -299,7 +305,10 @@ fun LibraryScreen(
                 roots = it.roots
                 allNotesFolders = it.listing.folders
                 failed = false
-                if (!lumen) repository.cacheListing(listingKey(folder, view.sort), it.listing.items)
+                if (accessKey == repository.encryptionRevision.takeIf { lumen }) {
+                    repository.cacheListing(cacheKey, it.listing.items)
+                    if (lumen) repository.cacheListing("$cacheKey#roots", it.roots)
+                }
             }
             .onFailure {
                 android.util.Log.w("Inkstead", "Listing '$folder' failed", it)
@@ -375,13 +384,18 @@ fun LibraryScreen(
     // M8: export and import (SYN-21, SYN-22); null without the core API.
     val exchange = rememberExchange(repository)
 
-    val actions = ItemActions(
-        onOpen = onOpen,
-        onRename = { dialog = FolderDialog.Rename(it) },
-        onMove = { dialog = FolderDialog.Move(it) },
-        onTrash = { item -> trashWithUndo(repository, item, snackbar, scope, context, ::showError) },
-        onExport = exchange?.let { ex -> { item, format -> ex.export(item.path, format) } },
-    )
+    // One set of actions per listing, so rows whose item did not change can skip recomposition. Its keys are
+    // the keys of the `dialog` state the lambdas write to.
+    val currentOnOpen by rememberUpdatedState(onOpen)
+    val actions = remember(repository, repository.librarySwitches, folder, accessKey, exchange, snackbar, scope, context) {
+        ItemActions(
+            onOpen = { currentOnOpen(it) },
+            onRename = { dialog = FolderDialog.Rename(it) },
+            onMove = { dialog = FolderDialog.Move(it) },
+            onTrash = { item -> trashWithUndo(repository, item, snackbar, scope, context, ::showError) },
+            onExport = exchange?.let { ex -> { item, format -> ex.export(item.path, format) } },
+        )
+    }
 
     val canvasNew = org.inkstead.app.canvas.rememberNewCanvas()
     val whiteboardTitle = stringResource(R.string.cv_whiteboard_default_title)
@@ -413,16 +427,82 @@ fun LibraryScreen(
     }
     val ink = LocalInkColors.current
     val list = items
-    val recorded = if (lumen && list?.any { it.kind == ItemKind.Notebook } == true) {
-        org.inkstead.app.lumen.library.rememberAudioUsage(repository).mapTo(mutableSetOf()) { it.path }
+    // The kind chips and the filtered list walk the whole listing: only again when it or the filter changes,
+    // not on every recomposition of the screen.
+    val hasNotebooks = remember(list) { lumen && list?.any { it.kind == ItemKind.Notebook } == true }
+    val recorded = if (hasNotebooks) {
+        val usage = org.inkstead.app.lumen.library.rememberAudioUsage(repository)
+        remember(usage) { usage.mapTo(HashSet()) { it.path } }
     } else emptySet()
-    val kinds = if (lumen && list != null) org.inkstead.app.lumen.library.LumenKind.present(list, recorded) else emptyList()
+    val kinds = remember(list, recorded, lumen) {
+        if (lumen && list != null) org.inkstead.app.lumen.library.LumenKind.present(list, recorded) else emptyList()
+    }
     val kind = kindFilter?.takeIf { it in kinds }
     // What the grid or list shows: the listing, or its kind in Lumen.
-    val shown = if (list != null) org.inkstead.app.lumen.library.LumenKind.filter(list, kind, recorded) else null
+    val shown = remember(list, kind, recorded) {
+        if (list != null) org.inkstead.app.lumen.library.LumenKind.filter(list, kind, recorded) else null
+    }
     BoxWithConstraints(modifier.fillMaxSize().then(if (lumen) Modifier.background(ink.surfaceGrouped) else Modifier)) {
     val compactWidth = WidthClass.of(maxWidth).isCompact
     val margin = org.inkstead.app.lumen.library.LumenLibraryLook.margin()
+    val tabletBar = if (lumen) org.inkstead.app.lumen.library.LocalLibraryBar.current else null
+    val hasRecent = folder.isEmpty() && recent.isNotEmpty() && !selecting
+    if (tabletBar != null) {
+        var moreMenu by remember { mutableStateOf(false) }
+        val barActions: @Composable () -> Unit = {
+            if (!selecting) {
+                InkIconButton(
+                    painterResource(R.drawable.ic_lumen_select),
+                    stringResource(R.string.select_action),
+                    { selection = LibrarySelection(active = true) },
+                    modifier = Modifier.testTag("selectButton"),
+                )
+                Box {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_lumen_more_vert),
+                        stringResource(R.string.more),
+                        { moreMenu = true },
+                        modifier = Modifier.testTag("libraryMore"),
+                    )
+                    InkDropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.import_action)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
+                            onClick = {
+                                moreMenu = false
+                                startImport()
+                            },
+                            modifier = Modifier.testTag("importButton"),
+                        )
+                        if (hasRecent) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.recent_show_all)) },
+                                onClick = {
+                                    moreMenu = false
+                                    onPlace(Place.Recent)
+                                },
+                                modifier = Modifier.testTag("recentShowAll"),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.recent_clear)) },
+                                onClick = {
+                                    moreMenu = false
+                                    clearRecent()
+                                },
+                                modifier = Modifier.testTag("clearRecent"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val latest by androidx.compose.runtime.rememberUpdatedState(barActions)
+        androidx.compose.runtime.DisposableEffect(tabletBar) {
+            val entry: @Composable () -> Unit = { latest() }
+            tabletBar.show(entry)
+            onDispose { tabletBar.hide(entry) }
+        }
+    }
     val inlineTools = largeTitle && folder.isEmpty() && !selecting &&
         (LocalNewInRail.current || fabNew)
     Column(Modifier.fillMaxSize().testTag("library")) {
@@ -457,6 +537,7 @@ fun LibraryScreen(
             onNewCanvas = { kind -> canvasNew.pick(kind, folder, whiteboardTitle) { block -> mutate(open = true, block = block) } },
             menuRequests = menuRequests,
             inlineTools = inlineTools,
+            topBarTools = tabletBar != null,
             lumen = lumen,
         )
         if (!lumen) HorizontalDivider(color = LocalInkColors.current.outline)
@@ -501,7 +582,6 @@ fun LibraryScreen(
         val folderShelf: (@Composable () -> Unit)? = if (lumen && !inPhoneFrame && roots.isNotEmpty() && !selecting) {
             { LumenFolderShelf(roots, onFolder, onNew = { dialog = FolderDialog.NewFolder }) }
         } else null
-        val hasRecent = folder.isEmpty() && recent.isNotEmpty() && !selecting
         val header: @Composable () -> Unit = if (lumen) {
             {
                 LumenListHeader(
@@ -514,6 +594,7 @@ fun LibraryScreen(
                     kind = kind,
                     onKind = { kindFilter = it },
                     onView = ::setView,
+                    margin = margin,
                 )
             }
         } else {
@@ -521,7 +602,16 @@ fun LibraryScreen(
         }
         val recentStrip: (@Composable () -> Unit)? = when {
             !hasRecent -> null
-            lumen -> { { org.inkstead.app.lumen.library.LumenRecentShelf(repository, recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
+            lumen -> {
+                {
+                    org.inkstead.app.lumen.library.LumenRecentShelf(
+                        repository, recent, onOpen,
+                        onShowAll = { onPlace(Place.Recent) },
+                        onClear = clearRecent,
+                        showHeaderActions = tabletBar == null,
+                    )
+                }
+            }
             else -> { { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
         }
         // Lumen: the large title is always the list's first item. Recent and the AI card load later; a title that came
@@ -534,7 +624,7 @@ fun LibraryScreen(
                         pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0),
                         Modifier.weight(1f),
                     )
-                    if (inlineTools) {
+                    if (inlineTools && tabletBar == null) {
                         SelectButton { selection = LibrarySelection(active = true) }
                         InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action),
                             startImport, modifier = Modifier.testTag("importButton"))
@@ -643,7 +733,7 @@ fun LibraryScreen(
                 if (folderShelf != null) item(key = "folders", span = { GridItemSpan(maxLineSpan) }) { folderShelf() }
                 if (readyCard == null && topCard != null) item(key = "aiCard", span = { GridItemSpan(maxLineSpan) }) { topCard() }
                 item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { header() }
-                items(shown.orEmpty(), key = { it.path }) { item ->
+                items(shown.orEmpty(), key = { it.path }, contentType = { "tile" }) { item ->
                     org.inkstead.app.lumen.library.LumenItemTile(
                         item,
                         actions,
@@ -661,7 +751,7 @@ fun LibraryScreen(
                 if (readyCard == null && topCard != null) item(key = "aiCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { topCard() } }
                 item(key = "allHeader") { Box(Modifier.padding(start = margin, end = margin, bottom = Spacing.s3)) { header() } }
                 val rows = shown.orEmpty()
-                itemsIndexed(rows, key = { _, it -> it.path }) { i, item ->
+                itemsIndexed(rows, key = { _, it -> it.path }, contentType = { _, _ -> "row" }) { i, item ->
                     Box(
                         Modifier
                             .padding(horizontal = margin)
@@ -904,6 +994,8 @@ private fun FolderToolbar(
     /** Counts up when the Notes home's FAB menu asked for this menu (More). */
     menuRequests: Int = 0,
     inlineTools: Boolean = false,
+    /** Tablet Lumen hosts Select and More (Import) in the shell top bar. */
+    topBarTools: Boolean = false,
     /** #313: starts Select. */
     onSelect: () -> Unit = {},
     /** Lumen (LumenFlags library): Grid or list and the sort sit over the items; the New menu in the board's order. */
@@ -935,15 +1027,15 @@ private fun FolderToolbar(
         ) {
             // Lumen: All notes has no trail (the title says where you are); a folder keeps its path.
             if (lumen && folder.isEmpty()) Box(Modifier.weight(1f)) else Breadcrumb(folder, onFolder, Modifier.weight(1f))
-            if (lumen) {
+            if (lumen && !topBarTools) {
                 SelectButton(onSelect)
                 InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action), onImport, modifier = Modifier.testTag("importButton"))
-            } else if (compact) {
+            } else if (!lumen && compact) {
                 val nextLayout = if (view.layout == FolderLayout.Grid) FolderLayout.List else FolderLayout.Grid
                 InkIconButton(painterResource(if (view.layout == FolderLayout.Grid) R.drawable.ic_list else R.drawable.ic_grid), stringResource(if (nextLayout == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid), { onView(view.copy(layout = nextLayout)) }, modifier = Modifier.testTag("viewToggle"))
                 InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action), onImport, modifier = Modifier.testTag("importButton"))
                 SelectButton(onSelect)
-            } else {
+            } else if (!lumen) {
                 LayoutSwitch(view.layout) { onView(view.copy(layout = it)) }
                 SelectButton(onSelect)
                 InkButton(stringResource(R.string.import_action), onImport, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_import), modifier = Modifier.heightIn(min = 44.dp).testTag("importButton"))
@@ -1075,6 +1167,7 @@ private fun LumenListHeader(
     kind: org.inkstead.app.lumen.library.LumenKind?,
     onKind: (org.inkstead.app.lumen.library.LumenKind?) -> Unit,
     onView: (FolderView) -> Unit,
+    margin: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
@@ -1109,7 +1202,7 @@ private fun LumenListHeader(
                 tint = ink.onSurface,
             )
         }
-        org.inkstead.app.lumen.library.LumenKindChips(kinds, kind, onKind)
+        org.inkstead.app.lumen.library.LumenKindChips(kinds, kind, onKind, pageMargin = margin, bleed = margin)
     }
 }
 
@@ -1368,6 +1461,13 @@ private const val LIST_RETRIES = 3
 private const val LIST_RETRY_MS = 300L
 
 private fun listingKey(folder: String, sort: Any): String = "$folder\u0000$sort"
+
+/**
+ * The key of a folder's cached listing. With Lumen [accessKey] is the encryption revision, which every lock and unlock
+ * bumps, so a listing read before a lock is never drawn after it; the legacy key stays as it was.
+ */
+internal fun listingCacheKey(folder: String, sort: Any, accessKey: Int?): String =
+    listingKey(folder, sort) + (accessKey?.let { "#lock$it" } ?: "")
 
 internal fun showLibraryProgress(lumen: Boolean, items: List<LibraryItem>?, failed: Boolean) =
     lumen && items == null && !failed

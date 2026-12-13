@@ -78,10 +78,14 @@ class LumenImportHistoryTest {
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Import, enabled) }
         val flow = ImportFlow(localized, repository, scope, SnackbarHostState()).apply { start("") }
         compose.setContent {
+            // The localized context is no activity: the permission launcher keeps the activity's registry.
+            val registry = checkNotNull(androidx.activity.compose.LocalActivityResultRegistryOwner.current)
             CompositionLocalProvider(
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides registry,
                 LocalAppSettings provides settings,
                 LocalContext provides localized,
                 LocalResources provides localized.resources,
+                androidx.compose.ui.platform.LocalDensity provides org.inkstead.app.lumen.share.reviewDensity(),
                 LocalConfiguration provides config,
                 LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
@@ -241,5 +245,10 @@ class LumenImportHistoryTest {
         await("importRecent")
         node("importApp-Goodnotes").assertIsDisplayed()
         compose.reviewShot("Import")
+        click("recentImport-0")
+        await("historyReport")
+        compose.reviewShot("ImportReport")
+        compose.runOnIdle { flow.history.back() }
+        await("importAll")
     }
 }

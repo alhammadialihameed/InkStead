@@ -5,4 +5,19 @@
     <string name="lumen_pdf_next_page">Volgende pagina</string>
     <string name="lumen_pdf_filter_error">Pagina’s met annotaties konden niet worden geladen.</string>
     <string name="lumen_pdf_filter_empty">Nog geen pagina’s met annotaties.</string>
+    <string name="lumen_pdf_inspector">Pen, pagina en info</string>
+    <string name="lumen_pdf_info">Documentinfo</string>
+    <string name="lumen_pdf_info_title">Titel</string>
+    <string name="lumen_pdf_info_pages">Pagina\'s</string>
+    <string name="lumen_pdf_info_pages_own">%1$s, plus %2$s van jou</string>
+    <string name="lumen_pdf_info_size">Grootte</string>
+    <string name="lumen_pdf_info_page_size">Paginaformaat</string>
+    <string name="lumen_pdf_info_text">Tekst op deze pagina</string>
+    <string name="lumen_pdf_info_text_yes">Ja</string>
+    <string name="lumen_pdf_info_text_no">Nee</string>
+    <string name="lumen_pdf_info_marks">Markeringen</string>
+    <string name="lumen_pdf_info_annotated">Geannoteerde pagina\'s</string>
+    <string name="lumen_pdf_info_saved">Bewaard in</string>
+    <string name="lumen_pdf_paper">Sjabloon voor je pagina\'s</string>
+    <string name="lumen_pdf_margin_hint">Ruimte voor notities naast de pagina</string>
 </resources>

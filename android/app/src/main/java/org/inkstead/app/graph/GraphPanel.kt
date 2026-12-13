@@ -7,6 +7,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.foundation.layout.absoluteOffset
 import org.inkstead.app.lumen.knowledge.label
+import org.inkstead.app.lumen.knowledge.visibleGraph
+import org.inkstead.app.lumen.knowledge.GraphSurface
+import org.inkstead.app.knowledge.KnowledgeSettings
+import org.inkstead.app.encryption.EncryptionStatus
+import org.inkstead.app.encryption.LocalEncryption
+import org.inkstead.app.encryption.EncryptionText
+import org.inkstead.app.library.LibraryPaths
 import org.inkstead.app.lumen.knowledge.graphRadius
 import org.inkstead.app.lumen.knowledge.GraphMark
 import org.inkstead.app.lumen.knowledge.GraphGrid
@@ -104,14 +111,22 @@ fun GraphPanel(
     modifier: Modifier = Modifier,
     onExpand: (() -> Unit)? = null,
     onCentre: ((String) -> Unit)? = null,
+    onPickCentre: (() -> Unit)? = null,
+    embedded: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val lumen = knowledgeOn
+    if (lumen && org.inkstead.app.design.LocalAppLocked.current) return
     var centre by remember(path, lumen) { mutableStateOf(path) }
     val api = remember(repository.library) { GraphBridge.of(repository.library) }
     var options by remember { mutableStateOf<GraphOptions?>(null) }
     var failed by remember { mutableStateOf(false) }
-    var graph by remember { mutableStateOf<NoteGraph?>(null) }
+    val protection = if (lumen) LocalEncryption.current?.model?.status ?: EncryptionStatus.NONE else null
+    val lock = if (lumen) repository.encryptionRevision else 0
+    var graph by remember(protection, lock, if (lumen) centre else null) { mutableStateOf<NoteGraph?>(null) }
+    var reset by remember { mutableStateOf(0) }
+    val context = LocalContext.current
+    val dailyFolder = if (lumen) remember(context) { KnowledgeSettings.forApp(context) }[KnowledgeSettings.DAILY_FOLDER] else ""
     var view by remember { mutableStateOf(ViewState()) }
     val scope = rememberCoroutineScope()
     val lockedNotebook = stringResource(R.string.applock_locked_notebook)
@@ -119,13 +134,26 @@ fun GraphPanel(
         options = GraphOptions.fromJson(runCatching { repository.io { setting(GraphOptions.SETTING_KEY) } }.getOrNull())
     }
     val current = options
-    LaunchedEffect(centre, repository.revision, current) {
+    LaunchedEffect(centre, repository.revision, current, protection, lock) {
         if (current == null) return@LaunchedEffect
-        val result = runCatching { repository.io { api.localGraph(centre, current) } }
+        val result = runCatching {
+            repository.io {
+                val raw = api.localGraph(centre, current)
+                if (protection == null) raw else raw.visibleGraph { path ->
+                    path in protection.lockedNotebooks ||
+                        (!protection.unlocked && EncryptionText.isEncryptedNote(protection, path)) ||
+                        LibraryPaths.ancestry(path).any {
+                            it in protection.lockedNotebooks || (!protection.unlocked && it in protection.encryptedFolders)
+                        }
+                }
+            }
+        }
         if (result.exceptionOrNull() is kotlinx.coroutines.CancellationException) return@LaunchedEffect
         failed = lumen && result.isFailure
-        val next = result.getOrDefault(NoteGraph())
-            .let { g -> g.copy(nodes = g.nodes.map { if (it.titleHidden) it.copy(title = lockedNotebook) else it }) }
+        val loaded = result.getOrDefault(NoteGraph())
+        val next = if (lumen) loaded else loaded.copy(nodes = loaded.nodes.map {
+            if (it.titleHidden) it.copy(title = lockedNotebook) else it
+        })
         if (next.nodes.map { it.path } != graph?.nodes?.map { it.path }) view = ViewState()
         graph = next
     }
@@ -134,8 +162,16 @@ fun GraphPanel(
         if (synced) scope.launch { runCatching { repository.io { setSetting(GraphOptions.SETTING_KEY, next.toJson()) } } }
     }
 
+    fun tap(node: GraphNode) {
+        if (lumen && node.depth > 0 && node.kind == GraphNodeKind.Note) {
+            centre = node.path
+            onCentre?.invoke(node.path)
+        } else onOpen(node)
+    }
     Column(modifier.knowledgeCanvas().testTag("graphPanel")) {
-        if (current != null) {
+        if (current != null && lumen) {
+            LumenGraphBar(centre, graph, current, ::change, { reset++ }, onPickCentre, onExpand, dailyFolder, ::tap)
+        } else if (current != null) {
             GraphControls(
                 options = current,
                 graph = graph,
@@ -158,6 +194,12 @@ fun GraphPanel(
                 org.inkstead.app.knowledge.KbNotice(stringResource(R.string.kb_action_failed), warning = true)
             } else if (g == null) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
+            } else if (lumen) {
+                GraphSurface(g, dailyFolder, embedded, reset, ::tap, onOpen)
+                if (g.nodes.size <= 1) {
+                    Text(stringResource(R.string.graph_no_links), color = ink.onSurfaceMuted,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp).testTag("graphEmpty"))
+                }
             } else {
                 val density = LocalDensity.current.density
                 val w = constraints.maxWidth.toFloat()
@@ -167,13 +209,7 @@ fun GraphPanel(
                     graph = g,
                     viewport = viewport,
                     onOpen = onOpen,
-                    onTap = { node ->
-                        if (lumen && node.depth > 0 && node.kind != GraphNodeKind.Missing && !node.locked && !node.titleHidden) {
-                            view = ViewState()
-                            centre = node.path
-                            onCentre?.invoke(node.path)
-                        } else onOpen(node)
-                    },
+                    onTap = ::tap,
                     onTransform = { centroid, pan, zoom ->
                         val next = viewport.zoomed(zoom, centroid.x, centroid.y)
                         view = ViewState(next.zoom, next.panX + pan.x, next.panY + pan.y)
@@ -190,7 +226,7 @@ fun GraphPanel(
                 }
             }
         }
-        if (lumen) graph?.let { GraphLegend(it.nodes.map { node -> node.kind }.toSet()) }
+        if (lumen && graph != null) GraphLegend()
         val hidden = graph?.hidden ?: 0
         if (hidden > 0) {
             Text(
@@ -235,45 +271,7 @@ private fun GraphControls(
             val filtering = options.hasActiveFilters
             InkIconButton(painterResource(R.drawable.ic_sliders), stringResource(R.string.graph_filter), { filterMenu = true }, modifier = Modifier.testTag("graphFilter"), tint = if (filtering) ink.accent else ink.onSurface)
             InkDropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
-                MenuLabel(stringResource(R.string.graph_show))
-                CheckItem(stringResource(R.string.graph_show_daily_notes), options.showDailyNotes, "graphDailyNotes") {
-                    onOptions(options.copy(showDailyNotes = it), true)
-                }
-                CheckItem(stringResource(R.string.graph_show_handwriting_pages), options.showHandwritingPages, "graphHandwritingPages") {
-                    onOptions(options.copy(showHandwritingPages = it), true)
-                }
-                CheckItem(stringResource(R.string.graph_show_pdfs_and_files), options.showPdfsAndFiles, "graphPdfsAndFiles") {
-                    onOptions(options.copy(showPdfsAndFiles = it), true)
-                }
-                CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
-                    onOptions(options.copy(showMissing = it), true)
-                }
-                val tags = graph?.tags.orEmpty()
-                if (tags.isNotEmpty()) {
-                    MenuLabel(stringResource(R.string.tags))
-                    tags.forEach { tag ->
-                        CheckItem("#$tag", tag in options.tags, "graphTag-$tag") { on ->
-                            onOptions(options.copy(tags = if (on) options.tags + tag else options.tags - tag), false)
-                        }
-                    }
-                }
-                val folders = graph?.folders.orEmpty()
-                if (folders.isNotEmpty()) {
-                    MenuLabel(stringResource(R.string.graph_folders))
-                    folders.forEach { folder ->
-                        val label = if (folder.isEmpty()) stringResource(R.string.graph_top_level) else folder.replace("/", " › ")
-                        CheckItem(label, folder in options.folders, "graphFolder-$folder") { on ->
-                            onOptions(options.copy(folders = if (on) options.folders + folder else options.folders - folder), false)
-                        }
-                    }
-                }
-                if (filtering) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.graph_clear_filters)) },
-                        onClick = { onOptions(options.clearFilters(), true) },
-                        modifier = Modifier.testTag("graphClearFilters"),
-                    )
-                }
+                GraphChoices(options, graph, onOptions)
             }
         }
         InkIconButton(painterResource(R.drawable.ic_cv_fit), stringResource(R.string.graph_fit), onFit, modifier = Modifier.testTag("graphFit"), tint = ink.onSurface)
@@ -513,5 +511,50 @@ fun GraphDialog(repository: InkRepository, path: String, title: String, onOpen: 
                 GraphPanel(repository, path, onOpen = onOpen, modifier = Modifier.weight(1f), onCentre = { centreTitle = it })
             }
         }
+    }
+}
+
+
+@Composable
+internal fun GraphChoices(options: GraphOptions, graph: NoteGraph?, onOptions: (GraphOptions, Boolean) -> Unit) {
+    val filtering = options.hasActiveFilters
+    MenuLabel(stringResource(R.string.graph_show))
+    CheckItem(stringResource(R.string.graph_show_daily_notes), options.showDailyNotes, "graphDailyNotes") {
+        onOptions(options.copy(showDailyNotes = it), true)
+    }
+    CheckItem(stringResource(R.string.graph_show_handwriting_pages), options.showHandwritingPages, "graphHandwritingPages") {
+        onOptions(options.copy(showHandwritingPages = it), true)
+    }
+    CheckItem(stringResource(R.string.graph_show_pdfs_and_files), options.showPdfsAndFiles, "graphPdfsAndFiles") {
+        onOptions(options.copy(showPdfsAndFiles = it), true)
+    }
+    CheckItem(stringResource(R.string.graph_show_missing), options.showMissing, "graphMissing") {
+        onOptions(options.copy(showMissing = it), true)
+    }
+    val tags = graph?.tags.orEmpty()
+    if (tags.isNotEmpty()) {
+        MenuLabel(stringResource(R.string.tags))
+        tags.forEach { tag ->
+            CheckItem("#$tag", tag in options.tags, "graphTag-$tag") { on ->
+                onOptions(options.copy(tags = if (on) options.tags + tag else options.tags - tag), false)
+            }
+        }
+    }
+    val folders = graph?.folders.orEmpty()
+    if (folders.isNotEmpty()) {
+        MenuLabel(stringResource(R.string.graph_folders))
+        folders.forEach { folder ->
+            val label = if (folder.isEmpty()) stringResource(R.string.graph_top_level) else folder.replace("/", " › ")
+            CheckItem(label, folder in options.folders, "graphFolder-$folder") { on ->
+                onOptions(options.copy(folders = if (on) options.folders + folder else options.folders - folder), false)
+            }
+        }
+    }
+    if (filtering) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.graph_clear_filters)) },
+            onClick = { onOptions(options.clearFilters(), true) },
+            modifier = Modifier.testTag("graphClearFilters"),
+        )
     }
 }

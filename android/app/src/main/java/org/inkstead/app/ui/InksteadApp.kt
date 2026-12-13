@@ -2,6 +2,8 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.app.lumen.shell.LumenRailFrame
+import org.inkstead.app.lumen.shell.LumenRailSync
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -854,6 +856,21 @@ private fun AppFrameBody(
         workspace.reload()
         go(rootPlace)
     }
+    val tabletShell = layout == AppLayout.Sidebar && settings.lumen.shell
+    val shareWithRail = tabletShell && settings.lumen.share
+    val libraries: @Composable () -> Unit = {
+        if (collab != null) {
+            org.inkstead.app.collab.LibrariesScreen(
+                repository = repository,
+                actions = collab,
+                onBack = { collab.librariesOpen = false },
+                onLibraryChanged = {
+                    collab.librariesOpen = false
+                    libraryChanged()
+                },
+            )
+        }
+    }
     if (collab != null) {
         collab.sharing?.let { item ->
             org.inkstead.app.collab.ShareItemDialog(
@@ -883,16 +900,8 @@ private fun AppFrameBody(
             )
             return
         }
-        if (collab.librariesOpen) {
-            org.inkstead.app.collab.LibrariesScreen(
-                repository = repository,
-                actions = collab,
-                onBack = { collab.librariesOpen = false },
-                onLibraryChanged = {
-                    collab.librariesOpen = false
-                    libraryChanged()
-                },
-            )
+        if (collab.librariesOpen && !shareWithRail) {
+            libraries()
             return
         }
     }
@@ -901,7 +910,7 @@ private fun AppFrameBody(
     // phone from there to the Notes home. The Lumen shell's frames walk up the folders themselves, with predictive
     // back (LumenPredictiveBackPane), under the same condition.
     val lumenShell = settings.lumen.shell
-    val libraryBack = !docShown && !showSettings && !showBackup && !showEncryption && !showAppLock && !showLocation && syncCode == null
+    val libraryBack = collab?.librariesOpen != true && !docShown && !showSettings && !showBackup && !showEncryption && !showAppLock && !showLocation && syncCode == null
     BackHandler(enabled = !lumenShell && libraryBack && place != rootPlace) {
         go(upFrom(place, rootPlace))
     }
@@ -1126,24 +1135,36 @@ private fun AppFrameBody(
         LibraryNewRequest.pending = kind
         if (place !is Place.Folder) go(Place.AllNotes)
     }
+    // A rail destination replaces the entire utility stack. In-page Back still pops one level.
+    fun leaveUtility() {
+        if (!tabletShell || (!showSettings && syncCode == null && collab?.librariesOpen != true)) return
+        collab?.librariesOpen = false
+        syncCode = null
+        showSettings = false
+        workspace.shown = false
+    }
     val sidebar: @Composable ColumnScope.(onDone: () -> Unit) -> Unit = { onDone ->
         Sidebar(
             repository = repository,
             place = place,
             extraPlaces = settings.lumen.showsExtraPlaces,
             onPlace = {
+                leaveUtility()
                 go(it)
                 onDone()
             },
             onOpenSettings = {
+                leaveUtility()
                 showSettings = true
                 onDone()
             },
             onOpenSync = {
+                leaveUtility()
                 syncCode = SyncPage.Main.name
                 onDone()
             },
             onAddDevice = {
+                leaveUtility()
                 syncCode = "add"
                 onDone()
             },
@@ -1160,6 +1181,7 @@ private fun AppFrameBody(
                 }
             },
             onOpenSavedSearch = { saved ->
+                leaveUtility()
                 search.query = org.inkstead.app.library.SavedSearchHelper.toQuery(saved)
                 go(Place.Search)
                 onDone()
@@ -1172,6 +1194,7 @@ private fun AppFrameBody(
                     showNew = !lumenShell,
                     onOpenLibraries = collab?.let { c -> { c.librariesOpen = true } },
                     onNew = { kind ->
+                        leaveUtility()
                         railNew(kind)
                         onDone()
                     },
@@ -1353,6 +1376,7 @@ private fun AppFrameBody(
     // Settings and the screens opened from it or the sidebar cover the library and the open
     // documents; a sheet in an editor can open Settings (SettingsRequests), and Back returns to it.
     val screen = when {
+        shareWithRail && collab?.librariesOpen == true -> AppScreen.Share
         syncCode != null -> AppScreen.Sync(syncCode!!)
         showBackup -> AppScreen.Backup
         showLocation -> AppScreen.Location
@@ -1391,64 +1415,89 @@ private fun AppFrameBody(
         contentKey = { it.key },
         label = "screen",
     ) { shown ->
-        when (shown) {
-            is AppScreen.Sync -> SyncSettingsScreen(
-                repository = repository,
-                coreVersion = coreVersion().value,
-                onBack = { syncCode = null },
-                onLibraryChanged = {
-                    syncCode = null
-                    showSettings = false
-                    workspace.reload()
-                    go(rootPlace)
-                },
-                startPage = SyncPage.entries.firstOrNull { it.name == shown.code } ?: SyncPage.Main,
-                openAddDevice = shown.code == "add",
-                startPick = org.inkstead.app.library.SyncChoice.decode(shown.code),
-                onShareLibrary = collab?.let { c -> { if (settings.lumen.share) c.librariesOpen = true else c.shareSheetOpen = true } },
-            )
-            AppScreen.Backup -> org.inkstead.app.backup.BackupScreen(
-                repository = repository,
-                onBack = { showBackup = false },
-                onLibraryChanged = {
-                    showBackup = false
-                    showSettings = false
-                    workspace.reload()
-                    go(rootPlace)
-                },
-            )
-            AppScreen.Location -> org.inkstead.app.cloudfolder.LibraryLocationScreen(
-                onBack = { showLocation = false },
-                // Another library is open: nothing of the old one stays on screen.
-                onLibraryChanged = {
-                    workspace.reload()
-                    go(rootPlace)
-                },
-            )
-            AppScreen.Encryption -> encryption?.let { org.inkstead.app.encryption.EncryptionSettingsScreen(it, onBack = { showEncryption = false }) }
-            AppScreen.AppLock -> org.inkstead.app.encryption.AppLockSettingsScreen(onBack = { showAppLock = false })
-            AppScreen.Settings -> SettingsScreen(
-                settings = settings,
-                coreVersion = coreVersion(),
-                onBack = { showSettings = false },
-                onOpenSync = { syncCode = SyncPage.Main.name },
-                onOpenBackup = { showBackup = true },
-                onOpenEncryption = { showEncryption = true },
-                onOpenAppLock = { showAppLock = true },
-                onOpenLocation = { showLocation = true },
-                onAddDevice = { syncCode = "add" },
-                onShowWelcome = {
-                    showSettings = false
-                    settings.updateOnboardingCompleted(false)
-                },
-            )
-            AppScreen.Base -> Box(Modifier.fillMaxSize()) {
-                base()
-                // The scrim fades in as a full screen slides up over the library, and out as it
-                // leaves (design/motion.md, "Sheet").
-                val scrim by transition.animateFloat({ InkTokens.Motion.sheet.spec() }, label = "scrim") { if (it == EnterExitState.Visible) 0f else 1f }
-                if (scrim > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrim }.background(LocalInkColors.current.scrim))
+        val withRail = tabletShell && when (shown) {
+            AppScreen.Settings -> settings.lumen.settings
+            is AppScreen.Sync -> settings.lumen.sync
+            AppScreen.Share -> true
+            else -> false
+        }
+        val page: @Composable () -> Unit = {
+            when (shown) {
+                AppScreen.Share -> libraries()
+                is AppScreen.Sync -> SyncSettingsScreen(
+                    repository = repository,
+                    coreVersion = coreVersion().value,
+                    onBack = { syncCode = null },
+                    onLibraryChanged = {
+                        syncCode = null
+                        showSettings = false
+                        workspace.reload()
+                        go(rootPlace)
+                    },
+                    startPage = SyncPage.entries.firstOrNull { it.name == shown.code } ?: SyncPage.Main,
+                    openAddDevice = shown.code == "add",
+                    startPick = org.inkstead.app.library.SyncChoice.decode(shown.code),
+                    onShareLibrary = collab?.let { c -> { if (settings.lumen.share) c.librariesOpen = true else c.shareSheetOpen = true } },
+                )
+                AppScreen.Backup -> org.inkstead.app.backup.BackupScreen(
+                    repository = repository,
+                    onBack = { showBackup = false },
+                    onLibraryChanged = {
+                        showBackup = false
+                        showSettings = false
+                        workspace.reload()
+                        go(rootPlace)
+                    },
+                )
+                AppScreen.Location -> org.inkstead.app.cloudfolder.LibraryLocationScreen(
+                    onBack = { showLocation = false },
+                    // Another library is open: nothing of the old one stays on screen.
+                    onLibraryChanged = {
+                        workspace.reload()
+                        go(rootPlace)
+                    },
+                )
+                AppScreen.Encryption -> encryption?.let { org.inkstead.app.encryption.EncryptionSettingsScreen(it, onBack = { showEncryption = false }) }
+                AppScreen.AppLock -> org.inkstead.app.encryption.AppLockSettingsScreen(onBack = { showAppLock = false })
+                AppScreen.Settings -> SettingsScreen(
+                    settings = settings,
+                    coreVersion = coreVersion(),
+                    onBack = { showSettings = false },
+                    onOpenSync = { syncCode = SyncPage.Main.name },
+                    onOpenBackup = { showBackup = true },
+                    onOpenEncryption = { showEncryption = true },
+                    onOpenAppLock = { showAppLock = true },
+                    onOpenLocation = { showLocation = true },
+                    onAddDevice = { syncCode = "add" },
+                    onShowWelcome = {
+                        showSettings = false
+                        settings.updateOnboardingCompleted(false)
+                    },
+                )
+                AppScreen.Base -> Box(Modifier.fillMaxSize()) {
+                    base()
+                    // The scrim fades in as a full screen slides up over the library, and out as it
+                    // leaves (design/motion.md, "Sheet").
+                    val scrim by transition.animateFloat({ InkTokens.Motion.sheet.spec() }, label = "scrim") { if (it == EnterExitState.Visible) 0f else 1f }
+                    if (scrim > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrim }.background(LocalInkColors.current.scrim))
+                }
             }
+        }
+        if (withRail) {
+            LumenRailFrame(
+                place = null,
+                extraPlaces = settings.lumen.showsExtraPlaces,
+                root = rootPlace,
+                sidebar = sidebar,
+                onPlace = { leaveUtility(); go(it) },
+                onOpenSettings = { collab?.librariesOpen = false; syncCode = null; showSettings = true },
+                newButton = { RailNewButton(currentFolder, onNew = { leaveUtility(); railNew(it) }, compact = true) },
+                syncButton = { LumenRailSync(repository) { collab?.librariesOpen = false; syncCode = SyncPage.Main.name } },
+                expand = null,
+                main = { modifier -> Box(modifier.fillMaxSize()) { page() } },
+            )
+        } else {
+            page()
         }
     }
     if (screen == AppScreen.Base) switcher()
@@ -1463,6 +1512,7 @@ private sealed class AppScreen(val depth: Int) {
 
     data object Base : AppScreen(0)
     data object Settings : AppScreen(1)
+    data object Share : AppScreen(3)
     data class Sync(val code: String) : AppScreen(2) {
         override val key: Any get() = "sync"
     }

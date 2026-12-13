@@ -12,7 +12,23 @@ package org.inkstead.app.knowledge
  */
 
 /** [Properties] is the app's own: the front matter the live view draws as the note's chip line. */
-enum class MdBlockKind { Math, Mermaid, Code, Callout, Columns, Div, Base, Dataview, InkBlock, Properties }
+enum class MdBlockKind { Math, Mermaid, Code, Callout, Columns, Div, Base, Dataview, InkBlock, Properties, Table }
+
+/** A half-open range in a note's text. */
+data class MdRange(val start: Int, val end: Int)
+
+enum class MdAlignment { Unspecified, Left, Center, Right }
+
+data class MdTableRow(val start: Int, val end: Int, val header: Boolean, val cells: List<MdRange>)
+
+/** A table the core found: the header first, then the data rows; the line of dashes is in the range but is not a row. */
+data class MdTable(val start: Int, val end: Int, val alignments: List<MdAlignment>, val rows: List<MdTableRow>)
+
+/** Where a presentation starts a new slide, as the note's `slides` property has it. */
+enum class SlideSplit(val value: String) { Breaks("breaks"), HeadingOne("h1"), HeadingTwo("h2"), Scroll("scroll") }
+
+/** The choice that holds for a note, and how many slides each choice gives. */
+data class SlideSplitInfo(val selected: SlideSplit, val counts: Map<SlideSplit, Int>)
 
 /** One column of a Pandoc columns div. [width] is a fraction of the row, 0 when not given. */
 data class MdColumn(val start: Int, val end: Int, val width: Float)

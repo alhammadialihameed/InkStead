@@ -33,6 +33,12 @@ val LocalLumenMarkdown = staticCompositionLocalOf<LumenMarkdownLook?> { null }
  */
 object LumenMarkdownText {
     /**
+     * Whether Live draws a Markdown table as a grid of editable cells. Off in this round: after Redo of a cell edit
+     * with a pipe the table can stay as text, so the editor shows tables as their text, as before, until that is fixed.
+     */
+    const val TABLE_GRID = false
+
+    /**
      * Each paragraph takes the direction of its first strong letter (an Arabic line reads from the right in an
      * English interface, and an English line from the left in Arabic); a line without one follows the interface.
      */
@@ -48,13 +54,19 @@ object LumenMarkdownText {
             fontFamily = if (base.fontFamily == null || base.fontFamily == ReadingFont) FontFamily.SansSerif else base.fontFamily,
             fontSize = size.sp,
             lineHeight = (size * 1.62f).sp,
-            lineHeightStyle = LineHeightStyle(
-                alignment = LineHeightStyle.Alignment.Proportional,
-                trim = LineHeightStyle.Trim.Both,
-                mode = LineHeightStyle.Mode.Minimum,
-            ),
+            lineHeightStyle = liveLineHeight,
         )
     }
+
+    /**
+     * Minimum takes its height from the first line of a paragraph only. Live headings are their own paragraphs
+     * (see styleMarkdown), so the 32 sp title on top of a note does not set the height of every body line.
+     */
+    val liveLineHeight = LineHeightStyle(
+        alignment = LineHeightStyle.Alignment.Proportional,
+        trim = LineHeightStyle.Trim.Both,
+        mode = LineHeightStyle.Mode.Minimum,
+    )
 
     /** The heading weight of the board: bold, where the classic editor uses semibold. */
     val headingWeight = androidx.compose.ui.text.font.FontWeight.Bold

@@ -30,7 +30,13 @@ internal fun ReviewTheme(content: @Composable () -> Unit) {
         setLocale(if (variant == "ar") Locale.forLanguageTag("ar") else Locale.ENGLISH)
     }
     val context = LocalContext.current.createConfigurationContext(config)
+    // The localized context is no activity: launchers keep the activity's registry.
+    val registry = androidx.activity.compose.LocalActivityResultRegistryOwner.current
+    val keep: Array<androidx.compose.runtime.ProvidedValue<*>> =
+        if (registry != null) arrayOf(androidx.activity.compose.LocalActivityResultRegistryOwner provides registry) else emptyArray()
     CompositionLocalProvider(
+        *keep,
+        androidx.compose.ui.platform.LocalDensity provides reviewDensity(),
         LocalContext provides context,
         LocalConfiguration provides config,
         LocalResources provides context.resources,
@@ -77,4 +83,10 @@ class ExchangeOrientation : org.junit.rules.ExternalResource() {
             automation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
         }
     }
+}
+
+@Composable
+internal fun reviewDensity(): androidx.compose.ui.unit.Density {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return if (exchangeReview == "large") androidx.compose.ui.unit.Density(density.density, 2f) else density
 }

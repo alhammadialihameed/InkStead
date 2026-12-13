@@ -109,6 +109,7 @@ class LumenSettingsScreenTest {
         waitForTag("settingsGroup-Appearance")
         compose.onNodeWithTag("settingsGroup-Appearance").performScrollTo().performClick()
         waitForTag("lumenTheme-Dark")
+        compose.onNodeWithTag("lumenAppIcons").assertExists()
         compose.onNodeWithTag("lumenTheme-Dark").performClick()
         compose.waitUntil(5_000) { settings.theme == ThemeChoice.Dark }
         compose.onNodeWithTag("lumenTheme-Light").performClick()
@@ -136,19 +137,37 @@ class LumenSettingsScreenTest {
     }
 
     @Test fun categoriesShareOneList() {
-        showSettings(settings(lumen = true))
-        waitForTag("settingsCategories")
-        for (group in LumenSettingsRoot.sections.flatten()) {
-            compose.onNode(
-                androidx.compose.ui.test.hasTestTag("settingsGroup-${group.name}") and
-                    androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settingsCategories")),
-                useUnmergedTree = true,
-            ).assertExists()
+        val settings = settings(lumen = true)
+        onMain { settings.updateTheme(ThemeChoice.Light) }
+        val library = org.inkstead.app.ui.FlowLibrary("settings-review")
+        try {
+            kotlinx.coroutines.runBlocking { library.repository.start() }
+            compose.setContent {
+                CompositionLocalProvider(
+                    LocalAppSettings provides settings,
+                    org.inkstead.app.editor.LocalInkRepository provides library.repository,
+                ) { ReviewTheme { SettingsScreen(settings, version, onBack = {}) } }
+            }
+            waitForTag("settingsCategories")
+            for (group in LumenSettingsRoot.sections.flatten()) {
+                compose.onNode(
+                    androidx.compose.ui.test.hasTestTag("settingsGroup-${group.name}") and
+                        androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("settingsCategories")),
+                    useUnmergedTree = true,
+                ).assertExists()
+            }
+            if (exists("settingsPage-General")) {
+                compose.onNodeWithTag("settingsGroup-Appearance").performClick()
+                waitForTag("lumenTheme-Light")
+            }
+            compose.reviewShot("Settings")
+            if (!exists("lumenTheme-Light")) {
+                compose.onNodeWithTag("settingsGroup-Appearance").performScrollTo().performClick()
+                waitForTag("lumenTheme-Light")
+            }
+            compose.reviewShot("Appearance")
+        } finally {
+            library.delete()
         }
-        if (exists("settingsPage-General")) {
-            compose.onNodeWithTag("settingsGroup-Appearance").performClick()
-            waitForTag("lumenTheme-Light")
-        }
-        compose.reviewShot("Settings")
     }
 }

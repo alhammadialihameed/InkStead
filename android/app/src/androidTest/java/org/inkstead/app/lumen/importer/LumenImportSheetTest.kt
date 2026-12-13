@@ -75,7 +75,10 @@ class LumenImportSheetTest {
         val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Import, enabled) }
         flow = ImportFlow(localized, repository, scope, SnackbarHostState()).apply { start("") }
         compose.setContent {
+            // The localized context is no activity: the permission launcher keeps the activity's registry.
+            val registry = checkNotNull(androidx.activity.compose.LocalActivityResultRegistryOwner.current)
             CompositionLocalProvider(
+                androidx.activity.compose.LocalActivityResultRegistryOwner provides registry,
                 LocalAppSettings provides settings,
                 LocalContext provides localized,
                 LocalResources provides localized.resources,
@@ -113,6 +116,10 @@ class LumenImportSheetTest {
         check(node("importHistory").fetchSemanticsNode().positionInRoot.y >
             node("importApp-Other").fetchSemanticsNode().positionInRoot.y)
         holdForReview()
+        node("importSearch").assertDoesNotExist()
+        node("importApp-Noteful").assertDoesNotExist()
+        node("importAll").performScrollTo().performClick()
+        node("importSearch").performTextReplacement("Noteful")
         node("importApp-Noteful").performScrollTo().performClick()
         node("importChoose").assertIsDisplayed()
         node("importStart").assertIsNotEnabled()
@@ -121,6 +128,7 @@ class LumenImportSheetTest {
         node("importStart").performScrollTo()
         holdForReview()
         node("importBack").performClick()
+        node("importAllBack").performClick()
         node("importApp-Other").performScrollTo().performClick()
 
         File(dir, "Lecture.md").writeText("# Lecture")
@@ -150,7 +158,7 @@ class LumenImportSheetTest {
         node("reportShow").assertExists()
         holdForReview()
         node("reportMore").performScrollTo().performClick()
-        node("importSearch").assertExists()
+        node("importAll").assertExists()
         compose.runOnIdle {
             assertEquals(null, flow.picked)
             assertEquals(null, flow.outcome)

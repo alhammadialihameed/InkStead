@@ -225,6 +225,7 @@ fun LumenTrayLayer(
                             LumenTrayGrip(
                                 state = state,
                                 vertical = dock.vertical,
+                                compact = compact,
                                 areaCoords = { areaCoords },
                                 area = { area },
                                 onLand = ::land,
@@ -286,6 +287,7 @@ private fun DropZones(hot: LumenTrayDock?, margin: Dp, animates: Boolean) {
 private fun LumenTrayGrip(
     state: LumenTrayState,
     vertical: Boolean,
+    compact: Boolean,
     areaCoords: () -> LayoutCoordinates?,
     area: () -> Size,
     onLand: (finger: Offset, velocity: Offset) -> Unit,
@@ -304,12 +306,22 @@ private fun LumenTrayGrip(
     val place by rememberUpdatedState(onPlace)
     val land by rememberUpdatedState(onLand)
     var gripCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val long = InkTokens.Size.hitTarget
+    val hit = InkTokens.Size.hitTarget
+    val gripWidth = when {
+        vertical -> hit
+        compact -> 22.dp
+        else -> hit
+    }
+    val gripHeight = when {
+        vertical -> hit
+        compact -> 68.dp
+        else -> hit
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            // A fixed strip across the tray, 48 dp long, that takes the touch.
-            .size(width = if (vertical) InkTokens.Size.hitTarget else long, height = if (vertical) long else InkTokens.Size.hitTarget)
+            // Keep the touch target at least 48 dp high on phone horizontal trays while matching the board's 22-24 dp grip width.
+            .size(width = gripWidth, height = gripHeight)
             .onGloballyPositioned { gripCoords = it }
             // A fast drag on the grip by the screen's edge (a bottom tray's grip in Arabic is near the right edge) moves
             // the tray instead of starting the system's Back. The grip is far under Android's 200 dp per edge.

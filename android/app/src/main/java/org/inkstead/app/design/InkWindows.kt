@@ -179,6 +179,8 @@ fun InkBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
     containerColor: Color? = null,
+    /** The Lumen boards' handle: its title starts 32 dp below the sheet's top edge instead of 48. */
+    tightHandle: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalAppLocked.current) return
@@ -197,19 +199,19 @@ fun InkBottomSheet(
         dragHandle = null,
     ) {
         val column = this
-        SheetHandle()
+        SheetHandle(if (tightHandle) 32.dp else 48.dp)
         InWindowTextScale { column.content() }
     }
 }
 
 /** A sheet's grab handle: the 32 × 4 dp pill Material draws, as decoration only (the sheet itself drags). */
 @Composable
-private fun SheetHandle() {
+private fun SheetHandle(height: androidx.compose.ui.unit.Dp) {
     Box(
         contentAlignment = androidx.compose.ui.Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(height)
             .clearAndSetSemantics {},
     ) {
         Box(

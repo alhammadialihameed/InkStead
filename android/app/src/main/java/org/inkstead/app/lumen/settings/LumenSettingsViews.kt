@@ -46,11 +46,25 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.inkstead.app.ui.SettingsGroup
-import org.inkstead.app.ui.SettingsSearchField
+import org.inkstead.inkdesign.InkSearchField
+import org.inkstead.app.ui.languageLabel
+import org.inkstead.app.backup.BackupSchedule
+import org.inkstead.app.lumen.library.overview
+import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.ai.EngineKind
+import org.inkstead.app.ui.StartupChoice
+import org.inkstead.app.ui.TapAction
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.LocalEink
+import org.inkstead.inkdesign.LumenSettingsTileLook
+import org.inkstead.inkdesign.LumenTones
 import org.inkstead.app.ui.SettingsSearchResults
 import org.inkstead.app.ui.SettingsTarget
 import org.inkstead.app.ui.ThemeChoice
-import org.inkstead.app.ui.ThemePreview
 import org.inkstead.inkdesign.AppLockTokens
 import org.inkstead.inkdesign.InkAppLock
 import org.inkstead.inkdesign.InkLabelAction
@@ -87,7 +101,10 @@ fun LumenSettingsGroupList(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.testTag("lumenSettingsList")) {
-        SettingsSearchField(query, onQuery)
+        InkSearchField(
+            query, onQuery, stringResource(R.string.settings_search), stringResource(R.string.clear_search),
+            modifier = Modifier.padding(top = Spacing.s2), fieldModifier = Modifier.testTag("settingsSearch"), lumen = true,
+        )
         if (query.isNotBlank()) {
             SettingsSearchResults(query, onPick)
             return@Column
@@ -98,7 +115,13 @@ fun LumenSettingsGroupList(
                 LumenGroupRow(
                     title = stringResource(group.title),
                     detail = groupDetail(group),
-                    icon = group.icon,
+                    icon = when (group) {
+                        SettingsGroup.Pen -> R.drawable.ic_pencil
+                        SettingsGroup.Audio -> R.drawable.ic_waveform
+                        SettingsGroup.Study -> R.drawable.ic_sym_school
+                        SettingsGroup.Sync -> R.drawable.ic_device
+                        else -> group.icon
+                    },
                     hue = group.lumenHue,
                     split = split,
                     on = split && selected == group,
@@ -131,12 +154,10 @@ private fun CategoryDivider() {
 private fun groupDetail(group: SettingsGroup): String? {
     val settings = org.inkstead.app.ui.LocalAppSettings.current ?: return null
     return when (group) {
-        SettingsGroup.Appearance -> stringResource(when (settings.theme) {
-            ThemeChoice.Light -> R.string.theme_light
-            ThemeChoice.Dark -> R.string.theme_dark
-            ThemeChoice.Paper -> R.string.theme_paper
-            ThemeChoice.System -> R.string.theme_system
-        })
+        SettingsGroup.Appearance -> {
+            val tone = stringResource(if (settings.theme == ThemeChoice.Paper) R.string.lumen_settings_paper else R.string.lumen_settings_blue)
+            "$tone · " + stringResource(LumenThemeSegment.of(settings.theme).label)
+        }
         SettingsGroup.Pen -> {
             val hand = when (settings.writingHand) {
                 org.inkstead.app.ui.WritingHand.Left -> stringResource(R.string.hand_left)
@@ -150,18 +171,59 @@ private fun groupDetail(group: SettingsGroup): String? {
             })
             listOfNotNull(hand, finger).joinToString(" · ")
         }
-        SettingsGroup.Sync -> org.inkstead.app.editor.LocalInkRepository.current?.let { org.inkstead.app.ui.sync.syncTitle(it.syncStatus) }
-        SettingsGroup.General -> stringResource(R.string.settings_language_and_startup)
-        SettingsGroup.Toolbar -> stringResource(R.string.display_customize_toolbar)
-        SettingsGroup.Gestures -> stringResource(R.string.settings_keyboard_shortcuts)
-        SettingsGroup.Markdown -> stringResource(R.string.graph_show_daily_notes)
-        SettingsGroup.Documents -> stringResource(R.string.doc_set_page_turn)
-        SettingsGroup.Audio -> stringResource(R.string.privacy_leaves_speech_title)
-        SettingsGroup.Study -> stringResource(R.string.timer_study_timer)
-        SettingsGroup.Backup -> stringResource(R.string.ex_export_library)
-        SettingsGroup.Privacy -> stringResource(R.string.lumen_settings_app_lock)
-        SettingsGroup.Accessibility -> stringResource(R.string.a11y_talkback) + " · " + stringResource(R.string.a11y_text_size)
-        SettingsGroup.About -> stringResource(R.string.about_licenses)
+        SettingsGroup.Sync -> LocalInkRepository.current?.syncStatus?.let { status ->
+            val state = org.inkstead.app.ui.sync.syncTitle(status)
+            if (status.isOn && status.deviceCount > 0) {
+                state + " · " + androidx.compose.ui.res.pluralStringResource(R.plurals.shell_devices, status.deviceCount, status.deviceCount)
+            } else state
+        }
+        SettingsGroup.General -> languageLabel(settings.language) + " · " + stringResource(when (settings.startup) {
+            StartupChoice.LastNotebook -> R.string.startup_last_notebook
+            StartupChoice.Library -> R.string.startup_library
+            StartupChoice.NewNote -> R.string.startup_new_note
+        })
+        SettingsGroup.Toolbar -> stringResource(R.string.lumen_settings_tools, settings.display.toolbar.tools.size)
+        SettingsGroup.Gestures -> stringResource(R.string.gestures_two_finger) + " · " + stringResource(when (settings.twoFingerTap) {
+            TapAction.Undo -> R.string.tap_undo
+            TapAction.Redo -> R.string.tap_redo
+            TapAction.Nothing -> R.string.tap_nothing
+        })
+        SettingsGroup.Markdown -> stringResource(if (settings.editorModes.deviceDefault == org.inkstead.app.markdown.EditorMode.Simple)
+            R.string.md_editor_simple else R.string.md_editor_advanced)
+        SettingsGroup.Documents -> stringResource(if (settings.documents.pageTurn == org.inkstead.app.reader.PdfPageTurn.Scroll)
+            R.string.doc_set_page_turn_scroll else R.string.doc_set_page_turn_pages)
+        SettingsGroup.Audio -> {
+            val engine = LocalInkRepository.current?.overview {
+                org.inkstead.app.ai.AiBridge.support?.service(this)?.engineConfig(null)?.engine
+            }?.getOrNull()
+            engine?.let {
+                stringResource(R.string.privacy_leaves_ai_title) + " · " + stringResource(when (it) {
+                    EngineKind.Off -> R.string.ai_off
+                    EngineKind.System -> R.string.ai_system_model
+                    EngineKind.Local -> R.string.ai_local_model
+                    EngineKind.OwnKey -> R.string.ai_own_key
+                    EngineKind.OwnServer -> R.string.ai_own_server
+                })
+            }
+        }
+        SettingsGroup.Study -> stringResource(R.string.lumen_settings_reminder,
+            settings.studyReminder?.toString() ?: stringResource(R.string.study_reminder_off))
+        SettingsGroup.Backup -> {
+            val schedule = LocalInkRepository.current?.overview {
+                org.inkstead.app.backup.BackupBridge.support?.service(this)?.settings()?.let {
+                    if (it.isSetUp) it.schedule else BackupSchedule.Off
+                }
+            }?.getOrNull()
+            schedule?.let { stringResource(when (it) {
+                BackupSchedule.Off -> R.string.backup_schedule_off
+                BackupSchedule.Daily -> R.string.backup_schedule_daily
+                BackupSchedule.Weekly -> R.string.backup_schedule_weekly
+            }) }
+        }
+        SettingsGroup.Privacy -> stringResource(if (org.inkstead.app.encryption.AppLockController.of(LocalContext.current).settings.on)
+            R.string.lumen_settings_lock_on else R.string.lumen_settings_lock_off)
+        SettingsGroup.Accessibility -> stringResource(R.string.a11y_text_size) + " · " + settings.textScale + "%"
+        SettingsGroup.About -> org.inkstead.app.BuildConfig.VERSION_NAME
     }
 }
 
@@ -181,7 +243,11 @@ private fun LumenGroupRow(title: String, detail: String? = null, icon: Int, hue:
             .padding(horizontal = Spacing.s4, vertical = Spacing.s2)
             .testTag(tag),
     ) {
-        LumenSettingsTile(painterResource(icon), hue, Modifier.size(40.dp).clip(CircleShape))
+        if (LumenSettingsTileLook.isPlain(ink, LocalEink.current)) {
+            LumenSettingsTile(painterResource(icon), hue, Modifier.size(40.dp).clip(CircleShape))
+        } else Box(Modifier.size(40.dp).background(hue.fill, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = InkTokens.light.surfaceRaised)
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 title,
@@ -196,57 +262,84 @@ private fun LumenGroupRow(title: String, detail: String? = null, icon: Int, hue:
     }
 }
 
-/**
- * Settings › Appearance › Theme in Lumen: Light, Dark and Automatic as three page previews, and on Light the warm paper
- * look as a switch. [onPick] is the classic cards' call (AppSettings.updateTheme through the theme crossfade).
- */
+/** The two paper colours use the existing light theme variants. */
 @Composable
 fun LumenThemeCard(theme: ThemeChoice, onPick: (ThemeChoice) -> Unit) {
     val ink = LocalInkColors.current
-    val shown = LumenThemeSegment.of(theme)
-    val paper = theme == ThemeChoice.Paper
-    Column {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-            modifier = Modifier.fillMaxWidth().padding(Spacing.s3).selectableGroup(),
-        ) {
+    val current = LumenThemeSegment.of(theme)
+    Column(Modifier.padding(Spacing.s3), verticalArrangement = Arrangement.spacedBy(Spacing.s3)) {
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LumenThemeSegment.entries.forEach { segment ->
-                val on = segment == shown
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Spacing.s2),
-                    modifier = Modifier
-                        .weight(1f)
-                        .lumenSelected(on, corner = 20.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .selectable(selected = on, role = Role.RadioButton) { if (!on) onPick(segment.theme(paper)) }
-                        .padding(Spacing.s2)
-                        .testTag("lumenTheme-${segment.name}"),
-                ) {
-                    ThemePreview(
-                        segment.preview,
-                        Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(12.dp)).background(ink.surfaceSunken),
-                    )
-                    Text(
-                        stringResource(segment.label),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-                        color = ink.onSurface,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                val selected = current == segment
+                LookChoice(stringResource(segment.label), selected, Modifier.weight(1f).testTag("lumenTheme-${segment.name}"),
+                    { onPick(segment.theme(theme == ThemeChoice.Paper)) }) {
+                    ThemeSample(segment)
                 }
             }
         }
-        if (shown == LumenThemeSegment.Light) {
-            HorizontalDivider(color = SettingsRowsTokens.divider(ink))
-            InkSwitchRow(
-                stringResource(R.string.lumen_settings_warm_paper),
-                paper,
-                { on -> onPick(LumenThemeSegment.withPaper(theme, on)) },
-                modifier = Modifier.testTag("lumenWarmPaper"),
-                hint = stringResource(R.string.lumen_settings_warm_paper_detail),
-            )
+        if (current == LumenThemeSegment.Light) {
+            Text(stringResource(R.string.lumen_settings_colour), style = MaterialTheme.typography.titleMedium, color = ink.accent)
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(ThemeChoice.Light, ThemeChoice.Paper).forEach { choice ->
+                    val paper = choice == ThemeChoice.Paper
+                    val tint = if (LocalEink.current) ink.onSurface else if (paper) LumenTileHue.Brown.fill else ink.accent
+                    val selected = theme == choice
+                    val shape = RoundedCornerShape(18.dp)
+                    Row(
+                        Modifier.weight(1f).testTag(if (paper) "lumenWarmPaper" else "lumenBlue")
+                            .clip(shape).background(if (selected) LumenTones.secondary(ink) else ink.surfaceGrouped)
+                            .then(if (selected) Modifier.border(2.dp, ink.accent, shape) else Modifier)
+                            .selectable(selected, role = Role.RadioButton, onClick = { onPick(choice) })
+                            .heightIn(min = 56.dp).padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(24.dp).background(tint, CircleShape))
+                        Text(stringResource(if (paper) R.string.lumen_settings_paper else R.string.lumen_settings_blue),
+                            style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LookChoice(label: String, on: Boolean, modifier: Modifier, select: () -> Unit, preview: @Composable () -> Unit) {
+    val ink = LocalInkColors.current
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier.clip(shape).background(if (on) LumenTones.secondary(ink) else ink.surfaceGrouped)
+            .then(if (on) Modifier.border(2.dp, ink.accent, shape) else Modifier)
+            .selectable(on, role = Role.RadioButton, onClick = select)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        preview()
+        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+            color = if (on) LumenTones.onSecondary(ink) else ink.onSurface)
+    }
+}
+
+@Composable
+private fun ThemeSample(segment: LumenThemeSegment) {
+    val shape = RoundedCornerShape(12.dp)
+    val ink = LocalInkColors.current
+    Canvas(Modifier.fillMaxWidth().height(76.dp).clip(shape).border(1.dp, ink.outline, shape)) {
+        val split = when (segment) {
+            LumenThemeSegment.Light -> size.width
+            LumenThemeSegment.Dark -> 0f
+            LumenThemeSegment.Automatic -> size.width / 2
+        }
+        drawRect(InkTokens.dark.surface)
+        drawRect(InkTokens.light.surfaceRaised, size = Size(split, size.height))
+        listOf(0.52f, 0.64f, 0.40f).forEachIndexed { index, length ->
+            val start = size.width * 0.18f
+            val end = start + length * size.width
+            val y = size.height * (0.30f + 0.15f * index)
+            val alpha = if (index == 0) 1f else 0.35f
+            if (start < split) drawLine(InkTokens.light.onSurface, Offset(start, y), Offset(minOf(split, end), y), 4.dp.toPx(), alpha = alpha)
+            if (end > split) drawLine(InkTokens.dark.onSurface, Offset(maxOf(start, split), y), Offset(end, y), 4.dp.toPx(), alpha = alpha)
         }
     }
 }
@@ -254,7 +347,7 @@ fun LumenThemeCard(theme: ThemeChoice, onPick: (ThemeChoice) -> Unit) {
 /**
  * Settings › Developer (debug builds only): one switch per Lumen area of this device, Extra places last with what it
  * brings back. With the `lumen.all` launch extra on, a line says so: those areas are on for this start whatever their
- * switch says, all but Extra places.
+ * switch says.
  */
 @Composable
 fun LumenDeveloperPage(flags: LumenFlags, modifier: Modifier = Modifier) {
