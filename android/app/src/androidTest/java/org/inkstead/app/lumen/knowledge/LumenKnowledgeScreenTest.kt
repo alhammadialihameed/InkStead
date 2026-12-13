@@ -69,8 +69,14 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
     private fun show(enabled: Boolean, language: String = "en", dark: Boolean = false, scale: Float = 1f) {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(StubCore(), folder.path, null, { null }, { handler.post(it) })
-        // The graph fixture has fixed coordinates. Calendar queries need the matching core handle.
-        val places = InkRepository(CoreBridge.core, File(folder, "places").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
+        // The graph fixture has fixed coordinates. Calendar and local-graph queries need the matching core handle and index.
+        val places = InkRepository(
+            CoreBridge.core,
+            File(folder, "places").apply { mkdirs() }.path,
+            File(folder, "index").apply { mkdirs() }.path,
+            { null },
+            { handler.post(it) },
+        )
         val library = repository.library
         fun note(name: String, text: String) {
             library.openNote(library.createNote("", name).path).apply { setText(text); save() }
