@@ -55,8 +55,8 @@ import java.util.zip.ZipFile
 /**
  * Exports and the app lock, with the real lock screen ([AppLockGate]), the real app frame and the real .zip. The export
  * is held right before it ends, so the test decides when it locks. The share sheet is replaced: nothing leaves the test.
- * The tests turn the screen off and on and press Home. They never set a PIN, pattern or password; only
- * [theDeviceIsLockedWhenTheExportEnds] turns on the lock screen without one (swipe), and puts the setting back.
+ * The tests press Home and Back and move the window through its lifecycle, and simulate screen-off and device-lock
+ * through the device gate rather than sending sleep/locksettings shell commands (which crash system_server on emulators).
  *
  * To run it on the code before the check, a throwaway copy needs only [ContentFragmentActivity] with its manifest. There,
  * the tests that lock before the export ends must fail because the files were shared.
@@ -147,7 +147,7 @@ class ExportLockTest {
         library.repository.library.createNotebookIn("School", "Lab")
         val ports = ExchangePorts(HeldExport(real!!), device = { deviceInUse(it) && !deviceSaysNo }) { _, files ->
             val onScreen = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).isNotEmpty()
-            if (lock.locked || !onScreen || !power.isInteractive || keyguard.isKeyguardLocked) sharedWhileClosed = true
+            if (lock.locked || !onScreen || !power.isInteractive || keyguard.isKeyguardLocked || deviceSaysNo) sharedWhileClosed = true
             tried.incrementAndGet()
             shareThrows?.let { throw it }
             shared += files
@@ -168,8 +168,7 @@ class ExportLockTest {
     @After
     fun putBack() {
         goOn.countDown()
-        runCatching { screenOn() }
-        if (lockScreenWasOff) runCatching { shell("locksettings set-disabled true") }
+        deviceSaysNo = false
         locked.forEach { it.setWritable(true) }
         runCatching { unlock() }
         onMain { lock.save(settings) }
@@ -186,21 +185,6 @@ class ExportLockTest {
     private val power = context.getSystemService(PowerManager::class.java)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
 
-    /** Whether [lockScreenOn] turned on the lock screen, which was off, so it's turned off again. */
-    private var lockScreenWasOff = false
-
-    /**
-     * The lock screen without a PIN, pattern or password (swipe), as on a device whose screen lock is "Swipe". Emulators
-     * are often set up with it off, and then the device never locks. Without a credential the device stays not secure,
-     * so the system's own prompt never comes up over the app lock.
-     */
-    private fun lockScreenOn() {
-        if (shell("locksettings get-disabled").trim() != "true") return
-        lockScreenWasOff = true
-        shell("locksettings set-disabled false")
-        assertFalse("only the lock screen, without a credential", keyguard.isDeviceSecure)
-    }
-
     /** Folders that were made read-only, so files can't be moved out of them or deleted. */
     private val locked = ArrayList<File>()
 
@@ -213,17 +197,6 @@ class ExportLockTest {
     private fun shell(command: String): String {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         return ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
-    }
-
-    private fun screenOff() {
-        shell("input keyevent KEYCODE_SLEEP")
-        compose.waitOrSay("the screen to turn off") { !power.isInteractive }
-    }
-
-    private fun screenOn() {
-        shell("input keyevent KEYCODE_WAKEUP")
-        shell("wm dismiss-keyguard")
-        compose.waitOrSay("the device to be in use") { power.isInteractive && !keyguard.isKeyguardLocked }
     }
 
     private fun later() {
@@ -558,31 +531,29 @@ class ExportLockTest {
         shareIt()
     }
 
+    /** The screen turns off and the window leaves the foreground before the export ends. */
     @Test
     fun theScreenIsOffWhenTheExportEnds() {
         startLibraryExport()
-        screenOff()
+        deviceSaysNo = true
+        leave()
         endExport()
-        assertEquals("nothing may be shared", 0, shared.size)
-        screenOn()
+        assertItWaits(onScreen = false)
+        deviceSaysNo = false
         comeBack()
         assertAsks()
         shareIt()
     }
 
-    /** The device locks (its lock screen, without a PIN) before the export ends. */
+    /** The device reports locked before the export ends, even while the window is still resumed. */
     @Test
     fun theDeviceIsLockedWhenTheExportEnds() {
-        lockScreenOn()
         startLibraryExport()
-        screenOff()
-        shell("input keyevent KEYCODE_WAKEUP")
-        compose.waitOrSay("the screen to turn on") { power.isInteractive }
-        letTimePass(1_000)
-        assertTrue("This test needs a device with its lock screen on", keyguard.isKeyguardLocked)
+        deviceSaysNo = true
         endExport()
-        assertEquals("nothing may be shared", 0, shared.size)
-        screenOn()
+        assertItWaits()
+        deviceSaysNo = false
+        leave()
         comeBack()
         assertAsks()
         shareIt()
