@@ -54,6 +54,17 @@ object LumenSearchModel {
 
     /** A hit found by its name alone shows as its name; it has no line of its own to show. */
     fun nameOnly(hit: ScopedSearchHit): Boolean = hit.hit.source == HitSource.Title && hit.hit.snippet.isBlank()
+
+    /**
+     * Drops redundant title-only hits when the same item in the same library also has a content hit
+     * (e.g. a PDF whose filename and text layer both match the query). Standalone title hits stay.
+     */
+    fun deduplicate(hits: List<ScopedSearchHit>): List<ScopedSearchHit> {
+        if (hits.size < 2) return hits
+        val withContent = hits.filterNot(::nameOnly).mapTo(HashSet()) { it.libraryId to it.hit.path }
+        if (withContent.isEmpty()) return hits
+        return hits.filterNot { nameOnly(it) && (it.libraryId to it.hit.path) in withContent }
+    }
 }
 
 internal enum class MediaFilter {
