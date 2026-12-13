@@ -100,9 +100,11 @@ class AppSettings(private val prefs: SharedPreferences?) {
     }
 
     /** Simple or Advanced in the Markdown editor, per note and for this device (#184). */
-    val editorModes = org.inkstead.app.markdown.MarkdownEditorModeStore(::read) { key, value ->
-        if (value == null) remove(key) else write(key, value)
-    }
+    val editorModes = org.inkstead.app.markdown.MarkdownEditorModeStore(
+        ::read,
+        { key, value -> if (value == null) remove(key) else write(key, value) },
+        lumenOn = { lumen.markdown },
+    )
 
     /** The Lumen design, one area at a time: this device only, never synced, all off by default. */
     val lumen = org.inkstead.app.lumen.LumenFlags(::read, { key, value -> if (value == null) remove(key) else write(key, value) })
