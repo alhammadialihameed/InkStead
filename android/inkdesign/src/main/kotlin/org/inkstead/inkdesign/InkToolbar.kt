@@ -133,7 +133,7 @@ fun InkToolbarToggle(
     width: Dp = 48.dp,
 ) {
     val ink = LocalInkColors.current
-    val needsEdge = needsSelectedEdge(ink, LocalEink.current)
+    val needsEdge = needsSelectedEdge(ink, LocalEink.current, LocalLumenSelection.current)
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },

@@ -281,9 +281,17 @@ internal class LiveTableEditing(
         apply(change)
         val now = text()
         if (open === cell) {
+            // The core trims spaces from a cell's range and gives an emptied cell an added pipe, so only words without
+            // them still fill the cell exactly. Otherwise the cell closes: its words are in the note, and a range that
+            // matches no cell would refuse the next edit and lose it.
+            val words = cell.field.text
+            if (words.isEmpty() || words.first() in TRIMMED || words.last() in TRIMMED) {
+                active = null
+                return
+            }
             cell.start = change.start
             cell.end = change.start + change.inserted.length
-            cell.original = cell.field.text
+            cell.original = words
             cell.base = now
         } else if (open != null && openRange != null) {
             val delta = if (openRange.start >= change.start + change.len) change.inserted.length - change.len else 0
@@ -291,5 +299,10 @@ internal class LiveTableEditing(
             open.end = openRange.end + delta
             open.base = now
         }
+    }
+
+    private companion object {
+        /** What the core trims from the edges of a cell. */
+        const val TRIMMED = " \t\u000b\u000c"
     }
 }

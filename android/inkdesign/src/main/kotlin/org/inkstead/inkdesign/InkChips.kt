@@ -54,7 +54,7 @@ fun InkFilterChip(
     icon: Painter? = null,
 ) {
     val ink = LocalInkColors.current
-    val needsEdge = needsSelectedEdge(ink, LocalEink.current)
+    val needsEdge = needsSelectedEdge(ink, LocalEink.current, LocalLumenSelection.current)
     val gentle = soft && !needsEdge
     FilterChip(
         selected = selected,
@@ -173,7 +173,7 @@ fun InkFilterMenuChip(
     soft: Boolean = false,
 ) {
     val ink = LocalInkColors.current
-    val needsEdge = needsSelectedEdge(ink, LocalEink.current)
+    val needsEdge = needsSelectedEdge(ink, LocalEink.current, LocalLumenSelection.current)
     val gentle = soft && !needsEdge
     var open by remember { mutableStateOf(false) }
     val set = shown != null

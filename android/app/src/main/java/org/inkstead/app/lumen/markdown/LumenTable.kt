@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -236,6 +237,7 @@ private fun Cell(
         .then(if (active != null && edge) Modifier.border(2.dp, ink.accent) else Modifier)
         .testTag("cell-$row-$column")
     if (active != null) {
+        val emptyLabel = stringResource(R.string.lumen_md_cell_empty)
         val requester = remember(active) { FocusRequester() }
         var had by remember(active) { mutableStateOf(false) }
         LaunchedEffect(active) { runCatching { requester.requestFocus() } }
@@ -261,6 +263,11 @@ private fun Cell(
                             else -> false
                         }
                     }
+                    .semantics {
+                        collectionItemInfo = CollectionItemInfo(row, 1, column, 1)
+                        if (header) heading()
+                        if (active.field.text.isEmpty()) contentDescription = emptyLabel
+                    }
                     .testTag("cellField"),
             )
         }
@@ -276,7 +283,7 @@ private fun Cell(
             .then(
                 if (range == null) Modifier else Modifier
                     // Only looks where the finger came down; the click itself stays one for touch, keys and TalkBack.
-                    .pointerInput(display) {
+                    .pointerInput(display, waiting) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val at = layout
@@ -287,7 +294,7 @@ private fun Cell(
                             waitForUpOrCancellation()
                         }
                     }
-                    .clickable(onClickLabel = edit) {
+                    .clickable(onClickLabel = edit, role = Role.Button) {
                         onOpen(if (tapped < 0) range.end - range.start else tapped)
                         tapped = -1
                     }

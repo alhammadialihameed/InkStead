@@ -65,7 +65,7 @@ fun TaskFilterChip(label: String, icon: Painter, selected: Boolean, onClick: () 
     val ink = LocalInkColors.current
     val colors = TaskColors.current()
     val eink = LocalEink.current
-    val needsEdge = needsSelectedEdge(ink, eink)
+    val needsEdge = needsSelectedEdge(ink, eink, org.inkstead.inkdesign.LocalLumenSelection.current)
     FilterChip(
         selected = selected, onClick = onClick, modifier = modifier, shape = RoundedCornerShape(8.dp),
         label = { Text(label, fontWeight = FontWeight.SemiBold) },

@@ -89,6 +89,9 @@ class LumenFlags(
     val slides: Boolean get() = isOn(LumenArea.Slides)
     val epub: Boolean get() = isOn(LumenArea.Epub)
 
+    /** Whether any area shows Lumen; with all off the app keeps the classic look everywhere. */
+    val anyOn: Boolean get() = LumenArea.entries.any { it != LumenArea.ExtraPlaces && isOn(it) }
+
     /** Classic navigation always includes all destinations. */
     val showsExtraPlaces: Boolean get() = !shell || isOn(LumenArea.ExtraPlaces)
 

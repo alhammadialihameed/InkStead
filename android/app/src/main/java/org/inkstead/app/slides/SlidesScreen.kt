@@ -374,7 +374,8 @@ private fun LumenSlides(repository: InkRepository, path: String, onClose: () -> 
     }
     if (!choosing) return
     LaunchedEffect(now) {
-        counts = now.counts ?: runCatching {
+        // A choice that cannot be saved is presented by the app's own split: the counts come from the same split.
+        counts = now.counts?.takeIf { now.saves } ?: runCatching {
             val text = repository.io { openNote(path).text() }
             splitDecks(repository, path, text, PresentationSplit.entries, protectNotes = true, chosen = true).mapValues { it.value.slides.size }
         }.getOrNull()

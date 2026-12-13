@@ -48,8 +48,14 @@ import org.inkstead.app.design.LocalInkColors
  * Standard Lumen themes (light, dark, paper) show the filled tonal shape without an outline, as on
  * the boards; high-contrast text, Increase contrast, high-contrast themes, and e-ink keep the edge.
  */
-fun needsSelectedEdge(colors: InkTokens.Colors, eink: Boolean): Boolean =
-    eink || !LumenGlowLight.shows(colors)
+fun needsSelectedEdge(colors: InkTokens.Colors, eink: Boolean, lumen: Boolean = true): Boolean =
+    !lumen || eink || !LumenGlowLight.shows(colors)
+
+/**
+ * Whether the app shows Lumen anywhere. The classic look keeps its accent edge on every selected control; the app sets
+ * false while every Lumen area is off. True by default, so a Lumen screen on its own (a test, the gallery) is as on its board.
+ */
+val LocalLumenSelection = androidx.compose.runtime.staticCompositionLocalOf { true }
 
 /** The selection pill's measures: the edge carries the 3:1 when high contrast or e-ink is active. */
 object LumenPill {
@@ -94,7 +100,7 @@ fun Modifier.lumenSelected(selected: Boolean, corner: Dp = 999.dp): Modifier {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(corner)
     val fill = background(SelectionPillTokens.fill(ink), shape)
-    if (!needsSelectedEdge(ink, LocalEink.current)) return fill
+    if (!needsSelectedEdge(ink, LocalEink.current, LocalLumenSelection.current)) return fill
     val edge = SelectionPillTokens.edge(ink)
     return fill.drawBehind {
         val bar = LumenPill.leadingEdge.toPx()
@@ -159,7 +165,7 @@ fun LumenSelectionPillRow(
         }
     }
     val fillColor = SelectionPillTokens.fill(ink)
-    val needsEdge = needsSelectedEdge(ink, LocalEink.current)
+    val needsEdge = needsSelectedEdge(ink, LocalEink.current, LocalLumenSelection.current)
     val edgeColor = if (enabled) SelectionPillTokens.edge(ink) else SelectionPillTokens.disabled(ink)
     Row(
         verticalAlignment = Alignment.CenterVertically,

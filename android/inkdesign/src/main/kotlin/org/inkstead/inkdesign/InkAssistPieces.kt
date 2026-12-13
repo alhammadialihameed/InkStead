@@ -632,7 +632,7 @@ fun InkRecognitionCard(
                                 selectedLabelColor = RecognitionResultTokens.pickedLabel(ink),
                                 selectedLeadingIconColor = RecognitionResultTokens.pickedEdge(ink),
                             ),
-                            border = if (on && !needsSelectedEdge(ink, org.inkstead.app.design.LocalEink.current)) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = on, borderColor = RecognitionResultTokens.altEdge(ink), selectedBorderColor = RecognitionResultTokens.pickedEdge(ink), selectedBorderWidth = 1.5.dp),
+                            border = if (on && !needsSelectedEdge(ink, org.inkstead.app.design.LocalEink.current, LocalLumenSelection.current)) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = on, borderColor = RecognitionResultTokens.altEdge(ink), selectedBorderColor = RecognitionResultTokens.pickedEdge(ink), selectedBorderWidth = 1.5.dp),
                             modifier = Modifier.heightIn(min = 48.dp),
                         )
                     }
@@ -828,7 +828,7 @@ fun InkViewTab(label: String, selected: Boolean, onOpen: () -> Unit, modifier: M
         onClick = onOpen,
         label = { Text(label) },
         colors = FilterChipDefaults.filterChipColors(labelColor = NoteViewsPanelTokens.tab(ink), selectedContainerColor = NoteViewsPanelTokens.tabSelected(ink), selectedLabelColor = NoteViewsPanelTokens.tabSelectedLabel(ink)),
-        border = if (selected && !needsSelectedEdge(ink, org.inkstead.app.design.LocalEink.current)) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = NoteViewsPanelTokens.rule(ink), selectedBorderColor = NoteViewsPanelTokens.tabMark(ink), selectedBorderWidth = 1.5.dp),
+        border = if (selected && !needsSelectedEdge(ink, org.inkstead.app.design.LocalEink.current, LocalLumenSelection.current)) null else FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = NoteViewsPanelTokens.rule(ink), selectedBorderColor = NoteViewsPanelTokens.tabMark(ink), selectedBorderWidth = 1.5.dp),
         // Read as "Key points, tab, selected" (note-views-panel.json), not as a checkbox.
         modifier = modifier.heightIn(min = 48.dp).semantics { role = Role.Tab; this.selected = selected },
     )

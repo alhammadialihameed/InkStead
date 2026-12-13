@@ -204,7 +204,7 @@ fun InkWidthSlider(
 @Composable
 fun InkToolButton(icon: Painter, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color? = null, enabled: Boolean = true) {
     val ink = LocalInkColors.current
-    val needsEdge = needsSelectedEdge(ink, org.inkstead.app.design.LocalEink.current)
+    val needsEdge = needsSelectedEdge(ink, org.inkstead.app.design.LocalEink.current, LocalLumenSelection.current)
     OutlinedIconToggleButton(
         checked = selected,
         onCheckedChange = { onClick() },

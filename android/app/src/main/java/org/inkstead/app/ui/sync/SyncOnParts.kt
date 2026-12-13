@@ -294,8 +294,10 @@ object SyncStopNotice {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, context.getString(R.string.sync_stop_channel), NotificationManager.IMPORTANCE_DEFAULT),
         )
-        // A notification can outlive the launcher alias that was enabled when it was posted.
-        val intent = Intent(context, org.inkstead.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // A notification can outlive the launcher alias that was enabled when it was posted. The flags bring the open
+        // app forward instead of starting a second copy over it.
+        val intent = Intent(context, org.inkstead.app.MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val open = PendingIntent.getActivity(context, ID, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_offline)

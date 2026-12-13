@@ -185,6 +185,17 @@ class LiveTablesTest {
     }
 
     @Test
+    fun savingATrailingSpaceClosesTheCellAndKeepsTheWords() {
+        val open = Open()
+        open.editing.open(open.cell(1, 0))
+        open.type("New ")
+        open.editing.flush(keep = true)
+        // The core's cell would not end after the space: the cell closes instead of refusing the next edit.
+        assertNull(open.editing.active)
+        assertEquals(note.replace("Intro", "New "), open.text)
+    }
+
+    @Test
     fun anEditFromAnotherDeviceMovesTheOpenCell() {
         val open = Open()
         open.editing.open(open.cell(1, 0))

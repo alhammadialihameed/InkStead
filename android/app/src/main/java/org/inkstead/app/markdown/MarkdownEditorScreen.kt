@@ -509,7 +509,9 @@ private fun NoteEditor(
     }
 
     // The app wrote in this note from another screen (the slides' choice beside it): the open text takes it in.
+    // Only the Lumen slides write there; with them off the classic editor keeps taking remote edits through its listener.
     LaunchedEffect(repository.revision) {
+        if (!settings.lumen.slides) return@LaunchedEffect
         val before = value
         if (session.takeCoreEdit()) {
             val change = MarkdownEditing.diff(before.text, session.text)
@@ -553,9 +555,12 @@ private fun NoteEditor(
         when {
             '\n' in inserted -> {
                 // A block cannot stand in a cell: it goes under the table.
-                val at = noteTables.forText(value.text).tables.firstOrNull { t -> t.rows.any { row -> row.cells.any { cells.isActive(it, value.text) != null } } }?.start
+                // The table's end is read before the cell is written: words with a pipe or a line break leave the
+                // table unparsed until the core has seen it. The cell's edit lies inside, so the end moves by its size.
+                val textBefore = value.text
+                val tableEnd = noteTables.forText(textBefore).tables.firstOrNull { t -> t.rows.any { row -> row.cells.any { cells.isActive(it, textBefore) != null } } }?.end
                 cells.flush()
-                val end = at?.let { start -> noteTables.forText(value.text).tables.firstOrNull { it.start == start }?.end } ?: value.text.length
+                val end = tableEnd?.let { (it + value.text.length - textBefore.length).coerceIn(0, value.text.length) } ?: value.text.length
                 apply(action(TextEdit(value.text, end)))
             }
             // Headings, lists and quotes mark a line; a cell has none.
@@ -701,9 +706,17 @@ private fun NoteEditor(
             val text = session.text
             val at = cursor.coerceIn(0, text.length)
             // A cell's edit stays in the table: the caret does not go in, which would open the table as text.
-            val inTable = drawsTables && noteTables.forText(text).tables.any { t -> at > t.start && at <= t.end && before.selection.min !in (t.start + 1)..t.end }
+            val change = MarkdownEditing.diff(before.text, text)
+            // The tables as they were before this step, moved along with it: a step that takes back a cell with a pipe
+            // leaves the table unparsed until the core has seen it.
+            val tables = if (drawsTables) noteTables.forText(before.text).tables.map { t ->
+                val delta = if (change == null) 0 else change.inserted.length - change.len
+                val start = if (change != null && change.start + change.len <= t.start) t.start + delta else t.start
+                val end = if (change != null && change.start <= t.end) t.end + delta else t.end
+                start to end
+            } else emptyList()
+            val inTable = tables.any { (start, end) -> at > start && at <= end && before.selection.min !in (start + 1)..end }
             val selection = if (inTable) {
-                val change = MarkdownEditing.diff(before.text, text)
                 fun move(p: Int) = (if (change != null && p >= change.start + change.len) p + change.inserted.length - change.len else p).coerceIn(0, text.length)
                 TextRange(move(before.selection.start), move(before.selection.end))
             } else TextRange(at)

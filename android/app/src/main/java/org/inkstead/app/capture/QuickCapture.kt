@@ -250,7 +250,10 @@ class QuickCaptureActivity : ComponentActivity() {
                 ThemeChoice.Light, ThemeChoice.Paper -> false
                 ThemeChoice.Dark -> true
             }
-            CompositionLocalProvider(LocalAppSettings provides appSettings, LocalActivityPhotoCapture provides camera) {
+            CompositionLocalProvider(
+                LocalAppSettings provides appSettings, LocalActivityPhotoCapture provides camera,
+                org.inkstead.inkdesign.LocalLumenSelection provides appSettings.lumen.anyOn,
+            ) {
                 InksteadTheme(darkTheme = dark, paper = appSettings.theme == ThemeChoice.Paper) {
                     SystemBarIcons(window)
                     QuickCaptureScreen(

@@ -135,7 +135,7 @@ private fun AssistantHero(home: AssistantHome, open: (HomeAction) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            stringResource(if (mixed) R.string.lumen_ai_assistant else if (external) R.string.ai_leaves_device else R.string.lumen_ai_here).uppercase(),
+            stringResource(if (mixed) R.string.lumen_ai_assistant else if (external) R.string.ai_leaves_device else R.string.lumen_ai_here).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
             color = ink.onSurfaceMuted,
             style = type.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
         )

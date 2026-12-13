@@ -299,7 +299,9 @@ private fun CompactTaskBody(
         val edit = if (onDate == null) Modifier else Modifier.clickable(role = Role.Button,
             onClickLabel = stringResource(R.string.kb_change_date)) { onDate(null) }
         Row(
-            Modifier.then(edit).padding(vertical = 2.dp).testTag("editTask"),
+            // The date opens its picker: a 48 dp target, as every control (the board draws only the words).
+            Modifier.then(edit).then(if (onDate == null) Modifier.padding(vertical = 2.dp) else Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp))
+                .testTag("editTask"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {

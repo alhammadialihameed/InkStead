@@ -63,7 +63,7 @@ fun InkComposer(
 ) {
     val ink = LocalInkColors.current
     val canSend = text.isNotBlank()
-    val softFill = filled && !needsSelectedEdge(ink, LocalEink.current)
+    val softFill = filled && !needsSelectedEdge(ink, LocalEink.current, LocalLumenSelection.current)
     val container = if (filled) LumenTones.searchSurface(ink) else ComposerTokens.field(ink)
     OutlinedTextField(
         value = text,

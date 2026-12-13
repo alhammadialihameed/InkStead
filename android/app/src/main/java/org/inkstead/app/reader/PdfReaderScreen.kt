@@ -326,8 +326,10 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
     val docSettings = org.inkstead.app.ui.LocalAppSettings.current?.documents ?: fallbackDocs
     var sidebar by rememberSaveable { mutableStateOf(false) }
     var sidebarTab by rememberSaveable { mutableStateOf(PdfPanel.Contents) }
-    var showPageStrip by rememberSaveable(item.path) { mutableStateOf(docSettings.showPageStrip) }
-    LaunchedEffect(docSettings.showPageStrip) { showPageStrip = docSettings.showPageStrip }
+    // The Lumen board opens a PDF with the pages closed: the strip waits for the pages button or the two-finger tap.
+    val lumenStrip = org.inkstead.app.ui.LocalAppSettings.current?.lumen?.pdf == true
+    var showPageStrip by rememberSaveable(item.path) { mutableStateOf(!lumenStrip && docSettings.showPageStrip) }
+    LaunchedEffect(docSettings.showPageStrip, lumenStrip) { showPageStrip = !lumenStrip && docSettings.showPageStrip }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var inspectorOpen by remember(session) { mutableStateOf(false) }
     var infoOpen by remember(session) { mutableStateOf(false) }

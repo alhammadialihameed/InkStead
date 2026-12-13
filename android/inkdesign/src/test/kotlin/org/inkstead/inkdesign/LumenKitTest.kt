@@ -134,6 +134,8 @@ class LumenKitTest {
         assertTrue(needsSelectedEdge(InkTokens.hcDark, eink = false))
         assertTrue(needsSelectedEdge(InkTokens.light.withMoreContrast(), eink = false))
         assertTrue(needsSelectedEdge(InkTokens.dark.withMoreContrast(), eink = false))
+        // The classic look (every Lumen area off) keeps the edge in every theme.
+        for (theme in InkTokens.Theme.entries) assertTrue(needsSelectedEdge(theme.colors, eink = false, lumen = false))
     }
 
     @Test
