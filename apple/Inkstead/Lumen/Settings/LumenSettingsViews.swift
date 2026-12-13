@@ -162,31 +162,16 @@ private struct LumenSettingsGroupLabel: View {
     let inset: Bool
 
     @Environment(LibraryStore.self) private var store: LibraryStore?
-    @AppStorage(MarkdownEditorModeStore.defaultKey) private var markdown = MarkdownEditorMode.simple.rawValue
-    @AppStorage(DocumentPreferences.pageTurnKey) private var pdfPageTurn = DocumentPreferences.PageTurn.defaultValue
 
+    /// The boards show a value only where it is the group's state at a glance: Sync (and AI, passed by its own row).
+    /// The other groups' current settings stay on their pages.
     private var detail: Text? {
-        let settings = AppSettings.shared
         switch group {
-        case .general: return Text(settings.language.title)
-        case .appearance: return Text(settings.theme.title)
-        case .pen: return WritingHandSetting.shared.hand.map { Text(verbatim: $0.title) }
-        case .toolbar: return Text(verbatim: DisplaySettings.shared.toolbar.placement.title)
-        case .gestures: return Text(verbatim: AO.tr("Tap timeout") + " · " + settings.tapTimeout.title)
-        case .markdown: return markdown == MarkdownEditorMode.advanced.rawValue ? Text(k: "Advanced") : Text(k: "Simple")
-        case .documents: return pdfPageTurn == .scroll ? Text("Scroll") : Text("Page by page")
-        case .audio: return Text(verbatim: AudioSettings.shared.quality.shortTitle)
-        case .study: return Text("Show streak") + Text(verbatim: " · " + DL.tr(settings.showStreak ? "On" : "Off"))
-        case .sync: return store.map { Text(verbatim: $0.syncInfo.health.title) }
-        case .backup:
-            guard let config = store?.backend?.backupConfig() else { return nil }
-            return Text(verbatim: config.isSetUp ? config.frequency.title : DL.tr("Off"))
-        case .privacy:
-            return Text(verbatim: LumenSettingsStrings.tr("App lock") + " · " + DL.tr(AppLockController.shared.value.on ? "On" : "Off"))
-        case .accessibility: return Text(verbatim: L10n.number(settings.textScale) + "%")
-        case .about: return Text(verbatim: AppInfo.version)
+        case .sync: store.map { Text(verbatim: $0.syncInfo.health.title) }
+        default: nil
         }
     }
+
 
     var body: some View {
         LumenSettingsRowLabel(title: Text(verbatim: group.lumenTitle), symbol: group.lumenTile.symbol, hue: group.lumenTile.hue,
@@ -209,6 +194,7 @@ struct LumenSettingsRowLabel: View {
 
     @Environment(\.inkColors) private var colors
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 48
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
@@ -219,7 +205,8 @@ struct LumenSettingsRowLabel: View {
                     .font(.body.weight(isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
                     .lineLimit(wrappingAtLargeSizes: 2)
-                if let detail {
+                // At the accessibility sizes the value goes under the name, where it has the row's width.
+                if let detail, typeSize.isAccessibilitySize {
                     detail.font(.footnote).foregroundStyle(colors.onSurfaceMuted)
                         .lineLimit(wrappingAtLargeSizes: 2)
                 }
@@ -228,6 +215,12 @@ struct LumenSettingsRowLabel: View {
             .multilineTextAlignment(.leading)
             .padding(.vertical, inset ? 6 : 0)
             Spacer(minLength: 0)
+            // The board's `.row-value`: the group's state at the trailing edge, before the chevron.
+            if let detail, !typeSize.isAccessibilitySize {
+                detail.font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+                    .lineLimit(1)
+                    .layoutPriority(-1)
+            }
             // The iPad's rows end in a chevron, as on the board; a phone's NavigationLink draws its own.
             if inset {
                 Image(systemName: "chevron.forward")
