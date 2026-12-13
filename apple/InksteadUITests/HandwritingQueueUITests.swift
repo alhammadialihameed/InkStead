@@ -20,7 +20,16 @@ final class HandwritingQueueUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 15), "app did not start")
 
-        app.buttons["sidebar.search"].firstMatch.tap()
+        // Search is a sidebar place on an iPad and a row on the Notes home on an iPhone (train 6 part 6: the phone has
+        // no sidebar.search).
+        if PhoneLibrary.usesTabletShell(app) {
+            app.buttons["sidebar.search"].firstMatch.tap()
+        } else {
+            PhoneLibrary.showNotes(app)
+            let row = app.buttons["notes.search"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "no Search on the Notes home")
+            row.tap()
+        }
         let field = app.searchFields["search.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "search field not found")
         field.tap()
