@@ -345,7 +345,7 @@ struct LumenSidebarSyncRow: View {
                                 .lineLimit(wrappingAtLargeSizes: 1)
                                 .accessibilityIdentifier("sidebar.busy")
                         } else {
-                            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                            TimelineView(.periodic(from: ShellClock.start, by: 30)) { _ in
                                 Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(SidebarTokens.subtitle(colors))

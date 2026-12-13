@@ -32,7 +32,7 @@ private struct VoiceNotesContent: View {
         Group {
             if let model, !LumenVoice.isOn || loadedAccess == LumenAccess(store) {
                 let browser = VoiceConversationView(model: model, showsThread: $showsThread, focusedMessage: $focusedMessage)
-                if LumenVoice.isOn, sizeClass == .compact {
+                if LumenVoice.pushesThread(sizeClass) {
                     browser.navigationDestination(isPresented: $showsThread) {
                         if loadedAccess == LumenAccess(store) {
                             let title = model.currentConversation.map { $0.isInbox ? SpeechL10n.tr("Inbox") : $0.title }
@@ -96,7 +96,7 @@ private struct VoiceConversationView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var behindThread: Bool {
-        LumenVoice.isOn && phoneSizeClass == .compact && showsThread && !isDestination
+        LumenVoice.pushesThread(phoneSizeClass) && showsThread && !isDestination
     }
 
     private var queue: SpeechQueue { .shared }
@@ -220,7 +220,7 @@ private struct VoiceConversationView: View {
 
     private var browser: some View {
         GeometryReader { proxy in
-            let pushed = phoneSizeClass == .compact
+            let pushed = LumenVoice.pushesThread(phoneSizeClass)
             let split = !pushed && proxy.size.width >= 680 && !typeSize.isAccessibilitySize
             HStack(spacing: 0) {
                 if pushed || split || !showsThread {

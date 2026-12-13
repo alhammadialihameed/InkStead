@@ -224,7 +224,7 @@ struct NotebookEditorView: View {
         .task(id: lumen) {
             if lumen, lumenTray == nil { lumenTray = LumenTrayState(store: LumenTrayStores.store(for: model.library)) }
         }
-        .background(lumen ? (AppSettings.shared.darkPages ? colors.pageTinted : colors.page) : colors.surfaceSunken)
+        .background(lumen ? NotebookPageLook.page(colors, darkPages: AppSettings.shared.darkPages) : colors.surfaceSunken)
         .sheet(isPresented: Binding(get: { showsPanel && isCompact }, set: { showsPanel = $0 })) {
             NavigationStack {
                 PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change([$0]) },
@@ -944,13 +944,14 @@ struct InkCanvas: UIViewRepresentable {
     @Environment(\.inkColors) private var colors
 
     private var appearance: CanvasAppearance {
-        // Dark pages: the tinted page of the dark theme; the same white page in light.
+        // Every page the same light paper, in either theme (NotebookPageLook).
         let dark = AppSettings.shared.darkPages
+        let page = UIColor(NotebookPageLook.page(colors, darkPages: dark))
         return CanvasAppearance(
-            page: UIColor(dark ? colors.pageTinted : colors.page),
-            templateLine: UIColor(dark ? colors.templateLineTinted : colors.templateLine),
+            page: page,
+            templateLine: UIColor(NotebookPageLook.templateLine(colors, darkPages: dark)),
             lasso: UIColor(colors.lasso),
-            surface: UIColor(fillsPaperWidth ? (dark ? colors.pageTinted : colors.page) : colors.surfaceSunken)
+            surface: fillsPaperWidth ? page : UIColor(colors.surfaceSunken)
         )
     }
 

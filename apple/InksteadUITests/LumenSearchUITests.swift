@@ -15,8 +15,7 @@ final class LumenSearchUITests: XCTestCase {
     func testTheLumenPlaceFindsShowsNothingFoundAndRemembers() throws {
         let app = launch(["-lumen.search"])
         openSearch(app, lumenShell: false)
-        XCTAssertTrue(app.descendants(matching: .any)["search.lumen"].firstMatch.waitForExistence(timeout: 10),
-                      "the Lumen place did not show")
+        XCTAssertTrue(lumenPage(app).waitForExistence(timeout: 10), "the Lumen place did not show")
         XCTAssertTrue(app.descendants(matching: .any)["search.kind.notebook"].firstMatch.exists, "the kind chips")
 
         search(app, "pendulum", submit: true)
@@ -39,8 +38,10 @@ final class LumenSearchUITests: XCTestCase {
     func testSearchHasItsOwnTabWithoutExtraPlaces() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Only the compact shell has tabs")
         let app = launch(["-lumen.shell", "-lumen.search"])
-        let search = app.buttons["lumen.tab.search"].firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        // iOS 26 can draw the search-role tab without its identifier, as a plain "Search" button.
+        let search = app.buttons.matching(NSPredicate(
+            format: "identifier == 'lumen.tab.search' OR (identifier == '' AND label == 'Search')")).firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "no Search tab")
         search.tap()
         XCTAssertTrue(app.searchFields["search.field"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(search.isSelected)
@@ -84,7 +85,7 @@ final class LumenSearchUITests: XCTestCase {
         }
         let app = launch(["-lumen.all", "-lumen.extraPlaces"] + arguments, language: language)
         openSearch(app, lumenShell: true)
-        XCTAssertTrue(app.descendants(matching: .any)["search.lumen"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(lumenPage(app).waitForExistence(timeout: 10), "the Lumen place did not show")
         search(app, "pendulum", submit: true)
         XCTAssertTrue(app.buttons["search.result"].firstMatch.waitForExistence(timeout: 20))
         hideKeyboard(app)
@@ -151,12 +152,24 @@ final class LumenSearchUITests: XCTestCase {
         if submit { field.typeText("\n") }
     }
 
+    /// The Lumen place, by its kind chips: the page's own container ("search.lumen", a scroll view) is not always
+    /// in the accessibility tree on iOS 26 (r2: missing in one of three runs of the same steps).
+    @MainActor
+    private func lumenPage(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons["search.kind.all"].firstMatch
+    }
+
     /// The page scrolls the keyboard away (`scrollDismissesKeyboard`), so the screenshot shows the page.
     @MainActor
     private func hideKeyboard(_ app: XCUIApplication) {
-        let page = app.descendants(matching: .any)["search.lumen"].firstMatch
-        if app.keyboards.firstMatch.exists { page.swipeDown() }
-        if app.keyboards.firstMatch.exists { page.swipeUp() }
+        let window = app.windows.firstMatch
+        let middle = window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+        if app.keyboards.firstMatch.exists {
+            middle.press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
+        }
+        if app.keyboards.firstMatch.exists {
+            middle.press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        }
         sleep(1)
     }
 

@@ -7,6 +7,8 @@ import SwiftUI
 struct MoreToolsView: View {
     @Bindable var model: NotebookEditorModel
     var lumen = false
+    /// The phone tray's favorites that did not fit on it (Eraser, Lasso), first under Tools. Pens are under Pens.
+    var trayOverflow: [ToolbarTool] = []
     var onCustomize: (() -> Void)? = nil
     var onDone: () -> Void = {}
 
@@ -42,6 +44,11 @@ struct MoreToolsView: View {
                     }
                 }
                 section(CanvasL10n.tr("Tools")) {
+                    ForEach(trayOverflow.filter { $0.editorTool == .eraser || $0.editorTool == .lasso }) { item in
+                        tile(icon: item.icon, title: item.title, id: item.accessibilityID, selected: model.tool == item.editorTool) {
+                            model.pickToolbarTool(item)
+                        }
+                    }
                     tile(icon: .shapes, title: CanvasL10n.tr("Shapes"), id: "tool.shape", selected: model.tool == .shape) {
                         model.selectTool(.shape)
                         model.canvasSheet = .shapes

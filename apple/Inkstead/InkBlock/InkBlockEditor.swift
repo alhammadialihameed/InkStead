@@ -294,8 +294,8 @@ struct InkBlockContent: View {
     private var appearance: CanvasAppearance {
         let dark = AppSettings.shared.darkPages
         return CanvasAppearance(
-            page: UIColor(dark ? colors.pageTinted : colors.page),
-            templateLine: UIColor(dark ? colors.templateLineTinted : colors.templateLine),
+            page: UIColor(NotebookPageLook.page(colors, darkPages: dark)),
+            templateLine: UIColor(NotebookPageLook.templateLine(colors, darkPages: dark)),
             lasso: UIColor(colors.lasso),
             surface: UIColor(colors.surfaceSunken)
         )

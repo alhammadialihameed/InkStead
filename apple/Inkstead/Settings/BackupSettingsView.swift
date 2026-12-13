@@ -239,7 +239,7 @@ struct BackupSettingsView: View {
             config.isFolder ? Text("Backup location") : Text("Server")
         } footer: {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                TimelineView(.periodic(from: .now, by: 30)) { context in
+                TimelineView(.periodic(from: ShellClock.start, by: 30)) { context in
                     if let last = config.lastBackup {
                         Text(verbatim: L10n.tr("Last backup: \(SyncTime.relative(last, now: context.date))"))
                     } else {

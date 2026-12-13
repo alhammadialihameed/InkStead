@@ -124,7 +124,10 @@ final class LumenExistingLibraryUITests: XCTestCase {
         app.open(try XCTUnwrap(URL(string: "inkstead://tasks")))
         _ = element("tasks.list.all")
         XCTAssertTrue(bar.buttons["Tasks"].firstMatch.isSelected)
-        element("settings.open").tap()
+        // Each tab keeps its own Settings button in the tree; the first one can be the Voice tab's, out of sight.
+        _ = element("settings.open")
+        let settings = app.buttons.matching(identifier: "settings.open").allElementsBoundByIndex.first { $0.isHittable }
+        try XCTUnwrap(settings, "no Settings button in sight on Tasks").tap()
         element("settings.done").tap()
         _ = element("tasks.list.all")
         notes.tap()

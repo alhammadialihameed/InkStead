@@ -33,7 +33,7 @@ struct MinimapView: View {
                 // The page as the canvas shows it, in either theme (#187); the
                 // core draws the ink and object outlines.
                 RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-                    .fill(AppSettings.shared.darkPages ? colors.pageTinted : colors.page)
+                    .fill(NotebookPageLook.page(colors, darkPages: AppSettings.shared.darkPages))
                 if let image, !box.isEmpty {
                     // The core's minimap covers the content box only; place it
                     // where that box sits in the world, next to the viewport.

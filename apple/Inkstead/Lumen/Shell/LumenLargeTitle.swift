@@ -20,7 +20,8 @@ struct LumenLargeTitle: ViewModifier {
             titled.toolbar {
                 ToolbarItem(placement: .largeTitle) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: overline)
+                        // A blank line while the over-line is still unknown keeps the title where it will be.
+                        Text(verbatim: overline.isEmpty ? " " : overline)
                             .font(.footnote.weight(.semibold))
                             .textCase(.uppercase)
                             .foregroundStyle(colors.onSurfaceMuted)

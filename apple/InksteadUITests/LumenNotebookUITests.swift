@@ -157,7 +157,7 @@ final class LumenNotebookUITests: XCTestCase {
         let pen = app.buttons["tool.fountain"].firstMatch
         XCTAssertTrue(pen.waitForExistence(timeout: 5))
         XCTAssertEqual(canvas.frame.width, app.windows.firstMatch.frame.width, accuracy: 2)
-        XCTAssertGreaterThanOrEqual(pen.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(pen.frame.width, 44 - 0.01)
         if app.windows.firstMatch.frame.width >= 820 {
             let fold = app.buttons["lumen.tray.fold"].firstMatch
             XCTAssertTrue(fold.isHittable)
@@ -188,12 +188,27 @@ final class LumenNotebookUITests: XCTestCase {
             XCTAssertEqual(colors.count, 2)
             for color in colors.allElementsBoundByIndex {
                 XCTAssertTrue(color.isHittable)
-                XCTAssertGreaterThanOrEqual(color.frame.width, 44)
-                XCTAssertGreaterThanOrEqual(color.frame.height, 44)
+                XCTAssertGreaterThanOrEqual(color.frame.width, 44 - 0.01)
+                XCTAssertGreaterThanOrEqual(color.frame.height, 44 - 0.01)
             }
-            if !lasso.isHittable { app.scrollViews["phoneTray"].firstMatch.swipeLeft() }
+            // Whole tools only, none half under More (a scroll view here lost every swipe to the tools' hold gesture,
+            // so Eraser and Lasso were out of reach): the favorites that do not fit are first in More tools.
+            let more = app.buttons["tool.more"].firstMatch
+            for id in ["tool.fountain", "tool.ballpoint", "tool.highlighter"] {
+                let tool = app.buttons[id].firstMatch
+                XCTAssertTrue(tool.isHittable, id)
+                XCTAssertLessThanOrEqual(tool.frame.maxX, more.frame.minX + 1, "\(id) runs under More")
+            }
+            if !lasso.isHittable {
+                more.tap()
+                let tile = app.descendants(matching: .any)["moreTools.panel"].buttons["tool.lasso"].firstMatch
+                XCTAssertTrue(tile.waitForExistence(timeout: 5), "Lasso is neither on the tray nor in More tools")
+                tile.tap()
+                XCTAssertTrue(app.descendants(matching: .any)["moreTools.panel"].firstMatch.waitForNonExistence(timeout: 5))
+            }
+        } else {
+            XCTAssertTrue(lasso.isHittable)
         }
-        XCTAssertTrue(lasso.isHittable)
         app.buttons["tool.penBox"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["penBox"].firstMatch.waitForExistence(timeout: 5), "no pen card")
         // Close it, then open the inspector.

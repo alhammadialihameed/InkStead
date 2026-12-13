@@ -26,10 +26,11 @@ final class LumenPDFUITests: XCTestCase {
         if LumenPDF.isPhone(app) {
             let colors = app.buttons.matching(identifier: "pdf.tool.quickColor")
             XCTAssertEqual(colors.count, 2)
+            // 44 pt targets; the frame comes back as 43.99999 after the tray's layout rounding.
             for color in colors.allElementsBoundByIndex + [app.buttons["pdf.tool.current"].firstMatch] {
                 XCTAssertTrue(color.isHittable)
-                XCTAssertGreaterThanOrEqual(color.frame.width, 44)
-                XCTAssertGreaterThanOrEqual(color.frame.height, 44)
+                XCTAssertGreaterThanOrEqual(color.frame.width, 44 - 0.01)
+                XCTAssertGreaterThanOrEqual(color.frame.height, 44 - 0.01)
             }
             app.buttons["pdf.tool.more"].firstMatch.tap()
             let excerpt = app.buttons["pdf.tool.excerpt"].firstMatch
