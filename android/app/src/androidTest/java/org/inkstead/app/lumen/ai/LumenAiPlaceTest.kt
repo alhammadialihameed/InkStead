@@ -9,7 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.ai.*
 import org.inkstead.app.design.LocalAppLocked
@@ -23,6 +23,8 @@ import org.junit.Rule
 import org.junit.Test
 
 class LumenAiPlaceTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
+    // The v2 rule resumes coroutines on the main thread, as the app does. The first rule resumes them on the
+    // background thread, where a fast read can finish while its part of the screen is still being composed.
     @get:Rule val compose = createComposeRule()
     private val library = FlowLibrary("ai-place")
 

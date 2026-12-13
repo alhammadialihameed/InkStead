@@ -102,7 +102,7 @@ internal fun LumenSplitSheet(
                 val count = counts?.get(mode)
                 ReaderRow(
                     stringResource(mode.label), Modifier.testTag("presentSplit${mode.name}"),
-                    hint = if (count != null) slideCount(count) else "…",
+                    hint = if (count != null) slideCount(count) else if (counts == null) "…" else "—",
                     icon = painterResource(mode.icon), selected = mode == selected,
                     action = Modifier.selectable(mode == selected, role = Role.RadioButton) { onSelect(mode) },
                 )
