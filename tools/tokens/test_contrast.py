@@ -79,6 +79,30 @@ class Contrast(unittest.TestCase):
                         failures.append(f"{platform} {theme}: {fg} on {bg} is {ratio:.2f}:1, needs {minimum}:1")
         self.assertEqual(failures, [], "\n".join(failures))
 
+    def test_muted_text_under_the_default_eye_comfort_tint(self):
+        # Android's eye comfort lays a warm overlay over the whole window (PlainDisplayRules.tint:
+        # rgb 1, 0.58, 0.16 at alpha 0.4 x strength; 0.5 by default). Secondary text must stay
+        # readable on every grey under it, not only on the bare surfaces.
+        model = g.load_model(g.ROOT)
+        failures = []
+        for theme in g.THEMES:
+            colors = dict(g.theme_colors(model, theme, "android"))
+            for bg in (*SURFACES, "accent-container"):
+                ratio = contrast(
+                    under_comfort_tint(colors["on-surface-muted"]), under_comfort_tint(colors[bg]))
+                if ratio < 4.5:
+                    failures.append(f"android {theme}: on-surface-muted on {bg} under the tint is {ratio:.2f}:1")
+        self.assertEqual(failures, [], "\n".join(failures))
+
+
+DEFAULT_COMFORT_ALPHA = 0.4 * 0.5
+
+
+def under_comfort_tint(c: g.Rgba, alpha: float = DEFAULT_COMFORT_ALPHA) -> g.Rgba:
+    tint = (255, 0.58 * 255, 0.16 * 255)
+    r, gr, b = (round(v * (1 - alpha) + t * alpha) for v, t in zip((c.r, c.g, c.b), tint))
+    return g.Rgba(r, gr, b, 255)
+
 
 if __name__ == "__main__":
     unittest.main()
