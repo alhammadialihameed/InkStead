@@ -733,7 +733,7 @@ struct SlideShowView: View {
         let request = generation
         let pending = ReadingRender.pending(in: deck.slides.map(\.html).joined())
         guard await ReadingRender.fill(pending, library: library), let knowledge = library.knowledge,
-              request == generation, let fresh = try? await buildDeck(mode, knowledge: knowledge) else { return }
+              request == generation, let fresh = try? await buildDeck(mode, source: currentText, knowledge: knowledge) else { return }
         guard request == generation, !fresh.slides.isEmpty else { return }
         if preview != nil { preview = fresh; return }
         guard host.deck != nil else { return }

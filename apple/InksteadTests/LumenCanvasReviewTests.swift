@@ -205,7 +205,7 @@ final class LumenCanvasReviewTests: XCTestCase {
         XCTAssertEqual(LumenSlides.caption(try XCTUnwrap(deck.slides.last)), "Questions")
         let grid = ReviewGrid(deck: deck)
         try capture("slides", grid, area: .slides) { window in
-            func webViews(_ view: UIView) -> [WKWebView] {
+            @MainActor func webViews(_ view: UIView) -> [WKWebView] {
                 if let web = view as? WKWebView { return [web] }
                 return view.subviews.flatMap(webViews)
             }

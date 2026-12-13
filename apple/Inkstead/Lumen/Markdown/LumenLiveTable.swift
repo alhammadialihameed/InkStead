@@ -135,7 +135,7 @@ final class LiveTableOverlayView: BlockOverlayView, UITextViewDelegate {
         self.theme = context.theme
         accessibilityIdentifier = "markdown.table.\(blockIndex)"
 
-        let increasedContrast = UIAccessibility.isDarkerSystemColorsEnabled || AppSettings.shared.eInkMode
+        let increasedContrast = UIAccessibility.isDarkerSystemColorsEnabled || DisplaySettings.shared.eink
         backgroundColor = theme.surface
         layer.borderWidth = increasedContrast ? 2 : 0.5
         layer.borderColor = theme.outlineStrong.cgColor
