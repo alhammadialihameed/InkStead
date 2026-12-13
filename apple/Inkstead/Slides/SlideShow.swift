@@ -223,6 +223,8 @@ enum SlidePage {
         a { color: \(accent); }
         img, svg { max-height: 40vw; }
         pre, code { font-size: 1.9vw; }
+        /* The reading page sets tag chips in px; on a slide they scale with its text, so a thumbnail keeps them small. */
+        a.tag { font-size: 0.85em; line-height: 1.5; padding: 0 0.4em; border-radius: 0.35em; }
         </style>
         </head>
         <body><article>\(slide.html)</article></body>
