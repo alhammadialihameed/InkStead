@@ -57,8 +57,8 @@ final class LumenSlidesUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == 'Edit the note'")).firstMatch.tap()
         XCTAssertTrue(app.buttons["markdown.more"].firstMatch.waitForExistence(timeout: 10))
         app.buttons["markdown.more"].firstMatch.tap()
-        let present = app.buttons["markdown.present"].firstMatch
-        XCTAssertTrue(present.waitForExistence(timeout: 5))
+        let present = app.buttons["markdown.more.present"].firstMatch
+        XCTAssertTrue(present.waitForExistence(timeout: 5), "no Present in More")
         present.tap()
         LumenSlidesSteps.openSplit(app)
         let h2 = app.buttons["slides.split.heading2"].firstMatch
