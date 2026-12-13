@@ -180,7 +180,7 @@ internal fun BoardExportSheet(
                 Modifier.testTag("whiteboard.save"), enabled = !busy, icon = painterResource(R.drawable.ic_folder))
             InkButton(stringResource(R.string.nb_share), { onExport(choice, false) },
                 Modifier.background(ink.accentContainer, RoundedCornerShape(50)).testTag("whiteboard.share"),
-                enabled = !busy, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_share))
+                enabled = !busy, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_lumen_share))
         }
         InkButton(stringResource(R.string.canvas_notebook_export), onNotebook, Modifier.testTag("whiteboard.notebook"),
             enabled = !busy, style = InkButtonStyle.Quiet)

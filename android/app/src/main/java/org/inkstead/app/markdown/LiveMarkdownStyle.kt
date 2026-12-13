@@ -99,7 +99,9 @@ internal class LiveMarkdownStyler(private val colors: MarkdownColors, private va
             val active = selection.last >= result.length && selection.first < end
             val syntax = line.spans.any { it.kind == MdSpanKind.Syntax }
             // Tables stay editable as source until the core exposes cell ranges.
-            val reveal = syntax && (active || line.spans.any { it.kind == MdSpanKind.Table })
+            // A task line shows its source on the cursor's line and a drawn box elsewhere (LiveTasks).
+            val task = org.inkstead.app.lumen.markdown.LiveTasks.hasTask(line)
+            val reveal = (syntax || task) && (active || line.spans.any { it.kind == MdSpanKind.Table })
             val key = Key(line, reveal)
             val part = next.getOrPut(key) {
                 cache[key] ?: run {

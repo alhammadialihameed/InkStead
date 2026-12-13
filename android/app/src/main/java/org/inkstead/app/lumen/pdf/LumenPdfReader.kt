@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -118,6 +120,35 @@ internal fun PdfWritingBar(onDone: () -> Unit, modifier: Modifier) {
     }
 }
 
+/** Subtle badge in Write mode showing which PDF page the ink layer is bound to (board Phone-PDF / Tablet-PDF). */
+@Composable
+internal fun PdfBoundBadge(page: Int, modifier: Modifier = Modifier) {
+    val ink = LocalInkColors.current
+    val eink = LocalEink.current
+    val locale = LocalConfiguration.current.locales[0]
+    val label = stringResource(R.string.lumen_pdf_bound_page, String.format(locale, "%d", page + 1))
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .background(LumenTones.searchSurface(ink), shape)
+            .then(if (eink) Modifier.border(1.dp, ink.onSurface, shape) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+            .testTag("lumen.pdfBoundBadge"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(6.dp).background(ink.accent, CircleShape))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = ink.onSurfaceMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /*
  * The Lumen PDF reader (LumenArea.Pdf, board read/pdf.js), the Android side of the iPad's LumenPDFTray: the
  * notebook's pen tray over the pages and a page bar at the bottom. Only what the reader shows changes; the PDF's
@@ -168,6 +199,14 @@ object LumenPdfLayout {
 
     /** The phone's whole page bar; with less room (a rail beside it) it leaves out the contents button. */
     const val PHONE_BAR: Float = 348f
+
+    /**
+     * In Lumen PDF, Read mode shows the PageScrubber on the right edge while Write mode hides the scrubber
+     * and shows the margin handle, so at most one right-edge handle is visible at a time. The old design is unchanged.
+     */
+    fun showMarginHandle(lumenPdf: Boolean, annotating: Boolean, tool: org.inkstead.app.reader.ReaderTool): Boolean =
+        (tool == org.inkstead.app.reader.ReaderTool.Ink || tool == org.inkstead.app.reader.ReaderTool.Select) &&
+            (!lumenPdf || annotating)
 }
 
 /**

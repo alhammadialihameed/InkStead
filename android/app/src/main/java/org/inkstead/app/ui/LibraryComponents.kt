@@ -364,7 +364,7 @@ fun ItemTile(
  * as a badge instead.
  */
 @Composable
-internal fun ItemCoverArt(item: LibraryItem, lockedNotebook: Boolean, sampleLabel: Boolean = true) {
+internal fun ItemCoverArt(item: LibraryItem, lockedNotebook: Boolean, sampleLabel: Boolean = true, kindLabel: Boolean = true) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -396,7 +396,7 @@ internal fun ItemCoverArt(item: LibraryItem, lockedNotebook: Boolean, sampleLabe
         // PDFs show their first page and EPUBs their cover (DOC-14).
         if (item.kind == ItemKind.File && DocFiles.isDocument(item.path) && repository != null && repository.core.isNative) {
             DocumentThumbnail(repository, item, fallback = icon)
-            TileKindLabel(item.path.substringAfterLast('.', "").uppercase(), Modifier.align(Alignment.BottomEnd))
+            if (kindLabel) TileKindLabel(item.path.substringAfterLast('.', "").uppercase(), Modifier.align(Alignment.BottomEnd))
         } else if (item.kind == ItemKind.Notebook && item.path == sample && repository != null) {
             // The sample shows its first page (flow 1, Q-UI-14).
             SamplePage(repository, item)

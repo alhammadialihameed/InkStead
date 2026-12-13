@@ -18,10 +18,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.inkdesign.LumenOrganise
@@ -108,3 +114,31 @@ internal fun GraphLegend() {
         }
     }
 }
+
+private val WIKILINK = Regex("\\[\\[([^\\]|]+)(?:\\|([^\\]]+))?]]")
+
+/** Tablet Daily notes places calendar and selected day preview side by side (board Tablet-Knowledge). */
+internal fun splitDaily(widthDp: Float): Boolean = widthDp >= 840f
+
+/**
+ * Renders `[[target]]` and `[[target|alias]]` in a daily-note preview as styled link text
+ * without raw brackets (board Phone-Knowledge / Tablet-Knowledge `.kn-wl`).
+ */
+internal fun formatDailyPreview(text: String, linkColor: Color, underline: Boolean = true): AnnotatedString =
+    buildAnnotatedString {
+        var cursor = 0
+        for (match in WIKILINK.findAll(text)) {
+            if (match.range.first > cursor) append(text.substring(cursor, match.range.first))
+            val label = match.groupValues[2].ifEmpty { match.groupValues[1] }
+            withStyle(
+                SpanStyle(
+                    color = linkColor,
+                    textDecoration = if (underline) TextDecoration.Underline else TextDecoration.None,
+                ),
+            ) {
+                append(label)
+            }
+            cursor = match.range.last + 1
+        }
+        if (cursor < text.length) append(text.substring(cursor))
+    }

@@ -58,4 +58,11 @@ class LumenShareTest {
         assertFalse(sheet.contains("surfaceGrouped") || sheet.contains("background(ink.surfaceRaised)"))
         assertTrue(sheet.contains("background(ink.sheetSurface)") && sheet.contains("containerColor = LocalInkColors.current.sheetSurface"))
     }
+
+    @Test
+    fun pageStacksBarAboveBodySoTopBannerCannotBeClipped() {
+        val page = File("src/main/java/org/inkstead/app/lumen/extras/LumenPage.kt").readText()
+        assertFalse(page.contains("topBar = {"))
+        assertTrue(page.contains("LargeTopAppBar(") && page.contains("Box(Modifier.weight(1f).fillMaxWidth()) { content() }"))
+    }
 }

@@ -498,11 +498,12 @@ private fun ShareHome(repository: InkRepository, actions: CollabActions, service
             }
         } else if (!canReviewSharing(repository.syncStatus)) {
             Row(
-                Modifier.fillMaxWidth().background(ink.accentContainer, MaterialTheme.shapes.large).padding(Spacing.s3),
+                Modifier.fillMaxWidth().background(ink.accentContainer, MaterialTheme.shapes.large).padding(Spacing.s3)
+                    .testTag("shareSyncBanner"),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s3), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(R.drawable.ic_syncing), null, tint = ink.onAccentContainer)
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s1)) {
                     Text(stringResource(R.string.round7_sync), color = ink.onAccentContainer, style = MaterialTheme.typography.bodyMedium)
                     InkButton(
                         stringResource(R.string.lumen_share_setup),

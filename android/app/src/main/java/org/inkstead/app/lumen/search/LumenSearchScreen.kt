@@ -266,7 +266,7 @@ fun LumenSearchScreen(
                         spoken = null
                     }
                 }
-                val raw = outcome?.hits.orEmpty()
+                val raw = LumenSearchModel.deduplicate(outcome?.hits.orEmpty())
                 var media by remember(query, active.libraryScope) { mutableStateOf<MediaFilter?>(null) }
                 val available = MediaFilter.entries.filter { option -> raw.any { option.matches(it, metadata.audioPaths) } }
                 val selected = media?.takeIf { it in available }
@@ -785,11 +785,12 @@ private fun ResultCard(scoped: ScopedSearchHit, libraryBadge: String?, onClick: 
     }
 }
 
-/** The source's name on a card: the tab it belongs to (Typed for names and text). */
-private fun sourceName(source: HitSource): Int = when (source) {
+/** The source's name on a card: the tab it belongs to, or Title for name-only hits. */
+internal fun sourceName(source: HitSource): Int = when (source) {
     HitSource.Handwriting -> sourceLabel(SearchTab.Handwriting)
     HitSource.Transcript -> sourceLabel(SearchTab.Audio)
     HitSource.Pdf -> sourceLabel(SearchTab.Pdf)
     HitSource.Scan -> sourceLabel(SearchTab.Scans)
-    HitSource.Text, HitSource.Title -> sourceLabel(SearchTab.Typed)
+    HitSource.Text -> sourceLabel(SearchTab.Typed)
+    HitSource.Title -> R.string.lumen_search_source_title
 }

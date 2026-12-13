@@ -117,6 +117,12 @@ object LumenShell {
     /** Tags sit with the extra places in the Lumen sidebar, as on Apple; Trash always shows. */
     fun showsTags(lumen: Boolean, extraPlaces: Boolean): Boolean = !lumen || extraPlaces
 
+    /** Whether the tablet drawer frame shows the floating New button on [place]. */
+    fun showsNewButton(place: Place): Boolean = place != Place.Trash
+
+    /** Whether the phone shell top bar shows its right-side actions on [place]. Trash owns its own overflow. */
+    fun showsPhoneBarActions(place: Place, extrasOn: Boolean): Boolean = !(place == Place.Trash && extrasOn)
+
     /** The tab a stored name opens (AppSettings.phoneTab), or the start tab when it is gone or hidden. */
     fun startTab(stored: String?, tabs: List<LumenTab>): LumenTab = tabs.firstOrNull { it.name == stored } ?: START
 

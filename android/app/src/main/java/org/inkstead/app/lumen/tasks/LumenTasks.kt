@@ -86,8 +86,10 @@ internal fun LumenTasksHead(subtitle: String?, actions: @Composable () -> Unit) 
     val ink = LocalInkColors.current
     val heading: @Composable () -> Unit = {
         if (subtitle != null) {
-            Text(subtitle, Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted,
-                style = MaterialTheme.typography.labelMedium)
+            // The board's eyebrow (`m-over`): upper case, 12/16 with 0.8 letter spacing; Arabic keeps its case.
+            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+            Text(subtitle.uppercase(locale), Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted,
+                style = org.inkstead.app.lumen.shell.lumenOverline())
         }
         LumenLargeTitle(stringResource(R.string.tasks), null)
     }
@@ -389,3 +391,8 @@ internal fun reminderText(label: String): String = clockOrRange.replace(label) {
 
 internal fun taskSource(fileAndLocation: String, folder: String): String =
     if (folder.isEmpty()) fileAndLocation else fileAndLocation + " · " + isolate(folder)
+
+/** "9 open, from 6 notes and files", with the sources counted in the language's plural forms. */
+@Composable
+internal fun openFromSources(open: Int, sources: Int): String =
+    androidx.compose.ui.res.pluralStringResource(R.plurals.lumen_tasks_open_from_sources, sources, open, sources)

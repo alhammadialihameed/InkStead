@@ -115,7 +115,11 @@ class LumenWhiteboardScreenTest {
                     InkPoint(x.toFloat(), y.toFloat(), .58f, 1.2f, 0f, i * 8)
                 })
             }
-            line(530,346, 635,276, 740,346, 635,416, 530,346)
+            // Draw the four diamond edges separately so shape snapping does not tilt a closed 5-point loop.
+            line(530,346, 635,276)
+            line(635,276, 740,346)
+            line(740,346, 635,416)
+            line(635,416, 530,346)
             canvas.addTextBox(574f, 328f, if (ar) "بيانات كافية؟" else "Enough data?", 140f)
             canvas.addTextBox(0f, 515f, if (ar) "العدسة تركز الليزر على خرزة واحدة" else "Sketch: lens focuses the laser on one bead", 310f)
             canvas.stopEditing()

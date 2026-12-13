@@ -562,19 +562,11 @@ fun LibraryScreen(
             null
         }
         // Flow 14 (`f14_library_turn_on_ai_features`, S1): the quiet AI card once the ready card is gone.
+        // Lumen Library boards omit the inline AI promo card from All notes (AI discovery lives in Settings / AI hub).
         val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(repository.library)
         val topCard: (@Composable () -> Unit)? = readyCard
-            ?: if (folder.isEmpty() && aiTurnOn.showsCard && list != null && !selecting) {
-                {
-                    if (lumen) {
-                        org.inkstead.app.lumen.ai.LumenTurnOnCard(
-                            stringResource(R.string.ai_turn_on_card, org.inkstead.app.ai.thisDevice()),
-                            onTurnOn = { aiTurnOn.turnOn(); SettingsRequests.open() },
-                            onDismiss = aiTurnOn::notNow,
-                            modifier = Modifier,
-                        )
-                    } else org.inkstead.app.ai.AiTurnOnCard(aiTurnOn)
-                }
+            ?: if (!lumen && folder.isEmpty() && aiTurnOn.showsCard && list != null && !selecting) {
+                { org.inkstead.app.ai.AiTurnOnCard(aiTurnOn) }
             } else {
                 null
             }

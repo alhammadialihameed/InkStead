@@ -23,6 +23,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -91,25 +93,35 @@ class LumenMarkdownLiveTest {
         assertEquals("Read Clausius today.", field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text.trimEnd())
     }
 
-    private fun open(name: String, text: String, shot: ReadingShot = ReadingShot.Light): java.io.File {
+    private fun open(name: String, text: String, shot: ReadingShot = ReadingShot.Light, line: Int? = 7): java.io.File {
+        val file = library.root.resolve("$name.md").apply { writeText(text) }
+        // A second note in the same test goes into the editor already on screen (content is set once per test).
+        showing?.let { now ->
+            compose.runOnIdle { now.value = name }
+            return file
+        }
         val settings = AppSettings.inMemory().apply {
             lumen.set(LumenArea.Markdown, true)
             editorModes.deviceDefault = EditorMode.Advanced
         }
-        val file = library.root.resolve("$name.md").apply { writeText(text) }
-        val shown = mutableStateOf(true)
-        close = { compose.runOnIdle { shown.value = false }; compose.waitForNoTag("markdownEditor") }
+        val shown = mutableStateOf<String?>(name).also { showing = it }
+        close = { compose.runOnIdle { shown.value = null }; compose.waitForNoTag("markdownEditor") }
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides library.repository) {
                 shot.Theme {
-                    if (shown.value) MarkdownEditorScreen(library.repository, settings, "$name.md", 7, shot == ReadingShot.Dark,
-                        NoteNavigation({}, { _, _ -> }, {}))
+                    shown.value?.let { note ->
+                        androidx.compose.runtime.key(note) {
+                            MarkdownEditorScreen(library.repository, settings, "$note.md", line, shot == ReadingShot.Dark,
+                                NoteNavigation({}, { _, _ -> }, {}))
+                        }
+                    }
                 }
             }
         }
         return file
     }
 
+    private var showing: androidx.compose.runtime.MutableState<String?>? = null
     private var close: () -> Unit = {}
 
     private val mixed = "# Plan\n\n| Chapter | الحالة | Words |\n| --- | :-: | --: |\n| Intro | مسودة أولى | 10 |\n| **Theory** | draft مع شرح | a\\|b |\n\nAfter\n"
@@ -153,6 +165,38 @@ class LumenMarkdownLiveTest {
         close()
         val saved = mixed.replace("Intro ", "Introduction ").replace("| 10 |", "| 11 |")
         compose.waitOrSay("the saved note to match the grid", 5_000) { file.readText() == saved }
+    }
+
+    @Test fun aTaskBoxTicksTheFileByOneCharacterAndOneUndo() {
+        val text = "# Errands\n\n- [ ] Buy milk\n- [x] Call the dentist\n\nEnd\n"
+        val file = open("Errands", text)
+        compose.waitForTag("noteText")
+        compose.waitForIdle()
+        val field = compose.onNodeWithTag("noteText")
+        fun shown() = field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        // A tap on the drawn box, where the text field lays out the "[ ]" of "Buy milk".
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        field.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.first()
+        val box = text.indexOf("[ ]")
+        val line = layout.getLineForOffset(box)
+        val x = minOf(layout.getBoundingBox(box).left, layout.getBoundingBox(box + 2).left) + 8f
+        val y = (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f
+        field.performTouchInput { click(androidx.compose.ui.geometry.Offset(x, y)) }
+        val ticked = text.replace("- [ ] Buy", "- [x] Buy")
+        compose.waitOrSay("the box ticked, the text is ${shown()}", 5_000) { shown() == ticked }
+        // One undo step takes it back, character for character.
+        bar("noteUndo")
+        compose.waitOrSay("undo to give the note back, it is ${shown()}", 5_000) { shown() == text }
+        // TalkBack's action on the other box unticks it.
+        val actions = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { it.config[SemanticsActions.CustomActions] }
+        val untick = actions.first { "Call the dentist" in it.label }
+        compose.runOnIdle { untick.action() }
+        val unticked = text.replace("- [x] Call", "- [ ] Call")
+        compose.waitOrSay("the second box unticked, the text is ${shown()}", 5_000) { shown() == unticked }
+        close()
+        compose.waitOrSay("the saved note to be exact, it is ${file.readText()}", 5_000) { file.readText() == unticked }
     }
 
     /** Undo or Redo as a writer reaches it: in the bar, or under More on a phone. */
@@ -228,17 +272,21 @@ class LumenMarkdownLiveTest {
     @Test fun typingStaysSmoothInALongNoteWithATable() {
         gridOn()
         val long = mixed + "\n" + (1..2000).joinToString("\n") { if (it % 7 == 0) "سطر $it مع **كلمات**" else "Line $it with **bold** words." }
-        open("Long", long)
+        // One typed letter through the test's input costs the same fixed time on a slow emulator in any note, so the
+        // long note is held against the short one: a cell's typing never touches the note around it.
+        val short = cellTypingMedian("Short", mixed)
+        close()
+        val inLong = cellTypingMedian("Long", long)
+        android.util.Log.i("LumenMarkdownLive", "cell typing median: short $short ms, 2000 lines $inLong ms")
+        org.junit.Assert.assertTrue("2000 lines $inLong ms against $short ms", inLong < short + 50)
+    }
+
+    private fun cellTypingMedian(name: String, text: String): Long {
+        // Opened as from the library, at its top. Opened at a line, the editor takes the focus there and brings the long
+        // field's top to the top of the screen: the table then lies above it (no bounds) and a tap lands nowhere.
+        open(name, text, line = null)
         compose.waitForTag("liveTable", 20_000)
-        // A tap while the long note is still being laid out can miss: by hand the first tap opens the cell, so wait
-        // for a quiet frame and tap again at most twice.
-        var tries = 0
-        while (compose.onAllNodesWithTag("cellField").fetchSemanticsNodes().isEmpty() && tries++ < 3) {
-            compose.waitForIdle()
-            compose.onNodeWithTag("cell-1-0").performClick()
-            runCatching { compose.waitUntil(3_000) { compose.onAllNodesWithTag("cellField").fetchSemanticsNodes().isNotEmpty() } }
-        }
-        android.util.Log.i("LumenMarkdownLive", "cell opened after $tries taps")
+        compose.onNodeWithTag("cell-1-0").performClick()
         compose.waitForTag("cellField")
         val took = ArrayList<Long>()
         val field = compose.onNodeWithTag("cellField")
@@ -248,10 +296,9 @@ class LumenMarkdownLiveTest {
             compose.waitForIdle()
             took += android.os.SystemClock.uptimeMillis() - start
         }
-        // A cell's typing never touches the note around it. The median keeps one slow frame of a busy device out.
-        val median = took.sorted()[took.size / 2]
-        android.util.Log.i("LumenMarkdownLive", "cell typing in 2000 lines: median $median ms, all $took")
-        org.junit.Assert.assertTrue("median $median ms", median < 100)
+        // The median keeps one slow frame of a busy device out.
+        android.util.Log.i("LumenMarkdownLive", "cell typing in $name: $took")
+        return took.sorted()[took.size / 2]
     }
 
     @Test fun light() = checkLive(ReadingShot.Light)

@@ -168,7 +168,7 @@ fun PenBox(
                         Text(stringResource(R.string.pen_box_hint), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         PresetActions(state, actions, localizeDefaults)
                     }
-                    PresetRow(state, actions, localizeDefaults)
+                    PresetRow(state, actions, localizeDefaults, wrap = true)
                 }
                 PenTypes(state.lastPen, actions, extraPens, narrow = true)
             }
@@ -234,7 +234,7 @@ fun PenBox(
                     )
                 }
                 if (showPresets) {
-                    PresetRow(state, actions, localizeDefaults)
+                    PresetRow(state, actions, localizeDefaults, wrap = lumen)
                     HorizontalDivider(color = ink.outline)
                 }
                 if (state.tool == EditorTool.Eraser) EraserSettings(state, actions) else PenSettings(state, actions, extraPens, narrow, lumen)
@@ -247,7 +247,7 @@ fun PenBox(
 internal val PEN_BOX_NARROW = 420.dp
 
 @Composable
-private fun PresetRow(state: EditorState, actions: PenBoxActions, localizeDefaults: Boolean) {
+private fun PresetRow(state: EditorState, actions: PenBoxActions, localizeDefaults: Boolean, wrap: Boolean = false) {
     val ink = LocalInkColors.current
     val density = androidx.compose.ui.platform.LocalDensity.current
     // Hold a pen, then drag it along the row: it lands in the slot it is dropped over.
@@ -261,90 +261,82 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions, localizeDefaul
     val stepPx = with(density) { (presetWidth + 8.dp).toPx() }
     val earlier = stringResource(R.string.move_earlier)
     val later = stringResource(R.string.move_later)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.presets.isEmpty()) {
-            Text(stringResource(R.string.no_presets), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-            Spacer(Modifier.weight(1f))
-        } else {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState(), enabled = dragging == null),
-            ) {
-                state.presets.forEachIndexed { index, preset ->
-                    val on = preset.id == state.activePresetId
-                    val lifted = dragging == preset.id
-                    val count = state.presets.size
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .width(presetWidth)
-                            .zIndex(if (lifted) 1f else 0f)
-                            .graphicsLayer {
-                                translationX = if (lifted) dragX else 0f
-                                scaleX = if (lifted) 1.06f else 1f
-                                scaleY = if (lifted) 1.06f else 1f
-                                shadowElevation = if (lifted) 8f else 0f
-                            }
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (on) org.inkstead.inkdesign.PenBoxTokens.selectedFill(ink) else org.inkstead.inkdesign.PenBoxTokens.tile(ink))
-                            .then(if (on) Modifier.border(2.dp, org.inkstead.inkdesign.PenBoxTokens.selectedEdge(ink), RoundedCornerShape(12.dp)) else Modifier)
-                            .pointerInput(preset.id, index, count) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { dragging = preset.id; dragX = 0f },
-                                    onDrag = { change, amount -> change.consume(); dragX += amount.x },
-                                    onDragEnd = {
-                                        val to = PresetOrder.slot(index, dragX, stepPx, count)
-                                        dragging = null
-                                        dragX = 0f
-                                        if (to != index) actions.onMovePreset(index, to)
-                                    },
-                                    onDragCancel = { dragging = null; dragX = 0f },
-                                )
-                            }
-                            .clickable { actions.onPreset(preset) }
-                            .semantics {
-                                role = Role.Button
-                                selected = on
-                                customActions = listOfNotNull(
-                                    if (index > 0) CustomAccessibilityAction(earlier) { actions.onMovePreset(index, index - 1); true } else null,
-                                    if (index < count - 1) CustomAccessibilityAction(later) { actions.onMovePreset(index, index + 1); true } else null,
-                                )
-                            }
-                            .testTag("preset-$index")
-                            .padding(vertical = 6.dp),
-                    ) {
-                        StrokeSample(preset.style.color, preset.style.width, preset.style.tool, Modifier.size(width = 52.dp, height = 22.dp))
-                        // Two lines, so "Black fountain pen" reads whole; every tile keeps two, so the row stays even.
-                        // A name longer still ends in an ellipsis, never loses its middle.
-                        Text(
-                            org.inkstead.app.lumen.notebook.shownPenName(preset, localizeDefaults),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ink.onSurface,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            minLines = 2,
-                            maxLines = 2,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 2.dp).testTag("presetName-$index"),
+    val saveLabel = stringResource(R.string.save_current_pen)
+    var naming by remember { mutableStateOf(false) }
+    if (naming) {
+        val suggested = stringResource(R.string.preset_name, state.presets.size + 1)
+        org.inkstead.app.ui.NameDialog(
+            title = saveLabel,
+            initial = suggested,
+            confirmLabel = stringResource(R.string.collab_save_name),
+            onDismiss = { naming = false },
+            placeholder = stringResource(R.string.pen_name),
+        ) { name ->
+            naming = false
+            actions.onSavePreset(name.take(24))
+        }
+    }
+    val chips: @Composable () -> Unit = {
+        state.presets.forEachIndexed { index, preset ->
+            val on = preset.id == state.activePresetId
+            val lifted = dragging == preset.id
+            val count = state.presets.size
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .width(presetWidth)
+                    .zIndex(if (lifted) 1f else 0f)
+                    .graphicsLayer {
+                        translationX = if (lifted) dragX else 0f
+                        scaleX = if (lifted) 1.06f else 1f
+                        scaleY = if (lifted) 1.06f else 1f
+                        shadowElevation = if (lifted) 8f else 0f
+                    }
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) org.inkstead.inkdesign.PenBoxTokens.selectedFill(ink) else org.inkstead.inkdesign.PenBoxTokens.tile(ink))
+                    .then(if (on) Modifier.border(2.dp, org.inkstead.inkdesign.PenBoxTokens.selectedEdge(ink), RoundedCornerShape(12.dp)) else Modifier)
+                    .pointerInput(preset.id, index, count) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { dragging = preset.id; dragX = 0f },
+                            onDrag = { change, amount -> change.consume(); dragX += amount.x },
+                            onDragEnd = {
+                                val to = PresetOrder.slot(index, dragX, stepPx, count)
+                                dragging = null
+                                dragX = 0f
+                                if (to != index) actions.onMovePreset(index, to)
+                            },
+                            onDragCancel = { dragging = null; dragX = 0f },
                         )
                     }
-                }
+                    .clickable { actions.onPreset(preset) }
+                    .semantics {
+                        role = Role.Button
+                        selected = on
+                        customActions = listOfNotNull(
+                            if (index > 0) CustomAccessibilityAction(earlier) { actions.onMovePreset(index, index - 1); true } else null,
+                            if (index < count - 1) CustomAccessibilityAction(later) { actions.onMovePreset(index, index + 1); true } else null,
+                        )
+                    }
+                    .testTag("preset-$index")
+                    .padding(vertical = 6.dp),
+            ) {
+                StrokeSample(preset.style.color, preset.style.width, preset.style.tool, Modifier.size(width = 52.dp, height = 22.dp))
+                // Two lines, so "Black fountain pen" reads whole; every tile keeps two, so the row stays even.
+                // A name longer still ends in an ellipsis, never loses its middle.
+                Text(
+                    org.inkstead.app.lumen.notebook.shownPenName(preset, localizeDefaults),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ink.onSurface,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 2.dp).testTag("presetName-$index"),
+                )
             }
         }
-        val saveLabel = stringResource(R.string.save_current_pen)
-        var naming by remember { mutableStateOf(false) }
-        if (naming) {
-            val suggested = stringResource(R.string.preset_name, state.presets.size + 1)
-            org.inkstead.app.ui.NameDialog(
-                title = saveLabel,
-                initial = suggested,
-                confirmLabel = stringResource(R.string.collab_save_name),
-                onDismiss = { naming = false },
-                placeholder = stringResource(R.string.pen_name),
-            ) { name ->
-                naming = false
-                actions.onSavePreset(name.take(24))
-            }
-        }
+    }
+    val saveButton: @Composable () -> Unit = {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -356,6 +348,36 @@ private fun PresetRow(state: EditorState, actions: PenBoxActions, localizeDefaul
         ) {
             Icon(painterResource(R.drawable.ic_plus), contentDescription = null, tint = ink.onSurfaceMuted)
         }
+    }
+    if (wrap) {
+        FlowRow(
+            Modifier.fillMaxWidth().testTag("presetFlow"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (state.presets.isEmpty()) {
+                Text(stringResource(R.string.no_presets), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            } else {
+                chips()
+            }
+            saveButton()
+        }
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.presets.isEmpty()) {
+            Text(stringResource(R.string.no_presets), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+            Spacer(Modifier.weight(1f))
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState(), enabled = dragging == null),
+            ) {
+                chips()
+            }
+        }
+        saveButton()
     }
 }
 
