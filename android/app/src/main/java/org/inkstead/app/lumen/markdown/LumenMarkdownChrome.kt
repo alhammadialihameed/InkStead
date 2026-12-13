@@ -123,8 +123,11 @@ fun LumenNoteTitleBar(
             .padding(horizontal = if (compact) 4.dp else 12.dp)
             .testTag("lumenNoteBar"),
     ) {
-        LumenBarButton(R.drawable.ic_lumen_nb_back, R.string.note_back, tag = "noteBack", onClick = onBack)
-        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+        // Beside the library's sidebar or rail (tablet), the places there lead away; Back stays the system's gesture.
+        val framed = LocalLumenEditingFrame.current
+        if (!framed) LumenBarButton(R.drawable.ic_lumen_nb_back, R.string.note_back, tag = "noteBack", onClick = onBack)
+        // Without Back the title starts 16 dp in, as the board's (`.m-tab` 4 + `.tt` 12).
+        Column(Modifier.weight(1f).padding(start = if (framed) 4.dp else 8.dp, end = 8.dp)) {
             Text(
                 title,
                 // The board wraps the interpolated title in a 13/17 span inside its title box.

@@ -214,10 +214,20 @@ fun MarkdownEditorScreen(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val opened = remember(path) {
-        runCatching {
-            repository.openNote(path) { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_note_save_failed)) } }
-        }.getOrNull()
+    // Lumen's document tabs on a tablet keep the note open behind its tab (NoteTabSessions); null everywhere else.
+    val tabs = org.inkstead.app.lumen.markdown.LocalNoteTabSessions.current?.takeIf { settings.lumen.markdown }
+    if (tabs != null && org.inkstead.app.lumen.markdown.lockedSinceOpened(repository, path)) {
+        // Locked while its tab was open: nothing of the note shows, and its editor leaves so the note closes.
+        Box(modifier.fillMaxSize().background(LocalInkColors.current.surface).testTag("noteTabLocked"))
+        return
+    }
+    val saveFailed: (Throwable) -> Unit = { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_note_save_failed)) } }
+    val opened = remember(path, tabs) {
+        if (tabs != null) {
+            tabs.acquire(path)?.let { it.session to it.saver }
+        } else {
+            runCatching { repository.openNote(path) { saveFailed(it) } }.getOrNull()
+        }
     }
     if (opened == null) {
         BackHandler(onBack = navigation.onBack)
@@ -225,16 +235,24 @@ fun MarkdownEditorScreen(
         return
     }
     val (session, saver) = opened
+    // A kept note first takes in what changed while its tab was in the back, so the caret lands on the same words.
+    val place = remember(session) { tabs?.let { org.inkstead.app.lumen.markdown.NoteTabSessions.catchUp(session, it.place(path)) } }
     val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(session) {
         session.onSaved = { view.post { org.inkstead.app.a11y.Announcer.saved(view) } }
+        tabs?.onSaveFailed = saveFailed
         onDispose {
             session.onSaved = {}
-            saver.shutdown()
-            // Closing the note saves a version when it changed (ORG-12).
-            HistoryBridge.checkpointLater(repository.library, session.path)
-            // "Untitled" becomes the first heading once the note has one.
-            repository.nameFromHeading(session.path, uiResources.getString(R.string.new_note_name))
+            if (tabs != null) {
+                // The tab only goes to the back: what is pending is saved now, and the note stays open with its undo.
+                tabs.leave(path)
+            } else {
+                saver.shutdown()
+                // Closing the note saves a version when it changed (ORG-12).
+                HistoryBridge.checkpointLater(repository.library, session.path)
+                // "Untitled" becomes the first heading once the note has one.
+                repository.nameFromHeading(session.path, uiResources.getString(R.string.new_note_name))
+            }
         }
     }
     LaunchedEffect(session) {
@@ -249,7 +267,11 @@ fun MarkdownEditorScreen(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    NoteEditor(repository, settings, session, line, dark, snackbar, navigation, modifier)
+    NoteEditor(
+        repository, settings, session, line, dark, snackbar, navigation, modifier,
+        place = place,
+        onPlace = tabs?.let { t -> { p: org.inkstead.app.lumen.markdown.NoteTabPlace -> t.setPlace(path, p) } },
+    )
 }
 
 /** What the formatting bar puts before a line: a heading, a quote or a list. */
@@ -275,6 +297,8 @@ private fun NoteEditor(
     snackbar: SnackbarHostState,
     navigation: NoteNavigation,
     modifier: Modifier,
+    place: org.inkstead.app.lumen.markdown.NoteTabPlace? = null,
+    onPlace: ((org.inkstead.app.lumen.markdown.NoteTabPlace) -> Unit)? = null,
 ) {
     val ink = LocalInkColors.current
     val context = LocalContext.current
@@ -283,7 +307,10 @@ private fun NoteEditor(
     val scope = rememberCoroutineScope()
     val path = session.path
     val initialCursor = initialNoteCursor(session.text, line)
-    var value by remember(session) { mutableStateOf(TextFieldValue(session.text, TextRange(initialCursor))) }
+    // A tab coming back to the front opens where it was left, unless it was opened on a line (a link, a search hit).
+    val initialSelection = place?.takeIf { line == null }?.within(session.text.length)
+        ?.let { TextRange(it.selStart, it.selEnd) } ?: TextRange(initialCursor)
+    var value by remember(session) { mutableStateOf(TextFieldValue(session.text, initialSelection)) }
     // Lumen's live tables: what is typed in a cell goes into the note as one edit when the writer leaves it.
     val cells = remember(session) { LiveTableEditing(scope, KnowledgeBridge.core::markdownCellPatch) }
     val noteFocus = remember(session) { NoteFocus() }
@@ -386,7 +413,18 @@ private fun NoteEditor(
     val peersHere = org.inkstead.app.collab.CollabText.peersOn(allPeers, path)
     // M8: Follow and "Show authors" (SYN-26).
     val collabState = org.inkstead.app.collab.rememberCollabViewState(repository, collab)
-    val noteScroll = rememberScrollState()
+    val noteScroll = rememberScrollState(place?.takeIf { line == null }?.scroll ?: 0)
+    if (onPlace != null) {
+        val latest = androidx.compose.runtime.rememberUpdatedState(value)
+        // The tab's place is kept as it changes, so a saved window has it too, and once more when the editor goes.
+        LaunchedEffect(session) {
+            androidx.compose.runtime.snapshotFlow { Triple(value.selection.start, value.selection.end, noteScroll.value) }
+                .collect { (start, end, scroll) -> onPlace(org.inkstead.app.lumen.markdown.NoteTabPlace(start, end, scroll)) }
+        }
+        DisposableEffect(session) {
+            onDispose { onPlace(org.inkstead.app.lumen.markdown.NoteTabPlace(latest.value.selection.start, latest.value.selection.end, noteScroll.value)) }
+        }
+    }
     var authorSpans by remember { mutableStateOf(emptyList<org.inkstead.app.collab.AuthorSpan>()) }
     LaunchedEffect(collab, collabState.showAuthors, repository.revision, value.text.length) {
         if (collab == null || !collabState.showAuthors) {
@@ -1217,6 +1255,8 @@ private fun NoteEditor(
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
+                    // Lumen on a tablet: the open notes as tabs over the page (board Tablet-Markdown).
+                    if (lumen) org.inkstead.app.lumen.markdown.LocalNoteTabStrip.current?.invoke()
                     if (checklist && view == NoteView.Live && !checklistAsText) {
                         ChecklistView(value.text, onText = ::apply, onShowText = { checklistAsText = true }, modifier = Modifier.weight(1f))
                     } else if (view == NoteView.Reading) {

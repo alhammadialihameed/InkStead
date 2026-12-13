@@ -319,6 +319,8 @@ fun WorkspaceScreen(
     compact: Boolean,
     resolve: suspend (WorkspaceTab) -> OpenDoc?,
     onNewTab: () -> Unit,
+    // Lumen's tablet editor draws its own document tabs under the note's title bar (LumenDocTabStrip).
+    lumenTabs: Boolean = false,
     pane: @Composable (doc: OpenDoc, onClose: () -> Unit, modifier: Modifier) -> Unit,
 ) {
     val ink = LocalInkColors.current
@@ -345,8 +347,8 @@ fun WorkspaceScreen(
         androidx.compose.runtime.key(tab.path, place) { TabPane(state, tab.path, resolve, pane, modifier) }
     }
 
-    val showStrip = !LocalLumenShell.current || w.tabs.size > 1
-    val actions = if (showStrip) null else SingleDocumentActions({ state.shown = false }, onNewTab)
+    val showStrip = !lumenTabs && (!LocalLumenShell.current || w.tabs.size > 1)
+    val actions = if (showStrip || lumenTabs) null else SingleDocumentActions({ state.shown = false }, onNewTab)
     val navigation = if (actions == null) Modifier else {
         val libraryLabel = stringResource(R.string.ws_library)
         val newTabLabel = stringResource(R.string.ws_new_tab)
