@@ -33,6 +33,9 @@ public enum LumenTileHue: String, CaseIterable, Sendable {
 }
 
 public enum LumenSettingsTileLook {
+    /// The largest a tile grows with Dynamic Type: a 44 pt target's size, about AX1.
+    public static let maxSide: CGFloat = 44
+
     /// Whether the tile drops its hue for the Settings rows' tile: Increase Contrast and e-ink mode.
     public static func isPlain(increasedContrast: Bool, eink: Bool) -> Bool {
         increasedContrast || eink
@@ -59,6 +62,10 @@ public struct LumenSettingsTile: View {
 
     public var body: some View {
         let plain = LumenSettingsTileLook.isPlain(increasedContrast: contrast == .increased, eink: eink)
+        // The tile grows with the text up to the accessibility sizes, then stops: at the largest size an 80 pt tile
+        // left the row's name a few letters a line ("Gener-al").
+        let side = min(self.side, LumenSettingsTileLook.maxSide)
+        let symbol = min(self.symbol, LumenSettingsTileLook.maxSide * 14 / 30)
         Image(systemName: systemImage)
             .font(.system(size: symbol, weight: .medium))
             .foregroundStyle(plain ? SettingsRowsTokens.tileSymbol(colors) : Color(hex: 0xFFFFFF))
