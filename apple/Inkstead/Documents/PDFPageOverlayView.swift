@@ -748,3 +748,56 @@ final class FieldTextField: UITextField {
         fatalError("init(coder:) is not used")
     }
 }
+
+// MARK: Accessibility of the marks
+
+extension PDFPageOverlayView {
+    /// Each highlight, underline or strike on this page is an element of its own, after which come the overlay's
+    /// note buttons and form fields: VoiceOver could read the words under a mark but had no way to open the mark's
+    /// menu, which a tap on it opens (and UI tests found no mark to tap but a fixed spot of a page that moves).
+    override var accessibilityElements: [Any]? {
+        get {
+            guard model.tool == .select else { return subviews.filter { !$0.isHidden } }
+            let marks: [Any] = highlights.map { PDFMarkElement(overlay: self, highlight: $0) }
+            return marks + subviews.filter { !$0.isHidden }
+        }
+        set {}
+    }
+
+    /// The mark's area in this view's coordinates.
+    fileprivate func frame(of highlight: DocHighlight) -> CGRect {
+        highlight.bounds.applying(toLocal)
+    }
+
+    /// Opens the mark's menu, as a tap on it does.
+    fileprivate func open(_ highlight: DocHighlight) {
+        guard model.tool == .select else { return }
+        model.activeHighlight = highlight
+    }
+}
+
+/// A mark on a PDF page for VoiceOver and UI tests: the marked words, activated to open the mark's menu.
+private final class PDFMarkElement: UIAccessibilityElement {
+    private weak var overlay: PDFPageOverlayView?
+    private let highlight: DocHighlight
+
+    init(overlay: PDFPageOverlayView, highlight: DocHighlight) {
+        self.overlay = overlay
+        self.highlight = highlight
+        super.init(accessibilityContainer: overlay)
+        accessibilityLabel = highlight.quote
+        accessibilityTraits = .button
+        accessibilityIdentifier = "pdf.mark"
+    }
+
+    override var accessibilityFrameInContainerSpace: CGRect {
+        get { overlay?.frame(of: highlight) ?? .zero }
+        set {}
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard let overlay else { return false }
+        overlay.open(highlight)
+        return true
+    }
+}

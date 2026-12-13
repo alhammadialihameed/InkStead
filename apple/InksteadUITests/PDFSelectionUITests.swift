@@ -91,6 +91,10 @@ final class PDFSelectionUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
         // A tap has to land inside the mark, where a long press only needed the nearest word: on the Duo's cover the
         // page is smaller and 0.2 fell 8 pt under "simple" (r26 picture). A little higher where it missed.
+        // The mark itself, where the page now is (an element since train 6: the page strip, bars and restored scroll
+        // moved the page under a fixed offset); the old offsets stay as a fallback.
+        let mark = app.descendants(matching: .any)["pdf.mark"].firstMatch
+        if mark.waitForExistence(timeout: 5) { mark.tap(); _ = editor(app).waitForExistence(timeout: 2) }
         for dy in [0.2, 0.17, 0.14] where !editor(app).exists {
             guard pages.exists, pages.isHittable else { break }
             pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: dy)).tap()
