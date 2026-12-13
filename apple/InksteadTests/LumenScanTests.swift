@@ -27,7 +27,14 @@ final class LumenScanTests: XCTestCase {
             XCTAssertEqual(try root.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
             for url in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
                 let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-                XCTAssertEqual(attributes[.protectionKey] as? FileProtectionType, .complete)
+                let protection = attributes[.protectionKey] as? FileProtectionType
+                #if targetEnvironment(simulator)
+                // The simulator's file system keeps no data protection class and may report none; a weaker class
+                // than Complete still fails here.
+                XCTAssertTrue(protection == nil || protection == .complete, "\(url.lastPathComponent): \(String(describing: protection))")
+                #else
+                XCTAssertEqual(protection, .complete)
+                #endif
             }
         }
         let reopened = ScanSession(origin: origin, library: library, lumen: true, draftRoot: root)
