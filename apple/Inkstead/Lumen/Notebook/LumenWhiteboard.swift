@@ -86,6 +86,11 @@ struct LumenWhiteboardOverlay: View {
 enum NotebookPageLook {
     static func page(_ theme: Tokens.Color, darkPages: Bool) -> Color { theme.page }
     static func templateLine(_ theme: Tokens.Color, darkPages: Bool) -> Color { theme.templateLine }
+    /// The text drawn straight on the paper (a notebook's or board's title): the light palette in either theme, as the
+    /// paper is light; the increased-contrast and e-ink palettes keep theirs.
+    static func text(contrast: ColorSchemeContrast, eink: Bool) -> Tokens.Color {
+        eink ? Tokens.eink : contrast == .increased ? Tokens.hcLight : Tokens.light
+    }
 }
 
 /// The colors for text drawn on the board's page rather than on the app's surfaces. The dark theme keeps pages light
@@ -398,14 +403,17 @@ struct LumenBoardButton: View {
 struct LumenBoardTitle: View {
     let model: NotebookEditorModel
     let compact: Bool
-    @Environment(\.inkColors) private var colors
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.inkEInk) private var eink
 
     var body: some View {
         let count = model.boardMarkers.lazy.filter { $0.paper != nil }.count
+        // On the board's light paper in either theme, as LumenNotebookTitle.
+        let paper = NotebookPageLook.text(contrast: contrast, eink: eink)
         VStack(alignment: compact ? .center : .leading, spacing: 1) {
             Text(verbatim: model.title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onSurface)
+                .foregroundStyle(paper.onSurface)
                 .accessibilityIdentifier("editor.title")
             HStack(spacing: 4) {
                 if !compact {
@@ -419,7 +427,7 @@ struct LumenBoardTitle: View {
                 LumenBoardScaleLabel(model: model, compact: compact)
             }
             .font(.caption.weight(.medium).monospacedDigit())
-            .foregroundStyle(colors.onSurfaceMuted)
+            .foregroundStyle(paper.onSurfaceMuted)
         }
         .lineLimit(1)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

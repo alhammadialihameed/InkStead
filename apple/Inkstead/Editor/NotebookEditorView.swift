@@ -1069,6 +1069,8 @@ private struct EditorTitleBar: View {
     @State private var width: CGFloat = 1200
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.inkEInk) private var eink
 
     @Environment(\.dynamicTypeSize) private var headerTypeSize
     private var board: Bool { LumenFlags.shared.whiteboard && model.currentPageIsWhiteboard }
@@ -1184,11 +1186,13 @@ private struct EditorTitleBar: View {
                     HStack(spacing: Tokens.Spacing.s1) {
                         if showsMath && model.liveMathMode != .off {
                             VStack(spacing: 1) {
+                                // On the light page in either theme, as LumenNotebookTitle.
                                 Text(verbatim: model.title).font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(NotebookPageLook.text(contrast: contrast, eink: eink).onSurface)
                                     .accessibilityIdentifier("editor.title")
                                 Text(verbatim: MathL10n.tr("Live math") + " · " + model.liveMathMode.title)
                                     .font(.caption.weight(.medium))
-                                    .foregroundStyle(colors.onSurfaceMuted)
+                                    .foregroundStyle(NotebookPageLook.text(contrast: contrast, eink: eink).onSurfaceMuted)
                             }
                             .lineLimit(1)
                             .dynamicTypeSize(...DynamicTypeSize.xxLarge)

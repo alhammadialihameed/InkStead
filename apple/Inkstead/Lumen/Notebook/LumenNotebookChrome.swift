@@ -6,7 +6,8 @@ struct LumenNotebookTitle: View {
     let model: NotebookEditorModel
     let compact: Bool
     var pagePillVisible = false
-    @Environment(\.inkColors) private var colors
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.inkEInk) private var eink
 
     var body: some View {
         let index = (model.visiblePageIndex ?? model.currentIndex) + 1
@@ -14,16 +15,19 @@ struct LumenNotebookTitle: View {
         let parent = LibraryPath.parent(model.notebookPath)
         let subtitle = pagePillVisible ? (parent.isEmpty ? "" : LibraryPath.lastComponent(parent)) :
             (compact && model.strokeReplay == nil ? page : model.contextLine)
+        // The title sits on the page, and every notebook page is light paper in either theme (NotebookPageLook): the
+        // paper's text, or the dark theme's light grey stood on white.
+        let paper = NotebookPageLook.text(contrast: contrast, eink: eink)
         VStack(alignment: compact ? .center : .leading, spacing: 1) {
             Text(model.title)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(colors.onSurface)
+                .foregroundStyle(paper.onSurface)
                 .accessibilityIdentifier("editor.title")
             if !subtitle.isEmpty {
                 Text(verbatim: subtitle)
                     .font(.caption.weight(.medium))
                     .monospacedDigit()
-                    .foregroundStyle(colors.onSurfaceMuted)
+                    .foregroundStyle(paper.onSurfaceMuted)
                     .accessibilityIdentifier(pagePillVisible ? "editor.folder" : "editor.pageNumber")
             }
         }
