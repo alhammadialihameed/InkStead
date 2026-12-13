@@ -24,16 +24,18 @@ enum class EditorMode {
 
 /**
  * Which editor a note opens in: its own choice if it has one, else the device default, else
- * Simple. Both are app preferences on this device, keyed by the note's library path; [read] and
- * [write] reach them (a null value removes the key).
+ * Simple, or Advanced while Lumen's Markdown is on (its Live view is the Advanced editor). Both are
+ * app preferences on this device, keyed by the note's library path; [read] and [write] reach them
+ * (a null value removes the key).
  */
 class MarkdownEditorModeStore(
     private val read: (String) -> String?,
     private val write: (String, String?) -> Unit,
+    private val lumenOn: () -> Boolean = { false },
 ) {
     /** The device default from More › Editor with "Use for every note", or Settings › Markdown. */
     var deviceDefault: EditorMode
-        get() = EditorMode.decode(read(KEY_DEFAULT)) ?: EditorMode.Simple
+        get() = EditorMode.decode(read(KEY_DEFAULT)) ?: if (lumenOn()) EditorMode.Advanced else EditorMode.Simple
         set(value) = write(KEY_DEFAULT, value.name)
 
     /** This note's own choice, null when it follows the device default. */
@@ -55,7 +57,7 @@ class MarkdownEditorModeStore(
         }
     }
 
-    /** Settings › Markdown › Restore defaults: Simple again; notes switched on their own keep their choice. */
+    /** Settings › Markdown › Restore defaults: the default again; notes switched on their own keep their choice. */
     fun restoreDefault() = write(KEY_DEFAULT, null)
 
     companion object {
