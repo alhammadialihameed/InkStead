@@ -83,7 +83,7 @@ class LumenNotebookTest {
 
     @Test
     fun theNotebookFlagIsOffByDefault() {
-        val flags = LumenFlags(read = { null }, write = { _, _ -> }, debugBuild = false)
+        val flags = LumenFlags(read = { "false" }, write = { _, _ -> }, debugBuild = false)
         assertFalse(flags.notebook)
         flags.set(LumenArea.Notebook, true)
         assertTrue(flags.notebook)

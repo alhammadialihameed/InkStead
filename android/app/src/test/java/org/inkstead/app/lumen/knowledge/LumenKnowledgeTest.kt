@@ -17,7 +17,7 @@ import org.junit.Test
 class LumenKnowledgeTest {
     @Test
     fun theFlagIsIndependentAndIncludedInAll() {
-        val flags = LumenFlags({ null }, { _, _ -> }, debugBuild = true)
+        val flags = LumenFlags({ "false" }, { _, _ -> }, debugBuild = true)
         assertFalse(flags.knowledge)
         flags.set(LumenArea.ExtraPlaces, true)
         assertFalse(flags.knowledge)

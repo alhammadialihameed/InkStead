@@ -13,7 +13,7 @@ import org.junit.Test
 class LumenEpubTest {
     @Test
     fun onlyItsOwnSwitchEnablesTheArea() {
-        val flags = LumenFlags({ null }, { _, _ -> }, debugBuild = false)
+        val flags = LumenFlags({ "false" }, { _, _ -> }, debugBuild = false)
         flags.set(LumenArea.Pdf, true)
         assertFalse(flags.epub)
         flags.set(LumenArea.Epub, true)

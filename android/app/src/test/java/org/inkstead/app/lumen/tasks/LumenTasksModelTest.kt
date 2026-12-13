@@ -20,7 +20,7 @@ class LumenTasksModelTest {
 
     @Test
     fun tasksCanBeEnabledAloneOrWithAllAreas() {
-        val flags = LumenFlags({ null }, { _, _ -> }, debugBuild = true)
+        val flags = LumenFlags({ "false" }, { _, _ -> }, debugBuild = true)
         assertFalse(flags.tasks)
         assertEquals("lumen.tasks", LumenArea.Tasks.key)
         LumenFlags.onForThisRun = LumenFlags.areasIn("tasks")

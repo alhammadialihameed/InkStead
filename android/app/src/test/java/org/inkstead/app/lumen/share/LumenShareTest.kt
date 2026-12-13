@@ -24,7 +24,7 @@ class LumenShareTest {
 
     @Test
     fun shareIsIndependentAndIncludedInAll() {
-        val flags = AppSettings.inMemory().lumen
+        val flags = AppSettings.inMemory().lumen.apply { LumenArea.entries.forEach { set(it, false) } }
         assertFalse(flags.share)
         flags.set(LumenArea.Share, true)
         assertTrue(flags.share)
