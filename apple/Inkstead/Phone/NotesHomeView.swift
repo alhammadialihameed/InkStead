@@ -58,9 +58,11 @@ struct NotesHomeView: View {
                         HStack {
                             label(.search)
                             Spacer()
+                            // The list draws its own chevrons in tertiary label; a button label's .tertiary resolves
+                            // against the tint and came out dark beside them.
                             Image(systemName: "chevron.forward")
                                 .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(Color(uiColor: .tertiaryLabel))
                                 .accessibilityHidden(true)
                         }
                         .contentShape(Rectangle())
