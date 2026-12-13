@@ -227,6 +227,12 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
             val count = compose.onNodeWithTag("taskTileCount$name", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertTrue("$name count over its icon", !icon.overlaps(count))
             assertTrue("$name count inside its tile", count.left >= tile.left - 1f && count.right <= tile.right + 1f)
+            // At normal text the phone's count sits beside the icon, so the tile is as low as the board's (one line).
+            if (scale == null && paneTag == "taskOverview") {
+                assertTrue("$name count beside its icon", count.top < icon.bottom && count.left > icon.right)
+                val density = compose.onNodeWithTag("taskTile$name").fetchSemanticsNode().layoutInfo.density.density
+                assertTrue("$name tile ${tile.height / density} dp high", tile.height / density <= 104f)
+            }
             tile
         }
         for (i in tiles.indices) for (j in i + 1 until tiles.size) {
