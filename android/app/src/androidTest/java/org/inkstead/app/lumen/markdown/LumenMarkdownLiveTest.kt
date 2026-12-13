@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
@@ -42,6 +43,8 @@ import org.inkstead.app.ui.tagsOnScreen
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.ClassRule
 import org.junit.Rule
 import org.junit.Test
@@ -112,6 +115,7 @@ class LumenMarkdownLiveTest {
     private val mixed = "# Plan\n\n| Chapter | الحالة | Words |\n| --- | :-: | --: |\n| Intro | مسودة أولى | 10 |\n| **Theory** | draft مع شرح | a\\|b |\n\nAfter\n"
 
     @Test fun aCellEditIsOneUndoAndLeavesTheRestOfTheNoteAlone() {
+        gridOn()
         val file = open("Cells", mixed)
         compose.waitForTag("liveTable")
         compose.onNodeWithTag("cell-2-0").assertTextEquals("Theory")
@@ -171,6 +175,7 @@ class LumenMarkdownLiveTest {
     }
 
     @Test fun caretAndSelectionHoldInAMixedCell() {
+        gridOn()
         open("Mixed", mixed)
         compose.waitForTag("liveTable")
         compose.onNodeWithTag("cell-2-1").performClick()
@@ -189,6 +194,7 @@ class LumenMarkdownLiveTest {
     }
 
     @Test fun theTableOpensAsTextForANewRow() {
+        gridOn()
         val file = open("Rows", mixed)
         compose.waitForTag("liveTable")
         compose.onNodeWithTag("cell-1-0").performClick()
@@ -197,6 +203,18 @@ class LumenMarkdownLiveTest {
         compose.waitForNoTag("liveTable")
         close()
         assertEquals(mixed, file.readText())
+    }
+
+    private fun gridOn() = assumeTrue("The table grid is off in this round (LumenMarkdownText.TABLE_GRID)", LumenMarkdownText.TABLE_GRID)
+
+    @Test fun withoutTheGridATableIsItsText() {
+        assumeFalse("the grid is on", LumenMarkdownText.TABLE_GRID)
+        open("Plain", mixed)
+        compose.waitForTag("noteText")
+        compose.waitForIdle()
+        android.os.SystemClock.sleep(500)
+        compose.onNodeWithTag("liveTable").assertDoesNotExist()
+        compose.onNodeWithTag("noteText").assertTextContains("| Intro |", substring = true)
     }
 
     @Test fun anUnsafeTableStaysText() {
@@ -208,6 +226,7 @@ class LumenMarkdownLiveTest {
     }
 
     @Test fun typingStaysSmoothInALongNoteWithATable() {
+        gridOn()
         val long = mixed + "\n" + (1..2000).joinToString("\n") { if (it % 7 == 0) "سطر $it مع **كلمات**" else "Line $it with **bold** words." }
         open("Long", long)
         compose.waitForTag("liveTable", 20_000)
