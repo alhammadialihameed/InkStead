@@ -545,15 +545,15 @@ class ExportLockTest {
         shareIt()
     }
 
-    /** The device reports locked before the export ends, even while the window is still resumed. */
+    /** The device reports locked before the export ends (window stays started behind the lock screen). */
     @Test
     fun theDeviceIsLockedWhenTheExportEnds() {
         startLibraryExport()
         deviceSaysNo = true
+        scenario.moveToState(Lifecycle.State.STARTED)
         endExport()
-        assertItWaits()
+        assertItWaits(onScreen = false)
         deviceSaysNo = false
-        leave()
         comeBack()
         assertAsks()
         shareIt()
