@@ -52,6 +52,9 @@ class LumenEpubScreenTest {
 
     private fun open(enabled: Boolean, shot: ReadingShot = ReadingShot.Light, resume: Boolean = false) {
         val file = library.root.resolve("The Orchard.epub")
+        // The reader keeps a book's type settings by path: each test starts from the defaults, as a new book does.
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+            .getSharedPreferences("inkstead-reader", android.content.Context.MODE_PRIVATE).edit().remove(file.name).commit()
         writeBook(file)
         val item = LibraryItem(file.name, file.name, ItemKind.File, "", 0L, 0L, file.length())
         if (resume) {

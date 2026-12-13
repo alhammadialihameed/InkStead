@@ -25,10 +25,25 @@ import org.inkstead.app.library.TextChange
  * the edits. A table whose structure an edit touches is left out until the core has seen it, so no cell is ever drawn
  * or patched on a guess.
  */
-internal class NoteTables(val text: String, val tables: List<MdTable>) {
+internal class NoteTables(
+    val text: String,
+    val tables: List<MdTable>,
+    /**
+     * Where each parsed table lies, kept also while an edit inside it waits for the core: the caret after an Undo must
+     * not go into a table only because its grid is not parsed yet.
+     */
+    val bounds: List<IntRange> = tables.map { it.start..it.end },
+) {
     fun forText(now: String): NoteTables {
         val change = MarkdownEditing.diff(text, now) ?: return this
-        return NoteTables(now, tables.mapNotNull { move(it, change) })
+        return NoteTables(now, tables.mapNotNull { move(it, change) }, bounds.map { moved(it, change) })
+    }
+
+    private fun moved(range: IntRange, change: TextChange): IntRange {
+        val delta = change.inserted.length - change.len
+        val start = if (change.start + change.len <= range.first) range.first + delta else range.first
+        val end = if (change.start <= range.last) range.last + delta else range.last
+        return start..maxOf(start, end)
     }
 
     private fun move(table: MdTable, change: TextChange): MdTable? {

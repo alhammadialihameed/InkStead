@@ -707,14 +707,9 @@ private fun NoteEditor(
             val at = cursor.coerceIn(0, text.length)
             // A cell's edit stays in the table: the caret does not go in, which would open the table as text.
             val change = MarkdownEditing.diff(before.text, text)
-            // The tables as they were before this step, moved along with it: a step that takes back a cell with a pipe
-            // leaves the table unparsed until the core has seen it.
-            val tables = if (drawsTables) noteTables.forText(before.text).tables.map { t ->
-                val delta = if (change == null) 0 else change.inserted.length - change.len
-                val start = if (change != null && change.start + change.len <= t.start) t.start + delta else t.start
-                val end = if (change != null && change.start <= t.end) t.end + delta else t.end
-                start to end
-            } else emptyList()
+            // Where the tables lie, also those whose grid waits for the core: a step that takes back a cell with a pipe
+            // leaves the table unparsed for a moment.
+            val tables = if (drawsTables) noteTables.forText(before.text).forText(text).bounds.map { it.first to it.last } else emptyList()
             val inTable = tables.any { (start, end) -> at > start && at <= end && before.selection.min !in (start + 1)..end }
             val selection = if (inTable) {
                 fun move(p: Int) = (if (change != null && p >= change.start + change.len) p + change.inserted.length - change.len else p).coerceIn(0, text.length)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -125,11 +126,11 @@ internal fun LumenTrash(
                     val name = "\u2068${title}\u2069"
                     if (!entry.locked) InkIconButton(
                         painterResource(R.drawable.ic_lumen_restore), stringResource(R.string.restore) + ", " + name,
-                        { onRestore(entry) }, modifier = Modifier.testTag("restore"), tint = ink.onSurface,
+                        { onRestore(entry) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("restore"), tint = ink.onSurface,
                     )
                     InkIconButton(
                         painterResource(R.drawable.ic_lumen_delete), stringResource(R.string.delete_permanently) + ", " + name,
-                        { onRequestDelete(entry) }, modifier = Modifier.testTag("deletePermanently"), tint = ink.onSurface,
+                        { onRequestDelete(entry) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("deletePermanently"), tint = ink.onSurface,
                     )
                 }
             }

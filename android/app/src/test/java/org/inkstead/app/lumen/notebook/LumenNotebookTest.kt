@@ -234,18 +234,15 @@ class LumenNotebookTest {
     }
 
     @Test
-    fun phoneBottomTrayFitsAllToolsColoursFingerAndFold() {
+    fun phoneBottomTrayKeeps48DpTargetsAndTheToolsInView() {
         val margin = LumenTrayLayout.margin(compact = true)
-        val narrowAvailable = (360f - 2f * margin).dp
-        assertTrue(
-            "360 dp phone tray fits all four tools, three colours, finger and fold",
-            phoneTrayTotalWidth(narrowAvailable) <= narrowAvailable,
-        )
-        val standardAvailable = (412f - 2f * margin).dp
-        assertTrue(
-            "412 dp phone tray fits all four tools, three colours, finger and fold",
-            phoneTrayTotalWidth(standardAvailable) <= standardAvailable,
-        )
+        for (width in listOf(360f, 412f)) {
+            val available = (width - 2f * margin).dp
+            val m = trayRowMetrics(compact = true, availableWidth = available)
+            for (slot in listOf(m.toolWidth, m.swatchWidth, m.actionWidth, m.foldWidth)) assertTrue("$width dp: $slot", slot >= 48.dp)
+            // The grip, the four tools and the fold always fit; the colours and finger scroll in between if needed.
+            assertTrue("$width dp phone shows all four tools and the fold", 22.dp + m.toolWidth * 4 + m.foldWidth + m.endPadding <= available)
+        }
         // Compact tray shows four tools (pen, highlighter, eraser, lasso).
         assertEquals(4, lumenTools(compact = true, shapes = true, current = org.inkstead.app.ink.EditorTool.Fountain).size)
     }
