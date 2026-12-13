@@ -73,9 +73,10 @@ class LiveTablesTest {
         // Undo: the grid follows the text back, or waits for the core; it never shows the undone words.
         val undone = follower.at(note).tables
         assertTrue(undone.isEmpty() || cells(note, undone.single()) == cells(note, tableOf(note)))
-        // Redo: the pipe is back, so the grid waits for the core.
+        // Redo: back to the parsed text with the pipe restores the grid at once.
         val redone = follower.at(written).tables
-        assertTrue(redone.isEmpty() || cells(written, redone.single())[1][1] == "جاهز ready \\| ok")
+        assertEquals(1, redone.size)
+        assertEquals("جاهز ready \\| ok", cells(written, redone.single())[1][1])
     }
 
     @Test
