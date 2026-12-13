@@ -53,7 +53,21 @@ internal fun DayCard(repository: InkRepository, date: LocalDate, open: (String) 
                     Text(stringResource(R.string.lk_day_counts, day.tasks, day.events), Modifier.testTag("dayCounts"),
                         style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
                     if (day.locked) KbNotice(stringResource(R.string.lk_day_locked))
-                    else if (day.excerpt.isNotBlank()) Text(isolate(day.excerpt), color = ink.onSurface)
+                    else if (day.excerpt.isNotBlank()) {
+                        if (org.inkstead.app.lumen.knowledge.knowledgeOn) {
+                            val eink = org.inkstead.app.design.LocalEink.current
+                            Text(
+                                org.inkstead.app.lumen.knowledge.formatDailyPreview(
+                                    text = isolate(day.excerpt),
+                                    linkColor = if (eink) ink.onSurface else ink.accent,
+                                ),
+                                color = ink.onSurface,
+                                modifier = Modifier.testTag("dayExcerpt"),
+                            )
+                        } else {
+                            Text(isolate(day.excerpt), color = ink.onSurface)
+                        }
+                    }
                     day.agenda.forEach { Text(isolate(it), color = ink.onSurface) }
                     if (failed) KbNotice(stringResource(R.string.kb_action_failed), warning = true)
                     if (day.canCreate) {
