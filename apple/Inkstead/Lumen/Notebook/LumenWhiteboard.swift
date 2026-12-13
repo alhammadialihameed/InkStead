@@ -403,13 +403,14 @@ struct LumenBoardButton: View {
 struct LumenBoardTitle: View {
     let model: NotebookEditorModel
     let compact: Bool
+    @Environment(\.inkColors) private var colors
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.inkEInk) private var eink
 
     var body: some View {
         let count = model.boardMarkers.lazy.filter { $0.paper != nil }.count
-        // On the board's light paper in either theme, as LumenNotebookTitle.
-        let paper = NotebookPageLook.text(contrast: contrast, eink: eink)
+        // On the board's light paper on a phone, in the bar's glass group wider, as LumenNotebookTitle.
+        let paper = compact ? NotebookPageLook.text(contrast: contrast, eink: eink) : colors
         VStack(alignment: compact ? .center : .leading, spacing: 1) {
             Text(verbatim: model.title)
                 .font(.subheadline.weight(.semibold))

@@ -6,6 +6,7 @@ struct LumenNotebookTitle: View {
     let model: NotebookEditorModel
     let compact: Bool
     var pagePillVisible = false
+    @Environment(\.inkColors) private var colors
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.inkEInk) private var eink
 
@@ -15,9 +16,10 @@ struct LumenNotebookTitle: View {
         let parent = LibraryPath.parent(model.notebookPath)
         let subtitle = pagePillVisible ? (parent.isEmpty ? "" : LibraryPath.lastComponent(parent)) :
             (compact && model.strokeReplay == nil ? page : model.contextLine)
-        // The title sits on the page, and every notebook page is light paper in either theme (NotebookPageLook): the
-        // paper's text, or the dark theme's light grey stood on white.
-        let paper = NotebookPageLook.text(contrast: contrast, eink: eink)
+        // A phone's title sits on the page, and every notebook page is light paper in either theme
+        // (NotebookPageLook): the paper's text there, or the dark theme's light grey stood on white. Wider, the title
+        // is inside the bar's glass group and keeps the theme's text.
+        let paper = compact ? NotebookPageLook.text(contrast: contrast, eink: eink) : colors
         VStack(alignment: compact ? .center : .leading, spacing: 1) {
             Text(model.title)
                 .font(.subheadline.weight(.semibold))
