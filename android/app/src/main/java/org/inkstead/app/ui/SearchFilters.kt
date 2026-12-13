@@ -28,6 +28,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
 import org.inkstead.app.design.InkAlertDialog
@@ -77,6 +78,7 @@ fun SearchFilters(
     inlineMenus: Boolean = false,
     knownFolders: Set<String> = emptySet(),
     soft: Boolean = false,
+    horizontalPadding: Dp = Spacing.s4,
     extraFilters: (@Composable () -> Unit)? = null,
 ) {
     val all = hits.orEmpty()
@@ -209,7 +211,7 @@ fun SearchFilters(
         val row = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.s4)
+            .padding(horizontal = horizontalPadding)
             .padding(bottom = Spacing.s2)
             .testTag("searchFilters")
         if (inlineMenus || maxWidth >= 600.dp) {

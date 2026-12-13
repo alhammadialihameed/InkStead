@@ -394,6 +394,7 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         list.performScrollToIndex(0)
         capture("tasks-quick-add")
         if (!phone) {
+            compose.onNodeWithTag("tasksSubtitle").assertDoesNotExist()
             compose.onNodeWithTag("taskWeek").assertDoesNotExist()
             compose.onNodeWithTag("taskShortcutReminders").assertDoesNotExist()
             return

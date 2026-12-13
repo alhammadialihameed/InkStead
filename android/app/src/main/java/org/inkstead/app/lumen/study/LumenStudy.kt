@@ -368,6 +368,9 @@ internal fun softActivityColors(ink: InkTokens.Colors) = listOf(
     ink.accent,
 )
 
+internal fun activityCellSide(availableWidth: Float, weeks: Int, gap: Float = 5f): Float =
+    minOf(28f, (availableWidth - gap * (weeks - 1)) / weeks).coerceAtLeast(1f)
+
 @Composable
 private fun ActivityGrid(counts: List<Int>) {
     val ink = LocalInkColors.current
@@ -378,7 +381,7 @@ private fun ActivityGrid(counts: List<Int>) {
     val colors = if (outlined) activityColors(ink) else softActivityColors(ink)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = 5.dp
-        val side = minOf(18.dp, (maxWidth - gap * (weeks - 1)) / weeks).coerceAtLeast(1.dp)
+        val side = activityCellSide(maxWidth.value, weeks, gap.value).dp
         Canvas(Modifier.fillMaxWidth().height(side * 7 + gap * 6).clearAndSetSemantics { contentDescription = label }) {
             val step = (side + gap).toPx()
             val cell = Size(side.toPx(), side.toPx())

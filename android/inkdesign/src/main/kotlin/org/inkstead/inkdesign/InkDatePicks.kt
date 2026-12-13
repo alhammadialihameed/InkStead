@@ -69,7 +69,7 @@ fun InkDatePicks(picks: List<String>, chosen: Int, onPick: (Int) -> Unit, modifi
                     disabledLabelColor = DateQuickPicksTokens.disabled(ink),
                     disabledSelectedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                 ),
-                border = FilterChipDefaults.filterChipBorder(
+                border = if (selected && !needsSelectedEdge(ink, org.inkstead.app.design.LocalEink.current)) null else FilterChipDefaults.filterChipBorder(
                     enabled = enabled,
                     selected = selected,
                     borderColor = DateQuickPicksTokens.chipEdge(ink),

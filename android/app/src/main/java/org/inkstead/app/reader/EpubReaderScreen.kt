@@ -523,27 +523,26 @@ private fun EpubReader(repository: InkRepository, book: OpenedBook, onBack: () -
                     title = book.publication.metadata.title ?: book.item.name,
                     modifier = Modifier.weight(1f).padding(horizontal = Spacing.s2),
                 )
-                if (!phoneTools) ReaderButton(R.drawable.ic_list, R.string.doc_tab_contents, pressed = panel != null && !searchFirst, tag = "epubContents", soft = lumen) {
+                if (!phoneTools) ReaderButton(R.drawable.ic_list, R.string.doc_tab_contents, pressed = panel != null && !searchFirst, tag = "epubContents") {
                     searchFirst = false
                     panel = if (panel == null) EpubPanel.Contents else null
                 }
-                ReaderButton(R.drawable.ic_search, R.string.search, pressed = panel != null && searchFirst, tag = "epubSearch", soft = lumen) {
+                ReaderButton(R.drawable.ic_search, R.string.search, pressed = panel != null && searchFirst, tag = "epubSearch") {
                     searchFirst = true
                     panel = EpubPanel.Contents
                 }
-                ReaderButton(R.drawable.ic_text_size, R.string.doc_typography, pressed = showType, tag = "epubType", soft = lumen) { showType = !showType }
+                ReaderButton(R.drawable.ic_text_size, R.string.doc_typography, pressed = showType, tag = "epubType") { showType = !showType }
                 if (!phoneTools) ReaderButton(
                     if (bookmarkHere != null) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
                     if (bookmarkHere != null) R.string.reader_remove_bookmark else R.string.reader_bookmark,
                     pressed = bookmarkHere != null,
                     tag = "epubBookmark",
-                    soft = lumen,
                 ) { toggleBookmark() }
                 if (showMarginTool) ReaderButton(
-                    R.drawable.ic_kb_pen, R.string.epub_ink_notes_beside_text, pressed = inkMarginOpen, tag = "epubInkMargin", soft = lumen,
+                    R.drawable.ic_kb_pen, R.string.epub_ink_notes_beside_text, pressed = inkMarginOpen, tag = "epubInkMargin",
                 ) { inkMarginOpen = !inkMarginOpen }
                 Box {
-                    ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "epubMore", soft = lumen) { overflow = true }
+                    ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "epubMore") { overflow = true }
                     ReaderOverflowMenu(
                         expanded = overflow,
                         onDismiss = { overflow = false },

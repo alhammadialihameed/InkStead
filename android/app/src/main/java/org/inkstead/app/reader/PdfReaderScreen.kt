@@ -752,7 +752,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                 )
                 // "Contents and pages" after the title (`f4_pdf_reader`).
                 // Lumen: on a phone the page bar at the bottom has it.
-                if (!(lumenPdf && compact) || annotating) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton", soft = lumenPdf) { sidebar = !sidebar }
+                if (!(lumenPdf && compact) || annotating) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton") { sidebar = !sidebar }
                 val moreItems = buildList {
                     if (lumenPdf) {
                         if (session.pageCount > 0) add(OverflowItem(
@@ -827,13 +827,13 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                     }
                     if (!lumenPdf) ReaderButton(R.drawable.ic_kb_pen, R.string.reader_annotate, pressed = annotating, tag = "toolAnnotate", onClick = toggleAnnotate)
                 }
-                ReaderButton(R.drawable.ic_search, R.string.search, pressed = searchOpen, tag = "pdfSearchButton", soft = lumenPdf, onClick = openSearch)
+                ReaderButton(R.drawable.ic_search, R.string.search, pressed = searchOpen, tag = "pdfSearchButton", onClick = openSearch)
                 if (!compact) {
-                    ReaderButton(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, pressed = bookmarked, tag = "pdfBookmark", soft = lumenPdf, onClick = toggleBookmark)
+                    ReaderButton(if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark, if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark, pressed = bookmarked, tag = "pdfBookmark", onClick = toggleBookmark)
                     if (!narrow) ReaderButton(R.drawable.ic_share, R.string.reader_share, tag = "exportOpen", onClick = shareCopy)
                 }
                 Box {
-                    ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "pdfMoreButton", soft = lumenPdf) { overflow = true }
+                    ReaderButton(R.drawable.ic_more, R.string.more, pressed = overflow, tag = "pdfMoreButton") { overflow = true }
                     ReaderOverflowMenu(expanded = overflow, onDismiss = { overflow = false }, items = moreItems)
                 }
             }

@@ -166,7 +166,7 @@ internal fun DailyNoteCard(
                             drawLine(ink.outline, Offset(0f, y), Offset(size.width, y), 1f)
                             y += step
                         }
-                    }.testTag("todayExcerpt"), style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 30.sp),
+                    }.testTag("todayExcerpt"), style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 30.sp, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                     maxLines = 4, overflow = TextOverflow.Ellipsis, color = ink.onSurface)
             }
         }

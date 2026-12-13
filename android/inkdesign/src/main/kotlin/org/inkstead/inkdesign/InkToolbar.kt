@@ -31,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
@@ -94,6 +95,7 @@ fun InkToolbarButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     danger: Boolean = false,
+    width: Dp = 48.dp,
 ) {
     val ink = LocalInkColors.current
     TooltipBox(
@@ -110,14 +112,14 @@ fun InkToolbarButton(
                 contentColor = if (danger) ToolbarTokens.danger(ink) else ToolbarTokens.icon(ink),
                 disabledContentColor = ToolbarTokens.iconDisabled(ink),
             ),
-            modifier = modifier.size(48.dp).semantics { contentDescription = label },
+            modifier = modifier.size(width = width, height = 48.dp).semantics { contentDescription = label },
         ) { Icon(icon, contentDescription = null) }
     }
 }
 
 /**
- * A toggle in a [InkToolbar], such as Draw with finger: on, it sits on the accent container with the accent edge.
- * TalkBack: "Draw with finger, off, toggle".
+ * A toggle in a [InkToolbar], such as Draw with finger: on, it sits on the accent container; high-contrast text and
+ * e-ink keep the 1.5 dp accent edge. TalkBack: "Draw with finger, off, toggle".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -128,10 +130,10 @@ fun InkToolbarToggle(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    /** The Lumen look: the fill alone shows it is on, with the edge kept for high contrast and e-ink. */
-    soft: Boolean = false,
+    width: Dp = 48.dp,
 ) {
     val ink = LocalInkColors.current
+    val needsEdge = needsSelectedEdge(ink, LocalEink.current)
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
         tooltip = { PlainTooltip { Text(label) } },
@@ -151,8 +153,8 @@ fun InkToolbarToggle(
             ),
             shape = CircleShape,
             modifier = modifier
-                .size(48.dp)
-                .let { if (checked && (!soft || LocalEink.current || !LumenGlowLight.shows(ink))) it.then(Modifier.border1(ToolbarTokens.onEdge(ink))) else it }
+                .size(width = width, height = 48.dp)
+                .let { if (checked && needsEdge) it.then(Modifier.border1(ToolbarTokens.onEdge(ink))) else it }
                 .semantics { contentDescription = label },
         ) { Icon(icon, contentDescription = null) }
     }

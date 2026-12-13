@@ -83,7 +83,7 @@ internal fun LumenPenControls(style: StrokeStyle, actions: PenBoxActions, onWhee
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.SpaceBetween) {
                 colors.forEach { color -> Swatch(color, color.equals(style.color, true), diameter = 32.dp) { actions.onColor(color) } }
             }
-            Swatch(null, colors.none { it.equals(style.color, true) }, "lumen.penWheel", 32.dp, onWheel)
+            Swatch(null, colors.none { it.equals(style.color, true) }, "lumen.penWheel", 32.dp, onClick = onWheel)
         }
     }
 }

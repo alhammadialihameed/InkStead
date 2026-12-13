@@ -423,6 +423,64 @@ fun LibraryScreen(
     BoxWithConstraints(modifier.fillMaxSize().then(if (lumen) Modifier.background(ink.surfaceGrouped) else Modifier)) {
     val compactWidth = WidthClass.of(maxWidth).isCompact
     val margin = org.inkstead.app.lumen.library.LumenLibraryLook.margin()
+    val tabletBar = if (lumen) org.inkstead.app.lumen.library.LocalLibraryBar.current else null
+    val hasRecent = folder.isEmpty() && recent.isNotEmpty() && !selecting
+    if (tabletBar != null) {
+        var moreMenu by remember { mutableStateOf(false) }
+        val barActions: @Composable () -> Unit = {
+            if (!selecting) {
+                InkIconButton(
+                    painterResource(R.drawable.ic_lumen_select),
+                    stringResource(R.string.select_action),
+                    { selection = LibrarySelection(active = true) },
+                    modifier = Modifier.testTag("selectButton"),
+                )
+                Box {
+                    InkIconButton(
+                        painterResource(R.drawable.ic_lumen_more_vert),
+                        stringResource(R.string.more),
+                        { moreMenu = true },
+                        modifier = Modifier.testTag("libraryMore"),
+                    )
+                    InkDropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.import_action)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_import), contentDescription = null) },
+                            onClick = {
+                                moreMenu = false
+                                startImport()
+                            },
+                            modifier = Modifier.testTag("importButton"),
+                        )
+                        if (hasRecent) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.recent_show_all)) },
+                                onClick = {
+                                    moreMenu = false
+                                    onPlace(Place.Recent)
+                                },
+                                modifier = Modifier.testTag("recentShowAll"),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.recent_clear)) },
+                                onClick = {
+                                    moreMenu = false
+                                    clearRecent()
+                                },
+                                modifier = Modifier.testTag("clearRecent"),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val latest by androidx.compose.runtime.rememberUpdatedState(barActions)
+        androidx.compose.runtime.DisposableEffect(tabletBar) {
+            val entry: @Composable () -> Unit = { latest() }
+            tabletBar.show(entry)
+            onDispose { tabletBar.hide(entry) }
+        }
+    }
     val inlineTools = largeTitle && folder.isEmpty() && !selecting &&
         (LocalNewInRail.current || fabNew)
     Column(Modifier.fillMaxSize().testTag("library")) {
@@ -457,6 +515,7 @@ fun LibraryScreen(
             onNewCanvas = { kind -> canvasNew.pick(kind, folder, whiteboardTitle) { block -> mutate(open = true, block = block) } },
             menuRequests = menuRequests,
             inlineTools = inlineTools,
+            topBarTools = tabletBar != null,
             lumen = lumen,
         )
         if (!lumen) HorizontalDivider(color = LocalInkColors.current.outline)
@@ -501,7 +560,6 @@ fun LibraryScreen(
         val folderShelf: (@Composable () -> Unit)? = if (lumen && !inPhoneFrame && roots.isNotEmpty() && !selecting) {
             { LumenFolderShelf(roots, onFolder, onNew = { dialog = FolderDialog.NewFolder }) }
         } else null
-        val hasRecent = folder.isEmpty() && recent.isNotEmpty() && !selecting
         val header: @Composable () -> Unit = if (lumen) {
             {
                 LumenListHeader(
@@ -514,6 +572,7 @@ fun LibraryScreen(
                     kind = kind,
                     onKind = { kindFilter = it },
                     onView = ::setView,
+                    margin = margin,
                 )
             }
         } else {
@@ -521,7 +580,16 @@ fun LibraryScreen(
         }
         val recentStrip: (@Composable () -> Unit)? = when {
             !hasRecent -> null
-            lumen -> { { org.inkstead.app.lumen.library.LumenRecentShelf(repository, recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
+            lumen -> {
+                {
+                    org.inkstead.app.lumen.library.LumenRecentShelf(
+                        repository, recent, onOpen,
+                        onShowAll = { onPlace(Place.Recent) },
+                        onClear = clearRecent,
+                        showHeaderActions = tabletBar == null,
+                    )
+                }
+            }
             else -> { { RecentStrip(recent, onOpen, onShowAll = { onPlace(Place.Recent) }, onClear = clearRecent) } }
         }
         // Lumen: the large title is always the list's first item. Recent and the AI card load later; a title that came
@@ -534,7 +602,7 @@ fun LibraryScreen(
                         pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0),
                         Modifier.weight(1f),
                     )
-                    if (inlineTools) {
+                    if (inlineTools && tabletBar == null) {
                         SelectButton { selection = LibrarySelection(active = true) }
                         InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action),
                             startImport, modifier = Modifier.testTag("importButton"))
@@ -904,6 +972,8 @@ private fun FolderToolbar(
     /** Counts up when the Notes home's FAB menu asked for this menu (More). */
     menuRequests: Int = 0,
     inlineTools: Boolean = false,
+    /** Tablet Lumen hosts Select and More (Import) in the shell top bar. */
+    topBarTools: Boolean = false,
     /** #313: starts Select. */
     onSelect: () -> Unit = {},
     /** Lumen (LumenFlags library): Grid or list and the sort sit over the items; the New menu in the board's order. */
@@ -935,15 +1005,15 @@ private fun FolderToolbar(
         ) {
             // Lumen: All notes has no trail (the title says where you are); a folder keeps its path.
             if (lumen && folder.isEmpty()) Box(Modifier.weight(1f)) else Breadcrumb(folder, onFolder, Modifier.weight(1f))
-            if (lumen) {
+            if (lumen && !topBarTools) {
                 SelectButton(onSelect)
                 InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action), onImport, modifier = Modifier.testTag("importButton"))
-            } else if (compact) {
+            } else if (!lumen && compact) {
                 val nextLayout = if (view.layout == FolderLayout.Grid) FolderLayout.List else FolderLayout.Grid
                 InkIconButton(painterResource(if (view.layout == FolderLayout.Grid) R.drawable.ic_list else R.drawable.ic_grid), stringResource(if (nextLayout == FolderLayout.List) R.string.view_as_list else R.string.view_as_grid), { onView(view.copy(layout = nextLayout)) }, modifier = Modifier.testTag("viewToggle"))
                 InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action), onImport, modifier = Modifier.testTag("importButton"))
                 SelectButton(onSelect)
-            } else {
+            } else if (!lumen) {
                 LayoutSwitch(view.layout) { onView(view.copy(layout = it)) }
                 SelectButton(onSelect)
                 InkButton(stringResource(R.string.import_action), onImport, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_import), modifier = Modifier.heightIn(min = 44.dp).testTag("importButton"))
@@ -1075,6 +1145,7 @@ private fun LumenListHeader(
     kind: org.inkstead.app.lumen.library.LumenKind?,
     onKind: (org.inkstead.app.lumen.library.LumenKind?) -> Unit,
     onView: (FolderView) -> Unit,
+    margin: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val ink = LocalInkColors.current
@@ -1109,7 +1180,7 @@ private fun LumenListHeader(
                 tint = ink.onSurface,
             )
         }
-        org.inkstead.app.lumen.library.LumenKindChips(kinds, kind, onKind)
+        org.inkstead.app.lumen.library.LumenKindChips(kinds, kind, onKind, pageMargin = margin, bleed = margin)
     }
 }
 

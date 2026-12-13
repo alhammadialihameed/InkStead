@@ -210,7 +210,7 @@ fun LumenPdfPageBar(
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         ) {
-            if (compact && !tight) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton", soft = true, onClick = onSidebar)
+            if (compact && !tight) ReaderButton(R.drawable.ic_sidebar, R.string.reader_sidebar, pressed = sidebar, tag = "pdfSidebarButton", onClick = onSidebar)
             // A PDF is not mirrored in Arabic: its paging keeps the previous page on the left.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -228,7 +228,6 @@ fun LumenPdfPageBar(
                     if (bookmarked) R.string.reader_remove_bookmark else R.string.reader_bookmark,
                     pressed = bookmarked,
                     tag = "pdfBookmark",
-                    soft = true,
                     onClick = onBookmark,
                 )
             }

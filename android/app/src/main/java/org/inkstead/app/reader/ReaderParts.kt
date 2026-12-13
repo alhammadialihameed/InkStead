@@ -53,14 +53,23 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.document.HighlightColor
 import org.inkstead.app.ink.InkColor
 
+/** Consistent Lumen document header icons (arrow back, vertical more) across PDF and ePub, keeping classic icons when off. */
+internal fun readerHeaderIcon(icon: Int, tag: String?, pdfLumen: Boolean, epubLumen: Boolean): Int = when {
+    (tag == "pdfBack" && pdfLumen) || (tag == "epubBack" && epubLumen) -> R.drawable.ic_lumen_nb_back
+    (tag == "pdfMoreButton" && pdfLumen) || (tag == "epubMore" && epubLumen) -> R.drawable.ic_lumen_more_vert
+    else -> icon
+}
+
 /** An icon button in a reader title bar; [pressed] shows a mode that is on. */
 @Composable
-internal fun ReaderButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean? = null, tag: String? = null, soft: Boolean = false, onClick: () -> Unit) {
+internal fun ReaderButton(icon: Int, label: Int, enabled: Boolean = true, pressed: Boolean? = null, tag: String? = null, onClick: () -> Unit) {
+    val lumen = org.inkstead.app.ui.LocalAppSettings.current?.lumen
+    val resolved = readerHeaderIcon(icon, tag, pdfLumen = lumen?.pdf == true, epubLumen = lumen?.epub == true)
     val name = stringResource(label)
     // The flow 4 bar: a mode that is on is a toggle on the accent container; the rest are plain toolbar buttons.
     val modifier = if (tag != null) Modifier.testTag(tag) else Modifier
-    if (pressed != null) InkToolbarToggle(painterResource(icon), name, pressed, { onClick() }, modifier = modifier, enabled = enabled, soft = soft)
-    else InkToolbarButton(painterResource(icon), name, onClick, modifier = modifier, enabled = enabled)
+    if (pressed != null) InkToolbarToggle(painterResource(resolved), name, pressed, { onClick() }, modifier = modifier, enabled = enabled)
+    else InkToolbarButton(painterResource(resolved), name, onClick, modifier = modifier, enabled = enabled)
 }
 
 /** A thin upright rule between groups of title bar buttons. */

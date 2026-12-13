@@ -491,7 +491,7 @@ private fun TasksContent(
             shownCount = shown.orEmpty().count { !it.done },
             byPriority = byPriority,
             onSort = { byPriority = !byPriority },
-            onSave = if (phone && view == null) ({ saving = true }) else null,
+            onSave = if (lumen && view == null) ({ saving = true }) else null,
             onChange = { f, s -> change(f, s) },
         )
     }
@@ -890,7 +890,7 @@ private fun TasksHead(
         }
     }
     if (lumen) {
-        LumenTasksHead(subtitle, actions)
+        LumenTasksHead(if (failed || reading) subtitle else null, actions)
     } else {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1086,18 +1086,13 @@ private fun FilterRow(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            if (compact) {
-                InkFilterChip(stringResource(R.string.lumen_tasks_sources), expanded, { expanded = it },
-                    modifier = Modifier.testTag("taskFilters"))
-                LumenTaskSort(byPriority, onSort)
-                if (onSave != null) InkButton(stringResource(R.string.kb_save_view), onSave,
-                    style = InkButtonStyle.Quiet, modifier = Modifier.testTag("saveView"), icon = painterResource(R.drawable.ic_bookmark))
-                if (expanded) chips()
-                if (filtered) controls()
-            } else {
-                chips()
-                controls()
-            }
+            InkFilterChip(stringResource(R.string.lumen_tasks_sources), expanded, { expanded = it },
+                modifier = Modifier.testTag("taskFilters"), soft = true)
+            LumenTaskSort(byPriority, onSort)
+            if (onSave != null) InkButton(stringResource(R.string.kb_save_view), onSave,
+                style = InkButtonStyle.Quiet, modifier = Modifier.testTag("saveView"), icon = painterResource(R.drawable.ic_bookmark))
+            if (expanded) chips()
+            if (filtered) controls()
         }
     } else {
         Row(
@@ -1144,7 +1139,7 @@ private fun GroupHeader(lumen: Boolean, title: String, count: Int, folded: Boole
     val ink = LocalInkColors.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val state = stringResource(if (folded) R.string.kb_folded else R.string.kb_unfolded)
-    if (lumen && org.inkstead.app.ui.currentWidthClass().isCompact) {
+    if (lumen) {
         org.inkstead.app.lumen.tasks.TaskListHeading(title, count, state, folded, accent, onToggle, trailing)
         return
     }
