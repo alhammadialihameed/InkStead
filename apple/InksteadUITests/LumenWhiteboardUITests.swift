@@ -193,7 +193,9 @@ final class LumenWhiteboardShotsUITests: XCTestCase {
         let zoom = app.descendants(matching: .any)["whiteboard.zoom"].firstMatch
         let previous = zoom.value as? String
         app.buttons["whiteboard.zoomIn"].firstMatch.tap()
-        XCTAssertNotEqual(zoom.value as? String, previous)
+        // The label follows the animated zoom: wait for it rather than read it at once.
+        let zoomed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in zoom.value as? String != previous }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [zoomed], timeout: 5), .completed, "Zoom in left the zoom at \(previous ?? "")")
         zoom.tap()
         try capture("3-zoom", app)
     }
