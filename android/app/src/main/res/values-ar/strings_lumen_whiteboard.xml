@@ -5,6 +5,9 @@
     <string name="lumen_board_zoom">التكبير %1$s</string>
     <string name="lumen_board_export">تصدير اللوحة</string>
     <string name="lumen_board_all">اللوحة بأكملها</string>
-    <string name="lumen_board_view">العرض الحالي</string>
-    <string name="lumen_board_paper">تضمين لون الورق</string>
+    <string name="lumen_board_view">هذا العرض</string>
+    <string name="lumen_board_paper">تضمين الخلفية</string>
+    <string name="lumen_board_png">صورة PNG</string>
+    <string name="lumen_board_area">المنطقة</string>
+    <string name="lumen_board_save">حفظ في الملفات</string>
 </resources>
