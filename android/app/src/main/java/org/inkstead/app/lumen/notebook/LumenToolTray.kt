@@ -176,6 +176,9 @@ internal fun LumenToolTray(
             "openPenBox", diameter = metrics.swatchDiameter, slotWidth = metrics.swatchWidth, slotHeight = if (vertical) 48.dp else 68.dp,
             onClick = onOpenPenBox,
         )
+    }
+    @Composable
+    fun finger(metrics: TrayRowMetrics) {
         fingerDrawing?.let { (on, toggle) ->
             separator(metrics.sepWidth)
             BarButton(R.drawable.ic_lumen_touch, R.string.settings_draw_finger, pressed = on, tag = "editor.fingerDrawing", width = metrics.actionWidth, onClick = toggle)
@@ -208,6 +211,7 @@ internal fun LumenToolTray(
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                     pens(metrics.toolWidth)
                     colors(metrics)
+                    finger(metrics)
                 }
                 moreTools?.invoke()
                 fold(metrics.foldWidth)
@@ -223,6 +227,8 @@ internal fun LumenToolTray(
                         pens(metrics.toolWidth)
                         colors(metrics)
                     }
+                    // The finger switch stays in view beside More and Fold; only the tools and colours scroll.
+                    finger(metrics)
                     moreTools?.invoke()
                     fold(metrics.foldWidth)
                     Spacer(Modifier.size(width = metrics.endPadding, height = 1.dp))
