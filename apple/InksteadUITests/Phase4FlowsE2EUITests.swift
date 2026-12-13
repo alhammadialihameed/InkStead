@@ -100,17 +100,11 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         app.buttons["pdf.back"].firstMatch.tap()
         XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Mechanics"), "Back did not reach the library")
         waitForPDF(app)
-        // The marks take taps once the page has loaded them: a tap 2 s after opening hid the bars instead, which moves
-        // the page (train 6 part 9, iPhone; the highlight was on the page). Wait, and tap once more to bring the bars back
-        // and the page to where it was if the first tap still missed.
-        sleep(2)
-        line.tap()
+        // The mark itself, wherever the reopened page put it (the reader restores its own scroll and zoom).
+        let mark = app.descendants(matching: .any)["pdf.mark"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 10), "the highlight is gone after the PDF closed")
+        mark.tap()
         let kind = app.otherElements["pdf.highlight.kind"].firstMatch
-        if !kind.waitForExistence(timeout: 3) {
-            line.tap()
-            sleep(1)
-            if !kind.exists { line.tap() }
-        }
         XCTAssertTrue(kind.waitForExistence(timeout: 5), "the highlight is gone after the PDF closed")
         XCTAssertTrue(kind.buttons["Highlight"].isSelected, "the mark is not a highlight")
         app.buttons["Done"].firstMatch.tap()
@@ -149,8 +143,14 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         let row = rows.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the new task is not listed")
         let open = row.label
-        // The box at the row's leading edge: the row is one accessibility element, so the box is tapped by place.
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 26, dy: 0)).tap()
+        // The box is its own button ("Mark as done") on the row's line. By place it missed on an iPad, where the row's
+        // element spans the whole cell and its content starts 300 pt in (train 6 part 9); the old tap stays as fallback.
+        let rowFrame = row.frame
+        let box = app.buttons.matching(NSPredicate(format: "label IN %@", ["Mark as done", "Mark as not done"]))
+            .allElementsBoundByIndex.first { $0.frame.midY > rowFrame.minY && $0.frame.midY < rowFrame.maxY }
+        if let box { box.tap() } else {
+            row.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 26, dy: 0)).tap()
+        }
         let unchanged = rows.matching(NSPredicate(format: "label == %@", open)).firstMatch
         XCTAssertTrue(unchanged.waitForNonExistence(timeout: 5), "the task was not ticked off")
     }
