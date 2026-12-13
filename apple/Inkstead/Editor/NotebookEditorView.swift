@@ -446,9 +446,6 @@ struct NotebookEditorView: View {
         }
         // Read mode hides the status bar too (PAG-20).
         .statusBarHidden(model.readMode || focused)
-        // Lumen: the light paper runs up under the status bar in either theme (NotebookPageLook), so the time and
-        // battery take dark ink; the dark theme's white status bar disappeared on the page.
-        .toolbarColorScheme(lumen ? .light : nil, for: .navigationBar)
         .persistentSystemOverlays(focused ? .hidden : .automatic)
         .overlay(alignment: .topLeading) {
             if focused {
