@@ -106,9 +106,15 @@ internal class NoteTables(
 }
 
 /** Follows the edits one by one from the last parse: each step is small, so a table rarely has to wait for the core. */
-internal class TableFollower(private var last: NoteTables) {
+internal class TableFollower(private val parsed: NoteTables) {
+    private var last: NoteTables = parsed
+
     fun at(now: String): NoteTables {
-        if (last.text != now) last = last.forText(now)
+        last = when {
+            last.text == now -> last
+            parsed.text == now -> parsed
+            else -> last.forText(now)
+        }
         return last
     }
 }

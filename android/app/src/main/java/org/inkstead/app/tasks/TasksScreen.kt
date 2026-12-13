@@ -680,6 +680,12 @@ private fun TasksContent(
                 onClose = { inspecting = null },
                 onToggle = { setDone(inspected, !inspected.done) },
                 onDate = { picking = inspected to null },
+                onPriority = { priority ->
+                    setFields(
+                        inspected,
+                        TaskFields(inspected.due, inspected.scheduled, inspected.start, inspected.recurrence, inspected.reminder, priority),
+                    )
+                },
                 onCorrect = { correcting = inspected },
                 onOpenPath = onOpenPath,
                 steps = {

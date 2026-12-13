@@ -56,6 +56,11 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
 
     @After
     fun cleanUp() {
+        org.inkstead.app.graph.GraphFollow.pending = false
+        org.inkstead.app.knowledge.PendingLink.uri = null
+        org.inkstead.app.knowledge.KnowledgeNav.openPath = { _, _ -> }
+        org.inkstead.app.knowledge.KnowledgeNav.openDoc = {}
+        org.inkstead.app.knowledge.KnowledgeNav.go = {}
         folder.deleteRecursively()
     }
 
@@ -64,8 +69,14 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
     private fun show(enabled: Boolean, language: String = "en", dark: Boolean = false, scale: Float = 1f) {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(StubCore(), folder.path, null, { null }, { handler.post(it) })
-        // The graph fixture has fixed coordinates. Calendar queries need the matching core handle.
-        val places = InkRepository(CoreBridge.core, File(folder, "places").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
+        // The graph fixture has fixed coordinates. Calendar and local-graph queries need the matching core handle and index.
+        val places = InkRepository(
+            CoreBridge.core,
+            File(folder, "places").apply { mkdirs() }.path,
+            File(folder, "index").apply { mkdirs() }.path,
+            { null },
+            { handler.post(it) },
+        )
         val library = repository.library
         fun note(name: String, text: String) {
             library.openNote(library.createNote("", name).path).apply { setText(text); save() }
@@ -122,6 +133,9 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
         val page = places.library.openNotebook(requireNotNull(book.notebookId)).addPage(1, "blank")
         places.library.setPosition(book.path, page.id)
         places.library.markOpened(book.path)
+        // SQLite recent() breaks equal millisecond timestamps by path ascending ("Frequency.md" < "Waves.md");
+        // after earlier tests warm up JNI/SQLite, wait a few ms so Waves.md is strictly the newest opened note.
+        Thread.sleep(5)
         places.library.markOpened("Waves.md")
         places.knowledge.calendarAdd("calendar.txt", java.time.LocalDate.now().toString(), "09:00 Seminar")
         val settings = AppSettings.inMemory().apply {

@@ -252,6 +252,15 @@ fun MarkdownEditorScreen(
 /** What the formatting bar puts before a line: a heading, a quote or a list. */
 private val LINE_MARK = Regex("^\\s*(#{1,6}|>|[-*+]( \\[.])?|\\d+[.)]) $")
 
+/** Where the caret starts when a note opens: on [line], at the end of a new empty note, or at 0. */
+internal fun initialNoteCursor(text: String, line: Int?): Int =
+    line?.let { MarkdownEditing.offsetOfLine(text, it) }
+        ?: if (org.inkstead.app.lumen.markdown.LumenMarkdownText.isEmptyNote(text)) text.length else 0
+
+/** A jumped-to line or a brand-new empty note takes the cursor right away on both phones and tablets. */
+internal fun shouldAutoFocusOnOpen(text: String, line: Int?, view: NoteView): Boolean =
+    view != NoteView.Reading && (line != null || org.inkstead.app.lumen.markdown.LumenMarkdownText.isEmptyNote(text))
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NoteEditor(
@@ -270,7 +279,7 @@ private fun NoteEditor(
     val uiLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val path = session.path
-    val initialCursor = line?.let { MarkdownEditing.offsetOfLine(session.text, it) } ?: 0
+    val initialCursor = initialNoteCursor(session.text, line)
     var value by remember(session) { mutableStateOf(TextFieldValue(session.text, TextRange(initialCursor))) }
     // Lumen's live tables: what is typed in a cell goes into the note as one edit when the writer leaves it.
     val cells = remember(session) { LiveTableEditing(scope, KnowledgeBridge.core::markdownCellPatch) }
@@ -479,7 +488,10 @@ private fun NoteEditor(
             .filter { it.path != path }
     }
     LaunchedEffect(session) {
-        if (line != null && view != NoteView.Reading) runCatching { focus.requestFocus() }
+        if (shouldAutoFocusOnOpen(session.text, line, view)) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { focus.requestFocus() }
+        }
     }
     // A note opened from the graph shows its graph too.
     LaunchedEffect(session) {

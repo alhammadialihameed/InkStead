@@ -29,4 +29,7 @@
     <string name="lumen_tasks_sources">Bronnen</string>
     <string name="lumen_tasks_sort_date">Sorteren op datum</string>
     <string name="lumen_tasks_sort_priority">Sorteren op prioriteit</string>
+    <string name="lumen_tasks_due">Deadline</string>
+    <string name="lumen_tasks_never">Nooit</string>
+    <string name="lumen_tasks_open_note">Open de notitie</string>
 </resources>
