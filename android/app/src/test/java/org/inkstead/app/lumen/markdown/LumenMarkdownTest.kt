@@ -146,4 +146,16 @@ class LumenMarkdownTest {
         assertFalse(LumenMarkdownText.isEmptyNote("Drift"))
         assertFalse(LumenMarkdownText.isEmptyNote("## Lab notes\nmore"))
     }
+
+    @Test
+    fun aNewNoteStartsWithCursorAtTheEndAndRequestsFocus() {
+        val fresh = "# Untitled note\n"
+        assertEquals(fresh.length, org.inkstead.app.markdown.initialNoteCursor(fresh, null))
+        assertEquals(0, org.inkstead.app.markdown.initialNoteCursor("# Lab notes\nDrift", null))
+        assertTrue(org.inkstead.app.markdown.shouldAutoFocusOnOpen(fresh, null, org.inkstead.app.library.NoteView.Live))
+        assertTrue(org.inkstead.app.markdown.shouldAutoFocusOnOpen("", null, org.inkstead.app.library.NoteView.Source))
+        assertFalse(org.inkstead.app.markdown.shouldAutoFocusOnOpen(fresh, null, org.inkstead.app.library.NoteView.Reading))
+        assertFalse(org.inkstead.app.markdown.shouldAutoFocusOnOpen("# Lab notes\nDrift", null, org.inkstead.app.library.NoteView.Live))
+        assertTrue(org.inkstead.app.markdown.shouldAutoFocusOnOpen("# Lab notes\nDrift", 2, org.inkstead.app.library.NoteView.Live))
+    }
 }

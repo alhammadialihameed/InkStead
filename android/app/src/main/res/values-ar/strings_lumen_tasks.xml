@@ -29,4 +29,7 @@
     <string name="lumen_tasks_sources">المصادر</string>
     <string name="lumen_tasks_sort_date">الترتيب حسب التاريخ</string>
     <string name="lumen_tasks_sort_priority">الترتيب حسب الأولوية</string>
+    <string name="lumen_tasks_due">الاستحقاق</string>
+    <string name="lumen_tasks_never">أبدًا</string>
+    <string name="lumen_tasks_open_note">فتح الملاحظة</string>
 </resources>

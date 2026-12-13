@@ -4,9 +4,9 @@ package org.inkstead.app.tasks
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.ui.semantics.paneTitle
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -16,22 +16,33 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
-import org.inkstead.app.ui.LocalAppSettings
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
+import org.inkstead.app.lumen.library.lumenSegment
+import org.inkstead.app.ui.LocalAppSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,8 +72,8 @@ import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.InkSettingsValueRow
+import org.inkstead.inkdesign.InkSwitch
 import org.inkstead.inkdesign.LumenCard
-import org.inkstead.inkdesign.LumenTonalAction
 import java.time.LocalDate
 
 /**
@@ -84,10 +95,16 @@ internal fun TaskInspector(
     onCorrect: () -> Unit,
     onOpenPath: (String, Int?) -> Unit,
     modifier: Modifier = Modifier,
+    onPriority: (Int) -> Unit = {},
     steps: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val lumen = LocalAppSettings.current?.lumen?.tasks == true
+    var rememberedPriority by remember(task.id) { mutableIntStateOf(task.priority) }
+    if (task.priority > 0) rememberedPriority = task.priority
+    val onFlagged: (Boolean) -> Unit = { flagged ->
+        onPriority(toggledFlagPriority(task.priority, flagged, rememberedPriority))
+    }
     if (wide) {
         Surface(
             color = if (lumen) ink.surfaceSunken else ink.surfaceRaised,
@@ -106,7 +123,7 @@ internal fun TaskInspector(
                     InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("taskInspectorClose"), tint = ink.onSurface)
                 }
                 if (!lumen) HorizontalDivider(color = ink.outline)
-                InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath, steps)
+                InspectorBody(repository, task, today, onClose, onToggle, onDate, onFlagged, onCorrect, onOpenPath, steps)
             }
         }
     } else if (lumen) {
@@ -129,7 +146,7 @@ internal fun TaskInspector(
                     Text(title, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface,
                         modifier = Modifier.semantics { heading() })
                 }
-                InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath, steps)
+                InspectorBody(repository, task, today, onClose, onToggle, onDate, onFlagged, onCorrect, onOpenPath, steps)
             }
         }
     } else {
@@ -145,7 +162,7 @@ internal fun TaskInspector(
                 color = ink.onSurface,
                 modifier = Modifier.padding(horizontal = Spacing.s4).semantics { heading() },
             )
-            InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath, steps)
+            InspectorBody(repository, task, today, onClose, onToggle, onDate, onFlagged, onCorrect, onOpenPath, steps)
         }
     }
 }
@@ -158,6 +175,7 @@ private fun ColumnScope.InspectorBody(
     onClose: () -> Unit,
     onToggle: () -> Unit,
     onDate: () -> Unit,
+    onFlagged: (Boolean) -> Unit,
     onCorrect: () -> Unit,
     onOpenPath: (String, Int?) -> Unit,
     steps: @Composable () -> Unit,
@@ -184,6 +202,18 @@ private fun ColumnScope.InspectorBody(
     }
     val due = TaskGroups.dateOf(task)
     val none = stringResource(R.string.kb_none)
+    val page = if (notebook) (crop?.page ?: TaskInk.pageOf(task)) else null
+    val openLabel = when {
+        notebook && page != null -> stringResource(R.string.kb_open_page, page)
+        notebook -> stringResource(R.string.kb_open_notebook)
+        todo -> stringResource(R.string.kb_show_in_todo)
+        lumen -> stringResource(R.string.lumen_tasks_open_note)
+        else -> stringResource(R.string.kb_open_note)
+    }
+    val openAction = {
+        onClose()
+        onOpenPath(task.path, task.line)
+    }
     val header: @Composable ColumnScope.() -> Unit = {
         val bitmap = crop?.bitmap
         if (notebook && bitmap != null) {
@@ -199,26 +229,23 @@ private fun ColumnScope.InspectorBody(
                 color = ink.onSurfaceMuted, modifier = Modifier.testTag("taskInspectorSource"))
         }
     }
-    val rows: @Composable ColumnScope.() -> Unit = {
+    val legacyRows: @Composable ColumnScope.() -> Unit = {
         InkSettingsValueRow(
             stringResource(R.string.kb_date),
             due?.let { TaskDisplay.due(LocalResources.current, it, today) } ?: none,
             onDate,
             modifier = Modifier.testTag("taskInspectorDate"),
         )
-        if (lumen) HorizontalDivider(color = ink.outline)
         InkSettingsValueRow(
             stringResource(R.string.kb_remind_me),
             TaskDates.reminderLabel(task.reminder, due) { TaskDisplay.weekday(it) } ?: none,
             onDate,
         )
-        if (lumen) HorizontalDivider(color = ink.outline)
         InkSettingsValueRow(
             stringResource(R.string.kb_repeat),
             task.recurrence?.takeIf { it.isNotBlank() }?.let { repeatLabel(task.source, it) } ?: none,
             onDate,
         )
-        if (lumen) HorizontalDivider(color = ink.outline)
         InkSettingsValueRow(stringResource(R.string.kb_priority), priorityName(task.priority) ?: none, onDate)
     }
     Column(
@@ -227,15 +254,74 @@ private fun ColumnScope.InspectorBody(
     ) {
         if (lumen) {
             LumenCard(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4)) {
-                Column(Modifier.padding(Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s1), content = header)
+                Column(Modifier.padding(horizontal = 18.dp, vertical = Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s1), content = header)
             }
-            LumenCard(Modifier.fillMaxWidth().padding(horizontal = Spacing.s4), content = rows)
+            val dueText = due?.let { TaskDisplay.due(LocalResources.current, it, today) } ?: none
+            val remindText = TaskDates.reminderLabel(task.reminder, due) { TaskDisplay.weekday(it) } ?: none
+            val repeatText = task.recurrence?.takeIf { it.isNotBlank() }?.let { repeatLabel(task.source, it) } ?: stringResource(R.string.lumen_tasks_never)
+            val flagged = task.priority > 0
+            val openIcon = when {
+                notebook -> R.drawable.ic_notebook
+                todo -> R.drawable.ic_kb_checklist
+                else -> R.drawable.ic_note
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = Spacing.s4),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                LumenInspectorValueRow(
+                    icon = R.drawable.ic_kb_calendar,
+                    title = stringResource(R.string.lumen_tasks_due),
+                    value = dueText,
+                    index = 0,
+                    count = 5,
+                    onClick = onDate,
+                    modifier = Modifier.testTag("taskInspectorDate"),
+                )
+                LumenInspectorValueRow(
+                    icon = R.drawable.ic_kb_bell,
+                    title = stringResource(R.string.kb_remind_me),
+                    value = remindText,
+                    index = 1,
+                    count = 5,
+                    onClick = onDate,
+                    modifier = Modifier.testTag("taskInspectorRemind"),
+                )
+                LumenInspectorValueRow(
+                    icon = R.drawable.ic_kb_repeat,
+                    title = stringResource(R.string.kb_repeat),
+                    value = repeatText,
+                    index = 2,
+                    count = 5,
+                    onClick = onDate,
+                    modifier = Modifier.testTag("taskInspectorRepeat"),
+                )
+                LumenInspectorSwitchRow(
+                    icon = R.drawable.ic_kb_flag,
+                    title = stringResource(R.string.lumen_tasks_flagged),
+                    checked = flagged,
+                    index = 3,
+                    count = 5,
+                    onCheckedChange = onFlagged,
+                    modifier = Modifier.testTag("taskInspectorFlagged"),
+                )
+                LumenInspectorValueRow(
+                    icon = openIcon,
+                    title = openLabel,
+                    value = null,
+                    index = 4,
+                    count = 5,
+                    onClick = openAction,
+                    modifier = Modifier.testTag("taskInspectorOpen"),
+                )
+            }
+            steps()
         } else {
             Column(Modifier.padding(horizontal = Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s1), content = header)
             HorizontalDivider(color = ink.outline)
-            rows()
+            legacyRows()
+            steps()
         }
-        if (!lumen) steps()
         val tags = task.tags.map { "#$it" } + TaskDisplay.extras(task)
         if (tags.isNotEmpty()) {
             Column(Modifier.padding(horizontal = Spacing.s4, vertical = Spacing.s2)) {
@@ -262,7 +348,6 @@ private fun ColumnScope.InspectorBody(
             else -> null
         }
         note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, modifier = Modifier.padding(horizontal = Spacing.s4)) }
-        if (lumen) steps()
     }
     HorizontalDivider(color = ink.outline)
     Row(
@@ -270,25 +355,99 @@ private fun ColumnScope.InspectorBody(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s3),
     ) {
-        val page = if (notebook) (crop?.page ?: TaskInk.pageOf(task)) else null
-        val openLabel = when {
-            notebook && page != null -> stringResource(R.string.kb_open_page, page)
-            notebook -> stringResource(R.string.kb_open_notebook)
-            todo -> stringResource(R.string.kb_show_in_todo)
-            else -> stringResource(R.string.kb_open_note)
-        }
-        if (lumen) {
-            LumenTonalAction(openLabel, {
-                onClose()
-                onOpenPath(task.path, task.line)
-            }, Modifier.testTag("taskInspectorOpen"))
-        } else {
-            InkButton(openLabel, {
-                onClose()
-                onOpenPath(task.path, task.line)
-            }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("taskInspectorOpen"))
+        if (!lumen) {
+            InkButton(openLabel, openAction, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("taskInspectorOpen"))
         }
         Spacer(Modifier.weight(1f))
         InkButton(stringResource(if (task.done) R.string.kb_mark_open else R.string.kb_mark_done), onToggle, modifier = Modifier.testTag("taskInspectorDone"))
     }
+}
+
+@Composable
+private fun LumenInspectorValueRow(
+    icon: Int,
+    title: String,
+    value: String?,
+    index: Int,
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .lumenSegment(index, count)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+    ) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp), tint = ink.onSurface)
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = ink.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (value != null) {
+            Text(
+                value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = ink.onSurfaceMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, modifier = Modifier.size(22.dp), tint = ink.onSurfaceMuted)
+    }
+}
+
+@Composable
+private fun LumenInspectorSwitchRow(
+    icon: Int,
+    title: String,
+    checked: Boolean,
+    index: Int,
+    count: Int,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    val haptics = LocalHapticFeedback.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .lumenSegment(index, count)
+            .toggleable(value = checked, role = Role.Switch) { next ->
+                haptics.performHapticFeedback(if (next) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                onCheckedChange(next)
+            }
+            .padding(horizontal = Spacing.s4, vertical = Spacing.s2),
+    ) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp), tint = ink.onSurface)
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = ink.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        InkSwitch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/** Turning Flagged off clears priority; turning it back on restores the last priority above 0 while the inspector stays open. */
+internal fun toggledFlagPriority(current: Int, flagged: Boolean, remembered: Int): Int = when {
+    !flagged -> 0
+    current > 0 -> current
+    remembered > 0 -> remembered
+    else -> 1
 }

@@ -33,8 +33,32 @@ class LaunchAppearanceTest {
         val args = InstrumentationRegistry.getArguments()
         val preview = LumenFlags.allForThisRun
         val areas = LumenFlags.onForThisRun
+        val einkOff = org.inkstead.app.display.EinkMotion.off
+        val einkReduce = org.inkstead.app.display.EinkMotion.reduce
+        val einkAlways = org.inkstead.app.display.EinkMotion.always
+        val perfDemo = org.inkstead.app.perf.PerfDemo.requested
+        val handwritingDemo = org.inkstead.app.search.HandwritingDemo.requested
+        val pendingLink = org.inkstead.app.knowledge.PendingLink.uri
+        val appLock = org.inkstead.app.encryption.AppLockController.of(runner.targetContext)
+        val lockBefore = appLock.settings
         val cold = args.getString("coldLaunch")
         try {
+            // Reset process-wide state that earlier tests in the same shard can leave behind.
+            LumenFlags.onForThisRun = emptySet()
+            org.inkstead.app.display.EinkMotion.off = false
+            org.inkstead.app.display.EinkMotion.reduce = false
+            org.inkstead.app.display.EinkMotion.always = false
+            org.inkstead.app.perf.PerfDemo.requested = false
+            org.inkstead.app.search.HandwritingDemo.requested = false
+            org.inkstead.app.knowledge.PendingLink.uri = null
+            if (lockBefore.on) {
+                runner.runOnMainSync { appLock.save(org.inkstead.app.encryption.AppLockSettings()) }
+            }
+            runner.runOnMainSync {
+                androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+                    androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,
+                )
+            }
             args.getString("documentShot")?.let {
                 capturePhoneTabs(it)
                 return
@@ -42,6 +66,7 @@ class LaunchAppearanceTest {
             val modes = if (cold == null) listOf(false, true) else listOf(cold == "lumen")
             for (enabled in modes) {
                 LumenFlags.allForThisRun = false
+                LumenFlags.onForThisRun = emptySet()
                 val intent = Intent(runner.targetContext, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra("lumen.all", enabled)
@@ -60,11 +85,21 @@ class LaunchAppearanceTest {
                         ReadingShot.Light.save("launch", if (enabled) "lumen" else "classic")
                     }
                 }
+                runner.waitForIdleSync()
             }
             if (args.getString("mainTabs") == "true") capturePhoneTabs()
         } finally {
             LumenFlags.allForThisRun = preview
             LumenFlags.onForThisRun = areas
+            org.inkstead.app.display.EinkMotion.off = einkOff
+            org.inkstead.app.display.EinkMotion.reduce = einkReduce
+            org.inkstead.app.display.EinkMotion.always = einkAlways
+            org.inkstead.app.perf.PerfDemo.requested = perfDemo
+            org.inkstead.app.search.HandwritingDemo.requested = handwritingDemo
+            org.inkstead.app.knowledge.PendingLink.uri = pendingLink
+            if (lockBefore.on) {
+                runner.runOnMainSync { appLock.save(lockBefore) }
+            }
         }
     }
 
