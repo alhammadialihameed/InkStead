@@ -31,6 +31,12 @@ object TodayLumenModel {
     fun hero(recent: List<LibraryItem>): LibraryItem? =
         recent.firstOrNull { it.kind != org.inkstead.app.library.ItemKind.Folder && !it.encrypted && !it.titleHidden }
 
+    /**
+     * The hero as shown after the user dismissed one: the dismissal is kept by path, so it hides only that item.
+     * When another item becomes the one to continue, it shows again.
+     */
+    fun shownHero(hero: LibraryItem?, dismissedPath: String?): LibraryItem? = hero?.takeIf { it.path != dismissedPath }
+
     /** Document title for the Continue card without a known file extension (e.g. "Kinetic theory.pdf" -> "Kinetic theory"). */
     fun displayTitle(item: LibraryItem): String {
         val name = item.name

@@ -480,7 +480,7 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     if (recentRead?.isSuccess != true) {
                         TodayReadStatus(R.string.lumen_today_continue, recentRead == null, "Recent") { recentRetry++ }
                     }
-                    hero?.takeIf { it.path != dismissedHero }?.let { item ->
+                    TodayLumenModel.shownHero(hero, dismissedHero)?.let { item ->
                         HeroCard(
                             repository = repository,
                             item = item,

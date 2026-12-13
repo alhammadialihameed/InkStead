@@ -180,4 +180,15 @@ class TodayLumenModelTest {
         assertEquals(Color.Red, resolveFolderColor("Physics", colors))
         assertNull(resolveFolderColor("Unknown", colors))
     }
+
+    @Test
+    fun aDismissedHeroHidesOnlyThatPath() {
+        val a = item("Physics/Waves.pdf")
+        val b = item("Thesis/Outline.md")
+        assertNull(TodayLumenModel.shownHero(a, a.path))
+        assertEquals(b, TodayLumenModel.shownHero(b, a.path))
+        assertEquals(a, TodayLumenModel.shownHero(a, null))
+        // The next item to continue after A was dismissed is shown.
+        assertEquals(b, TodayLumenModel.shownHero(TodayLumenModel.hero(listOf(b, a)), a.path))
+    }
 }
