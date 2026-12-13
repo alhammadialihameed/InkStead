@@ -185,6 +185,14 @@ private struct LumenSettingsGroupLabel: View {
     }
 }
 
+/// Layout rules for Lumen Settings rows at accessibility text sizes: moving the tile above
+/// the title gives long group names like "Appearance" the full row width.
+enum LumenSettingsRowLayout {
+    static func stacksTile(_ typeSize: DynamicTypeSize) -> Bool {
+        typeSize.isAccessibilitySize
+    }
+}
+
 /// A row with a coloured tile (kit css.js `.row`, `.row-icon`): the tile, the name in medium, 52 pt at the default
 /// text size. Chosen (iPad, beside the open group): tint-soft with the 1.5 pt accent edge, the name semibold in the
 /// accent; the fill crossfades in `quick`, at once in e-ink mode.
@@ -204,35 +212,63 @@ struct LumenSettingsRowLabel: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-        HStack(spacing: Tokens.Spacing.s3) {
-            LumenSettingsTile(symbol, hue: hue)
-            VStack(alignment: .leading, spacing: 2) {
-                title
-                    .font(.body.weight(isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
-                    .lineLimit(wrappingAtLargeSizes: 2)
-                // At the accessibility sizes the value goes under the name, where it has the row's width.
-                if let detail, typeSize.isAccessibilitySize {
-                    detail.font(.footnote).foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(wrappingAtLargeSizes: 2)
+        let stacked = LumenSettingsRowLayout.stacksTile(typeSize)
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        LumenSettingsTile(symbol, hue: hue)
+                        Spacer(minLength: 0)
+                        if inset {
+                            Image(systemName: "chevron.forward")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        title
+                            .font(.body.weight(isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
+                            .lineLimit(wrappingAtLargeSizes: 2)
+                            .minimumScaleFactor(0.8)
+                            .allowsTightening(true)
+                        if let detail {
+                            detail.font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                                .lineLimit(wrappingAtLargeSizes: 2)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
                 }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .multilineTextAlignment(.leading)
-            .padding(.vertical, inset ? 6 : 0)
-            Spacer(minLength: 0)
-            // The board's `.row-value`: the group's state at the trailing edge, before the chevron.
-            if let detail, !typeSize.isAccessibilitySize {
-                detail.font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
-                    .lineLimit(1)
-                    .layoutPriority(-1)
-            }
-            // The iPad's rows end in a chevron, as on the board; a phone's NavigationLink draws its own.
-            if inset {
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityHidden(true)
+                .padding(.vertical, Tokens.Spacing.s2)
+            } else {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    LumenSettingsTile(symbol, hue: hue)
+                    VStack(alignment: .leading, spacing: 2) {
+                        title
+                            .font(.body.weight(isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
+                            .lineLimit(wrappingAtLargeSizes: 2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .padding(.vertical, inset ? 6 : 0)
+                    Spacer(minLength: 0)
+                    // The board's `.row-value`: the group's state at the trailing edge, before the chevron.
+                    if let detail {
+                        detail.font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+                            .lineLimit(1)
+                            .layoutPriority(-1)
+                    }
+                    // The iPad's rows end in a chevron, as on the board; a phone's NavigationLink draws its own.
+                    if inset {
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityHidden(true)
+                    }
+                }
             }
         }
         .padding(.horizontal, inset ? Tokens.Spacing.s3 : 0)

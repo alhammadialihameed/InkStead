@@ -142,6 +142,15 @@ final class LumenShellTests: XCTestCase {
         XCTAssertGreaterThan(window.rootViewController?.view.subviews.count ?? 0, 0)
     }
 
+    func testSidebarRowStacksAndCapsIconAtAccessibilitySizes() {
+        XCTAssertFalse(LumenSidebarLayout.stacksHeader(.large))
+        XCTAssertFalse(LumenSidebarLayout.stacksHeader(.xxxLarge))
+        XCTAssertTrue(LumenSidebarLayout.stacksHeader(.accessibility1))
+        XCTAssertTrue(LumenSidebarLayout.stacksHeader(.accessibility5))
+        XCTAssertEqual(LumenSidebarLayout.iconWidth(scaled: 22, typeSize: .large), 22)
+        XCTAssertEqual(LumenSidebarLayout.iconWidth(scaled: 68, typeSize: .accessibility5), LumenSidebarLayout.maxIconWidth)
+    }
+
     func testTheLumenSidebarBuilds() throws {
         let store = LibraryStore()
         for extra in [false, true] {

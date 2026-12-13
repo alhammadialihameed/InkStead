@@ -218,6 +218,13 @@ final class LumenSettingsTests: XCTestCase {
         }
     }
 
+    func testSettingsRowStacksTileAtAccessibilitySizes() {
+        XCTAssertFalse(LumenSettingsRowLayout.stacksTile(.large))
+        XCTAssertFalse(LumenSettingsRowLayout.stacksTile(.xxxLarge))
+        XCTAssertTrue(LumenSettingsRowLayout.stacksTile(.accessibility1))
+        XCTAssertTrue(LumenSettingsRowLayout.stacksTile(.accessibility5))
+    }
+
     /// Pure red pixels in `image`.
     private static func redPixels(in image: CGImage) -> Int {
         let width = image.width, height = image.height

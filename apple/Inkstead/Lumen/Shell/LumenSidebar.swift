@@ -232,6 +232,20 @@ struct LumenSidebar: View {
     }
 }
 
+/// Layout rules for Lumen sidebar rows at accessibility text sizes so long single words
+/// (like "Flashcards") keep the full sidebar width instead of breaking mid-word.
+enum LumenSidebarLayout {
+    static let maxIconWidth: CGFloat = 32
+
+    static func stacksHeader(_ typeSize: DynamicTypeSize) -> Bool {
+        typeSize.isAccessibilitySize
+    }
+
+    static func iconWidth(scaled: CGFloat, typeSize: DynamicTypeSize) -> CGFloat {
+        typeSize.isAccessibilitySize ? min(scaled, maxIconWidth) : scaled
+    }
+}
+
 /// A place in the Lumen sidebar: a 22 pt icon in the label colour, the name (medium 15) and the count (medium 14,
 /// digits of equal width), 40 pt high with 12 pt corners (board shell.js `sb-row`). The chosen row is tint-soft with icon, name and count
 /// in the accent, semibold. The fill crossfades except in e-ink mode.
@@ -263,6 +277,7 @@ struct LumenSidebarRow: View {
     }
 
     @Environment(\.inkColors) private var colors
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
     @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 40
     @ScaledMetric(relativeTo: .subheadline) private var textSize: CGFloat = 15
@@ -270,24 +285,47 @@ struct LumenSidebarRow: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
+        let stacked = LumenSidebarLayout.stacksHeader(typeSize)
+        let width = LumenSidebarLayout.iconWidth(scaled: iconWidth, typeSize: typeSize)
+        let iconView = Group {
+            if let drawing {
+                drawing.sidebarImage.resizable().scaledToFit().frame(width: width, height: width)
+            } else {
+                Image(systemName: systemImage).font(.system(size: min(iconSize, LumenSidebarLayout.maxIconWidth)))
+            }
+        }
+        .foregroundStyle(isSelected ? colors.accent : SidebarTokens.rowIcon(colors))
+        .frame(width: width)
+        let titleView = title
+            .font(.system(size: textSize, weight: isSelected ? .semibold : .medium))
+            .foregroundStyle(isSelected ? colors.accent : SidebarTokens.row(colors))
+            .lineLimit(wrappingAtLargeSizes: 1)
+            .minimumScaleFactor(stacked ? 0.75 : 1)
+            .allowsTightening(stacked)
+
         InkTapArea(action: action) {
-            HStack(spacing: Tokens.Spacing.s3) {
-                Group {
-                    if let drawing {
-                        drawing.sidebarImage.resizable().scaledToFit().frame(width: iconWidth, height: iconWidth)
-                    } else {
-                        Image(systemName: systemImage).font(.system(size: iconSize))
+            Group {
+                if stacked {
+                    VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                        HStack(spacing: Tokens.Spacing.s2) {
+                            iconView
+                            Spacer(minLength: 0)
+                            if let count {
+                                LumenSidebarCount(value: count, selected: isSelected)
+                            }
+                        }
+                        titleView
                     }
-                }
-                .foregroundStyle(isSelected ? colors.accent : SidebarTokens.rowIcon(colors))
-                .frame(width: iconWidth)
-                title
-                    .font(.system(size: textSize, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? colors.accent : SidebarTokens.row(colors))
-                    .lineLimit(wrappingAtLargeSizes: 1)
-                Spacer(minLength: 0)
-                if let count {
-                    LumenSidebarCount(value: count, selected: isSelected)
+                    .padding(.vertical, Tokens.Spacing.s2)
+                } else {
+                    HStack(spacing: Tokens.Spacing.s3) {
+                        iconView
+                        titleView
+                        Spacer(minLength: 0)
+                        if let count {
+                            LumenSidebarCount(value: count, selected: isSelected)
+                        }
+                    }
                 }
             }
             .padding(.leading, Tokens.Spacing.s3)

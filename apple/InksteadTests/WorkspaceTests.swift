@@ -22,6 +22,20 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(WorkspaceScreen.showsTabStrip(lumen: true, count: 2))
     }
 
+    func testSinglePDFTabUsesLumenChromeWhenOnlyLumenPDFIsOn() {
+        let defaults = UserDefaults(suiteName: "WorkspaceTests.lumenPDF")!
+        let off = LumenFlags(defaults: defaults, savedValues: [:], allOn: false, launched: [])
+        let pdfOnly = LumenFlags(defaults: defaults, savedValues: [:], allOn: false, launched: [.pdf])
+        let pdf = PresentedItem.document(path: "Mechanics.pdf")
+        let epub = PresentedItem.document(path: "Book.epub")
+
+        XCTAssertFalse(WorkspaceScreen.usesLumenChrome(item: pdf, flags: off))
+        XCTAssertTrue(WorkspaceScreen.usesLumenChrome(item: pdf, flags: pdfOnly))
+        XCTAssertFalse(WorkspaceScreen.usesLumenChrome(item: epub, flags: pdfOnly))
+        XCTAssertFalse(WorkspaceScreen.showsTabStrip(lumen: WorkspaceScreen.usesLumenChrome(item: pdf, flags: pdfOnly), count: 1))
+        XCTAssertTrue(WorkspaceScreen.showsTabStrip(lumen: WorkspaceScreen.usesLumenChrome(item: pdf, flags: pdfOnly), count: 2))
+    }
+
     func testOpeningAddsAfterTheFrontTabOrShowsTheOpenOne() {
         let m = model(["a.md", "b.md"])
         XCTAssertEqual(paths(m), ["a.md", "b.md"])

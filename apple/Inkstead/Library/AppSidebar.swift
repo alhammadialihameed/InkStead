@@ -247,6 +247,7 @@ private struct SidebarFolderRow: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.lumenSidebarRows) private var lumen
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The folder icon's slot grows with the text, so it never covers the name.
     @ScaledMetric(relativeTo: .body) private var glyphWidth: CGFloat = 22
     @State private var isExpanded = false
@@ -301,29 +302,53 @@ private struct SidebarFolderRow: View {
                 }
 
                 InkTapArea { onSelect(.folder(folder.path)) } label: {
-                    HStack(spacing: Tokens.Spacing.s3) {
-                        if !lumen {
-                            FolderGlyph(entry: folder, filled: isTargeted, fallback: labelColor)
-                                .frame(width: glyphWidth)
-                        } else if !canExpand {
-                            LumenFolderGlyph(entry: folder)
-                                .frame(width: glyphWidth)
-                                .padding(.leading, Tokens.Spacing.s3)
-                        }
-                        Text(verbatim: folder.name)
-                            .font(lumen ? .system(size: textSize, weight: isSelected ? .semibold : .medium) : .subheadline.weight(.medium))
-                            .lineLimit(wrappingAtLargeSizes: 1)
-                        Spacer(minLength: 0)
-                        if lumen {
-                            LumenSidebarCount(value: folder.childCount, selected: isSelected)
-                        } else if folder.childCount > 0 {
-                            Text(folder.childCount, format: .number.locale(AppSettings.shared.locale))
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(colors.onSurfaceMuted)
+                    let stacked = lumen && LumenSidebarLayout.stacksHeader(typeSize)
+                    let width = lumen ? LumenSidebarLayout.iconWidth(scaled: glyphWidth, typeSize: typeSize) : glyphWidth
+                    Group {
+                        if stacked {
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
+                                HStack(spacing: Tokens.Spacing.s2) {
+                                    if !canExpand {
+                                        LumenFolderGlyph(entry: folder)
+                                            .frame(width: width)
+                                    }
+                                    Spacer(minLength: 0)
+                                    LumenSidebarCount(value: folder.childCount, selected: isSelected)
+                                }
+                                Text(verbatim: folder.name)
+                                    .font(.system(size: textSize, weight: isSelected ? .semibold : .medium))
+                                    .lineLimit(wrappingAtLargeSizes: 1)
+                                    .minimumScaleFactor(0.75)
+                                    .allowsTightening(true)
+                            }
+                            .padding(.leading, canExpand ? 2 : Tokens.Spacing.s3)
+                            .padding(.vertical, Tokens.Spacing.s2)
+                        } else {
+                            HStack(spacing: Tokens.Spacing.s3) {
+                                if !lumen {
+                                    FolderGlyph(entry: folder, filled: isTargeted, fallback: labelColor)
+                                        .frame(width: width)
+                                } else if !canExpand {
+                                    LumenFolderGlyph(entry: folder)
+                                        .frame(width: width)
+                                        .padding(.leading, Tokens.Spacing.s3)
+                                }
+                                Text(verbatim: folder.name)
+                                    .font(lumen ? .system(size: textSize, weight: isSelected ? .semibold : .medium) : .subheadline.weight(.medium))
+                                    .lineLimit(wrappingAtLargeSizes: 1)
+                                Spacer(minLength: 0)
+                                if lumen {
+                                    LumenSidebarCount(value: folder.childCount, selected: isSelected)
+                                } else if folder.childCount > 0 {
+                                    Text(folder.childCount, format: .number.locale(AppSettings.shared.locale))
+                                        .font(.footnote.weight(.medium))
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                }
+                            }
+                            .padding(.leading, lumen && canExpand ? 2 : 0)
                         }
                     }
                     .foregroundStyle(labelColor)
-                    .padding(.leading, lumen && canExpand ? 2 : 0)
                     .padding(.trailing, lumen ? 14 : Tokens.Spacing.s3)
                     .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
                     .contentShape(Rectangle())
