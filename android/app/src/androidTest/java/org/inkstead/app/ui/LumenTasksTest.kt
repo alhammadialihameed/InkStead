@@ -492,7 +492,12 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
             compose.onNodeWithTag("taskInspectorDate").assertTextContains("غدًا", substring = true)
         }
         capture("inspector")
-        if (compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
+        if (phone && compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
+            // The phone shows the inspector as a page of its own; Close goes back to the list.
+            compose.onNodeWithTag("taskInspectorClose").performClick()
+            compose.waitForNoTag("taskInspector")
+            compose.waitForTag("taskList")
+        } else if (compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
             val list = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
             val inspector = compose.onNodeWithTag("taskInspector").fetchSemanticsNode().boundsInRoot
             assertTrue(list.right <= inspector.left || inspector.right <= list.left)
