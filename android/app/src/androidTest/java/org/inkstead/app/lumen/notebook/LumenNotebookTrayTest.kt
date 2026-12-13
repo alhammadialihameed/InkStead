@@ -343,7 +343,11 @@ class LumenNotebookTrayTest {
             assertEquals("depth at $name", depth, if (vertical) tray.width else tray.height, 1f)
             val slot = bounds("tool-Highlighter")
             assertEquals("barrel reaches the $name edge", depth, if (vertical) slot.width else slot.height, 1f)
-            assertTrue("48 dp target at $name: $slot", minOf(slot.width, slot.height) >= 48 * density - 1)
+            // A tablet's slots are 48 dp both ways; a phone's bottom and top rows take the board's narrower slots so
+            // the whole row fits, and keep 48 dp and more to touch in depth.
+            val phoneRow = !vertical && compose.activity.resources.configuration.smallestScreenWidthDp < 600
+            val target = if (phoneRow) slot.height else minOf(slot.width, slot.height)
+            assertTrue("48 dp target at $name: $slot", target >= 48 * density - 1)
             compose.onNodeWithTag("lumen.tray.grip").performClick()
             compose.onNodeWithTag("lumen.tray.mini").performClick()
         }

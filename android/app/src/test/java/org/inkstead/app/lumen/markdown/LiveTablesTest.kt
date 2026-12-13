@@ -64,6 +64,21 @@ class LiveTablesTest {
     }
 
     @Test
+    fun undoingACellWithAPipeShowsTheNoteAgain() {
+        // The core's grid of the note with an escaped pipe in a cell; the pipe's place counts as a letter here.
+        val written = note.replace("مسودة", "جاهز ready \\| ok")
+        val grid = tableOf(written.replace("\\|", "\\x"))
+        val follower = TableFollower(NoteTables(written, listOf(grid)))
+        assertEquals("جاهز ready \\| ok", cells(written, follower.at(written).tables.single())[1][1])
+        // Undo: the grid follows the text back, or waits for the core; it never shows the undone words.
+        val undone = follower.at(note).tables
+        assertTrue(undone.isEmpty() || cells(note, undone.single()) == cells(note, tableOf(note)))
+        // Redo: the pipe is back, so the grid waits for the core.
+        val redone = follower.at(written).tables
+        assertTrue(redone.isEmpty() || cells(written, redone.single())[1][1] == "جاهز ready \\| ok")
+    }
+
+    @Test
     fun aChangedStructureWaitsForTheCore() {
         val tables = NoteTables(note, listOf(tableOf(note)))
         for (next in listOf(note.replace("| Theory", "Theory"), note.replace("Intro", "In|tro"), note.replace("Intro", "In\ntro"), note.replace("| --- | --- |", "| --- |"))) {

@@ -319,7 +319,8 @@ private fun NoteEditor(
     var suggestions by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
     var page by remember { mutableStateOf<String?>(null) }
     val noteBlocks = rememberNoteBlocks(value.text)
-    val drawsTables = settings.lumen.markdown && view == NoteView.Live && editorMode == EditorMode.Advanced
+    val drawsTables = org.inkstead.app.lumen.markdown.LumenMarkdownText.TABLE_GRID && settings.lumen.markdown &&
+        view == NoteView.Live && editorMode == EditorMode.Advanced
     val noteTables = rememberNoteTables(value.text, drawsTables)
     val checklist = remember(value.text.take(300)) { isChecklist(value.text) }
     var checklistAsText by remember(session) { mutableStateOf(false) }

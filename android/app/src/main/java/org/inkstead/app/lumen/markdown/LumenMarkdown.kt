@@ -33,6 +33,12 @@ val LocalLumenMarkdown = staticCompositionLocalOf<LumenMarkdownLook?> { null }
  */
 object LumenMarkdownText {
     /**
+     * Whether Live draws a Markdown table as a grid of editable cells. Off in this round: after Redo of a cell edit
+     * with a pipe the table can stay as text, so the editor shows tables as their text, as before, until that is fixed.
+     */
+    const val TABLE_GRID = false
+
+    /**
      * Each paragraph takes the direction of its first strong letter (an Arabic line reads from the right in an
      * English interface, and an English line from the left in Arabic); a line without one follows the interface.
      */
