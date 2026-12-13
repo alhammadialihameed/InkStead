@@ -701,10 +701,13 @@ struct FolderScreen: View {
         }
     }
 
-    /// The line under the iPad's large heading: how many items, and how many folders in a folder.
+    /// The line under the large heading: the library's kinds in All notes, or item and folder counts in a folder.
     private var placeLine: Text {
-        if path.isEmpty || subfolders.isEmpty {
-            return Text("\(path.isEmpty ? items.count : notes.count) items")
+        if path.isEmpty {
+            return Text(verbatim: LumenLibraryStrings.tr("\(items.count) notebooks, notes, PDFs and books"))
+        }
+        if subfolders.isEmpty {
+            return Text("\(notes.count) items")
         }
         return Text("\(notes.count) items") + Text(verbatim: " · ") + Text(verbatim: LumenLibraryStrings.tr("\(subfolders.count) folders"))
     }

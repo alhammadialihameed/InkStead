@@ -113,6 +113,8 @@ struct NotebookEditorView: View {
     /// Lumen: the inspector (Pen, Page, Info), and where its panel is on the screen (iPad).
     @State private var showsInspector = false
     @State private var inspectorFrame: CGRect?
+    /// Lumen whiteboard: height of the active selection bar so corner zoom controls and minimap stay clear of it.
+    @State private var selectionBarHeight: CGFloat = 0
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
     @Environment(\.isEditorWarmUp) private var isWarmUp
@@ -699,7 +701,12 @@ struct NotebookEditorView: View {
             }
 
             if lumenWhiteboard, model.hasCanvas {
-                LumenWhiteboardOverlay(model: model, areaWidth: boardWidth, showsMinimap: CanvasSettings.shared.showMinimap)
+                LumenWhiteboardOverlay(
+                    model: model,
+                    areaWidth: boardWidth,
+                    showsMinimap: CanvasSettings.shared.showMinimap,
+                    selectionBarHeight: model.selection.isEmpty || model.isReadOnly ? 0 : selectionBarHeight
+                )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.currentPageIsWhiteboard, CanvasSettings.shared.showMinimap, model.hasCanvas {
                 MinimapView(model: model)
@@ -765,6 +772,10 @@ struct NotebookEditorView: View {
                 }
                 if !model.selection.isEmpty, !model.isReadOnly {
                     LassoBar(model: model, onContinueInAsk: { aiSheet = .ask($0) })
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            if lumenWhiteboard { selectionBarHeight = height }
+                        }
+                        .onDisappear { selectionBarHeight = 0 }
                         .transition(.inkPop(anchor: .bottom))
                 }
                 // The pen box as a panel above the floating tray (flow 2, Pen settings A2). Lumen: the pen card at
