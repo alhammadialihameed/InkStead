@@ -30,6 +30,14 @@ struct LumenBoardCorner {
     private var space: CGFloat { width - inset * 2 - (large ? 240 : 200) - 16 - 8 }
     var horizontal: Bool { space >= 88 }
     var mapWidth: CGFloat { horizontal ? min(space, 180) : min(108, max(68, width - inset * 2 - 16)) }
+
+    /// Bottom clearance for the corner minimap and zoom pill: above a bottom pen tray,
+    /// and lifted above an active selection bar when it would otherwise overlap them.
+    static func bottomEdge(compact: Bool, bottom: Bool, beside: Bool, selectionHeight: CGFloat = 0) -> CGFloat {
+        let base: CGFloat = compact ? (bottom ? 118 : 26) : (bottom && !beside ? 120 : 24)
+        guard selectionHeight > 0, compact || !beside else { return base }
+        return base + selectionHeight + Tokens.Spacing.s3
+    }
 }
 
 /// Keep the map opposite the zoom controls where the page has room for both.
@@ -38,6 +46,8 @@ struct LumenWhiteboardOverlay: View {
     /// The board area's width, for the zoom.
     let areaWidth: CGFloat
     let showsMinimap: Bool
+    /// Height of the active selection bar when it shares the bottom edge with the corner controls.
+    var selectionBarHeight: CGFloat = 0
     @Environment(LumenTrayState.self) private var tray: LumenTrayState?
     @Environment(\.layoutDirection) private var direction
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -60,7 +70,7 @@ struct LumenWhiteboardOverlay: View {
             let corner = LumenBoardCorner(width: areaWidth - rail, compact: compact, large: typeSize.isAccessibilitySize)
             let bottom = tray?.dock == .bottom && tray?.folded == false
             let beside = areaWidth >= max(718, size.width) + 2 * ((typeSize.isAccessibilitySize ? 240 : 196) + corner.inset + 4)
-            let edge: CGFloat = compact ? (bottom ? 118 : 26) : (bottom && !beside ? 120 : 24)
+            let edge = LumenBoardCorner.bottomEdge(compact: compact, bottom: bottom, beside: beside, selectionHeight: selectionBarHeight)
             let layout = corner.horizontal ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 0))
                                            : AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
             layout {

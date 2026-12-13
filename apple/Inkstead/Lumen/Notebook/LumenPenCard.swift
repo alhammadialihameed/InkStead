@@ -34,12 +34,7 @@ struct LumenPenCard: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         if compact {
-                            HStack {
-                                Text(verbatim: LumenNotebookStrings.tr("Pens and tools")).font(.headline)
-                                Spacer()
-                                InkButton(CanvasL10n.tr("Done"), variant: .quiet) { model.showsPenBox = false }
-                                    .accessibilityIdentifier("penBox.done")
-                            }
+                            compactHeader
                         }
                         header
                         preview
@@ -67,6 +62,28 @@ struct LumenPenCard: View {
         .onDisappear { tray.fullPenBox = false }
     }
 
+    @ViewBuilder
+    private var compactHeader: some View {
+        let title = Text(verbatim: LumenNotebookStrings.tr("Pens and tools")).font(.headline)
+        let done = InkButton(CanvasL10n.tr("Done"), variant: .quiet) { model.showsPenBox = false }
+            .accessibilityIdentifier("penBox.done")
+        if type.isAccessibilitySize {
+            HStack {
+                title
+                Spacer(minLength: 0)
+                done
+            }
+        } else {
+            ZStack {
+                title.frame(maxWidth: .infinity, alignment: .center)
+                HStack {
+                    Spacer(minLength: 0)
+                    done
+                }
+            }
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 8) {
             Text(verbatim: pen.name).font(.subheadline.weight(.semibold))
@@ -88,6 +105,7 @@ struct LumenPenCard: View {
             .frame(maxWidth: .infinity)
             .background(colors.page, in: RoundedRectangle(cornerRadius: 14))
             .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(colors.outline, lineWidth: 1)) // outline-ok: stroke preview frame
             .accessibilityHidden(true)
             .onChange(of: PreviewKey(style: style, pressure: pressure), initial: true) { _, key in
                 previewPath = sample(for: key.style)
@@ -152,13 +170,44 @@ struct LumenPenCard: View {
     }
 
     private var footer: some View {
-        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+        let layout = type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
+            : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
         return layout {
-            InkButton(LumenNotebookStrings.tr("All pen settings"), variant: .secondary) { tray.fullPenBox = true }
-            Spacer(minLength: 0)
-            InkButton(LumenNotebookStrings.tr("Save to Pen box"), variant: .quiet) {
+            InkTapArea { tray.fullPenBox = true } label: {
+                Label(LumenNotebookStrings.tr("All pen settings"), systemImage: "sidebar.leading")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurface)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(colors.surfaceSunken))
+                    .overlay {
+                        if controlContrast.needsEdge {
+                            Capsule().strokeBorder(colors.outlineStrong, lineWidth: controlContrast.edgeWidth)
+                        }
+                    }
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("penBox.allSettings")
+            if !type.isAccessibilitySize { Spacer(minLength: 0) }
+            InkTapArea {
                 model.saveCurrentPreset()
                 tray.fullPenBox = true
+            } label: {
+                Label(LumenNotebookStrings.tr("Save to Pen box"), systemImage: "plus")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.accent)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(colors.tintSoft))
+                    .overlay {
+                        if controlContrast.needsEdge {
+                            Capsule().strokeBorder(colors.accent, lineWidth: controlContrast.edgeWidth)
+                        }
+                    }
+                    .frame(minHeight: Tokens.Size.hitTarget)
+                    .contentShape(Rectangle())
             }
             .accessibilityIdentifier("penBox.save")
         }

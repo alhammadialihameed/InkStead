@@ -244,6 +244,17 @@ final class LumenWhiteboardTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(narrow.mapWidth * 117 / 180, 44)
     }
 
+    func testCornerLiftsAboveSelectionBarOnCompact() {
+        XCTAssertEqual(LumenBoardCorner.bottomEdge(compact: true, bottom: true, beside: false, selectionHeight: 0), 118)
+        XCTAssertEqual(LumenBoardCorner.bottomEdge(compact: true, bottom: false, beside: false, selectionHeight: 0), 26)
+        XCTAssertEqual(LumenBoardCorner.bottomEdge(compact: true, bottom: true, beside: false, selectionHeight: 96),
+                       118 + 96 + Tokens.Spacing.s3)
+        XCTAssertEqual(LumenBoardCorner.bottomEdge(compact: false, bottom: true, beside: true, selectionHeight: 60), 24,
+                       "wide boards with room beside the tray stay at the corner")
+        XCTAssertEqual(LumenBoardCorner.bottomEdge(compact: false, bottom: true, beside: false, selectionHeight: 60),
+                       120 + 60 + Tokens.Spacing.s3)
+    }
+
     func testTheZoomIsTheAreaOverThePageInView() {
         XCTAssertEqual(LumenWhiteboardZoom.percent(areaWidth: 800, viewport: CGRect(x: 0, y: 0, width: 800, height: 600)), 100)
         XCTAssertEqual(LumenWhiteboardZoom.percent(areaWidth: 800, viewport: CGRect(x: -200, y: 0, width: 1600, height: 1200)), 50)
