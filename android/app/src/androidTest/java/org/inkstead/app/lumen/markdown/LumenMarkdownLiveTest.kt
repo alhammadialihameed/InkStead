@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertTextEquals
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInputSelection
@@ -129,22 +131,43 @@ class LumenMarkdownLiveTest {
         compose.onNodeWithTag("cellField").performImeAction()
         compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("cell-2-1").assertTextEquals("جاهز ready | ok") }.isSuccess }
         compose.onNodeWithTag("cell-1-0").assertTextEquals("Introduction")
-        undo()
-        runCatching {
-            compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("cell-2-1").assertTextEquals("draft مع شرح") }.isSuccess }
-        }.onFailure {
-            val cell = runCatching { compose.onNodeWithTag("cell-2-1").fetchSemanticsNode().config.toString() }.getOrElse { "none" }
-            val note = runCatching { compose.onNodeWithTag("noteText").fetchSemanticsNode().config.toString() }.getOrElse { "none" }
-            throw AssertionError("cell after undo: $cell; note: $note; tags: ${compose.tagsOnScreen()}", it)
-        }
+        // Undo, Redo and Undo again: each time the grid shows what the note holds.
+        bar("noteUndo")
+        cellShows("cell-2-1", "draft مع شرح", "undo")
         compose.onNodeWithTag("cell-1-0").assertTextEquals("Introduction")
+        bar("noteRedo")
+        cellShows("cell-2-1", "جاهز ready | ok", "redo")
+        bar("noteUndo")
+        cellShows("cell-2-1", "draft مع شرح", "second undo")
+        // The next edit writes only its own cell: the undone words never come back.
+        compose.onNodeWithTag("cell-1-2").performClick()
+        compose.waitForTag("cellField")
+        compose.onNodeWithTag("cellField").performTextReplacement("11")
+        compose.onNodeWithTag("cellField").performImeAction()
+        cellShows("cell-1-2", "11", "the next edit")
+        cellShows("cell-2-1", "draft مع شرح", "the next edit")
         close()
-        compose.waitUntil(5_000) { file.readText() == mixed.replace("Intro ", "Introduction ") }
+        val saved = mixed.replace("Intro ", "Introduction ").replace("| 10 |", "| 11 |")
+        compose.waitOrSay("the saved note to match the grid", 5_000) { file.readText() == saved }
     }
 
-    private fun undo() {
-        compose.onNodeWithTag("markdownEditor").performKeyInput { withKeyDown(androidx.compose.ui.input.key.Key.CtrlLeft) { pressKey(androidx.compose.ui.input.key.Key.Z) } }
+    /** Undo or Redo as a writer reaches it: in the bar, or under More on a phone. */
+    private fun bar(tag: String) {
+        if (compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("noteMore").performClick()
+            compose.waitForTag(tag)
+        }
+        compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
+    }
+
+    private fun cellShows(tag: String, words: String, after: String) {
+        runCatching {
+            compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag(tag).assertTextEquals(words) }.isSuccess }
+        }.onFailure {
+            val cell = runCatching { compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text) }.getOrNull()
+            throw AssertionError("$tag after $after: $cell, expected $words; tags: ${compose.tagsOnScreen()}", it)
+        }
     }
 
     @Test fun caretAndSelectionHoldInAMixedCell() {
