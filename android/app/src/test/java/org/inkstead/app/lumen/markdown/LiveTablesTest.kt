@@ -185,6 +185,18 @@ class LiveTablesTest {
     }
 
     @Test
+    fun aTableWaitingForTheCoreKeepsItsPlace() {
+        val tables = NoteTables(note, listOf(tableOf(note)))
+        val next = note.replace("Intro", "a\\|b")
+        val moved = tables.forText(next)
+        assertTrue("the grid waits for the core", moved.tables.isEmpty())
+        val table = tableOf(note)
+        assertEquals(listOf(table.start..table.end - 1), moved.bounds)
+        // Back to the parsed text: the place is the parsed one again.
+        assertEquals(listOf(table.start..table.end), moved.forText(note).bounds)
+    }
+
+    @Test
     fun savingATrailingSpaceClosesTheCellAndKeepsTheWords() {
         val open = Open()
         open.editing.open(open.cell(1, 0))

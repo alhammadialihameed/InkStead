@@ -145,10 +145,12 @@ class RoundSevenADeviceTest {
             }
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        compose.waitForText(context.getString(R.string.kb_open_from_sources, 2, 2))
+        // The Lumen tablet title has no count line (board Tablet-Tasks): there the rows are counted.
+        val wide = settings.lumen.tasks && context.resources.configuration.screenWidthDp >= 600
+        fun rows(n: Int) = compose.waitUntil(10_000) { compose.onAllNodes(hasTagStarting("task-t-")).fetchSemanticsNodes().size == n }
+        if (wide) rows(2) else compose.waitForText(context.getString(R.string.kb_open_from_sources, 2, 2))
         compose.onNodeWithTag("taskTileToday").performClick()
-        val expected = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.kb_open_from_sources, 1, 1)
-        compose.waitForText(expected)
+        if (wide) rows(1) else compose.waitForText(context.getString(R.string.kb_open_from_sources, 1, 1))
         shot("tasks-today-count")
     }
 

@@ -103,8 +103,16 @@ fun styleMarkdown(
                     val arabic = lumen && LumenMarkdownText.firstStrongIsRtl(text.subSequence(lineStart, lineEnd)) == true
                     val height = if (arabic) LumenMarkdownText.arabicLineHeight(heading = true) else headingLineHeight(s.level)
                     // A paragraph ending just before a newline creates a second blank line in Compose.
-                    // Latin Live headings use their own font metrics in the continuous text field.
-                    if (!liveLine || arabic) builder.addStyle(ParagraphStyle(lineHeight = height), lineStart, lineEnd)
+                    if (!liveLine || arabic) {
+                        builder.addStyle(ParagraphStyle(lineHeight = height), lineStart, lineEnd)
+                    } else {
+                        // A Live line ends with its newline: the paragraph takes it in, so no blank line follows.
+                        val size = if (s.level == 1) 2 * bodySize else if (s.level == 2) 1.3f * bodySize else headingSize(s.level).value
+                        builder.addStyle(
+                            ParagraphStyle(lineHeight = (size * 1.25f).sp, lineHeightStyle = LumenMarkdownText.liveLineHeight),
+                            lineStart, minOf(lineEnd + 1, text.length),
+                        )
+                    }
                 }
                 val latinHeading = lumen && live && LumenMarkdownText.firstStrongIsRtl(text.subSequence(lineStart, lineEnd)) == false
                 SpanStyle(

@@ -8,4 +8,9 @@
     <string name="lumen_pen_fountain_black">Zwarte vulpen</string>
     <string name="lumen_pen_pencil_gray">Grijs potlood</string>
     <string name="lumen_pen_highlighter_yellow">Gele markeerstift</string>
+    <string name="lumen_pen_stylus">Stylus</string>
+    <string name="lumen_pen_side_button">Stylusknop</string>
+    <string name="lumen_pen_side_button_hint">Ingedrukt tijdens het schrijven. S Pen, USI-pennen en de zijknop van BOOX.</string>
+    <string name="lumen_pen_palm">Handpalm negeren</string>
+    <string name="lumen_pen_palm_hint">Aanrakingen van minstens deze breedte zijn een rustende hand, geen vinger.</string>
 </resources>

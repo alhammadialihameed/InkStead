@@ -166,7 +166,9 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         compose.onNodeWithTag("quickTaskText").performScrollTo().performTextInput(title)
         compose.onNodeWithTag("quickTaskText").performImeAction()
         compose.waitForTag("editTask")
-        if (has("taskListBar")) compose.onNodeWithTag("taskFilters").performClick()
+        // The filters sit behind their button where the bar has no room for them (phone list, tablet top bar).
+        if (has("taskListBar") || !has("showDone")) compose.onNodeWithTag("taskFilters").performClick()
+        compose.waitForTag("showDone")
         compose.onNodeWithTag("showDone").performScrollTo().performClick()
         val checkbox = hasContentDescription(title)
         compose.onNodeWithTag("taskList").performScrollToNode(checkbox)

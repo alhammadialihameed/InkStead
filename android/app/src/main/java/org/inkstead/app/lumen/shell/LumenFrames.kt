@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -257,6 +258,9 @@ fun LumenPhoneFrame(
                 else -> false
             }
             if (!atHome && !PhoneBars.selecting && !taskBar && !searchBar) {
+                // The large title reports its place on every scroll frame; only its crossing into the bar
+                // may recompose the bar.
+                val titleInBar by remember(titles, shown) { derivedStateOf { titles.of(shown).inBar } }
                 LumenTopBar(
                     title = when {
                         notes -> title(notesPlace)
@@ -265,7 +269,7 @@ fun LumenPhoneFrame(
                     },
                     modifier = titles.bar,
                     library = barPlace is Place.Folder,
-                    titleShown = !ownsTitle(barPlace) || titles.of(shown).inBar,
+                    titleShown = !ownsTitle(barPlace) || titleInBar,
                     onBack = when {
                         temporarySearch -> ({ onPlace(notesPlace) })
                         notes -> ({ onPlace(LumenShell.up(notesPlace, root)) })
@@ -391,11 +395,12 @@ fun LumenTabletFrame(
     val main: @Composable (Modifier) -> Unit = { modifier ->
         Scaffold(
             topBar = {
+                val titleInBar by remember(titles, place) { derivedStateOf { titles.of(place).inBar } }
                 LumenTopBar(
                     title = title,
                     modifier = titles.bar,
                     library = place is Place.Folder,
-                    titleShown = !ownsTitle || titles.of(place).inBar,
+                    titleShown = !ownsTitle || titleInBar,
                     onQuickOpen = onQuickOpen,
                     onSearch = if (place == Place.Search) null else ({ onPlace(Place.Search) }),
                     actions = actions,

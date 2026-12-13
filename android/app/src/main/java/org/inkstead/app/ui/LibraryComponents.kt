@@ -602,7 +602,8 @@ fun ItemRow(
                     )
                     if (item.pinned) org.inkstead.app.looks.PinMark(Modifier.padding(start = Spacing.s1))
                 }
-                val detail = buildList {
+                // Dates and sizes are formatted once per item, not on every recomposition while a list scrolls.
+                val detail = remember(item, showFolder, context) { buildList {
                     add(kindLabel(context, item.kind))
                     if (showFolder) add(folderLabel(context, item.parent))
                     if (item.kind == ItemKind.Folder) {
@@ -611,7 +612,7 @@ fun ItemRow(
                         add(formatDate(context, item.modifiedMs))
                         if (item.size > 0) add(formatSize(context, item.size))
                     }
-                }.filter { it.isNotEmpty() }.joinToString(" · ")
+                }.filter { it.isNotEmpty() }.joinToString(" · ") }
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             trailing?.invoke()

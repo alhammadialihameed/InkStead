@@ -5,6 +5,9 @@
     <string name="lumen_board_zoom">Zoom %1$s</string>
     <string name="lumen_board_export">Export board</string>
     <string name="lumen_board_all">Whole board</string>
-    <string name="lumen_board_view">Current view</string>
-    <string name="lumen_board_paper">Include paper colour</string>
+    <string name="lumen_board_view">This view</string>
+    <string name="lumen_board_paper">Include background</string>
+    <string name="lumen_board_png">PNG image</string>
+    <string name="lumen_board_area">Area</string>
+    <string name="lumen_board_save">Save to Files</string>
 </resources>

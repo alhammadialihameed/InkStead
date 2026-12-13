@@ -178,7 +178,14 @@ class LumenMathSheetTest {
         compose.onNodeWithTag("lumenMathResult").assertDoesNotExist()
         compose.onNodeWithTag("mathRadians").performScrollTo().performClick()
         shot.save("math", "settings")
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        // The formula field still has the keyboard: the first Back closes it, as everywhere on Android.
+        repeat(2) {
+            if (compose.onAllNodesWithTag("mathSheet").fetchSemanticsNodes().isNotEmpty()) {
+                InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                compose.waitForIdle()
+                SystemClock.sleep(400)
+            }
+        }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("mathSheet").fetchSemanticsNodes().isEmpty() }
     }
 

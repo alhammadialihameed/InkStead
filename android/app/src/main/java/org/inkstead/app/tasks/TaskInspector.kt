@@ -4,12 +4,15 @@ package org.inkstead.app.tasks
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.paneTitle
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -103,6 +106,29 @@ internal fun TaskInspector(
                     InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose, modifier = Modifier.testTag("taskInspectorClose"), tint = ink.onSurface)
                 }
                 if (!lumen) HorizontalDivider(color = ink.outline)
+                InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath, steps)
+            }
+        }
+    } else if (lumen) {
+        // Phone-Tasks board: the inspector is the task's own page over the list, with Back and "Task" on top;
+        // the navigation bar stays. Back (and predictive back) returns to the list.
+        BackHandler(onBack = onClose)
+        val title = stringResource(R.string.kb_task)
+        Surface(
+            color = ink.surfaceGrouped,
+            modifier = modifier.fillMaxSize().testTag("taskInspector").semantics { paneTitle = title },
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s1),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = Spacing.s1, end = Spacing.s4),
+                ) {
+                    InkIconButton(painterResource(R.drawable.ic_back), stringResource(R.string.back), onClose,
+                        modifier = Modifier.testTag("taskInspectorClose"), tint = ink.onSurface)
+                    Text(title, style = MaterialTheme.typography.bodyMedium, color = ink.onSurface,
+                        modifier = Modifier.semantics { heading() })
+                }
                 InspectorBody(repository, task, today, onClose, onToggle, onDate, onCorrect, onOpenPath, steps)
             }
         }

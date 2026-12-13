@@ -4,6 +4,7 @@ package org.inkstead.app.lumen.library
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import org.inkstead.app.audio.AudioBridge
 import org.inkstead.app.audio.AudioUsage
@@ -27,5 +28,5 @@ internal fun rememberAudioUsage(repository: InkRepository): List<AudioUsage> {
             }.getOrDefault(emptyList())
         }.value
     }
-    return usage.filterNot { it.path in locked }
+    return remember(usage, locked) { usage.filterNot { it.path in locked } }
 }

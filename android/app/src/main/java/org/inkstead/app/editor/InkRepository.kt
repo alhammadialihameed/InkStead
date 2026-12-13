@@ -247,7 +247,8 @@ class InkRepository(
         mainExecutor.execute { refreshSync() }
     }
 
-    private fun onChange(change: LibraryChange) {
+    @androidx.annotation.VisibleForTesting
+    internal fun onChange(change: LibraryChange) {
         when (change.kind) {
             ChangeKind.Tree -> changed()
             ChangeKind.Document -> {
@@ -262,7 +263,13 @@ class InkRepository(
             }
             ChangeKind.Status -> refreshStatus()
             ChangeKind.Settings -> {
-                if (change.path == ENCRYPTION_SETTING) encryptionRevision++ else settingsRevision++
+                if (change.path == ENCRYPTION_SETTING) {
+                    // A lock or an encryption change: no list read before it may show a title or preview again.
+                    listings.clear()
+                    encryptionRevision++
+                } else {
+                    settingsRevision++
+                }
                 changeListeners.forEach { it() }
             }
             ChangeKind.Handoff -> refreshHandoff()
