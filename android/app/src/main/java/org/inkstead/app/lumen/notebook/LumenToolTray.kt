@@ -288,7 +288,7 @@ internal fun LumenToolTray(
                         val viewport = fit?.viewport
                         val width = if (viewport != null) Modifier.width(viewport) else Modifier
                         Row(
-                            width.trayEndFade(scroll.canScrollForward, rtl).horizontalScroll(scroll),
+                            width.trayEndFade(scroll.canScrollForward, rtl, ink.onSurface).horizontalScroll(scroll),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             pens(fit?.toolWidth ?: metrics.toolWidth)
@@ -381,13 +381,14 @@ private fun ToolSlot(
 }
 
 /** Fades the trailing edge of a scrolling tray row while more slots lie past it, so the cut reads as "scroll". */
-private fun Modifier.trayEndFade(more: Boolean, rtl: Boolean): Modifier = if (!more) this else this
+private fun Modifier.trayEndFade(more: Boolean, rtl: Boolean, opaque: Color): Modifier = if (!more) this else this
     .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     .drawWithContent {
         drawContent()
         val fade = 20.dp.toPx().coerceAtMost(size.width)
         val start = if (rtl) 0f else size.width - fade
-        val colors = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent)
+        // A mask: only the alpha counts, so any opaque colour does.
+        val colors = if (rtl) listOf(Color.Transparent, opaque) else listOf(opaque, Color.Transparent)
         drawRect(Brush.horizontalGradient(colors, startX = start, endX = start + fade),
             topLeft = androidx.compose.ui.geometry.Offset(start, 0f),
             size = androidx.compose.ui.geometry.Size(fade, size.height), blendMode = BlendMode.DstIn)

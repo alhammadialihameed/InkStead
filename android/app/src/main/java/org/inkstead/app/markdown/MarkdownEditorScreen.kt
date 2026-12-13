@@ -1298,7 +1298,7 @@ private fun NoteEditor(
                         val taskColors = org.inkstead.app.lumen.markdown.LiveTaskColors(
                             ring = ink.onSurfaceMuted,
                             fill = if (org.inkstead.app.design.LocalEink.current) ink.onSurface else ink.accent,
-                            check = if (org.inkstead.app.design.LocalEink.current) ink.surface else Color.White,
+                            check = if (org.inkstead.app.design.LocalEink.current) ink.surface else ink.onAccent,
                         )
                         val checkLabel = stringResource(R.string.lumen_md_task_check)
                         val uncheckLabel = stringResource(R.string.lumen_md_task_uncheck)
