@@ -234,6 +234,25 @@ class LiveTablesTest {
         assertEquals("Above\n" + note.replace("Intro", "Opening"), open.text)
     }
 
+    /** The device log of train 12: a cell's edit went in before the grid drew again, and Enter used the old range. */
+    @Test
+    fun aRangeFromTheFrameBeforeACellEditMovesWithIt() {
+        val open = Open()
+        val drawn = open.text
+        val next = open.cell(2, 0)
+        open.editing.open(open.cell(1, 0))
+        open.type("Introduction")
+        open.editing.leave()
+        assertEquals(note.replace("Intro", "Introduction"), open.text)
+        // The grid on screen still has the ranges of [drawn].
+        assertTrue(open.editing.open(next, base = drawn))
+        assertEquals("Theory", open.editing.active!!.field.text)
+        assertNotNull(open.editing.isActive(open.cell(2, 0), open.text))
+        open.type("Theory 2")
+        open.editing.leave()
+        assertEquals(note.replace("Intro", "Introduction").replace("Theory", "Theory 2"), open.text)
+    }
+
     @Test
     fun wordsTheCoreRefusesStayInTheCell() {
         val open = Open(safe = false)
@@ -279,5 +298,27 @@ class LiveTablesTest {
         }
         // A generous bound for a shared build machine; on a phone a frame has room for many of these.
         assertTrue((System.nanoTime() - took) / 100 < 8_000_000)
+    }
+
+    /** The device log of train 12: Redo brings back a longer cell, and the caret was just past the table. */
+    @Test
+    fun aRedoThatLengthensACellKeepsTheCaretOutOfTheTable() {
+        val undone = "# Plan\n\n| Chapter | الحالة | Words |\n| --- | :-: | --: |\n| Introduction | مسودة أولى | 10 |\n" +
+            "| **Theory** | draft مع شرح | a\\|b |\n\nAfter\n"
+        val start = undone.indexOf("| Chapter")
+        val end = undone.indexOf("\n\nAfter")
+        val tables = NoteTables(undone, emptyList(), listOf(start..end))
+        val caret = end + 2
+        val redone = undone.replace("draft مع شرح", "جاهز ready \\| ok")
+        val cursor = redone.indexOf("جاهز ready \\| ok") + "جاهز ready \\| ok".length
+        val delta = redone.length - undone.length
+        assertEquals(TextRange(caret + delta), selectionAfterStep(TextFieldValue(undone, TextRange(caret)), redone, cursor, tables))
+        // The same step back: the caret stays after the table too.
+        assertEquals(TextRange(caret), selectionAfterStep(TextFieldValue(redone, TextRange(caret + delta)), undone,
+            undone.indexOf("draft مع شرح") + "draft مع شرح".length, tables.forText(redone)))
+        // A caret that was in the table goes where the core puts it, as before.
+        assertEquals(TextRange(cursor), selectionAfterStep(TextFieldValue(undone, TextRange(start + 3)), redone, cursor, tables))
+        // Without the grid the core's place counts.
+        assertEquals(TextRange(cursor), selectionAfterStep(TextFieldValue(undone, TextRange(caret)), redone, cursor, null))
     }
 }
