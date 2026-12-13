@@ -85,10 +85,12 @@ internal fun LumenPenControls(style: StrokeStyle, actions: PenBoxActions, onWhee
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.cv_color), style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.fillMaxWidth().testTag("penColors")) {
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.SpaceBetween) {
-                colors.forEach { color -> Swatch(color, color.equals(style.color, true), diameter = 32.dp) { actions.onColor(color) } }
-            }
+        FlowRow(
+            Modifier.fillMaxWidth().testTag("penColors"),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            colors.forEach { color -> Swatch(color, color.equals(style.color, true), diameter = 32.dp) { actions.onColor(color) } }
             Swatch(null, colors.none { it.equals(style.color, true) }, "lumen.penWheel", 32.dp, onClick = onWheel)
         }
     }

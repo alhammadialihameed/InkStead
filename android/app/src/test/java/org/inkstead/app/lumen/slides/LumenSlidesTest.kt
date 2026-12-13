@@ -55,4 +55,11 @@ class LumenSlidesTest {
             for (api in forbidden) assertFalse("$file uses $api", api in code)
         }
     }
+
+    @Test
+    fun tabletSideSheetOpensOpaqueWithoutTranslucentFade() {
+        val sheet = File("src/main/java/org/inkstead/app/lumen/reader/ReaderSheet.kt").readText()
+        assertTrue(sheet.contains("setWindowAnimations(0)"))
+        assertTrue(sheet.contains("tonalElevation = 0.dp"))
+    }
 }

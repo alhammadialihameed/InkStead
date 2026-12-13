@@ -182,7 +182,7 @@ fun LumenNoteTitleBar(
             }
         }
         LumenBarButton(R.drawable.ic_info, R.string.note_info, pressed = infoOpen, tag = "toggleInfo", onClick = onInfo)
-        if (!compact && onShare != null) LumenBarButton(R.drawable.ic_share, R.string.nb_share, tag = "noteShare", onClick = onShare)
+        if (!compact && onShare != null) LumenBarButton(R.drawable.ic_lumen_share, R.string.nb_share, tag = "noteShare", onClick = onShare)
         extra()
     }
 }

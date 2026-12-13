@@ -126,6 +126,8 @@ private fun FolderCover(folder: LibraryItem) {
     }
 }
 
+internal fun notePreviewTopPadding(pinned: Boolean, encrypted: Boolean) = if (pinned || encrypted) 30.dp else 10.dp
+
 @Composable
 internal fun LumenCoverArt(item: LibraryItem, locked: Boolean) {
     val repository = LocalInkRepository.current
@@ -135,18 +137,19 @@ internal fun LumenCoverArt(item: LibraryItem, locked: Boolean) {
     }
     // Keep custom covers and the native document thumbnails. Only small plain notes need a text preview.
     if (repository == null || locked || item.encrypted || item.titleHidden || item.kind != ItemKind.Note || item.size > 256 * 1024) {
-        ItemCoverArt(item, locked, sampleLabel = false)
+        ItemCoverArt(item, locked, sampleLabel = false, kindLabel = false)
         return
     }
     val lines = repository.overview(item.path, item.modifiedMs) {
         openNote(item.path).text().take(640).trim()
     }?.getOrNull()
     if (lines.isNullOrBlank()) {
-        ItemCoverArt(item, false, sampleLabel = false)
+        ItemCoverArt(item, false, sampleLabel = false, kindLabel = false)
         return
     }
     val ink = LocalInkColors.current
-    Column(Modifier.fillMaxSize().background(ink.surfaceRaised).padding(10.dp)) {
+    val top = notePreviewTopPadding(item.pinned, item.encrypted)
+    Column(Modifier.fillMaxSize().background(ink.surfaceRaised).padding(start = 10.dp, end = 10.dp, top = top, bottom = 10.dp)) {
         Text(lines.substringBefore('\n').trimStart('#', ' '), style = MaterialTheme.typography.labelSmall,
             color = ink.onSurface, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(lines.substringAfter('\n', "").trim(), style = MaterialTheme.typography.bodySmall.copy(fontSize = 9.sp, lineHeight = 13.sp),

@@ -5,6 +5,7 @@ package org.inkstead.app.lumen.math
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,8 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -114,6 +119,15 @@ internal fun LumenMathSheet(
 ) {
     val ink = LocalInkColors.current
     val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val sheetFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (handwriting != null) {
+            sheetFocus.requestFocus()
+            focus.clearFocus(force = true)
+            keyboard?.hide()
+        }
+    }
     var symbols by remember { mutableStateOf(symbolsOpen) }
     var field by remember { mutableStateOf(TextFieldValue(formula, TextRange(formula.length))) }
     // A reading that arrives or is picked replaces what stands in the field.
@@ -124,7 +138,7 @@ internal fun LumenMathSheet(
     }
     ReaderSheet(stringResource(R.string.math_math), "mathSheet", onClose, panelWidth = 560.dp, spacing = 12.dp) {
         if (handwriting != null) {
-            Column(Modifier.fillMaxWidth().lumenCard().padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(Modifier.fillMaxWidth().focusRequester(sheetFocus).focusable().lumenCard().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(stringResource(R.string.lumen_math_ink), color = ink.onSurfaceMuted, style = MaterialTheme.typography.labelMedium)
                 handwriting()
             }

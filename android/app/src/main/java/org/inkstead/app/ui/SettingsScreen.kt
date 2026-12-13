@@ -373,14 +373,18 @@ private fun GroupContent(
             SettingsSectionHeader(stringResource(R.string.settings_language_and_startup))
             Card {
                 Column(mark(SettingsTarget.Language)) {
-                    SettingTitle(
-                        stringResource(R.string.settings_language),
-                        Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
-                        detail = stringResource(R.string.settings_language_hint),
-                        scope = SettingScope.FollowsYou,
-                    )
                     val language = settings.language
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    val systemLanguagePicker = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+                    val singleLanguageRow = lumenSingleLanguageRow(settings.lumen.settings, systemLanguagePicker)
+                    if (!singleLanguageRow) {
+                        SettingTitle(
+                            stringResource(R.string.settings_language),
+                            Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = Spacing.s3),
+                            detail = stringResource(R.string.settings_language_hint),
+                            scope = SettingScope.FollowsYou,
+                        )
+                    }
+                    if (systemLanguagePicker) {
                         // Flow 8 (Android): the system's App language page, as the design shows it.
                         val current = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)?.language
                         val shown = LanguageChoice.entries.firstOrNull { it.tag != null && it.tag == current } ?: LanguageChoice.System
@@ -393,6 +397,12 @@ private fun GroupContent(
                             },
                             modifier = Modifier.testTag("languageSystem"),
                         )
+                        if (singleLanguageRow) {
+                            Column(Modifier.padding(horizontal = Spacing.s4)) {
+                                Text(stringResource(R.string.settings_language_hint), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+                                ScopeLabel(SettingScope.FollowsYou, Modifier.padding(top = 2.dp))
+                            }
+                        }
                     } else {
                         LanguageChoice.entries.forEach { choice ->
                             ChoiceRow(
@@ -407,7 +417,7 @@ private fun GroupContent(
                         stringResource(R.string.settings_language_footer),
                         style = MaterialTheme.typography.bodySmall,
                         color = ink.onSurfaceMuted,
-                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s3),
+                        modifier = Modifier.padding(start = Spacing.s4, end = Spacing.s4, top = if (singleLanguageRow) Spacing.s1 else 0.dp, bottom = Spacing.s3),
                     )
                 }
                 HorizontalDivider(color = ink.outline)
@@ -1207,6 +1217,10 @@ private fun WhatLeavesDialog(onDismiss: () -> Unit) {
         confirmButton = { org.inkstead.inkdesign.InkButton(stringResource(R.string.done), onDismiss, style = org.inkstead.inkdesign.InkButtonStyle.Quiet) },
     )
 }
+
+/** On Android 13+ with Lumen Settings on, the clickable Language row carries the title alone (no duplicate heading). */
+internal fun lumenSingleLanguageRow(lumenSettings: Boolean, systemLanguagePicker: Boolean): Boolean =
+    lumenSettings && systemLanguagePicker
 
 /** "What leaves this device": the dialog's body and the Settings page's. */
 @Composable

@@ -155,4 +155,24 @@ class LumenShellTest {
             assertFalse(place.toString(), LumenShell.ownsTitle(place, all))
         }
     }
+
+    @Test
+    fun trashHidesNewFabOnTabletAndShellBarActionsOnPhone() {
+        assertFalse(LumenShell.showsNewButton(Place.Trash))
+        assertTrue(LumenShell.showsNewButton(Place.AllNotes))
+        assertTrue(LumenShell.showsNewButton(Place.Folder("a")))
+        assertFalse(LumenShell.showsPhoneBarActions(Place.Trash, extrasOn = true))
+        assertTrue(LumenShell.showsPhoneBarActions(Place.Trash, extrasOn = false))
+        assertTrue(LumenShell.showsPhoneBarActions(Place.AllNotes, extrasOn = true))
+    }
+
+    @Test
+    fun bottomNavCapsLabelFontScaleAndLumenUsesAndroidShareIcon() {
+        assertEquals(1.0f, LumenShellSize.navBarFontScale(1.0f), 0.001f)
+        assertEquals(1.2f, LumenShellSize.navBarFontScale(1.2f), 0.001f)
+        assertEquals(1.3f, LumenShellSize.navBarFontScale(2.0f), 0.001f)
+        assertTrue(java.io.File("src/main/res/drawable/ic_lumen_share.xml").exists())
+        assertTrue(java.io.File("src/main/java/org/inkstead/app/lumen/markdown/LumenMarkdownChrome.kt").readText().contains("R.drawable.ic_lumen_share"))
+        assertTrue(java.io.File("src/main/java/org/inkstead/app/lumen/whiteboard/BoardFrames.kt").readText().contains("R.drawable.ic_lumen_share"))
+    }
 }
