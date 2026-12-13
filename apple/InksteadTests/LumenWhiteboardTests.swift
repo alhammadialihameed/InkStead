@@ -68,6 +68,14 @@ final class LumenWhiteboardTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(LumenBoardInk.contrast(ink.onSurfaceMuted, page), 4.5, "\(name) line, dark pages \(darkPages)")
             }
         }
+        // Train 5, notebook in dark mode: the edited page was tinted and its ink faint, the next page white. Every
+        // notebook page is the same light paper in the dark theme, with Dark pages too.
+        for darkPages in [false, true] {
+            XCTAssertEqual(UIColor(NotebookPageLook.page(Tokens.dark, darkPages: darkPages)).inkHex, UIColor(Tokens.dark.page).inkHex)
+            XCTAssertEqual(UIColor(NotebookPageLook.templateLine(Tokens.dark, darkPages: darkPages)).inkHex,
+                           UIColor(Tokens.dark.templateLine).inkHex)
+            XCTAssertGreaterThan(LumenBoardInk.luminance(NotebookPageLook.page(Tokens.dark, darkPages: darkPages)), 0.9)
+        }
         // The dark theme keeps the page white: the title is the light theme's dark text, not the dark theme's white.
         let ink = LumenBoardInk.colors(page: LumenBoardInk.page(Tokens.dark, darkPages: false), theme: Tokens.dark)
         XCTAssertLessThan(LumenBoardInk.luminance(ink.onSurface), 0.1)

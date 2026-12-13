@@ -97,19 +97,9 @@ struct LumenToolRow: View {
         return (recent + base).map(InkColor.opaque).filter { seen.insert($0).inserted }
     }
 
-    // Display colors on tinted pages only. The saved ink stays in document space.
-    private static let darkInks = [
-        "#1B2547": "#DCE3F7", "#111114": "#F2F2F5", "#6B6F7A": "#A9ADB8", "#2457C5": "#7FA4FF",
-        "#0E7C74": "#4CC7BB", "#2F7A3B": "#6FCB7C", "#9E2A44": "#F07F98", "#C8372D": "#FF7A6E",
-        "#B0621C": "#F0A45E", "#59607A": "#AEB4C8", "#FFE24D": "#B89A12", "#68D391": "#2F8F57",
-        "#FF9CCB": "#A8467A", "#8CCBFF": "#2F6EA8"
-    ]
-
     private func ink(_ hex: String) -> Color {
+        // The swatch of the ink as written; notebook pages stay white (NotebookPageLook), so no lifted table here.
         let opaque = InkColor.opaque(hex)
-        if scheme == .dark && AppSettings.shared.darkPages, let lifted = Self.darkInks[String(opaque.prefix(7))] {
-            return InkColor(hex: lifted)?.color ?? colors.onSurface
-        }
         return InkColor(hex: opaque)?.uiColor(scheme: scheme, colors: colors) ?? colors.onSurface
     }
 

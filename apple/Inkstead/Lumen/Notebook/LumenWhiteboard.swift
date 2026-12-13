@@ -53,6 +53,16 @@ struct LumenWhiteboardOverlay: View {
     }
 }
 
+/// The paper of every notebook page, whiteboards and handwriting in Markdown included. Pages stay white in the dark
+/// theme, with the ink exactly as written, also when Pages in dark theme is Dark: that choice applies to PDF and ePub.
+/// Train 5 tinted only the page being edited while its ink stayed as written and the pages around it came from the
+/// core's page pictures on white paper: faint ink on a dark page above a white one. Ink colors are never adjusted
+/// here; a rule about ink color belongs in the core.
+enum NotebookPageLook {
+    static func page(_ theme: Tokens.Color, darkPages: Bool) -> Color { theme.page }
+    static func templateLine(_ theme: Tokens.Color, darkPages: Bool) -> Color { theme.templateLine }
+}
+
 /// The colors for text drawn on the board's page rather than on the app's surfaces. The dark theme keeps pages light
 /// unless Dark pages is on, so the page, not the theme, decides: the theme's own colors when they suit its brightness,
 /// else the light or dark theme's.
@@ -65,7 +75,7 @@ enum LumenBoardInk {
 
     /// The page of the board in `theme`, as the canvas draws it.
     static func page(_ theme: Tokens.Color, darkPages: Bool) -> Color {
-        darkPages ? theme.pageTinted : theme.page
+        NotebookPageLook.page(theme, darkPages: darkPages)
     }
 
     /// Relative luminance (WCAG 2), for contrast.
