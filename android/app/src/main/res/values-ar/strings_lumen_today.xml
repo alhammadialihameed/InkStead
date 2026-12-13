@@ -10,4 +10,5 @@
     <string name="lumen_today_empty_title">بداية هادئة</string>
     <string name="lumen_today_empty_text">تمتلئ صفحة اليوم أثناء كتابتك وإضافتك للمهام وتخطيطك. ملاحظتك اليومية على بُعد نقرة واحدة.</string>
     <string name="lumen_today_empty_start">ابدأ ملاحظة اليوم</string>
+    <string name="lumen_today_latest">أحدث تسجيل</string>
 </resources>

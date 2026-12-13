@@ -2,6 +2,9 @@
 
 package org.inkstead.app.lumen
 
+import org.inkstead.app.lumen.share.reviewShot
+import androidx.compose.ui.test.assertIsSelected
+import org.inkstead.app.lumen.share.ReviewTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -13,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.library.SyncMethod
 import org.inkstead.app.library.SyncPick
 import org.inkstead.app.ui.AppSettings
@@ -34,13 +36,17 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class LumenFirstRunTest {
+    companion object {
+        @JvmField @org.junit.ClassRule val orientation = org.inkstead.app.lumen.share.ExchangeOrientation()
+    }
+
     @get:Rule
     val compose = createComposeRule()
 
     private fun show(settings: AppSettings, onSync: ((SyncPick) -> Unit)? = null, onFinish: (FirstRunEnd) -> Unit) {
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                InksteadTheme { FirstRun(folderOffered = false, onSync = onSync, onFinish = onFinish) }
+                ReviewTheme { FirstRun(folderOffered = false, onSync = onSync, onFinish = onFinish) }
             }
         }
     }
@@ -115,5 +121,16 @@ class LumenFirstRunTest {
         assertTrue(compose.onAllNodesWithTag("lumenFirstRunAura").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("onboardingStep").assertTextContains("Step 1 of 3")
         compose.onNodeWithText("Your notes, by pen, in plain files.").assertIsDisplayed()
+    }
+
+    @Test fun chooseLanguageBeforeStartingOrPairing() {
+        show(lumenOn()) {}
+        val chooser = compose.onNodeWithTag("onboardingLanguage").fetchSemanticsNode()
+        val start = compose.onNodeWithTag("onboardingStart").fetchSemanticsNode()
+        assertTrue(chooser.positionInRoot.y < start.positionInRoot.y)
+        compose.onNodeWithTag("welcomePrivacy").assertExists()
+        compose.reviewShot("FirstRun")
+        compose.onNodeWithTag("welcomePair").performScrollTo().performClick()
+        compose.onNodeWithTag("onboarding-pair").assertIsSelected()
     }
 }

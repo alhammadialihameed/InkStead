@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -30,24 +31,34 @@ import org.inkstead.app.ai.engineTitle
 import org.inkstead.app.design.LocalAppLocked
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.isolate
+import org.inkstead.inkdesign.InkButton
+import org.inkstead.inkdesign.InkButtonStyle
+import org.inkstead.inkdesign.LumenGlow
 import org.inkstead.inkdesign.InkSectionHeader
 import org.inkstead.inkdesign.LumenCard
+import org.inkstead.inkdesign.LumenTones
 import org.inkstead.inkdesign.lumenCard
 
 @Composable
-internal fun AssistantDashboard(home: AssistantHome, open: (HomeAction) -> Unit) {
+internal fun AssistantDashboard(home: AssistantHome, place: Boolean = false, open: (HomeAction) -> Unit) {
     if (LocalAppLocked.current || home.actions.isEmpty()) return
     val ink = LocalInkColors.current
     val type = MaterialTheme.typography
     val tools = home.actions.filter { it in home.engines }
     val privacy = home.actions - tools.toSet()
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    Box(if (place) Modifier.fillMaxSize().background(ink.surfaceGrouped) else Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().background(ink.surfaceGrouped)
+            Modifier.widthIn(max = if (place) 980.dp else 640.dp).fillMaxWidth().background(ink.surfaceGrouped)
                 .verticalScroll(rememberScrollState()).padding(16.dp).testTag("aiDashboard"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (place) {
+                Text(stringResource(R.string.lumen_area_ai), Modifier.semantics { heading() },
+                    style = type.headlineLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = ink.onSurface)
+                if (HomeAction.Ask in tools || HomeAction.Summary in tools) {
+                    AssistantHero(home, open)
+                }
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LumenAiBadge()
                 Text(stringResource(R.string.lumen_ai_assistant), Modifier.weight(1f).semantics { heading() },
                     style = type.headlineSmall, color = ink.onSurface)
@@ -58,8 +69,9 @@ internal fun AssistantDashboard(home: AssistantHome, open: (HomeAction) -> Unit)
                     tools.chunked(columns).forEach { group ->
                         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             group.forEach { action ->
-                                ToolCard(action, Modifier.weight(1f).fillMaxHeight()) { open(action) }
+                                ToolCard(action, place, Modifier.weight(1f).fillMaxHeight().heightIn(min = if (columns == 2) 150.dp else 116.dp)) { open(action) }
                             }
+                            repeat(columns - group.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -102,12 +114,54 @@ internal fun AssistantDashboard(home: AssistantHome, open: (HomeAction) -> Unit)
 }
 
 @Composable
-private fun ToolCard(action: HomeAction, modifier: Modifier, open: () -> Unit) {
+private fun AssistantHero(home: AssistantHome, open: (HomeAction) -> Unit) {
+    val ink = LocalInkColors.current
+    val type = MaterialTheme.typography
+    val ask = HomeAction.Ask in home.engines
+    val primary = if (ask) HomeAction.Ask else HomeAction.Summary
+    val external = home.engines.getValue(primary).kind.isExternal
+    val mixed = home.engines[HomeAction.Summary]?.kind?.isExternal?.let { it != external } == true
+    LumenGlow(false, Modifier.fillMaxWidth().testTag("aiHero")) {
+        Text(stringResource(if (mixed) R.string.lumen_ai_assistant else if (external) R.string.ai_leaves_device else R.string.lumen_ai_here),
+            color = ink.onSurfaceMuted, style = type.labelMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(if (ask) R.string.ai_ask_notes else R.string.lumen_ai_summary_title),
+                Modifier.weight(1f, fill = false), style = type.titleLarge, color = ink.onSurface)
+            LumenAiBadge()
+        }
+        Text(stringResource(if (ask) R.string.lumen_ai_intro else R.string.lumen_ai_summary),
+            color = ink.onSurface, style = type.bodyMedium)
+        FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ask) InkButton(stringResource(R.string.ai_ask), { open(HomeAction.Ask) },
+                Modifier.testTag("aiHeroAsk"), icon = painterResource(R.drawable.ic_ai))
+            if (HomeAction.Summary in home.engines) {
+                val summary = Modifier.testTag("aiHeroSummary")
+                InkButton(
+                    onClick = { open(HomeAction.Summary) },
+                    modifier = if (ask) summary.background(LumenTones.secondary(ink), CircleShape) else summary,
+                    style = if (ask) InkButtonStyle.Quiet else InkButtonStyle.Primary,
+                ) {
+                    Text(
+                        stringResource(R.string.lumen_ai_summary_title),
+                        color = if (ask) LumenTones.onSecondary(ink) else ink.onAccentFill,
+                        style = type.labelLarge,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolCard(action: HomeAction, place: Boolean, modifier: Modifier, open: () -> Unit) {
     val ink = LocalInkColors.current
     val (icon, description) = when (action) {
-        HomeAction.Ask -> R.drawable.ic_ai to R.string.lumen_ai_ask
-        HomeAction.Summary -> R.drawable.ic_text to R.string.lumen_ai_summary
-        HomeAction.Views -> R.drawable.ic_grid to R.string.lumen_ai_views
+        HomeAction.Ask -> R.drawable.ic_lumen_question_answer to R.string.lumen_ai_ask
+        HomeAction.Summary -> R.drawable.ic_lumen_summarize to R.string.lumen_ai_summary
+        HomeAction.Views -> R.drawable.ic_lumen_view_agenda to (if (place) R.string.lumen_ai_place_views else R.string.lumen_ai_views)
+        HomeAction.Cards -> R.drawable.ic_lumen_style to R.string.ai_feature_cards_hint
+        HomeAction.Listen -> R.drawable.ic_lumen_headphones to R.string.ai_feature_listen_hint
+        HomeAction.Recording -> R.drawable.ic_mic to R.string.ai_feature_ask_recording_hint
         else -> error("Expected an assistant tool")
     }
     Column(
@@ -115,10 +169,10 @@ private fun ToolCard(action: HomeAction, modifier: Modifier, open: () -> Unit) {
             .testTag("aiHome$action").padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.size(40.dp).background(ink.aiContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink.ai)
+        Box(Modifier.size(40.dp).background(LumenTones.tertiary(ink), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), null, Modifier.size(22.dp), tint = LumenTones.onTertiary(ink))
         }
-        Text(stringResource(action.label), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
+        Text(stringResource(if (place && action == HomeAction.Ask) R.string.ai_ask_notes else action.label), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)
         Text(stringResource(description), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
     }
 }

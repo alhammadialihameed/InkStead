@@ -19,6 +19,7 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.study.StudyScreen
+import org.inkstead.app.study.study
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
@@ -44,12 +45,22 @@ class LumenStudyScreenTest {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(CoreBridge.core, File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
         val library = repository.library
-        for (name in listOf("Biology", "Chemistry", "Geography")) {
+        for ((name, cards) in listOf(
+            "Biology" to "Where is DNA stored?::Nucleus\nWhere is ATP made?::Mitochondria\nWhat carries oxygen?::Haemoglobin",
+            "Chemistry" to "Atomic number of oxygen?::8\nAtomic number of carbon?::6\nWhat is NaCl?::Sodium chloride",
+            "Geography" to "Capital of Japan?::Tokyo\nCapital of Norway?::Oslo\nCapital of Belgium?::Brussels",
+        )) {
             val note = library.createNote("", name)
             library.openNote(note.path).apply {
-                setText("#flashcards/$name\n\nQuestion::Answer\n\nSecond question::Answer\n")
+                setText("#flashcards/$name\n\n$cards\n")
                 save()
             }
+        }
+        val now = System.currentTimeMillis()
+        val study = repository.study
+        val cards = study.queue("", 0, now).cards
+        cards.take(3).forEachIndexed { index, card ->
+            study.rate(card.id, 3, 18_000, now - (2 - index) * 86_400_000L)
         }
         val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Study, lumen) }
         val snackbar = SnackbarHostState()

@@ -13,6 +13,9 @@ import org.inkstead.app.search.SearchTab
  * same search as the screen without Lumen (searchLibraries); this only picks and orders them.
  */
 object LumenSearchModel {
+    // The query menu covers notes, notebooks and files. Only folders need an extra kind switch.
+    fun needsKindChips(kinds: List<ItemKind>, selected: ItemKind?) = ItemKind.Folder in kinds || selected != null
+
     /** The order of the kind chips after "All", as in the Library. */
     private val kindOrder = listOf(ItemKind.Notebook, ItemKind.Note, ItemKind.File, ItemKind.Folder)
 

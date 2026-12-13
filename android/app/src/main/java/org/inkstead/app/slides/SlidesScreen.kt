@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -67,6 +68,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -130,6 +134,25 @@ import org.inkstead.inkdesign.lumenMotionMode
 import org.inkstead.inkdesign.lumenToastRiseIn
 import org.inkstead.inkdesign.lumenToastSinkOut
 
+// Counts and slides share the exact same split, including the speaker-note safety check.
+// The picker only needs the sizes, so it never renders diagrams or prepares slide images.
+private suspend fun splitDecks(
+    repository: InkRepository,
+    path: String,
+    body: String,
+    modes: List<PresentationSplit>,
+    protectNotes: Boolean,
+): Map<PresentationSplit, SlideDeck> = repository.know {
+    val headings = if (PresentationSplit.H1 in modes || PresentationSplit.H2 in modes) {
+        MarkdownEditing.outline(body, repository.core.markdownSpans(body))
+    } else emptyList()
+    val original = slides(path, body)
+    modes.associateWith { mode ->
+        val candidate = mode.apply(original, body, headings) { slides(path, it) }
+        if (protectNotes) original.safeSplit(candidate) else candidate
+    }
+}
+
 /** The deck of a note, with formulas and diagrams drawn from the render cache. */
 internal suspend fun loadDeck(
     context: Context,
@@ -141,16 +164,7 @@ internal suspend fun loadDeck(
 ): SlideDeck? {
     val body = text ?: runCatching { repository.io { openNote(path).text() } }.getOrNull() ?: return null
     val deck = runCatching {
-        repository.know {
-            val headings = if (split == PresentationSplit.H1 || split == PresentationSplit.H2) {
-                MarkdownEditing.outline(body, repository.core.markdownSpans(body))
-            } else {
-                emptyList()
-            }
-            val original = slides(path, body)
-            val candidate = split.apply(original, body, headings) { slides(path, it) }
-            if (protectNotes) original.safeSplit(candidate) else candidate
-        }
+        splitDecks(repository, path, body, listOf(split), protectNotes).getValue(split)
     }.getOrNull() ?: return null
     val settings = KnowledgeSettings.forApp(context)
     val library = runCatching { repository.knowledge }.getOrNull()
@@ -205,6 +219,53 @@ internal fun SlideBox(deck: SlideDeck, index: Int, modifier: Modifier = Modifier
     )
 }
 
+// A grid of simple headings and paragraphs does not need a browser per cell. Keep the
+// original renderer for everything with formatting, diagrams, tables, images or formulas.
+private val simpleBlock = Regex("""<(h[1-3]|p)(?: id="[^"]*")?>([^<]*)</\1>""", RegexOption.IGNORE_CASE)
+
+internal fun simpleSlideBlocks(html: String): List<Pair<String, String>>? {
+    if (simpleBlock.replace(html, "").isNotBlank()) return null
+    return simpleBlock.findAll(html).map { it.groupValues[1].lowercase() to it.groupValues[2] }
+        .toList().takeIf { it.isNotEmpty() }
+}
+
+@Composable
+private fun SlidePreview(deck: SlideDeck, index: Int, scrolling: Boolean) {
+    val blocks = remember(deck, index) {
+        simpleSlideBlocks(deck.slides[index].html)?.map { (tag, text) ->
+            tag to android.text.Html.fromHtml(text, android.text.Html.FROM_HTML_MODE_COMPACT).toString()
+        }
+    }
+    if (blocks == null || scrolling || deck.theme == "contrast") {
+        SlideBox(deck, index, Modifier.fillMaxWidth(), scrolling)
+        return
+    }
+    val theme = if (deck.theme == "dark") SlidesDark else InkTokens.Theme.PAPER.colors
+    val color = theme.onSurface
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides if (deck.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+    ) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().aspectRatio(SlideHtml.ratio(deck.aspect)).background(if (deck.theme == "dark") theme.surfaceRaised else theme.page),
+        ) {
+            val width = maxWidth
+            val em = width.value * .031f / androidx.compose.ui.platform.LocalDensity.current.fontScale
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = width * .07f, vertical = width * .06f),
+                verticalArrangement = Arrangement.spacedBy(width * .015f, if (index == 0) Alignment.CenterVertically else Alignment.Top),
+            ) {
+                blocks.forEach { (tag, text) ->
+                    val size = em * when (tag) { "h1" -> 2.1f; "h2" -> 1.6f; "h3" -> 1.25f; else -> 1f }
+                    Text(text, color = color, fontSize = size.sp, lineHeight = (size * 1.2f).sp,
+                        fontFamily = if (tag == "p") FontFamily.SansSerif else FontFamily.Serif,
+                        fontWeight = if (tag == "p") FontWeight.Normal else FontWeight.Bold)
+                    if (tag != "p") Box(Modifier.size(width * .072f, width * .004f).background(theme.accent))
+                }
+            }
+        }
+    }
+}
+
 /** The slide on an external display (MD-20): only the slide, full screen. */
 class SlidePresentation(
     context: Context,
@@ -243,13 +304,33 @@ private class InkStroke(val points: List<Offset>, val endedAt: Long)
  */
 @Composable
 fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    if (LocalAppSettings.current?.lumen?.slides == true) {
+        var mode by androidx.compose.runtime.saveable.rememberSaveable(path) { mutableStateOf(PresentationSplit.Manual) }
+        var choosing by remember(path) { mutableStateOf(false) }
+        androidx.compose.runtime.key(path, mode) {
+            PresentationStage(repository, path, mode, onClose, modifier, onSplit = { choosing = true })
+        }
+        if (choosing) {
+            var counts by remember(path) { mutableStateOf<Map<PresentationSplit, Int>?>(null) }
+            LaunchedEffect(repository, path) {
+                counts = withContext(Dispatchers.IO) {
+                    try {
+                        val body = repository.io { openNote(path).text() }
+                        splitDecks(repository, path, body, PresentationSplit.entries, true).mapValues { it.value.slides.size }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyMap()
+                    }
+                }
+            }
+            LumenSplitSheet(mode, counts, { mode = it; choosing = false }, { choosing = false })
+        }
+        return
+    }
     var split by remember(path) { mutableStateOf<PresentationSplit?>(null) }
     val selected = split
     if (selected == null) {
-        if (LocalAppSettings.current?.lumen?.slides == true) {
-            LumenSplitSheet({ split = it }, onClose)
-            return
-        }
         InkAlertDialog(
             onDismissRequest = onClose,
             title = { Text(stringResource(R.string.md_present_split)) },
@@ -277,7 +358,7 @@ fun SlidesScreen(repository: InkRepository, path: String, onClose: () -> Unit, m
             confirmButton = { InkButton(stringResource(R.string.cancel), onClose, style = InkButtonStyle.Quiet) },
         )
     } else {
-        PresentationStage(repository, path, selected, onClose, modifier)
+        PresentationStage(repository, path, selected, onClose, modifier, onSplit = { split = null })
     }
 }
 
@@ -288,6 +369,7 @@ private fun PresentationStage(
     split: PresentationSplit,
     onClose: () -> Unit,
     modifier: Modifier,
+    onSplit: () -> Unit,
 ) {
     val context = LocalContext.current
     val uiResources = androidx.compose.ui.platform.LocalResources.current
@@ -327,7 +409,9 @@ private fun PresentationStage(
 
     LaunchedEffect(path, split) {
         val d = loadDeck(context, repository, path, null, split, protectNotes = lumen)
-        if (d == null || d.slides.isEmpty()) failed = true else deck = d
+        withContext(Dispatchers.Main.immediate) {
+            if (d == null || d.slides.isEmpty()) failed = true else deck = d
+        }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     // The clock for the timer and the ink fade.
@@ -458,6 +542,13 @@ private fun PresentationStage(
     val elapsed = remember(now, clock) { clock.elapsed(SystemClock.elapsedRealtime()) }
     val privateScreen = local && screens.keys.all { it == route.audience }
     val presenter = lumen && route.privateView(privateScreen, presentation.value?.display?.displayId, appLocked)
+    val exportSlides: () -> Unit = {
+        if (d != null && exporting == null) scope.launch {
+            exporting = 0
+            try { SlidesPdf.share(context, path, d, scrolling) { exporting = it } }
+            finally { exporting = null }
+        }
+    }
     val controls: @Composable () -> Unit = {
         ReaderButton(R.drawable.ic_kb_present, R.string.deck_screen, tag = "slideScreen") { picker = true }
         ReaderButton(R.drawable.ic_grid, R.string.deck_overview, tag = "slideGrid") { overview = true }
@@ -467,13 +558,7 @@ private fun PresentationStage(
             ReaderButton(R.drawable.ic_pause, R.string.deck_pause) { clock = clock.toggle(SystemClock.elapsedRealtime()) }
         }
         InkButton(stringResource(R.string.deck_reset), { clock = clock.reset(SystemClock.elapsedRealtime()) }, style = InkButtonStyle.Quiet)
-        ReaderButton(R.drawable.ic_kb_export, R.string.kb_export_slides, enabled = exporting == null && d != null) {
-            if (d != null && exporting == null) scope.launch {
-                exporting = 0
-                try { SlidesPdf.share(context, path, d, scrolling) { exporting = it } }
-                finally { exporting = null }
-            }
-        }
+        ReaderButton(R.drawable.ic_kb_export, R.string.kb_export_slides, enabled = exporting == null && d != null) { exportSlides() }
     }
     BackHandler(onBack = onClose)
     val keys = Modifier.onPreviewKeyEvent { e ->
@@ -510,13 +595,26 @@ private fun PresentationStage(
                 KbChip(stringResource(R.string.close), selected = true, onClick = onClose)
             }
             d == null -> Unit
-            overview -> DeckOverview(count, { at ->
-                index = at
-                if (!startedTalk) clock = TalkClock(SystemClock.elapsedRealtime())
-                startedTalk = true
-                overview = false
-                chrome = true
-            }) { at -> SlideBox(d, at, Modifier.fillMaxWidth(), scrolling) }
+            overview -> {
+                val tips = remember(context) { context.getSharedPreferences("slide_tips", Context.MODE_PRIVATE) }
+                var showTip by remember { mutableStateOf(!tips.getBoolean("source_dismissed", false)) }
+                DeckOverview(
+                    d, path.substringAfterLast('/').substringBeforeLast('.'), split, index, onClose, onSplit,
+                    showTip = showTip,
+                    onDismissTip = {
+                        showTip = false
+                        tips.edit().putBoolean("source_dismissed", true).apply()
+                    },
+                    onExport = exportSlides.takeIf { exporting == null },
+                    onPresent = { at ->
+                        index = at
+                        if (!startedTalk) clock = TalkClock(SystemClock.elapsedRealtime())
+                        startedTalk = true
+                        overview = false
+                        chrome = true
+                    },
+                ) { at -> SlidePreview(d, at, scrolling) }
+            }
             presenter -> InkDialog(onClose, DialogProperties(
                 securePolicy = SecureFlagPolicy.SecureOn, usePlatformDefaultWidth = false,
             )) {

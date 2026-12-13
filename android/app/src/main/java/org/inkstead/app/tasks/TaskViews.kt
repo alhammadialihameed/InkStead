@@ -12,6 +12,7 @@ import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.knowledge.TaskFilter
 import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.app.knowledge.know
+import org.inkstead.app.lumen.tasks.TaskScope
 
 /**
  * The saved views of the Tasks overview and which one is open (flow 9). On a tablet they sit
@@ -67,8 +68,16 @@ object TaskViews {
         }
         val open = all.filter { !it.done }
         openCount = open.size
-        counts = saved.associate { v -> v.name to open.count { TaskFilters.matches(it, v.filter.copy(includeDone = false), v.sources) } }
+        counts = viewCounts(saved, open, java.time.LocalDate.now())
     }
+
+    /** The phone also has completed items available for a saved Done list. */
+    internal fun viewCounts(views: List<TaskGroups.SavedView>, tasks: List<TaskItem>, today: java.time.LocalDate): Map<String, Int> =
+        views.associate { view ->
+            val scope = TaskScope.from(view.scope)
+            val filter = view.filter.copy(includeDone = true)
+            view.name to tasks.count { scope.includes(it, today, view.filter.includeDone) && TaskFilters.matches(it, filter, view.sources) }
+        }
 
     /** The drawable of a saved view's icon. */
     fun iconRes(icon: String): Int = when (icon) {

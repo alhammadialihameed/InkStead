@@ -4,15 +4,22 @@ package org.inkstead.app.lumen.pdf
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,9 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
@@ -37,12 +49,99 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.editor.MoreToolsButton
 import org.inkstead.app.editor.label
 import org.inkstead.app.ink.EditorTool
-import org.inkstead.app.lumen.notebook.LumenPagePill
 import org.inkstead.app.lumen.notebook.LumenTrayDock
 import org.inkstead.app.lumen.notebook.LumenTrayLayout
 import org.inkstead.app.reader.BarRule
 import org.inkstead.app.reader.ReaderButton
-import org.inkstead.inkdesign.TrayDockTokens
+import org.inkstead.app.ui.isolate
+
+internal fun pdfSubtitle(page: String, parent: String): String {
+    val folder = parent.substringAfterLast('/')
+    return if (folder.isBlank()) page else "$page · ${isolate(folder)}"
+}
+
+@Composable
+private fun PdfPosition(page: Int, count: Int, onPages: () -> Unit) {
+    val spoken = stringResource(R.string.editor_context, page + 1, count)
+    val locale = LocalConfiguration.current.locales[0]
+    Box(
+        Modifier.sizeIn(minWidth = 56.dp, minHeight = 48.dp)
+            .testTag("lumen.pagePill").semantics { contentDescription = spoken }
+            .clickable(role = Role.Button, onClick = onPages),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(String.format(locale, "%d / %d", page + 1, count),
+            style = MaterialTheme.typography.labelLarge, color = LocalInkColors.current.onSurface)
+    }
+}
+
+@Composable
+private fun PdfModes(writing: Boolean, toggle: () -> Unit) {
+    val ink = LocalInkColors.current
+    Row(Modifier.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+        listOf(R.string.canvas_read, R.string.canvas_write).forEachIndexed { index, label ->
+            val active = writing == (index == 1)
+            Box(
+                Modifier.sizeIn(minHeight = 48.dp, minWidth = 64.dp)
+                    .testTag(if (index == 0) "pdf.mode.read" else "pdf.mode.write")
+                    .selectable(active, role = Role.RadioButton) { if (!active) toggle() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(label),
+                    Modifier.then(if (active) Modifier.background(ink.accentFill, RoundedCornerShape(50)) else Modifier)
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    color = if (active) ink.onAccentFill else ink.onSurface,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun PdfPagesSheet(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    org.inkstead.app.design.InkBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleLarge, color = LocalInkColors.current.onSurface,
+            )
+            ReaderButton(R.drawable.ic_close, R.string.close, tag = "pdfPanelClose", onClick = onClose)
+        }
+        Box(Modifier.fillMaxHeight(0.58f)) { content() }
+    }
+}
+
+/** While writing, the tray takes the pager's place. The mode controls stay clear of the docked pens. */
+@Composable
+internal fun PdfWritingBar(onDone: () -> Unit, modifier: Modifier) {
+    val ink = LocalInkColors.current
+    Row(
+        modifier.horizontalScroll(rememberScrollState()).background(ink.surfaceSunken, RoundedCornerShape(50)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PdfModes(writing = true, toggle = onDone)
+        Box(
+            Modifier.sizeIn(minWidth = 64.dp, minHeight = 48.dp).testTag("toolAnnotate")
+                .clickable(role = Role.Button, onClick = onDone),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.done),
+                Modifier.background(ink.accentFill, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 7.dp),
+                style = MaterialTheme.typography.labelLarge, color = ink.onAccentFill,
+            )
+        }
+    }
+}
 
 /*
  * The Lumen PDF reader (LumenArea.Pdf, board read/pdf.js), the Android side of the iPad's LumenPDFTray: the
@@ -108,7 +207,6 @@ fun LumenPdfPageBar(
     page: Int,
     count: Int,
     compact: Boolean,
-    annotating: Boolean,
     sidebar: Boolean,
     bookmarked: Boolean,
     onPrevious: () -> Unit,
@@ -123,6 +221,7 @@ fun LumenPdfPageBar(
     val eink = LocalEink.current
     val shape = RoundedCornerShape(50)
     BoxWithConstraints(modifier) {
+        val showModes = !compact && maxWidth >= 396.dp
         val tight = maxWidth < LumenPdfLayout.PHONE_BAR.dp
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -130,8 +229,8 @@ fun LumenPdfPageBar(
             modifier = Modifier
                 .shadow(if (eink) 0.dp else 8.dp, shape)
                 .clip(shape)
-                .background(TrayDockTokens.fill(ink), shape)
-                .then(if (eink) Modifier.border(1.5.dp, TrayDockTokens.edge(ink), shape) else Modifier)
+                .background(ink.surfaceSunken, shape)
+                .then(if (eink) Modifier.border(1.5.dp, ink.onSurface, shape) else Modifier)
                 .testTag("lumen.pdfBar")
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -141,12 +240,13 @@ fun LumenPdfPageBar(
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ReaderButton(R.drawable.ic_chevron_left, R.string.lumen_pdf_previous_page, enabled = page > 0, tag = "pdfPreviousPage", onClick = onPrevious)
-                    LumenPagePill(index = page, count = count.coerceAtLeast(1), onClick = onPages)
+                    PdfPosition(page, count.coerceAtLeast(1), onPages)
                     ReaderButton(R.drawable.ic_chevron_right, R.string.lumen_pdf_next_page, enabled = page < count - 1, tag = "pdfNextPage", onClick = onNext)
                 }
             }
             BarRule()
-            ReaderButton(R.drawable.ic_kb_pen, if (annotating) R.string.canvas_read else R.string.canvas_write, pressed = annotating, tag = "toolAnnotate", onClick = onAnnotate)
+            if (showModes) PdfModes(writing = false, toggle = onAnnotate)
+            ReaderButton(R.drawable.ic_kb_pen, R.string.canvas_write, tag = "toolAnnotate", onClick = onAnnotate)
             if (compact) {
                 ReaderButton(
                     if (bookmarked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,

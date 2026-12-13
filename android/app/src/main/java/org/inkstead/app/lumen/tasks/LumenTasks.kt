@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,9 +19,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
@@ -39,11 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,13 +53,15 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
-import org.inkstead.app.knowledge.KbIconButton
 import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.app.knowledge.isolate
 import org.inkstead.app.lumen.library.LumenLargeTitle
@@ -71,39 +73,48 @@ import org.inkstead.app.tasks.TaskGroups
 import org.inkstead.app.tasks.priorityColorOf
 import org.inkstead.app.tasks.priorityName
 import org.inkstead.app.tasks.repeatLabel
-import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkEmptyState
 import org.inkstead.inkdesign.InkListMenu
 import org.inkstead.inkdesign.InkMenuItem
-import org.inkstead.inkdesign.InkTextField
 import org.inkstead.inkdesign.LumenCard
 import org.inkstead.inkdesign.TaskRowTokens
-import org.inkstead.inkdesign.lumenCard
-import java.time.LocalDate
+import org.inkstead.inkdesign.lumen.tasks.TaskAddButton
+import org.inkstead.inkdesign.lumen.tasks.TaskColors
 
 @Composable
 internal fun LumenTasksHead(subtitle: String, actions: @Composable () -> Unit) {
     val ink = LocalInkColors.current
-    Row(
-        Modifier.fillMaxWidth().testTag("lumenTasks"),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LumenLargeTitle(stringResource(R.string.tasks), null, Modifier.weight(1f))
-        Row(
-            Modifier.weight(1.5f, fill = false).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
-            verticalAlignment = Alignment.CenterVertically,
+    val heading: @Composable () -> Unit = {
+        Text(subtitle, Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted,
+            style = MaterialTheme.typography.labelMedium)
+        LumenLargeTitle(stringResource(R.string.tasks), null)
+    }
+    val buttons: @Composable () -> Unit = {
+        FlowRow(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp), horizontalArrangement = Arrangement.End,
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) { actions() }
     }
-    Text(subtitle, Modifier.testTag("tasksSubtitle"), color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("lumenTasks")) {
+        if (maxWidth >= 460.dp * LocalDensity.current.fontScale) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { heading() }
+                Column(Modifier.weight(1f)) { buttons() }
+            }
+        } else {
+            Column {
+                buttons()
+                heading()
+            }
+        }
+    }
 }
 
 @Composable
-internal fun LumenQuickAdd(onAdd: (QuickTask, (Boolean) -> Unit) -> Unit) {
+internal fun LumenQuickAdd(destination: String, date: LocalDate, onAdd: (QuickTask, (Boolean) -> Unit) -> Unit) {
     var draft by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
-    val task = rememberTask(draft, LocalDate.now())
+    val task = rememberTask(draft, date)
     var saving by remember { mutableStateOf(false) }
     val ready = task != null && !task.conflict && !saving
     fun submit() {
@@ -117,22 +128,38 @@ internal fun LumenQuickAdd(onAdd: (QuickTask, (Boolean) -> Unit) -> Unit) {
             }
         }
     }
-    Column {
+    val ink = LocalInkColors.current
+    val label = stringResource(R.string.lumen_tasks_quick)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+    Column(Modifier.padding(top = 10.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(vertical = Spacing.s3).lumenCard().padding(Spacing.s2),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
+            Modifier.fillMaxWidth().background(ink.surfaceRaised, shape)
+                .then(if (LocalEink.current) Modifier.border(1.dp, ink.outlineStrong, shape) else Modifier)
+                .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            InkTextField(
-                draft, { draft = it }, stringResource(R.string.lumen_tasks_quick),
-                modifier = Modifier.weight(1f).testTag("quickTaskText"),
-                showLabel = false, enabled = !saving,
+            Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(22.dp), tint = ink.accent)
+            BasicTextField(
+                value = draft, onValueChange = { draft = it }, singleLine = true, enabled = !saving,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("quickTaskText")
+                    .semantics { contentDescription = label },
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink.onSurface),
+                cursorBrush = SolidColor(ink.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
+                decorationBox = { input ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (draft.isEmpty()) Text(label, color = ink.onSurfaceMuted, style = MaterialTheme.typography.bodyMedium)
+                        input()
+                    }
+                },
             )
-            InkButton(stringResource(R.string.lumen_tasks_add), ::submit, enabled = ready, modifier = Modifier.testTag("quickTaskAdd"))
+            TaskAddButton(stringResource(R.string.lumen_tasks_add), ready, ::submit, Modifier.testTag("quickTaskAdd"))
         }
-        if (draft.isNotBlank()) TaskPreview(task)
+        if (draft.isNotBlank()) Box(Modifier.padding(start = 16.dp, top = 6.dp)) {
+            TaskPreview(task, destination)
+        }
     }
 }
 
@@ -142,7 +169,10 @@ internal fun LumenTaskSort(byPriority: Boolean, onSort: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     val current = stringResource(if (byPriority) R.string.kb_sorted_by_priority else R.string.kb_sorted_by_date)
     Box(Modifier.semantics(mergeDescendants = true) { stateDescription = current }) {
-        KbIconButton(R.drawable.ic_sort, stringResource(R.string.kb_change_sort), tag = "taskSort") { open = true }
+        org.inkstead.inkdesign.InkFilterChip(
+            stringResource(if (byPriority) R.string.lumen_tasks_sort_priority else R.string.lumen_tasks_sort_date),
+            false, { open = true }, modifier = Modifier.testTag("taskSort"),
+        )
         InkListMenu(
             expanded = open,
             onDismiss = { open = false },
@@ -199,7 +229,7 @@ internal fun LumenTaskRow(
     val state = stringResource(if (task.done) R.string.kb_task_done else R.string.kb_task_open)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 64.dp)
-            .then(if (highlighted) Modifier.background(ink.accentContainer).border(1.dp, ink.accent)
+            .then(if (highlighted) Modifier.background(TaskColors.current().tonal)
                 .semantics { selected = true } else Modifier)
             .combinedClickable(role = Role.Button, onClick = onOpen, onLongClick = onDate?.let { edit -> { edit(null) } })
             .padding(start = Spacing.s2, end = Spacing.s4, top = Spacing.s1, bottom = Spacing.s1)
@@ -225,22 +255,56 @@ internal fun LumenTaskRow(
                 Box(ring.border(2.dp, TaskRowTokens.boxEdge(ink), CircleShape))
             }
         }
-        // Use the actual pane width, since the inspector and the tablet rail can narrow the list.
-        BoxWithConstraints(Modifier.weight(1f)) {
-            if (maxWidth >= 480.dp * LocalDensity.current.fontScale) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    summary(Modifier.weight(1f))
-                    Box(Modifier.weight(1f, fill = false)) { TaskChips(task, today, notificationsOn, onDate) }
-                }
-            } else {
-                Column {
-                    summary(Modifier.fillMaxWidth())
-                    TaskChips(task, today, notificationsOn, onDate)
+        if (org.inkstead.app.ui.currentWidthClass().isCompact && task.source != "notebook" &&
+            task.stepsTotal == 0 && task.recurrence == null && TaskDisplay.extras(task).isEmpty()) {
+            CompactTaskBody(task, label, today, notificationsOn, onDate, Modifier.weight(1f))
+        } else {
+            // Use the actual pane width, since the inspector and the tablet rail can narrow the list.
+            BoxWithConstraints(Modifier.weight(1f)) {
+                if (maxWidth >= 480.dp * LocalDensity.current.fontScale) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        summary(Modifier.weight(1f))
+                        Box(Modifier.weight(1f, fill = false)) { TaskChips(task, today, notificationsOn, onDate) }
+                    }
+                } else {
+                    Column {
+                        summary(Modifier.fillMaxWidth())
+                        TaskChips(task, today, notificationsOn, onDate)
+                    }
                 }
             }
         }
         priorityColorOf(task.priority)?.let { color ->
             Icon(painterResource(R.drawable.ic_kb_flag), priorityName(task.priority), Modifier.size(18.dp), tint = color)
+        }
+    }
+}
+
+@Composable
+private fun CompactTaskBody(
+    task: TaskItem, title: String, today: LocalDate, notificationsOn: Boolean,
+    onDate: ((IntRect?) -> Unit)?, modifier: Modifier,
+) {
+    val ink = LocalInkColors.current
+    val date = TaskGroups.dateOf(task)
+    val overdue = !task.done && date != null && date < today
+    val due = date?.let { TaskDisplay.due(LocalResources.current, it, today) } ?: stringResource(R.string.kb_add_date)
+    val reminder = task.reminder?.let { reminderText(TaskDates.reminderLabel(it, date, TaskDisplay::weekday) ?: it) }
+    val color = if (overdue) ink.danger else ink.onSurfaceMuted
+    Column(modifier.padding(top = 4.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = if (task.done) ink.onSurfaceMuted else ink.onSurface,
+            textDecoration = if (task.done) TextDecoration.LineThrough else null)
+        val edit = if (onDate == null) Modifier else Modifier.clickable(role = Role.Button,
+            onClickLabel = stringResource(R.string.kb_change_date)) { onDate(null) }
+        Row(Modifier.then(edit).sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag("editTask"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(painterResource(if (reminder == null) R.drawable.ic_kb_calendar
+                else if (notificationsOn) R.drawable.ic_kb_bell else R.drawable.ic_kb_bell_off),
+                if (reminder != null && !notificationsOn) stringResource(R.string.lumen_tasks_muted, reminder) else null,
+                Modifier.size(16.dp), tint = color)
+            val dateLabel = if (overdue) stringResource(R.string.lumen_tasks_overdue, due) else due
+            Text(listOfNotNull(dateLabel, reminder, isolate(TaskDisplay.fileName(task.path))).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = color)
         }
     }
 }
@@ -318,68 +382,3 @@ internal fun reminderText(label: String): String = clockOrRange.replace(label) {
 
 internal fun taskSource(fileAndLocation: String, folder: String): String =
     if (folder.isEmpty()) fileAndLocation else fileAndLocation + " · " + isolate(folder)
-
-/** Phone shortcuts use the same saved filters and text files as the Views menu. */
-@Composable
-internal fun TaskShortcuts(
-    views: List<TaskGroups.SavedView>,
-    counts: Map<String, Int>,
-    todo: String,
-    calendar: String,
-    tasks: List<TaskItem>,
-    today: LocalDate,
-    active: TaskShortcut?,
-    onSelect: (TaskShortcut) -> Unit,
-    viewIcon: (String) -> Int,
-    onView: (String) -> Unit,
-    onTodo: () -> Unit,
-    onCalendar: () -> Unit,
-) {
-    val ink = LocalInkColors.current
-    val numbers = java.text.NumberFormat.getIntegerInstance(androidx.compose.ui.platform.LocalConfiguration.current.locales[0])
-    @Composable
-    fun Shortcut(
-        label: String, icon: Int, tag: String, count: Int? = null,
-        chosen: Boolean? = null, action: () -> Unit,
-    ) {
-        Row(
-            Modifier.fillMaxWidth()
-                .then(if (chosen == true) Modifier.background(ink.accentContainer).border(1.dp, ink.accent) else Modifier)
-                .then(if (chosen != null) Modifier.semantics { selected = chosen } else Modifier)
-                .clickable(role = Role.Button, onClick = action)
-                .heightIn(min = InkTokens.Size.hitTarget).testTag(tag).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(painterResource(icon), null, Modifier.size(20.dp), tint = ink.onSurface)
-            Text(label, Modifier.weight(1f), color = ink.onSurface)
-            if (count != null) Text(numbers.format(count), color = ink.onSurfaceMuted)
-            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(20.dp), tint = ink.onSurfaceMuted)
-        }
-    }
-    if (views.isNotEmpty()) {
-        org.inkstead.inkdesign.InkSectionHeader(stringResource(R.string.kb_saved_views))
-        LumenCard(Modifier.fillMaxWidth()) {
-            Column {
-                views.take(3).forEach { view ->
-                    Shortcut(view.name, viewIcon(view.icon), "taskShortcutView", counts[view.name]) {
-                        onView(view.name)
-                    }
-                }
-            }
-        }
-    }
-    org.inkstead.inkdesign.InkSectionHeader(stringResource(R.string.lumen_tasks_shortcuts))
-    LumenCard(Modifier.fillMaxWidth()) {
-        Column {
-            Shortcut(isolate(todo), R.drawable.ic_kb_checklist, "taskShortcutTodo", action = onTodo)
-            HorizontalDivider(color = ink.outline)
-            Shortcut(isolate(calendar), R.drawable.ic_kb_calendar, "taskShortcutCalendar", action = onCalendar)
-            HorizontalDivider(color = ink.outline)
-            val reminders = TaskShortcut.Reminders
-            Shortcut(stringResource(R.string.lumen_tasks_reminders), R.drawable.ic_kb_bell, "taskShortcutReminders",
-                tasks.count(reminders::includes), active == reminders) { onSelect(reminders) }
-        }
-    }
-    TaskWeek(today, tasks, active, onSelect)
-}

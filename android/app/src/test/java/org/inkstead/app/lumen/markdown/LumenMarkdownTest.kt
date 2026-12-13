@@ -45,6 +45,18 @@ class LumenMarkdownTest {
     private fun lineHeightAt(s: AnnotatedString, start: Int) = s.paragraphStyles.filter { it.start == start }.map { it.item.lineHeight }
 
     @Test
+    fun liveNoteLinksUseTheTagPaletteWithoutChangingSourceOffsets() {
+        val link = "[[Thesis]]"
+        fun styled(lumen: Boolean, live: Boolean) = styleMarkdown(
+            link, listOf(MdSpan(0, link.length, MdSpanKind.Wikilink)), colors, live, 0..0, lumen = lumen,
+        )
+        val preview = styled(true, true)
+        assertEquals(link, preview.text)
+        assertEquals(colors.tagBackground, preview.spanStyles.single().item.background)
+        assertEquals(styled(false, false), styled(true, false))
+    }
+
+    @Test
     fun theFlagIsOffByDefault() {
         assertFalse(AppSettings.inMemory().lumen.markdown)
         val settings = AppSettings.inMemory()
@@ -68,8 +80,11 @@ class LumenMarkdownTest {
     fun flagOnGivesBoldHeadingsAndArabicLineHeights() {
         val s = style(lumen = true)
         assertEquals(text, s.text)
-        val weights = s.spanStyles.filter { it.item.fontSize != androidx.compose.ui.unit.TextUnit.Unspecified }.map { it.item.fontWeight }
-        assertEquals(listOf(FontWeight.Bold, FontWeight.Bold), weights)
+        val headings = s.spanStyles.filter { it.item.fontWeight == FontWeight.Bold }
+        assertEquals(listOf(0, h2), headings.map { it.start })
+        val hidden = s.spanStyles.single { it.item.color == Color.Transparent }
+        assertEquals(h2, hidden.start)
+        assertEquals("## ", text.substring(hidden.start, hidden.end))
         // The Latin heading keeps its token; the Arabic heading and body get the taller Arabic ones.
         assertEquals(listOf(InkTokens.LineHeight.mdH1), lineHeightAt(s, 0))
         assertEquals(listOf(InkTokens.LineHeight.arHeading), lineHeightAt(s, h2))

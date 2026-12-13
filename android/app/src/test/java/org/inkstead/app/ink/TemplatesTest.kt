@@ -22,6 +22,15 @@ class TemplatesTest {
         assertTrue(rules.all { it.y1 < h })
     }
 
+    @Test(timeout = 1_000)
+    fun whiteboardBoundsNeverAllocateAPaperPattern() {
+        for (name in listOf("lined", "grid", "dotted")) {
+            assertTrue(Templates.pattern(name, 1_000_000f, h).isEmpty)
+            assertTrue(Templates.pattern(name, w, 1_000_001f).isEmpty)
+            assertTrue(Templates.pattern(name, 1_000_000f, 1_000_000f).isEmpty)
+        }
+    }
+
     @Test
     fun builtinPatterns() {
         assertTrue(Templates.pattern("blank", w, h).isEmpty)

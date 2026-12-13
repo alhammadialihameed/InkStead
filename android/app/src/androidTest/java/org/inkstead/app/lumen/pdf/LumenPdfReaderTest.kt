@@ -18,8 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -138,19 +137,10 @@ class LumenPdfReaderTest {
         compose.waitForTag("pdf.grid.1")
         compose.onNodeWithTag("pdf.grid.0").assertDoesNotExist()
         compose.onNodeWithTag("pdf.grid.2").assertDoesNotExist()
-        val label = compose.onNodeWithTag("pdfLabel-Bookmarks", useUnmergedTree = true).fetchSemanticsNode()
-        val layouts = mutableListOf<TextLayoutResult>()
-        label.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        compose.onNodeWithTag("tab-Notes").assertIsDisplayed()
+        compose.onNodeWithTag("pdf.filter.Bookmarked").performScrollTo().assertIsDisplayed()
         pdfShot("$variant-annotated")
-        val layout = layouts.single()
-        assertEquals(1, layout.lineCount)
-        assertFalse(layout.isLineEllipsized(0))
-        assertEquals(layout.layoutInput.text.length, layout.getLineEnd(0, visibleEnd = true))
-        // A scrollable row measures text with unbounded width. RTL line coordinates can
-        // be relative to that constraint, so compare the placed node with its measured width.
-        val visible = label.boundsInRoot.width
-        assertTrue("Bookmarks shows $visible of ${layout.size.width} pixels", visible + 1f >= layout.size.width)
-        compose.onNodeWithTag("pdf.filter.All").performClick()
+        compose.onNodeWithTag("pdf.filter.All").performScrollTo().performClick()
         compose.waitForTag("pdf.grid.0")
     }
 
@@ -161,6 +151,8 @@ class LumenPdfReaderTest {
     private fun inspectorShot(variant: String, language: String = "en", dark: Boolean = false) {
         open(true, language = language, dark = dark)
         val page = bounds("inkSurface")
+        compose.onNodeWithTag("pdfMoreButton").performClick()
+        compose.waitForTag("pdfInspector")
         compose.onNodeWithTag("pdfInspector").performClick()
         compose.waitForTag("pdfInspectorBody")
         assertEquals(page, bounds("inkSurface"))
@@ -223,7 +215,10 @@ class LumenPdfReaderTest {
             assertTrue("the $name tray $tray keeps off the screen's edges", tray.left >= edge && tray.right <= window - edge)
             // The bar's buttons keep their size, beside a rail too.
             val button = 40 * compose.density.density
-            for (tag in listOf("pdfPreviousPage", "pdfNextPage", "toolAnnotate")) {
+            val buttons = if (gone("lumen.pdfBar")) {
+                listOf("pdf.mode.read", "pdf.mode.write", "toolAnnotate")
+            } else listOf("pdfPreviousPage", "pdfNextPage", "toolAnnotate")
+            for (tag in buttons) {
                 assertTrue("$tag is squeezed beside the $name tray: ${bounds(tag)}", bounds(tag).width >= button)
             }
             if (!gone("pdfBookmark")) assertTrue("the bookmark is squeezed beside the $name tray", bounds("pdfBookmark").width >= button)

@@ -3,6 +3,9 @@
 package org.inkstead.app.lumen.share
 
 import java.io.File
+import org.inkstead.app.R
+import org.inkstead.app.collab.MemberRole
+import org.inkstead.app.collab.Membership
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.inkstead.app.ui.AppSettings
@@ -12,6 +15,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LumenShareTest {
+    @Test fun onlyOwnersSeeOutgoingMembership() {
+        assertEquals(R.string.lumen_share_by_me, Membership(MemberRole.Owner, emptyList()).heading)
+        for (role in listOf(MemberRole.Admin, MemberRole.Editor, MemberRole.Reader)) {
+            assertEquals(R.string.lumen_share_with_me, Membership(role, emptyList()).heading)
+        }
+    }
+
     @Test
     fun shareIsIndependentAndIncludedInAll() {
         val flags = AppSettings.inMemory().lumen

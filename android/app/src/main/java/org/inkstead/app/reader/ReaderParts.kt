@@ -147,6 +147,7 @@ internal class OverflowItem(
 internal fun ReaderOverflowMenu(expanded: Boolean, onDismiss: () -> Unit, items: List<OverflowItem>) {
     val ink = LocalInkColors.current
     InkDropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = Modifier.testTag("readerOverflowMenu")) {
+        org.inkstead.app.workspace.SingleDocumentMenuItems(onDismiss)
         for (item in items) {
             DropdownMenuItem(
                 text = { Text(stringResource(item.label)) },

@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.sync
 
+import org.inkstead.app.lumen.share.reviewShot
+import org.inkstead.app.lumen.share.ReviewTheme
 import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
@@ -25,7 +27,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
-import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.InkCore
 import org.inkstead.app.ink.InkLibraryHandle
@@ -52,6 +53,10 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class LumenSyncScreenTest {
+    companion object {
+        @JvmField @org.junit.ClassRule val orientation = org.inkstead.app.lumen.share.ExchangeOrientation()
+    }
+
     @get:Rule
     val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
@@ -112,7 +117,7 @@ class LumenSyncScreenTest {
                 LocalResources provides localized.resources,
                 LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                InksteadTheme { SyncSettingsScreen(repository, "9.9.9", onBack = {}, onLibraryChanged = {}) }
+                ReviewTheme { SyncSettingsScreen(repository, "9.9.9", onBack = {}, onLibraryChanged = {}) }
             }
         }
     }
@@ -207,5 +212,15 @@ class LumenSyncScreenTest {
         waitForTag("addDevice")
         compose.onNodeWithText("Scan this code with your other tablet").assertIsDisplayed()
         assertEquals(0, synced)
+    }
+
+    @Test fun bothDeviceActionsAreInsideTheStatusCard() {
+        show(lumen = true)
+        waitForTag("lumenSyncNow")
+        for (action in listOf("lumenSyncNow", "lumenSyncAddDevice")) {
+            compose.onNode(hasTestTag(action) and hasAnyAncestor(hasTestTag("syncHero"))).assertExists()
+        }
+        assertFalse(exists("syncAddDeviceRow"))
+        compose.reviewShot("Sync")
     }
 }

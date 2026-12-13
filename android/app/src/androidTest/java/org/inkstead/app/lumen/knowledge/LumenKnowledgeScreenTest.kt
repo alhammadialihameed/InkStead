@@ -29,6 +29,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -48,7 +51,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
-class LumenKnowledgeScreenTest {
+class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val folder = File(context.filesDir, "knowledge-${System.nanoTime()}").apply { mkdirs() }
@@ -78,10 +81,10 @@ class LumenKnowledgeScreenTest {
         note("Book", "#reading")
         library.markOpened("Waves.md")
         val frequency = places.library.createNote("", "Frequency")
-        places.library.openNote(frequency.path).apply { setText("[[Waves]]"); save() }
+        places.library.openNote(frequency.path).apply { setText("The frequency of [[Waves]] is measured in hertz."); save() }
         places.library.markOpened(frequency.path)
         places.library.openNote(places.library.createNote("", "Waves").path).apply {
-            setText("[[Frequency]]\n\n```base\nviews: [{type: list, name: Books}]\n```\n\n```base\nviews: [\n```")
+            setText("[[Frequency]] [[Amplitude]] [[Phase]] [[Period]] [[Oscillations]]\n\n```base\nviews: [{type: list, name: Books}]\n```\n\n```base\nviews: [\n```")
             save()
         }
         for ((name, tag) in listOf("Book" to "reading", "Lecture" to "reading", "Paper" to "reading/research")) {
@@ -171,12 +174,14 @@ class LumenKnowledgeScreenTest {
         compose.runOnIdle { destination.value = "knowledge" }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("knowledgeHome").fetchSemanticsNodes().isNotEmpty() }
         if (compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()) {
-            compose.onNodeWithTag("knowledgeBases").performScrollTo().performClick()
+            compose.onNodeWithTag("knowledgeBases").assertIsDisplayed().performClick()
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("databaseList").fetchSemanticsNodes().isNotEmpty() }
         val text = "databaseText-Waves.md#1"
         compose.onNodeWithTag("databaseList").performScrollToNode(hasTestTag(text))
-        compose.onNodeWithText("Waves", substring = true).assertIsDisplayed()
+        compose.onNode(
+            hasText("Waves", substring = true) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        ).assertIsDisplayed()
         compose.onNodeWithText("Waves.md#", substring = true).assertDoesNotExist()
         compose.onNodeWithTag(text).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("views: [").fetchSemanticsNodes().isNotEmpty() }
@@ -187,7 +192,9 @@ class LumenKnowledgeScreenTest {
         show(true)
         compose.runOnIdle { destination.value = "knowledge" }
         awaitTag("knowledgeHome")
-        if (compose.onAllNodesWithTag("knowledgeSplit").fetchSemanticsNodes().isNotEmpty()) {
+        if (compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()) {
+            awaitTag("knowledgeFocus")
+            compose.onNodeWithTag("knowledgeOpenFocus").assertExists()
             awaitTag("knowledgeReference")
             compose.onNodeWithTag("knowledgeReference").assertTextContains("Frequency", substring = true)
             awaitTag("graphNode-Frequency")
@@ -196,6 +203,11 @@ class LumenKnowledgeScreenTest {
             compose.onNodeWithTag("knowledgeReference").assertTextContains("Waves", substring = true)
             compose.onNodeWithTag("knowledgeCentre").assertTextContains("Frequency.md", substring = true)
         } else {
+            awaitTag("knowledgeCreateToday")
+            compose.onNodeWithTag("lumenLargeTitle").assertIsDisplayed()
+            compose.onNodeWithTag("knowledgeCalendar").assertIsDisplayed()
+            compose.onNodeWithTag("knowledgeCreateToday").performClick()
+            awaitTag("knowledgeOpenToday")
             compose.onNodeWithTag("knowledgeGraph").performScrollTo().performClick()
             awaitTag("graphCenter")
             compose.onNodeWithTag("knowledgeMentionsList").assertDoesNotExist()
@@ -240,6 +252,9 @@ class LumenKnowledgeScreenTest {
             compose.runOnIdle { destination.value = view }
             compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag(tag).assertIsDisplayed()
+            if (view == "knowledge" && compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isEmpty()) {
+                awaitTag("knowledgeCreateToday")
+            }
             if (view == "knowledge" && compose.onAllNodesWithTag("lumenGraph").fetchSemanticsNodes().isNotEmpty()) {
                 compose.waitUntil(10_000) { compose.onAllNodesWithTag("graphCenter").fetchSemanticsNodes().isNotEmpty() }
             }
@@ -250,7 +265,7 @@ class LumenKnowledgeScreenTest {
             capture("$view-", language, dark)
             if (view == "knowledge") {
                 val tablet = compose.onAllNodesWithTag("knowledgeBases").fetchSemanticsNodes().isNotEmpty()
-                if (tablet) compose.onNodeWithTag("knowledgeBases").performScrollTo().performClick()
+                if (tablet) compose.onNodeWithTag("knowledgeBases").assertIsDisplayed().performClick()
                 else {
                     for ((tab, loaded) in listOf("Graph" to "graphCenter", "Mentions" to "knowledgeReference")) {
                         compose.onNodeWithTag("knowledge$tab").performScrollTo().performClick()
@@ -268,7 +283,10 @@ class LumenKnowledgeScreenTest {
                 compose.onNodeWithTag(view).performClick()
                 compose.onNodeWithTag("baseScreen").assertIsDisplayed()
                 compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-                compose.onNodeWithTag("knowledgeDaily").performScrollTo().performClick()
+                val daily = compose.onNodeWithTag("knowledgeDaily")
+                // On tablets Daily is a fixed tab. On phones it is a row in Explore.
+                if (!tablet) daily.performScrollTo()
+                daily.assertIsDisplayed().performClick()
                 compose.onNodeWithTag("knowledgeMonth").assertIsDisplayed()
                 compose.onNodeWithText(localizedString(language, org.inkstead.app.R.string.kb_action_failed)).assertDoesNotExist()
                 capture("daily-", language, dark)

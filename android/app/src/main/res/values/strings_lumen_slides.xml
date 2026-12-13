@@ -4,4 +4,14 @@
     <string name="lumen_slides_end">End</string>
     <string name="lumen_slides_split">Split slides by</string>
     <string name="lumen_slides_back">Back to note</string>
+    <string name="lumen_slides_manual">Slide breaks (---)</string>
+    <string name="lumen_slides_h1">Level 1 headings</string>
+    <string name="lumen_slides_h2">Level 2 headings</string>
+    <string name="lumen_slides_by_manual">by slide breaks</string>
+    <string name="lumen_slides_by_h1">by level 1 headings</string>
+    <string name="lumen_slides_by_h2">by level 2 headings</string>
+    <string name="lumen_slides_count">%1$d slides</string>
+    <string name="lumen_slides_single">1 slide</string>
+    <string name="lumen_slides_scope">Saved for this presentation only. The source note stays unchanged.</string>
+    <string name="lumen_slides_source_tip">Slides come from the note. Use --- to start a new slide and Note: for speaker notes. Edit the note to update the slides.</string>
 </resources>

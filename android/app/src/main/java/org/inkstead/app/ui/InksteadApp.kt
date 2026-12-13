@@ -1041,7 +1041,21 @@ private fun AppFrameBody(
         }
     }
     val placeContent: @Composable (Place) -> Unit = { shown ->
-        PlaceContent(
+        if (shown == Place.Knowledge(org.inkstead.app.ai.LUMEN_AI_ROUTE)) {
+            org.inkstead.app.ai.LumenAiPlace(repository, onOpen = { passage ->
+                val target = org.inkstead.app.ai.AiLogic.linkOf(passage)
+                when (passage.anchor.kind) {
+                    org.inkstead.app.ai.AnchorKind.DocPage -> openPath("${passage.path}#page=${passage.anchor.page + 1}")
+                    org.inkstead.app.ai.AnchorKind.Line -> openPath(passage.path, passage.anchor.line)
+                    org.inkstead.app.ai.AnchorKind.Page, org.inkstead.app.ai.AnchorKind.Time -> scope.launch {
+                        runCatching { repository.io { item(target.path) } }
+                            .onSuccess { openNotebook(it, target.pageId) }
+                            .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_cannot_open)) }
+                    }
+                    else -> openPath(target.path)
+                }
+            }, onUnavailable = { if (placeCode == shown.encode()) go(rootPlace) })
+        } else PlaceContent(
             place = shown,
             repository = repository,
             settings = settings,
@@ -1055,7 +1069,7 @@ private fun AppFrameBody(
     }
     // Over the content of a place: the open tabs, the handoff card and an import's progress.
     val overlays: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {
-        org.inkstead.app.workspace.WorkspacePill(workspace, Modifier.align(Alignment.BottomEnd).padding(InkTokens.Spacing.s4))
+        if (!lumenShell) org.inkstead.app.workspace.WorkspacePill(workspace, Modifier.align(Alignment.BottomEnd).padding(InkTokens.Spacing.s4))
         val handoff = repository.handoff
         val now = rememberNow()
         val shown = handoff != null && SyncText.showHandoff(handoff, now, handoffDismissedAt)
@@ -1155,6 +1169,7 @@ private fun AppFrameBody(
                 RailHeader(
                     repository = repository,
                     folder = currentFolder,
+                    showNew = !lumenShell,
                     onOpenLibraries = collab?.let { c -> { c.librariesOpen = true } },
                     onNew = { kind ->
                         railNew(kind)
@@ -1217,11 +1232,13 @@ private fun AppFrameBody(
                         onPlace = ::go,
                         onQuickOpen = { showSwitcher = true },
                         onOpenSettings = { showSettings = true },
-                        newButton = {
+                        openTabs = { org.inkstead.app.workspace.WorkspacePill(workspace) },
+                        onOpenSync = { syncCode = SyncPage.Main.name },
+                        newButton = { compact ->
                             RailNewButton(
                                 currentFolder,
                                 onNew = railNew,
-                                compact = true,
+                                compact = compact,
                                 newTask = if (place == Place.Tasks) ({ org.inkstead.app.tasks.TaskNewRequests.request() }) else null,
                             )
                         },

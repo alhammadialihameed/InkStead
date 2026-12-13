@@ -16,4 +16,5 @@
         <item>Ongeveer gelijk aan</item>
         <item>Kleiner dan of gelijk aan</item>
     </string-array>
+    <string name="lumen_math_ink">Je handschrift</string>
 </resources>

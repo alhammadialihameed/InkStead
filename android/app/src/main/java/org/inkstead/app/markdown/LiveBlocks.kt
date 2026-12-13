@@ -129,6 +129,8 @@ fun LiveBlocksField(
     focus: FocusRequester,
     modifier: Modifier = Modifier,
     formulas: InlineFormulas = InlineFormulas.Empty,
+    liveCursor: Int? = null,
+    lumenLive: Boolean = false,
     placeholder: @Composable () -> Unit = {},
     properties: (@Composable (onEdit: () -> Unit) -> Unit)? = null,
 ) {
@@ -170,7 +172,11 @@ fun LiveBlocksField(
         if (inserted == old && !mine) return
         val next = text.substring(0, seg.start) + inserted + text.substring(seg.end)
         val sel = TextRange(local.selection.start + seg.start + shift, local.selection.end + seg.start + shift)
-        onValueChange(TextFieldValue(next, sel))
+        // The IME's composing range is local to this field, just like its selection.
+        val composing = if (lumenLive) local.composition?.let {
+            TextRange(it.start + seg.start + shift, it.end + seg.start + shift)
+        } else null
+        onValueChange(TextFieldValue(next, sel, composing))
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -203,7 +209,9 @@ fun LiveBlocksField(
                             visualTransformation = MarkdownTransformation(part, inline),
                             onTextLayout = { layout = it },
                             decorationBox = { inner ->
-                                Box(Modifier.inlineFormulas(inline) { layout }) {
+                                val cursor = liveCursor?.takeIf { it in seg.start..seg.end }?.minus(seg.start)
+                                Box(Modifier.liveCursorBlock(local.text, cursor, inline, org.inkstead.app.design.LocalInkColors.current.outlineStrong, env.dark) { layout }
+                                    .inlineFormulas(inline) { layout }) {
                                     if (text.isEmpty()) placeholder()
                                     inner()
                                 }
@@ -222,7 +230,7 @@ fun LiveBlocksField(
                 is BlockSegments.Block -> {
                     val b = seg.block
                     if (b.kind == MdBlockKind.Properties && properties != null) {
-                        Box(Modifier.fillMaxWidth().padding(top = Spacing.s1, bottom = Spacing.s3).testTag("propertyChips")) {
+                        Box(Modifier.fillMaxWidth().padding(top = if (lumenLive) 6.dp else Spacing.s1, bottom = if (lumenLive) 18.dp else Spacing.s3).testTag("propertyChips")) {
                             // A tap on a chip that does not act on its own opens the YAML at the first key.
                             properties { onValueChange(TextFieldValue(text, TextRange(minOf(4, b.end)))) }
                         }

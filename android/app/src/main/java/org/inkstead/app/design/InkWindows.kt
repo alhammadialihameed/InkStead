@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -62,6 +63,13 @@ internal fun InkTokens.Colors.sheetColors(eink: Boolean) = SheetColors(
     scrim = scrim,
     border = if (eink) outlineStrong else null,
 )
+
+/**
+ * The surface of a Lumen sheet that holds cards: grouped grey in the light theme, the raised grey in the dark
+ * theme. The dark grouped surface is almost black, so the sheet would disappear against the dimmed page.
+ */
+internal val InkTokens.Colors.sheetSurface: Color
+    get() = if (surface.luminance() < 0.5f) surfaceRaised else surfaceGrouped
 
 /** [color] as it shows under [tint] (normal blending); internal for the contrast test. */
 internal fun tinted(color: Color, tint: Color): Color = tint.compositeOver(color)
@@ -170,6 +178,7 @@ fun InkBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
+    containerColor: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalAppLocked.current) return
@@ -178,7 +187,7 @@ fun InkBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier.comfortTint(),
         sheetState = sheetState,
-        containerColor = colors.container,
+        containerColor = containerColor ?: colors.container,
         contentColor = colors.content,
         tonalElevation = 0.dp,
         scrimColor = colors.scrim,

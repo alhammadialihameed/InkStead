@@ -8,6 +8,8 @@ import androidx.compose.ui.geometry.Size
 import org.inkstead.app.display.ToolbarPlacement
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.PenDefaults
+import org.inkstead.app.ink.PenTool
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.inkstead.inkdesign.LumenMotionMode
@@ -25,6 +27,14 @@ import org.junit.Test
  * layout of each dock, the place kept per device class, the landing spring's start and the Settings choices.
  */
 class LumenNotebookTest {
+    @Test fun favoritesFollowSavedPenOrderWithoutDuplicateInks() {
+        val pens = PenDefaults.presets
+        val saved = listOf(pens[2], pens.last(), pens[2], pens[1])
+        assertEquals(listOf(pens[2].style.color, pens[1].style.color), trayFavorites(PenTool.Fountain, saved).take(2))
+        assertEquals(pens.last().style.color, trayFavorites(PenTool.Highlighter, saved).first())
+        assertEquals(PenDefaults.trayColors(PenTool.Tape).take(2), trayFavorites(PenTool.Tape, saved).take(2))
+    }
+
     @Test
     fun defaultToolsFollowTheWindowAndAvailableCanvas() {
         val phone = listOf(EditorTool.Fountain, EditorTool.Highlighter, EditorTool.Eraser, EditorTool.Lasso)

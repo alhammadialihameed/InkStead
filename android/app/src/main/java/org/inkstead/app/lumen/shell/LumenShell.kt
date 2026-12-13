@@ -22,6 +22,15 @@ import org.inkstead.app.ui.WidthClass
 /** True inside the Lumen shell: the sidebar rows, the FAB and the bars take their Lumen look. */
 val LocalLumenShell = staticCompositionLocalOf { false }
 
+/** Today can open Study only when the destination is enabled in this frame. */
+val LocalOpenStudy = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Quick open shares the branded search bar with the library chooser on Notes home. */
+internal val LocalHomeQuickOpen = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** The library switcher shares its row with the frame's collapse or dismiss button. */
+internal val LocalDrawerAction = staticCompositionLocalOf<(@androidx.compose.runtime.Composable () -> Unit)?> { null }
+
 /** How a window moves between places in the Lumen shell, by its width class (the kit's frame). */
 enum class LumenNav {
     /** Compact (phones): the navigation bar at the bottom. */
@@ -30,7 +39,7 @@ enum class LumenNav {
     /** Medium (a tablet upright, a foldable open): the 96 dp rail, its menu opening the drawer over the screen. */
     Rail,
 
-    /** Expanded (a tablet on its side): the 296 dp drawer, always there. */
+    /** Expanded (a tablet on its side): the 296 dp drawer, collapsible to a rail. */
     Drawer,
     ;
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -76,6 +77,7 @@ import org.inkstead.app.R
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.design.sheetSurface
 import org.inkstead.app.editor.CanvasScreenState
 import org.inkstead.app.editor.GraphDrawing
 import org.inkstead.app.editor.copyToClipboard
@@ -136,17 +138,17 @@ object MathPrefs {
 /** What the editor's menus do with formulas and graphs. */
 object MathActions {
     /**
-     * "Math" on a selection of strokes; null without the M5 core, without strokes, or without a
-     * handwriting recognizer or math model.
+     * "Math" on a selection of strokes; null without the M5 core, or without strokes. Lumen also allows
+     * manual transcription next to the original ink when no recognizer is installed.
      */
-    fun mathForSelection(screen: CanvasScreenState, sel: Selection): (() -> Unit)? {
-        if (!offersMath(SearchMathBridge.math, sel.ids)) return null
+    fun mathForSelection(screen: CanvasScreenState, sel: Selection, allowTranscription: Boolean = false): (() -> Unit)? {
+        if (!offersMath(SearchMathBridge.math, sel.ids, allowTranscription)) return null
         return { screen.math = MathRequest.Strokes(sel.ids, sel.bounds.x, sel.bounds.bottom) }
     }
 
     /** True when "Math" reads [strokeIds]: there are strokes and [math] can read handwriting. */
-    fun offersMath(math: MathSupport?, strokeIds: List<String>): Boolean =
-        math != null && math.canRecognize && strokeIds.isNotEmpty()
+    fun offersMath(math: MathSupport?, strokeIds: List<String>, allowTranscription: Boolean = false): Boolean =
+        math != null && (allowTranscription || math.canRecognize) && strokeIds.isNotEmpty()
 
     /** Edit formula or Edit graph for one selected formula or graph object. */
     fun editForSelection(screen: CanvasScreenState, sel: Selection): Pair<Int, () -> Unit>? {
@@ -221,12 +223,16 @@ private fun LeftToRight(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SheetFrame(tag: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun SheetFrame(tag: String, onClose: () -> Unit, handwriting: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val ink = LocalInkColors.current
     val lumen = lumenMathOn()
+    if (handwriting) {
+        org.inkstead.app.lumen.notebook.CanvasSheet(stringResource(R.string.math_math), tag, onClose, 560.dp, content)
+        return
+    }
     InkDialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
-            color = if (lumen) ink.surfaceGrouped else ink.surfaceRaised,
+            color = if (lumen) ink.sheetSurface else ink.surfaceRaised,
             shape = if (lumen) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
             shadowElevation = if (lumen) 0.dp else 8.dp,
             modifier = Modifier
@@ -286,6 +292,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
     val parseFailure = if (trimmed.isEmpty() || latex != null) null else runCatching { math.latex(trimmed, settings) }.exceptionOrNull() as? MathFailure
     val can = if (trimmed.isEmpty()) MathAbilities() else runCatching { math.abilities(trimmed, settings) }.getOrDefault(MathAbilities())
 
+    val handwriting = lumenMathOn() && request is MathRequest.Strokes
     fun compute(block: () -> MathOutcome) {
         outcome = try {
             block()
@@ -294,15 +301,47 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
         }
     }
 
-    SheetFrame("mathSheet", onClose) {
-        Text(stringResource(R.string.math_formula), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+    SheetFrame("mathSheet", onClose, handwriting) {
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        var symbols by remember(request) { mutableStateOf(false) }
+        if (!handwriting) Text(stringResource(R.string.math_formula), style = MaterialTheme.typography.titleLarge, color = ink.onSurface)
+        val source: @Composable ColumnScope.() -> Unit = {
+            // The handwriting it is read from, in the theme's ink on the sheet (T3, #171).
+            val strokes = remember(request) {
+                val scene = screen.canvas.editor.scene
+                when (request) {
+                    is MathRequest.Strokes -> request.ids.mapNotNull { scene[it] }
+                    is MathRequest.Formula -> screen.canvas.formulaStrokes(request.id).mapNotNull { scene[it] }
+                    else -> emptyList()
+                }
+            }
+            MathHandwriting.size(MathHandwriting.bounds(strokes), 320f)?.let { (w, h) ->
+                val inkArgb = ink.onSurface.toArgb()
+                val description = stringResource(R.string.math_handwriting_preview)
+                Canvas(
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .size(w.dp, h.dp)
+                        .testTag("mathHandwriting")
+                        .semantics { contentDescription = description },
+                ) {
+                    drawIntoCanvas { MathHandwriting.draw(it.nativeCanvas, strokes, size.width, size.height, 4.dp.toPx(), inkArgb, null) }
+                }
+            }
+        }
+        if (handwriting) {
+            Column(Modifier.fillMaxWidth().background(ink.surface, MaterialTheme.shapes.large).padding(12.dp)) {
+                Text(stringResource(R.string.lumen_math_ink), style = MaterialTheme.typography.labelLarge)
+                source()
+            }
+        }
         if (reading) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Text(stringResource(R.string.math_reading), color = ink.onSurfaceMuted)
             }
         }
-        if (noReader) Text(stringResource(R.string.math_no_reader), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
+        if (noReader && (!handwriting || formula.isBlank())) Text(stringResource(R.string.math_no_reader), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         if (recognition?.fromText == true) Text(stringResource(R.string.math_from_text), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
         if (readFailed) Text(stringResource(R.string.math_not_read), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
         if (lumenMathOn()) {
@@ -323,7 +362,7 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None),
                 )
             }
-            if (!reading) FormulaSymbols { edit(current.insertSymbol(it)) }
+            if (!reading && (!handwriting || symbols)) FormulaSymbols { edit(current.insertSymbol(it)) }
         } else LeftToRight {
             InkTextField(formula, { formula = it; outcome = null }, stringResource(R.string.math_type_formula), modifier = Modifier.fillMaxWidth().testTag("mathFormula"), lines = 2, textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None))
         }
@@ -342,61 +381,61 @@ private fun MathSheet(screen: CanvasScreenState, math: MathSupport, request: Mat
                 }
             }
         }
-        // The handwriting it is read from, in the theme's ink on the sheet (T3, #171).
-        val strokes = remember(request) {
-            val scene = screen.canvas.editor.scene
-            when (request) {
-                is MathRequest.Strokes -> request.ids.mapNotNull { scene[it] }
-                is MathRequest.Formula -> screen.canvas.formulaStrokes(request.id).mapNotNull { scene[it] }
-                else -> emptyList()
-            }
-        }
-        MathHandwriting.size(MathHandwriting.bounds(strokes), 320f)?.let { (w, h) ->
-            val inkArgb = ink.onSurface.toArgb()
-            val description = stringResource(R.string.math_handwriting_preview)
-            Canvas(
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(w.dp, h.dp)
-                    .testTag("mathHandwriting")
-                    .semantics { contentDescription = description },
-            ) {
-                drawIntoCanvas { MathHandwriting.draw(it.nativeCanvas, strokes, size.width, size.height, 4.dp.toPx(), inkArgb, null) }
-            }
-        }
+        if (!handwriting) source()
         val others = recognition?.candidates.orEmpty().filter { it.latex != formula }.take(2)
         if (others.isNotEmpty()) {
             Text(stringResource(R.string.math_other_readings), style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted)
             LeftToRight {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                Row(if (handwriting) Modifier.horizontalScroll(rememberScrollState()) else Modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
                     others.forEach { c ->
                         InkButton(runCatching { math.displayText(c.latex, settings) }.getOrDefault(c.latex), { formula = c.latex; outcome = null }, style = InkButtonStyle.Secondary)
                     }
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+        @Composable fun action(label: String, icon: Int, tag: String, enabled: Boolean = true, run: () -> Unit) {
+            if (handwriting) {
+                org.inkstead.app.lumen.math.FormulaAction(label, icon, tag, enabled) {
+                    if (tag == "mathEvaluate" || tag == "mathSolve") focus.clearFocus()
+                    run()
+                }
+            } else {
+                InkButton(label, run, style = InkButtonStyle.Secondary, enabled = enabled, modifier = if (tag == "mathCopy") Modifier else Modifier.testTag(tag))
+            }
+        }
+        val actions: @Composable () -> Unit = {
             if (can.evaluate) {
-                InkButton(stringResource(R.string.math_evaluate), { compute { MathOutcome.Answer(math.evaluate(trimmed, settings).text) } }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("mathEvaluate"))
+                action(stringResource(R.string.math_evaluate), R.drawable.ic_kb_math, "mathEvaluate") { compute { MathOutcome.Answer(math.evaluate(trimmed, settings).text) } }
             }
             val unknown = can.unknowns.firstOrNull()
             if (can.solve && unknown != null) {
-                InkButton(stringResource(R.string.math_solve_for, if (lumenMathOn()) isolatedFormula(unknown) else unknown), {
+                action(stringResource(R.string.math_solve_for, if (lumenMathOn()) isolatedFormula(unknown) else unknown), R.drawable.ic_sigma, "mathSolve") {
                     compute {
                         val s = math.solve(trimmed, settings, SOLVE_FROM, SOLVE_TO)
                         MathOutcome.Solutions(s.variable, s.texts, s.exact)
                     }
-                }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("mathSolve"))
+                }
             }
             if (can.graph) {
-                InkButton(stringResource(R.string.math_graph), { MathActions.insertGraph(screen, listOf(trimmed)) }, style = InkButtonStyle.Secondary, modifier = Modifier.testTag("mathGraph"))
+                action(stringResource(R.string.math_graph), R.drawable.ic_graph, "mathGraph") { MathActions.insertGraph(screen, listOf(trimmed)) }
             }
-            InkButton(stringResource(R.string.math_copy_latex), {
+            action(stringResource(R.string.math_copy_latex), R.drawable.ic_copy, "mathCopy", latex != null) {
                 latex?.let {
                     copyToClipboard(context, it, "latex")
                     show(uiResources.getString(R.string.math_latex_copied))
                 }
-            }, style = InkButtonStyle.Secondary, enabled = latex != null)
+            }
+        }
+        if (handwriting) {
+            FlowRow(
+                Modifier.fillMaxWidth().testTag("mathActions"),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                actions()
+                action(stringResource(R.string.lumen_math_symbols), R.drawable.ic_kb_keyboard, "mathSymbols") { symbols = !symbols }
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2), modifier = Modifier.horizontalScroll(rememberScrollState())) { actions() }
         }
         outcome?.let { o ->
             OutcomeView(

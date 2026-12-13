@@ -51,16 +51,21 @@ fun InkSearchField(
     enabled: Boolean = true,
     /** On the input itself (a test tag, a focus requester); [modifier] places the field. */
     fieldModifier: Modifier = Modifier,
+    lumen: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(28.dp)
+    val filled = lumen && (ink === org.inkstead.app.design.InkTokens.light ||
+        ink === org.inkstead.app.design.InkTokens.dark || ink === org.inkstead.app.design.InkTokens.paper)
     Surface(
         shape = shape,
-        color = SearchFieldTokens.fill(ink),
+        color = if (filled) LumenTones.searchSurface(ink) else SearchFieldTokens.fill(ink),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .border(1.dp, if (enabled) SearchFieldTokens.edge(ink) else SearchFieldTokens.disabled(ink), shape),
+            .heightIn(min = if (filled) 56.dp else 48.dp)
+            .then(if (filled) Modifier else Modifier.border(
+                1.dp, if (enabled) SearchFieldTokens.edge(ink) else SearchFieldTokens.disabled(ink), shape,
+            )),
     ) {
         SearchBarDefaults.InputField(
             query = query,

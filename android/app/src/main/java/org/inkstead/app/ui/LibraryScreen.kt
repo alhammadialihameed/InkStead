@@ -79,6 +79,10 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.inkstead.app.R
+import org.inkstead.app.lumen.library.LibraryShelves
+import org.inkstead.app.lumen.library.LumenFolderShelf
+import org.inkstead.app.lumen.library.shelfAccess
+import org.inkstead.app.lumen.library.shelves
 import org.inkstead.app.canvas.pick
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
@@ -248,25 +252,36 @@ fun LibraryScreen(
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var view by remember(folder) { mutableStateOf(settings.folderView(folder)) }
-    var items by remember(folder) { mutableStateOf(repository.cachedListing(listingKey(folder, view.sort))) }
-    var failed by remember(folder) { mutableStateOf(false) }
-    var dialog by remember(repository, folder) { mutableStateOf<FolderDialog?>(null) }
+    val lumen = settings.lumen.library
+    val accessKey = if (lumen) repository.encryptionRevision else null
+    // A cached legacy listing may contain names from before a lock or library switch.
+    var items by remember(repository, repository.librarySwitches, folder, accessKey) {
+        mutableStateOf(if (lumen) null else repository.cachedListing(listingKey(folder, view.sort)))
+    }
+    var roots by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf(emptyList<LibraryItem>()) }
+    var failed by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf(false) }
+    var dialog by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf<FolderDialog?>(null) }
     // All notes: how many folders the library has, so that folders without notes don't read as an empty library.
     var allNotesFolders by remember { mutableStateOf(0) }
     // Lumen (LumenFlags library): the same listing and actions, drawn on the grouped canvas with kind chips. The large
     // title belongs to the place only with the Lumen shell, whose bar no longer carries it.
-    val lumen = settings.lumen.library
     val largeTitle = settings.lumen.shell &&
         org.inkstead.app.lumen.shell.LumenShell.ownsTitle(Place.Folder(folder)) { settings.lumen.isOn(it) }
     var kindFilter by remember(folder) { mutableStateOf<org.inkstead.app.lumen.library.LumenKind?>(null) }
 
-    LaunchedEffect(folder, view, repository.revision) {
+    LaunchedEffect(repository, repository.librarySwitches, folder, view, repository.revision, accessKey) {
         // All notes is every note from every folder (flow 1, Ali 2026-11-26); a folder is its own listing.
         suspend fun read() = repository.io {
-            if (folder.isEmpty()) {
-                AllNotes.collect(view.sort) { listFolder(it, SortOrder.Default) }
-            } else {
-                AllNotes.Listing(listFolder(folder, view.sort), 0)
+            val access = if (lumen) shelfAccess() else null
+            when {
+                folder.isEmpty() && access != null -> access.shelves(view.sort) { listFolder(it, SortOrder.Default) }
+                folder.isEmpty() -> LibraryShelves(AllNotes.collect(view.sort) { listFolder(it, SortOrder.Default) })
+                else -> {
+                    check(access?.allows(folder) != false)
+                    val children = listFolder(folder, view.sort)
+                    val visible = if (access == null) children else children.filter(access::visible)
+                    LibraryShelves(AllNotes.Listing(visible, 0))
+                }
             }
         }
         // A read can fail for a moment while the index is attached at start; only a folder
@@ -280,10 +295,11 @@ fun LibraryScreen(
         }
         result
             .onSuccess {
-                items = it.items
-                allNotesFolders = it.folders
+                items = it.listing.items
+                roots = it.roots
+                allNotesFolders = it.listing.folders
                 failed = false
-                repository.cacheListing(listingKey(folder, view.sort), it.items)
+                if (!lumen) repository.cacheListing(listingKey(folder, view.sort), it.listing.items)
             }
             .onFailure {
                 android.util.Log.w("Inkstead", "Listing '$folder' failed", it)
@@ -350,7 +366,11 @@ fun LibraryScreen(
     val importFlow = rememberImportFlow(repository, snackbar, onShowFolder = { if (it != folder) onFolder(it) }, onOpenItem = onOpen)
     val startImport = { importFlow.start(folder) }
     // Flow 1, Library A1: the Recent strip on the library's home.
-    val recent = if (folder.isEmpty()) rememberRecent(repository, RECENT_STRIP).orEmpty() else emptyList()
+    val history = if (folder.isEmpty()) rememberRecent(repository, RECENT_STRIP).orEmpty() else emptyList()
+    val recent = if (!lumen) history else remember(items, history) {
+        // Use current metadata, even if history still holds a title from before a rename or lock.
+        history.mapNotNull { old -> items?.firstOrNull { it.path == old.path } }
+    }
     val clearRecent = rememberClearRecent(repository, snackbar)
     // M8: export and import (SYN-21, SYN-22); null without the core API.
     val exchange = rememberExchange(repository)
@@ -383,7 +403,7 @@ fun LibraryScreen(
     }
     val fabNew = LocalNewAsFab.current
     // #313: Select, several items at once.
-    var selection by remember(folder) { mutableStateOf(LibrarySelection()) }
+    var selection by remember(repository, repository.librarySwitches, folder, accessKey) { mutableStateOf(LibrarySelection()) }
     val selecting = selection.active
     androidx.activity.compose.BackHandler(enabled = selecting) { selection = LibrarySelection() }
     val inPhoneFrame = LocalNewAsFab.current
@@ -403,6 +423,8 @@ fun LibraryScreen(
     BoxWithConstraints(modifier.fillMaxSize().then(if (lumen) Modifier.background(ink.surfaceGrouped) else Modifier)) {
     val compactWidth = WidthClass.of(maxWidth).isCompact
     val margin = org.inkstead.app.lumen.library.LumenLibraryLook.margin()
+    val inlineTools = largeTitle && folder.isEmpty() && !selecting &&
+        (LocalNewInRail.current || fabNew)
     Column(Modifier.fillMaxSize().testTag("library")) {
         if (selecting && lumen) {
             LumenSelectToolbar(
@@ -434,6 +456,7 @@ fun LibraryScreen(
             },
             onNewCanvas = { kind -> canvasNew.pick(kind, folder, whiteboardTitle) { block -> mutate(open = true, block = block) } },
             menuRequests = menuRequests,
+            inlineTools = inlineTools,
             lumen = lumen,
         )
         if (!lumen) HorizontalDivider(color = LocalInkColors.current.outline)
@@ -461,10 +484,23 @@ fun LibraryScreen(
         val aiTurnOn = org.inkstead.app.ai.rememberAiTurnOn(repository.library)
         val topCard: (@Composable () -> Unit)? = readyCard
             ?: if (folder.isEmpty() && aiTurnOn.showsCard && list != null && !selecting) {
-                { org.inkstead.app.ai.AiTurnOnCard(aiTurnOn) }
+                {
+                    if (lumen) {
+                        org.inkstead.app.lumen.ai.LumenTurnOnCard(
+                            stringResource(R.string.ai_turn_on_card, org.inkstead.app.ai.thisDevice()),
+                            onTurnOn = { aiTurnOn.turnOn(); SettingsRequests.open() },
+                            onDismiss = aiTurnOn::notNow,
+                            modifier = Modifier,
+                        )
+                    } else org.inkstead.app.ai.AiTurnOnCard(aiTurnOn)
+                }
             } else {
                 null
             }
+        // The phone's Notes home already lists folders. All notes has its own shelf on the rail and drawer layouts.
+        val folderShelf: (@Composable () -> Unit)? = if (lumen && !inPhoneFrame && roots.isNotEmpty() && !selecting) {
+            { LumenFolderShelf(roots, onFolder, onNew = { dialog = FolderDialog.NewFolder }) }
+        } else null
         val hasRecent = folder.isEmpty() && recent.isNotEmpty() && !selecting
         val header: @Composable () -> Unit = if (lumen) {
             {
@@ -473,7 +509,7 @@ fun LibraryScreen(
                     count = list?.size ?: 0,
                     view = view,
                     largeTitle = largeTitle,
-                    afterRecent = hasRecent,
+                    afterRecent = hasRecent || folderShelf != null,
                     kinds = kinds,
                     kind = kind,
                     onKind = { kindFilter = it },
@@ -491,10 +527,20 @@ fun LibraryScreen(
         // Lumen: the large title is always the list's first item. Recent and the AI card load later; a title that came
         // with them went in above what the list already showed, so the library opened scrolled past its own title.
         val lumenTitle: (@Composable () -> Unit)? = if (largeTitle) {
-            { org.inkstead.app.lumen.library.LumenLargeTitle(
-                if (folder.isEmpty()) stringResource(R.string.all_notes) else folderLabel(context, folder),
-                pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0),
-            ) }
+            {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    org.inkstead.app.lumen.library.LumenLargeTitle(
+                        if (folder.isEmpty()) stringResource(R.string.all_notes) else folderLabel(context, folder),
+                        pluralStringResource(R.plurals.item_count, list?.size ?: 0, list?.size ?: 0),
+                        Modifier.weight(1f),
+                    )
+                    if (inlineTools) {
+                        SelectButton { selection = LibrarySelection(active = true) }
+                        InkIconButton(painterResource(R.drawable.ic_import), stringResource(R.string.import_action),
+                            startImport, modifier = Modifier.testTag("importButton"))
+                    }
+                }
+            }
         } else {
             null
         }
@@ -505,6 +551,20 @@ fun LibraryScreen(
             showLibraryProgress(lumen, list, failed) -> LibraryProgress()
             list == null -> Box(Modifier.fillMaxSize())
             // Folders but no notes yet: All notes says so, the library is not new.
+            list.isEmpty() && folderShelf != null -> LazyColumn(
+                contentPadding = PaddingValues(horizontal = margin, vertical = Spacing.s4),
+            ) {
+                item { folderShelf() }
+                item {
+                    org.inkstead.app.lumen.library.LumenEmptyBlock(
+                        title = stringResource(R.string.all_notes_empty),
+                        icon = R.drawable.ic_note,
+                        body = stringResource(R.string.all_notes_empty_line),
+                        primary = stringResource(R.string.new_notebook) to { newNotebook() },
+                        secondary = stringResource(R.string.import_action) to startImport,
+                    )
+                }
+            }
             list.isEmpty() && folder.isEmpty() && allNotesFolders > 0 && lumen -> org.inkstead.app.lumen.library.LumenEmptyBlock(
                 title = stringResource(R.string.all_notes_empty),
                 icon = R.drawable.ic_note,
@@ -519,6 +579,17 @@ fun LibraryScreen(
                 primary = stringResource(R.string.new_notebook) to { newNotebook() },
                 secondary = stringResource(R.string.import_action) to startImport,
             )
+            // The first-run checklist stays available while the welcome card is enabled.
+            list.isEmpty() && folder.isEmpty() && lumen && !settings.readyCard -> {
+                org.inkstead.app.lumen.library.LumenEmptyBlock(
+                    title = stringResource(R.string.lumen_lib_empty_title),
+                    modifier = Modifier.testTag("emptyLibraryTitle"),
+                    icon = R.drawable.ic_note,
+                    body = stringResource(R.string.lumen_lib_empty_body),
+                    primary = stringResource(R.string.new_notebook) to { newNotebook() },
+                    secondary = stringResource(R.string.imp_banner_title) to startImport,
+                )
+            }
             list.isEmpty() && folder.isEmpty() -> EmptyLibrary(
                 checklist = GetStarted(hasNotes = false, syncOrFolder = repository.syncStatus.isOn || repository.inCloudFolder),
                 place = libraryPlace(repository.inCloudFolder),
@@ -560,15 +631,17 @@ fun LibraryScreen(
                 tertiary = stringResource(R.string.move_here) to { dialog = FolderDialog.MoveHere },
             )
             lumen && view.layout == FolderLayout.Grid -> LazyVerticalGrid(
-                columns = if (compactWidth) GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.3f) 2 else 3) else GridCells.Adaptive(minSize = 136.dp),
-                contentPadding = PaddingValues(start = margin, top = Spacing.s2, end = margin, bottom = if (fabNew || selecting) FabClearance else Spacing.s6),
+                columns = if (compactWidth) GridCells.Fixed(if (LocalDensity.current.fontScale >= 1.3f) 2 else 3) else GridCells.Adaptive(minSize = 140.dp),
+                contentPadding = PaddingValues(start = margin, top = Spacing.s2, end = margin, bottom = if (selecting || (fabNew && !compactWidth)) FabClearance else Spacing.s6),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.fillMaxSize().testTag("libraryGrid"),
             ) {
                 if (lumenTitle != null) item(key = "title", span = { GridItemSpan(maxLineSpan) }) { lumenTitle() }
-                if (topCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { topCard() }
+                if (readyCard != null) item(key = "readyCard", span = { GridItemSpan(maxLineSpan) }) { readyCard() }
                 if (recentStrip != null) item(key = "recent", span = { GridItemSpan(maxLineSpan) }) { recentStrip() }
+                if (folderShelf != null) item(key = "folders", span = { GridItemSpan(maxLineSpan) }) { folderShelf() }
+                if (readyCard == null && topCard != null) item(key = "aiCard", span = { GridItemSpan(maxLineSpan) }) { topCard() }
                 item(key = "allHeader", span = { GridItemSpan(maxLineSpan) }) { header() }
                 items(shown.orEmpty(), key = { it.path }) { item ->
                     org.inkstead.app.lumen.library.LumenItemTile(
@@ -580,10 +653,12 @@ fun LibraryScreen(
                     )
                 }
             }
-            lumen -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(top = Spacing.s2, bottom = if (fabNew || selecting) FabClearance else Spacing.s6)) {
+            lumen -> LazyColumn(Modifier.fillMaxSize().testTag("libraryList"), contentPadding = PaddingValues(top = Spacing.s2, bottom = if (selecting || (fabNew && !compactWidth)) FabClearance else Spacing.s6)) {
                 if (lumenTitle != null) item(key = "title") { Box(Modifier.padding(horizontal = margin)) { lumenTitle() } }
-                if (topCard != null) item(key = "readyCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { topCard() } }
+                if (readyCard != null) item(key = "readyCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { readyCard() } }
                 if (recentStrip != null) item(key = "recent") { Box(Modifier.padding(horizontal = margin)) { recentStrip() } }
+                if (folderShelf != null) item(key = "folders") { Box(Modifier.padding(horizontal = margin)) { folderShelf() } }
+                if (readyCard == null && topCard != null) item(key = "aiCard") { Box(Modifier.padding(horizontal = margin, vertical = Spacing.s2)) { topCard() } }
                 item(key = "allHeader") { Box(Modifier.padding(start = margin, end = margin, bottom = Spacing.s3)) { header() } }
                 val rows = shown.orEmpty()
                 itemsIndexed(rows, key = { _, it -> it.path }) { i, item ->
@@ -828,6 +903,7 @@ private fun FolderToolbar(
     onNewCanvas: (org.inkstead.app.canvas.NewCanvasKind) -> Unit = {},
     /** Counts up when the Notes home's FAB menu asked for this menu (More). */
     menuRequests: Int = 0,
+    inlineTools: Boolean = false,
     /** #313: starts Select. */
     onSelect: () -> Unit = {},
     /** Lumen (LumenFlags library): Grid or list and the sort sit over the items; the New menu in the board's order. */
@@ -836,6 +912,15 @@ private fun FolderToolbar(
     val ink = LocalInkColors.current
     var newMenu by remember { mutableStateOf(false) }
     LaunchedEffect(menuRequests) { if (menuRequests > 0) newMenu = true }
+    // More can open the New menu even when the scrolling title has left the viewport.
+    if (inlineTools) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+            InkDropdownMenu(expanded = newMenu, onDismissRequest = { newMenu = false }) {
+                LumenNewMenuEntries(folder, onDone = { newMenu = false }, onNew = onNew, onNewCanvas = onNewCanvas, onImport = onImport)
+            }
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // On phones Import and New lose their labels and grid or list is one button, so the
         // breadcrumb keeps some room.

@@ -92,6 +92,7 @@ class PenBoxActions(
     val onEraserMode: (EraserMode) -> Unit,
     val onEraserSize: (Float) -> Unit,
     val onClose: () -> Unit,
+    val fingerDrawing: Pair<Boolean, () -> Unit>? = null,
     /** Hold to reorder (flow 2, Pen settings A4). */
     val onMovePreset: (from: Int, to: Int) -> Unit = { _, _ -> },
     /** The chosen saved pen's name, edited before the kinds. */
@@ -144,6 +145,36 @@ fun PenBox(
     localizeDefaults: Boolean = lumen || org.inkstead.app.ui.LocalAppSettings.current?.lumen?.notebook == true,
 ) {
     val ink = LocalInkColors.current
+    if (lumen && !inPanel && actions.fingerDrawing != null) {
+        org.inkstead.app.lumen.notebook.CanvasSheet(
+            stringResource(if (state.tool == EditorTool.Eraser) state.tool.label else state.lastPen.label),
+            "lumen.penCard", actions.onClose,
+        ) {
+            Column(Modifier.fillMaxWidth().testTag("penBox"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (state.tool == EditorTool.Eraser) {
+                    EraserSettings(state, actions)
+                } else {
+                    var wheel by remember { mutableStateOf(false) }
+                    org.inkstead.app.lumen.notebook.LumenPenControls(state.penStyle, actions) { wheel = true }
+                    if (wheel) ColorWheelDialog(
+                        state.penStyle.color, onDismiss = { wheel = false },
+                        onPick = { wheel = false; actions.onColor(it) },
+                    )
+                    org.inkstead.app.lumen.notebook.PenPreferences(state, actions)
+                }
+                if (showPresets) {
+                    HorizontalDivider(color = ink.outline)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.pen_box_hint), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        PresetActions(state, actions, localizeDefaults)
+                    }
+                    PresetRow(state, actions, localizeDefaults)
+                }
+                PenTypes(state.lastPen, actions, extraPens, narrow = true)
+            }
+        }
+        return
+    }
     val title = stringResource(R.string.pen_box)
     Surface(
         color = ink.surfaceRaised,
@@ -190,36 +221,7 @@ fun PenBox(
                         Spacer(Modifier.weight(1f))
                     }
                     if (showPresets) {
-                        // Renames or deletes the chosen saved pen (flow 2, Pen settings A4; the name is no longer a field, A9).
-                        val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
-                        var renaming by remember { mutableStateOf(false) }
-                        org.inkstead.inkdesign.InkToolbarButton(
-                            painterResource(R.drawable.ic_pencil),
-                            stringResource(R.string.rename_preset),
-                            { renaming = true },
-                            enabled = chosen != null,
-                            modifier = Modifier.testTag("renamePreset"),
-                        )
-                        if (renaming && chosen != null) {
-                            val initial = org.inkstead.app.lumen.notebook.shownPenName(chosen, localizeDefaults)
-                            org.inkstead.app.ui.NameDialog(
-                                title = stringResource(R.string.rename_preset),
-                                initial = initial,
-                                confirmLabel = stringResource(R.string.action_rename),
-                                onDismiss = { renaming = false },
-                                placeholder = stringResource(R.string.pen_name),
-                            ) { name ->
-                                renaming = false
-                                if (name != initial) actions.onRenamePreset(chosen.id, name.take(24))
-                            }
-                        }
-                        org.inkstead.inkdesign.InkToolbarButton(
-                            painterResource(R.drawable.ic_trash),
-                            stringResource(R.string.delete_preset),
-                            { chosen?.let { actions.onDeletePreset(it.id) } },
-                            enabled = chosen != null,
-                            modifier = Modifier.testTag("deletePreset"),
-                        )
+                        PresetActions(state, actions, localizeDefaults)
                     }
                     // No Close: the pen again, Back, or picking a tool puts the box away (A9).
                 }
@@ -362,20 +364,7 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
     val ink = LocalInkColors.current
     val pen = state.lastPen
     val style = state.styles.getValue(pen)
-    val chips: @Composable () -> Unit = {
-        PenTool.entries.filter { it != PenTool.Tape && (extraPens || it.ordinal <= PenTool.Highlighter.ordinal) }.forEach { t ->
-            Chip(stringResource(t.label), selected = t == pen, onClick = { actions.onPenType(t) })
-        }
-    }
-    if (narrow) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("penTypes")) { chips() }
-    } else {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("penTypes"),
-        ) { chips() }
-    }
+    PenTypes(pen, actions, extraPens, narrow)
     if (!lumen) {
         // Three widths (width-picker.json), then Opacity beside them (flow 2, Pen settings A2); the board has no width
         // slider. Where there is no room beside them (a phone at large text), Opacity goes under them.
@@ -451,7 +440,7 @@ private fun PenSettings(state: EditorState, actions: PenBoxActions, extraPens: B
 
 /** Stroke | Fill within lines, then Close gaps 0 to 5 mm (flow 12, fill A1). */
 @Composable
-private fun HighlighterFill(state: EditorState, actions: PenBoxActions, onFill: (Boolean) -> Unit) {
+internal fun HighlighterFill(state: EditorState, actions: PenBoxActions, onFill: (Boolean) -> Unit) {
     val ink = LocalInkColors.current
     // Stroke | Fill within lines as a Material 3 segmented button (`f12_fill`).
     Box(Modifier.testTag("highlighterMode")) {
@@ -667,4 +656,56 @@ private fun WheelSlider(label: Int, value: Float, range: ClosedFloatingPointRang
         valueText = if (range.endInclusive > 1f) "${Math.round(value)}°" else stringResource(R.string.nb_percent, Math.round(value * 100)),
         valueRange = range,
     )
+}
+
+@Composable
+private fun PresetActions(state: EditorState, actions: PenBoxActions, localizeDefaults: Boolean) {
+    // Renames or deletes the chosen saved pen (flow 2, Pen settings A4; the name is no longer a field, A9).
+    val chosen = state.presets.firstOrNull { it.id == state.activePresetId }
+    var renaming by remember { mutableStateOf(false) }
+    org.inkstead.inkdesign.InkToolbarButton(
+        painterResource(R.drawable.ic_pencil),
+        stringResource(R.string.rename_preset),
+        { renaming = true },
+        enabled = chosen != null,
+        modifier = Modifier.testTag("renamePreset"),
+    )
+    if (renaming && chosen != null) {
+        val initial = org.inkstead.app.lumen.notebook.shownPenName(chosen, localizeDefaults)
+        org.inkstead.app.ui.NameDialog(
+            title = stringResource(R.string.rename_preset),
+            initial = initial,
+            confirmLabel = stringResource(R.string.action_rename),
+            onDismiss = { renaming = false },
+            placeholder = stringResource(R.string.pen_name),
+        ) { name ->
+            renaming = false
+            if (name != initial) actions.onRenamePreset(chosen.id, name.take(24))
+        }
+    }
+    org.inkstead.inkdesign.InkToolbarButton(
+        painterResource(R.drawable.ic_trash),
+        stringResource(R.string.delete_preset),
+        { chosen?.let { actions.onDeletePreset(it.id) } },
+        enabled = chosen != null,
+        modifier = Modifier.testTag("deletePreset"),
+    )
+}
+
+@Composable
+private fun PenTypes(pen: PenTool, actions: PenBoxActions, extraPens: Boolean, narrow: Boolean) {
+    val chips: @Composable () -> Unit = {
+        PenTool.entries.filter { it != PenTool.Tape && (extraPens || it.ordinal <= PenTool.Highlighter.ordinal) }.forEach { t ->
+            Chip(stringResource(t.label), selected = t == pen, onClick = { actions.onPenType(t) })
+        }
+    }
+    if (narrow) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("penTypes")) { chips() }
+    } else {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState()).testTag("penTypes"),
+        ) { chips() }
+    }
 }

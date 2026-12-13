@@ -613,7 +613,7 @@ private class NativeAiService(private val assistant: FfiAssistant, private val l
         assistant.saveChat(c.chat, title, notFound)
     }
 
-    override fun logEntries(): List<LogEntry> = assistant.logEntries().map {
+    override fun logEntries(): List<LogEntry> = ai { assistant.tryLogEntries() }.map {
         LogEntry(
             time = it.time,
             timeMs = it.timeMs,

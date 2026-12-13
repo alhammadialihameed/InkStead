@@ -33,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.inkstead.app.R
+import org.inkstead.app.lumen.markdown.MarkdownGlyph
+import org.inkstead.app.lumen.markdown.painter
 import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -217,11 +219,13 @@ fun InsertMenuButton(
 fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, role: Role = Role.Button, onClick: () -> Unit) {
     val ink = LocalInkColors.current
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(11.dp)
+    val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null
+    val target = if (lumen) 48.dp else 44.dp
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .heightIn(min = 44.dp)
-            .widthIn(min = 44.dp)
+            .heightIn(min = target)
+            .widthIn(min = target)
             .clip(shape)
             .background(if (pressed) ink.accentContainer else Color.Transparent, shape)
             .clickable(role = role, onClickLabel = label, onClick = onClick)
@@ -229,7 +233,14 @@ fun RichButton(icon: Int, label: String, tag: String, pressed: Boolean = false, 
             .padding(horizontal = 6.dp)
             .testTag(tag),
     ) {
-        Icon(painterResource(icon), contentDescription = label, tint = if (pressed) ink.onAccentContainer else ink.onSurface, modifier = Modifier.size(22.dp))
+        val tint = if (pressed) ink.onAccentContainer else if (lumen) ink.onSurfaceMuted else ink.onSurface
+        val glyph = when {
+            lumen && icon == R.drawable.ic_plus -> MarkdownGlyph.Insert.painter()
+            lumen && icon == R.drawable.ic_link -> MarkdownGlyph.AddLink.painter()
+            lumen && tag == "noteMore" -> painterResource(R.drawable.ic_lumen_more_vert)
+            else -> painterResource(icon)
+        }
+        Icon(glyph, contentDescription = label, tint = tint, modifier = Modifier.size(if (lumen) 24.dp else 22.dp))
     }
 }
 
@@ -281,6 +292,7 @@ fun NoteMoreMenu(
     Box {
         RichButton(R.drawable.ic_more, stringResource(R.string.more), "noteMore") { open = true }
         InkDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            org.inkstead.app.workspace.SingleDocumentMenuItems { open = false }
             phoneItems?.invoke { open = false }
             // #184: "Editor: Simple" or "Editor: Advanced" opens the mode sheet.
             if (editorLabel != null) {

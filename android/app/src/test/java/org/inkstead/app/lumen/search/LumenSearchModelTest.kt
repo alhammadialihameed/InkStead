@@ -18,6 +18,13 @@ import org.junit.Test
 
 /** The Lumen search offers only the kinds and sources its results hold, and filters without touching the query. */
 class LumenSearchModelTest {
+    @Test fun onlyFoldersOrAnActiveKindNeedTheExtraSwitch() {
+        val kinds = listOf(ItemKind.Note, ItemKind.File)
+        assertFalse(LumenSearchModel.needsKindChips(kinds, null))
+        assertTrue(LumenSearchModel.needsKindChips(kinds + ItemKind.Folder, null))
+        assertTrue(LumenSearchModel.needsKindChips(kinds, ItemKind.Note))
+    }
+
     private fun hit(path: String, kind: ItemKind, source: HitSource, snippet: String = "a [carnot] line") = ScopedSearchHit(
         libraryId = "own",
         libraryName = "My library",

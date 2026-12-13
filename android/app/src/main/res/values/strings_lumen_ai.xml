@@ -12,4 +12,7 @@
     <string name="lumen_ai_ask">Answers from your notes, with sources</string>
     <string name="lumen_ai_summary">Get the main points of this note</string>
     <string name="lumen_ai_views">Explore this note in other formats</string>
+    <string name="lumen_ai_summary_title">Summarize a note</string>
+    <string name="lumen_ai_intro">Answers come from your notes, with sources. Everything works without AI.</string>
+    <string name="lumen_ai_place_views">Explore a note in other formats</string>
 </resources>

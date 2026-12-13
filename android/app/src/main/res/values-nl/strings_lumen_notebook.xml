@@ -32,4 +32,6 @@
     <string name="lumen_nb_finger_on">Teken met één vinger, scrol met twee</string>
     <string name="lumen_nb_pen_hint">Tik opnieuw op de actieve pen voor de instellingen.</string>
     <string name="lumen_nb_gestures">Tik met twee vingers om ongedaan te maken en met drie om opnieuw uit te voeren. Tik opnieuw op de actieve pen voor de instellingen.</string>
+    <string name="lumen_nb_wet_hint">Natte inkt vloeit uit en hoopt zich op waar streken overlappen.</string>
+    <string name="lumen_nb_texture_hint">Het penseel neemt de structuur van het papier over.</string>
 </resources>

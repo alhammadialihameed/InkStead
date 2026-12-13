@@ -27,6 +27,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.lerp
+import org.inkstead.app.design.InkTokens
+import org.inkstead.app.design.contrastRatio
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.LocalInkColors
@@ -34,10 +38,19 @@ import org.inkstead.app.lumen.library.LumenEmptyBlock
 import org.inkstead.app.lumen.library.LumenLargeTitle
 import org.inkstead.app.lumen.library.LumenLibraryLook
 import org.inkstead.app.study.DeckInfo
-import org.inkstead.app.study.GoalCard
+import androidx.compose.foundation.Canvas
+import androidx.compose.material3.Icon
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import org.inkstead.app.design.LocalEink
+import org.inkstead.app.study.heatColor
+import org.inkstead.inkdesign.LumenSettingsTileLook
 import org.inkstead.app.study.HeatLegend
-import org.inkstead.app.study.Heatmap
-import org.inkstead.app.study.StreakChip
 import org.inkstead.app.study.StudyFormat
 import org.inkstead.app.study.StudyHome
 import org.inkstead.inkdesign.InkButton
@@ -73,11 +86,17 @@ internal fun LumenStudy(
     val gap = Arrangement.spacedBy(Spacing.s4)
     LumenCanvas(Modifier.fillMaxSize().testTag("lumenStudy")) {
         BoxWithConstraints(Modifier.align(Alignment.TopCenter).widthIn(max = 1100.dp).fillMaxSize()) {
-            val wide = maxWidth >= 760.dp && LocalDensity.current.fontScale < 1.5f
+            val wide = maxWidth >= 660.dp && LocalDensity.current.fontScale < 1.5f
             val margin = LumenLibraryLook.margin()
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(margin), verticalArrangement = gap) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    LumenLargeTitle(stringResource(R.string.study), "$decks · $cards", Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) {
+                        val locale = StudyFormat.locale(LocalContext.current)
+                        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM")
+                        Text(LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale)).uppercase(locale),
+                            color = LocalInkColors.current.onSurfaceMuted, style = MaterialTheme.typography.labelMedium)
+                        LumenLargeTitle(stringResource(R.string.study), if (wide) "$decks · $cards" else null)
+                    }
                     if (overview.decks.isNotEmpty()) {
                         InkIconButton(painterResource(R.drawable.ic_settings), stringResource(R.string.study_deck_settings),
                             { onSettings(null) }, Modifier.testTag("studyDeckSettings"))
@@ -91,25 +110,27 @@ internal fun LumenStudy(
                         secondary = stringResource(R.string.study_statistics) to onStatistics,
                     )
                 } else {
-                    val plan: @Composable () -> Unit = {
-                        TodayCard(home, summary, showStreak, onStart, onPractice)
-                        Tools(onFromNote, onMakeCards, onQuiz, onTimer)
-                    }
                     val stats: @Composable () -> Unit = {
+                        StudyFacts(home, showStreak)
                         ActivityCard(home.stats.heatmap.takeLast(91), onStatistics)
-                        if (home.stats.forecast.isNotEmpty()) Forecast(home.stats.forecast)
                     }
                     if (wide) {
                         Row(horizontalArrangement = gap) {
-                            Column(Modifier.weight(1.45f), verticalArrangement = gap) {
-                                plan()
+                            Column(Modifier.weight(1.34f), verticalArrangement = gap) {
+                                TodayCard(home, summary, onStart, onPractice)
+                                Tools(onFromNote, onMakeCards, onQuiz, onTimer)
                                 DeckList(overview.shelf, home.retention, onDeck, onSettings, onNewDeck)
                             }
-                            Column(Modifier.weight(1f), verticalArrangement = gap) { stats() }
+                            Column(Modifier.weight(1f), verticalArrangement = gap) {
+                                stats()
+                                if (home.stats.forecast.isNotEmpty()) Forecast(home.stats.forecast)
+                            }
                         }
                     } else {
-                        plan()
+                        TodayCard(home, summary, onStart, onPractice)
                         stats()
+                        Tools(onFromNote, onMakeCards, onQuiz, onTimer)
+                        if (home.stats.forecast.isNotEmpty()) Forecast(home.stats.forecast)
                         DeckList(overview.shelf, home.retention, onDeck, onSettings, onNewDeck)
                     }
                 }
@@ -119,13 +140,19 @@ internal fun LumenStudy(
 }
 
 @Composable
-private fun TodayCard(home: StudyHome, summary: StudySummary, showStreak: Boolean, onStart: () -> Unit, onPractice: () -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun TodayCard(home: StudyHome, summary: StudySummary, onStart: () -> Unit, onPractice: () -> Unit) {
     val ink = LocalInkColors.current
     val o = home.overview
     val waiting = o.waiting
     LumenGlow(live = false, modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
-            Text(stringResource(R.string.study_today), style = MaterialTheme.typography.labelLarge, color = ink.accent)
+            val nextDeck = home.upNext.firstOrNull()?.deck?.takeIf { waiting > 0 && it.isNotBlank() }
+            val today = stringResource(R.string.study_today)
+            Text(
+                if (nextDeck == null) today else "$today · \u2068${StudyFormat.deckTitle(nextDeck)}\u2069",
+                style = MaterialTheme.typography.labelLarge, color = ink.onSurfaceMuted,
+            )
             Text(
                 if (waiting > 0) stringResource(
                     R.string.study_waiting_line, pluralStringResource(R.plurals.study_cards_waiting, waiting, waiting),
@@ -136,23 +163,64 @@ private fun TodayCard(home: StudyHome, summary: StudySummary, showStreak: Boolea
             )
             if (waiting > 0) {
                 Detail(stringResource(R.string.study_counts, summary.new, summary.learning, summary.review))
-                InkButton(stringResource(R.string.study_start), onStart, Modifier.testTag("studyStart"), icon = painterResource(R.drawable.ic_play))
             } else {
                 o.nextDueMs?.let {
                     val next = StudyFormat.whenDue(LocalContext.current, it)
                     Detail(stringResource(R.string.study_next_back, "\u2066$next\u2069"))
                 }
             }
-            InkButton(
-                stringResource(R.string.study_practice_more), onPractice, Modifier.testTag("studyPractice"),
-                if (waiting > 0) InkButtonStyle.Quiet else InkButtonStyle.Primary,
-            )
-            if (o.dailyGoal > 0) GoalCard(o.studiedToday, o.dailyGoal)
-            if (showStreak && o.streak > 0) {
-                StreakChip(o.streak)
-                Detail(pluralStringResource(R.plurals.study_best_days, o.bestStreak, o.bestStreak))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (waiting > 0) {
+                    InkButton(stringResource(R.string.study_start), onStart, Modifier.testTag("studyStart"), icon = painterResource(R.drawable.ic_play))
+                }
+                InkButton(
+                    stringResource(if (waiting > 0) R.string.study_practice else R.string.study_practice_more),
+                    onPractice, Modifier.testTag("studyPractice"),
+                    if (waiting > 0) InkButtonStyle.Secondary else InkButtonStyle.Primary,
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun StudyFacts(home: StudyHome, showStreak: Boolean) {
+    val ink = LocalInkColors.current
+    val o = home.overview
+    val streak = showStreak && o.streak > 0
+    if (!streak && o.dailyGoal <= 0) return
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (streak) {
+            Fact(Modifier.weight(1f).testTag("studyStreak"),
+                pluralStringResource(R.plurals.study_days_count, o.streak, o.streak),
+                stringResource(R.string.study_streak) + " · " + pluralStringResource(R.plurals.study_best_days, o.bestStreak, o.bestStreak),
+            ) {
+                Icon(painterResource(R.drawable.ic_callout_flame), null,
+                    tint = if (LocalEink.current) ink.onSurface else LumenTileHue.Orange.fill, modifier = Modifier.size(24.dp))
+            }
+        }
+        if (o.dailyGoal > 0) {
+            Fact(Modifier.weight(1f).testTag("studyGoal"),
+                stringResource(R.string.lumen_study_progress, o.studiedToday, o.dailyGoal), stringResource(R.string.study_daily_goal),
+            ) {
+                val share = (o.studiedToday.toFloat() / o.dailyGoal).coerceIn(0f, 1f)
+                Canvas(Modifier.size(36.dp).padding(2.dp)) {
+                    val stroke = Stroke(4.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(ink.surfaceSunken, style = stroke)
+                    drawArc(ink.accent, -90f, 360f * share, false, style = stroke)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Fact(modifier: Modifier, value: String, caption: String, symbol: @Composable () -> Unit) {
+    Column(modifier.fillMaxHeight().lumenCard().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        symbol()
+        Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp), fontWeight = FontWeight.Bold, color = LocalInkColors.current.onSurface)
+        Detail(caption)
     }
 }
 
@@ -167,7 +235,7 @@ private fun Tools(fromNote: (() -> Unit)?, handwriting: () -> Unit, quiz: () -> 
         add(Tool(R.string.timer_study_timer, R.string.lumen_study_timer, R.drawable.ic_kb_timer, LumenTileHue.Green, "studyTimer", timer))
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth >= 300.dp * LocalDensity.current.fontScale) 2 else 1
+        val columns = shortcutColumns(maxWidth.value, LocalDensity.current.fontScale, tools.size)
         val gap = Arrangement.spacedBy(Spacing.s3)
         Column(verticalArrangement = gap) {
             tools.chunked(columns).forEach { row ->
@@ -202,24 +270,57 @@ private fun Heading(text: String, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActivityCard(counts: List<Int>, onStatistics: () -> Unit) {
-    LumenCard(Modifier.fillMaxWidth()) {
+    LumenCard(Modifier.fillMaxWidth().testTag("studyActivity")) {
         Column(Modifier.fillMaxWidth().padding(Spacing.s4), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Heading(stringResource(R.string.study_last_3_months), Modifier.padding(vertical = Spacing.s3))
                 InkButton(stringResource(R.string.study_statistics), onStatistics, Modifier.testTag("studyStatistics"), InkButtonStyle.Quiet)
             }
-            Detail(stringResource(R.string.study_heat_label, counts.count { it > 0 }, counts.size))
-            // The squares follow the card's width (13 weeks across), so the grid fills it on a phone; a fixed height would
-            // size them by height and leave a gap beside the grid.
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val weeks = (counts.size + 6) / 7
-                val gap = 3.dp
-                val side = (maxWidth - gap * (weeks - 1).coerceAtLeast(0)) / weeks.coerceAtLeast(1)
-                Heatmap(counts, Modifier.fillMaxWidth().height(side * 7 + gap * 6).clearAndSetSemantics {}, outlined = true)
-            }
-            HeatLegend(outlined = true)
+            if (counts.isNotEmpty()) ActivityGrid(counts)
         }
     }
+}
+
+// Keep the low end blue without making a day of study disappear against either neighbouring surface.
+internal fun activityColors(ink: InkTokens.Colors) = (0..4).map { level ->
+    val candidate = when (level) {
+        0 -> ink.surfaceSunken
+        1 -> lerp(ink.accent, ink.surfaceSunken, 0.24f)
+        2 -> lerp(ink.accent, ink.surfaceSunken, 0.12f)
+        3 -> ink.accent
+        else -> lerp(ink.accent, ink.onSurface, 0.24f)
+    }
+    if (level == 0 || (contrastRatio(candidate, ink.surfaceRaised) >= 3f && contrastRatio(candidate, ink.surfaceSunken) >= 3f)) {
+        candidate
+    } else heatColor(level, ink, outlined = true)
+}
+
+@Composable
+private fun ActivityGrid(counts: List<Int>) {
+    val ink = LocalInkColors.current
+    val outlined = LumenSettingsTileLook.isPlain(ink, LocalEink.current)
+    val label = stringResource(R.string.study_heat_label, counts.count { it > 0 }, counts.size)
+    val weeks = (counts.size + 6) / 7
+    val peak = counts.maxOrNull() ?: 0
+    val colors = if (outlined) (0..4).map { heatColor(it, ink, outlined = true) } else activityColors(ink)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 5.dp
+        val side = minOf(18.dp, (maxWidth - gap * (weeks - 1)) / weeks).coerceAtLeast(1.dp)
+        Canvas(Modifier.fillMaxWidth().height(side * 7 + gap * 6).clearAndSetSemantics { contentDescription = label }) {
+            val step = (side + gap).toPx()
+            val cell = Size(side.toPx(), side.toPx())
+            val radius = CornerRadius(3.dp.toPx())
+            counts.forEachIndexed { index, count ->
+                val level = activityLevel(count, peak)
+                val x = (index / 7) * step
+                val left = if (layoutDirection == LayoutDirection.Rtl) size.width - x - cell.width else x
+                val origin = Offset(left, (index % 7) * step)
+                drawRoundRect(colors[level], origin, cell, radius)
+                if (outlined && level == 0) drawRoundRect(ink.outlineStrong, origin, cell, radius, style = Stroke(1.dp.toPx()))
+            }
+        }
+    }
+    if (outlined) HeatLegend(outlined = true)
 }
 
 @Composable

@@ -5,4 +5,12 @@
     <string name="lumen_graph_file">File</string>
     <string name="lumen_graph_book">Notebook</string>
     <string name="lumen_graph_missing">Missing</string>
+    <string name="lk_explore">Explore</string>
+    <string name="lk_subtitle">Links, tags, days and database views</string>
+    <string name="lk_around">Around %1$s</string>
+    <string name="lk_all_mentions">Linked and unlinked mentions</string>
+    <string name="lk_counts">%1$d linked · %2$d unlinked</string>
+    <string name="lk_today_missing">No note for today yet.</string>
+    <string name="lk_create_today">Create today’s note</string>
+    <string name="lk_centre">Centre of the graph</string>
 </resources>

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -191,17 +192,20 @@ enum class InfoTab { Info, Links, Graph, Versions }
 
 /** The same inspector navigation appears in the side pane and the phone sheet. */
 @Composable
-fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = null, lumen: Boolean = false) {
+fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = null, lumen: Boolean = false, sheet: Boolean = false) {
     val ink = LocalInkColors.current
-    Column(Modifier.fillMaxWidth().padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s2, bottom = Spacing.s3)) {
+    val frame = when {
+        lumen && sheet -> Modifier.background(ink.surfaceGrouped).padding(start = 24.dp, end = 16.dp)
+        lumen -> Modifier.background(ink.surfaceGrouped).padding(start = 16.dp, end = 16.dp, top = 14.dp)
+        else -> Modifier.padding(start = Spacing.s4, end = Spacing.s2, top = Spacing.s2, bottom = Spacing.s3)
+    }
+    Column(Modifier.fillMaxWidth().then(frame)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(if (tab == InfoTab.Graph) R.string.graph else R.string.note_info),
-                // Lumen: the panel's head in bold 18, as on the board.
-                style = if (lumen) {
-                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                } else {
-                    MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                style = when {
+                    lumen && sheet -> MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
+                    else -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 },
                 color = ink.onSurface,
                 modifier = Modifier.weight(1f).semantics { heading() },
@@ -220,8 +224,16 @@ fun InfoTabs(tab: InfoTab, onTab: (InfoTab) -> Unit, onClose: (() -> Unit)? = nu
         }
         val third = if (lumen) InfoTab.Versions to R.string.shell_versions else InfoTab.Graph to R.string.graph
         val tabs = listOf(InfoTab.Info to R.string.graph_info_tab, InfoTab.Links to R.string.md_links_tab, third)
-        Box(Modifier.padding(top = Spacing.s2).fillMaxWidth().testTag("infoTabs")) {
-            org.inkstead.inkdesign.InkSegmented(
+        Box(Modifier.padding(top = Spacing.s2)
+            .then(if (lumen && sheet) Modifier.padding(start = 4.dp, end = 12.dp) else Modifier)
+            .fillMaxWidth().testTag("infoTabs")) {
+            if (lumen) org.inkstead.inkdesign.InkTabs(
+                tabs = tabs.map { stringResource(it.second) },
+                selected = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0),
+                onSelect = { onTab(tabs[it].first) },
+                modifier = Modifier.fillMaxWidth().background(ink.surface),
+                tags = tabs.map { "infoTab-${it.first.name}" },
+            ) else org.inkstead.inkdesign.InkSegmented(
                 options = tabs.map { (_, label) -> stringResource(label) },
                 selected = tabs.indexOfFirst { it.first == tab }.coerceAtLeast(0),
                 onSelect = { onTab(tabs[it].first) },
@@ -247,6 +259,7 @@ class NoteInfo(
     val createdMs: Long = 0,
     /** When the note was last changed, in Unix milliseconds; 0 when unknown. */
     val modifiedMs: Long = 0,
+    val sourceIcons: Map<String, Int> = emptyMap(),
 )
 
 /**
@@ -533,10 +546,11 @@ private fun InfoRow(name: String, value: String, chip: (@Composable () -> Unit)?
 @Composable
 fun LinksPanel(info: NoteInfo, onOpenRef: (LinkRef) -> Unit, onLinkMention: (LinkRef) -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalInkColors.current
+    val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null
     LazyColumn(
-        modifier.knowledgeCanvas().testTag("linksPanel"),
-        contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s4),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
+        (if (lumen) modifier.background(ink.surfaceGrouped) else modifier.knowledgeCanvas()).testTag("linksPanel"),
+        contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, bottom = if (lumen) 24.dp else Spacing.s4),
+        verticalArrangement = Arrangement.spacedBy(if (lumen) 2.dp else Spacing.s3),
     ) {
         if (info.backlinks.isEmpty() && info.mentions.isEmpty()) {
             // `f3_md_links_empty`.
@@ -548,9 +562,58 @@ fun LinksPanel(info: NoteInfo, onOpenRef: (LinkRef) -> Unit, onLinkMention: (Lin
             }
             return@LazyColumn
         }
+        if (lumen) {
+            mentionGroup(R.string.backlinks, info.backlinks, info.sourceIcons, onOpenRef, null)
+            mentionGroup(R.string.unlinked_mentions, info.mentions, info.sourceIcons, onOpenRef, onLinkMention)
+            return@LazyColumn
+        }
         refSection(R.plurals.md_n_backlinks, info.backlinks.size, info.backlinks, R.string.empty_backlinks, onOpenRef, null)
         if (info.mentions.isNotEmpty()) {
             refSection(R.plurals.md_n_mentions, info.mentions.size, info.mentions, R.string.unlinked_mentions_empty, onOpenRef, onLinkMention)
+        }
+    }
+}
+
+private fun LazyListScope.mentionGroup(
+    title: Int,
+    refs: List<LinkRef>,
+    icons: Map<String, Int>,
+    onOpen: (LinkRef) -> Unit,
+    onLink: ((LinkRef) -> Unit)?,
+) {
+    if (refs.isEmpty()) return
+    item {
+        Text(stringResource(title), color = LocalInkColors.current.onSurface,
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 4.dp).semantics { heading() })
+    }
+    itemsIndexed(refs) { index, ref ->
+        val ink = LocalInkColors.current
+        val top = if (index == 0) 20.dp else 4.dp
+        val bottom = if (index == refs.lastIndex) 20.dp else 4.dp
+        val shape = RoundedCornerShape(top, top, bottom, bottom)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxWidth().clip(shape).background(ink.surfaceRaised)
+                .clickable(role = Role.Button) { onOpen(ref) }.testTag("ref-${ref.sourceTitle}")
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icons[ref.sourcePath] ?: R.drawable.ic_note), contentDescription = null,
+                    tint = ink.onSurface, modifier = Modifier.size(24.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(isolate(ref.sourceTitle), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                    color = ink.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(isolate(ref.context.trim()), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                    color = ink.onSurfaceMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            if (onLink != null) {
+                Text(stringResource(R.string.link_mention), style = MaterialTheme.typography.labelLarge, color = ink.accent,
+                    modifier = Modifier.clickable(role = Role.Button) { onLink(ref) }
+                        .heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp).testTag("linkMention"))
+            }
         }
     }
 }

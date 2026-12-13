@@ -17,6 +17,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -80,3 +87,20 @@ internal fun Modifier.mathPlot(): Modifier =
 internal fun Modifier.mathOptions(): Modifier =
     if (lumenMathOn()) verticalScroll(rememberScrollState()).lumenCard().padding(Spacing.s4).testTag("lumenMathOptions")
     else this
+
+
+@Composable
+internal fun FormulaAction(label: String, icon: Int, tag: String, enabled: Boolean, run: () -> Unit) {
+    val ink = LocalInkColors.current
+    val color = if (enabled) ink.onSurface else ink.onSurfaceMuted
+    Column(
+        Modifier.widthIn(min = 80.dp).heightIn(min = 72.dp).clip(RoundedCornerShape(20.dp))
+            .background(ink.surfaceSunken).clickable(enabled = enabled, role = Role.Button, onClick = run)
+            .padding(horizontal = 10.dp, vertical = 6.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        androidx.compose.material3.Icon(painterResource(icon), null, tint = color)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = color)
+    }
+}

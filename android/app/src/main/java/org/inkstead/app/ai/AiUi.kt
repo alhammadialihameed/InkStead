@@ -154,11 +154,13 @@ class AiSheets(val service: AiService?, private val keys: AiKeyStore, internal v
 @Composable
 fun rememberAiSheets(library: InkLibraryHandle?): AiSheets {
     val context = LocalContext.current
-    return remember(library) {
-        val service = library?.let { lib -> runCatching { AiBridge.support?.service(lib) }.getOrNull() }
-        service?.setExternalAllowed(!AiManaged.externalDisabled(context))
-        AiSheets(service, AiKeyStore(context), library)
-    }
+    return remember(library) { createAiSheets(context, library) }
+}
+
+internal fun createAiSheets(context: Context, library: InkLibraryHandle?): AiSheets {
+    val service = library?.let { lib -> runCatching { AiBridge.support?.service(lib) }.getOrNull() }
+    service?.setExternalAllowed(!AiManaged.externalDisabled(context))
+    return AiSheets(service, AiKeyStore(context), library)
 }
 
 /** "Summarize" and "Ask" for an editor's More menu. */
@@ -200,6 +202,7 @@ fun AiSummarizeAndAskItem(sheets: AiSheets, path: String, close: () -> Unit) {
 
 internal enum class HomeAction(val label: Int) {
     Ask(R.string.ai_ask), Summary(R.string.ai_summarize), Views(R.string.ai_feature_views),
+    Cards(R.string.study_make_cards), Listen(R.string.ai_feature_listen), Recording(R.string.ai_feature_ask_recording),
     Exclusions(R.string.privacy_exclusions), Log(R.string.ai_log),
 }
 
@@ -211,7 +214,7 @@ internal data class AssistantHome(
     val exclusions: Int,
 )
 
-internal fun assistantHome(state: AiState?, rules: ExcludeRules, config: (AiFeature?) -> EngineConfig): AssistantHome {
+internal fun assistantHome(state: AiState?, rules: ExcludeRules, place: Boolean = false, recording: Boolean = false, config: (AiFeature?) -> EngineConfig): AssistantHome {
     if (state == null || !state.enabled || state.managedOff) return AssistantHome(emptyList(), emptyMap(), 0)
     val engines = buildMap<HomeAction, HomeEngine> {
         fun tool(action: HomeAction, switch: AiSwitch, feature: AiFeature?) {
@@ -222,16 +225,21 @@ internal fun assistantHome(state: AiState?, rules: ExcludeRules, config: (AiFeat
         tool(HomeAction.Ask, AiSwitch.Ask, AiFeature.Ask)
         tool(HomeAction.Summary, AiSwitch.Summaries, AiFeature.Summarize)
         tool(HomeAction.Views, AiSwitch.NoteViews, null)
+        if (place) {
+            tool(HomeAction.Cards, AiSwitch.GenerateCards, AiFeature.Quiz)
+            tool(HomeAction.Listen, AiSwitch.Listen, AiFeature.Summarize)
+            if (recording) tool(HomeAction.Recording, AiSwitch.AskRecording, AiFeature.Ask)
+        }
     }
     val actions = engines.keys.toList() + HomeAction.Exclusions + HomeAction.Log
     return AssistantHome(actions, engines, rules.tags.size + rules.folders.size)
 }
 
-private fun AiService.dashboard(): AssistantHome? {
+internal fun AiService.dashboard(place: Boolean = false, recording: Boolean = false): AssistantHome? {
     AiSwitchEvents.version
     return runCatching {
         settings
-        assistantHome(aiState, excludeRules, ::engineConfig)
+        assistantHome(aiState, excludeRules, place, recording, ::engineConfig)
     }.getOrNull()
 }
 
@@ -253,18 +261,20 @@ internal fun HomeLinks(home: AssistantHome, close: () -> Unit, open: (HomeAction
         onDismissRequest = close,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        org.inkstead.app.lumen.ai.AssistantDashboard(home, open)
+        org.inkstead.app.lumen.ai.AssistantDashboard(home, open = open)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeSheet(sheets: AiSheets, path: String, onOpen: (Passage) -> Unit) {
+internal fun HomeSheet(
+    sheets: AiSheets, path: String, onOpen: (Passage) -> Unit,
+    initial: HomeAction? = null, close: () -> Unit = { sheets.homePath = null },
+) {
     val service = sheets.service ?: return
     val library = sheets.library ?: return
     val home = service.dashboard()
-    var destination by remember(path, service) { mutableStateOf<HomeAction?>(null) }
-    val close = { sheets.homePath = null }
+    var destination by remember(path, service, initial) { mutableStateOf(initial) }
     val copied = stringResource(R.string.ai_copied)
     var notice by remember(service, path) { mutableStateOf<Pair<String, Pair<String, () -> Unit>?>?>(null) }
     if (home == null || home.actions.isEmpty() || (destination != null && destination !in home.actions)) {
