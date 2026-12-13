@@ -1937,7 +1937,9 @@ private fun rememberNoteInfo(
         ?: org.inkstead.app.encryption.EncryptionStatus.NONE else null
     // Drop cached excerpts immediately on lock, before the next IO result arrives.
     var refs by remember(repository, path, encryption) { mutableStateOf(MentionSources()) }
-    LaunchedEffect(repository, path, repository.revision, encryption) {
+    LaunchedEffect(repository, path, repository.revision, repository.indexRevision, encryption) {
+        // Mentions come from the index: read again once the core has finished filling it.
+        val filling = repository.indexFilling()
         refs = runCatching {
             repository.io {
                 val linked = backlinks(path)
@@ -1946,6 +1948,7 @@ private fun rememberNoteInfo(
                 else visibleSources(linked, unlinked, encryption) { item(it) }
             }
         }.getOrDefault(MentionSources())
+        if (filling) repository.awaitIndex()
     }
     // Tags from the core's spans and the "tags" property; the app does not parse Markdown itself.
     val tags = remember(text, spans, properties) {

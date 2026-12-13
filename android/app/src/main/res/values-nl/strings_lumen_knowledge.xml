@@ -17,4 +17,5 @@
     <string name="lk_filters_depth">Filters · diepte %1$d</string>
     <string name="lk_views">Databaseweergaven</string>
     <string name="lk_day_key">Dagen met een dagnotitie</string>
+    <string name="lk_indexing">De bibliotheek wordt geïndexeerd…</string>
 </resources>
