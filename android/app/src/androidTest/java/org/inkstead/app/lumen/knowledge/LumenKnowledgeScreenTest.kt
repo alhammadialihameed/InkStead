@@ -282,6 +282,12 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
         }
     }
 
+    /** The phone's day list scrolls; the tablet shows month and day side by side (board), so there is nothing to scroll. */
+    private fun scrollDays(index: Int) {
+        val list = compose.onNodeWithTag("dayList")
+        if (androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex in list.fetchSemanticsNode().config) list.performScrollToIndex(index)
+    }
+
     @Test fun lightEnglish() = review("en", false)
     @Test fun darkEnglish() = review("en", true)
     @Test fun lightArabic() = review("ar", false)
@@ -360,13 +366,13 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
                 val today = java.time.LocalDate.now()
                 if (today.dayOfMonth > 1) {
                     compose.onNodeWithTag("day-${today.minusDays(1)}").performScrollTo().performClick()
-                    compose.onNodeWithTag("dayList").performScrollToIndex(1)
+                    scrollDays(1)
                     awaitTag("dailyOpen")
-                    compose.onNodeWithTag("dayList").performScrollToIndex(0)
+                    scrollDays(0)
                 }
                 capture("daily-", language, dark)
                 compose.onNodeWithTag("day-$today").performScrollTo().performClick()
-                compose.onNodeWithTag("dayList").performScrollToIndex(1)
+                scrollDays(1)
                 compose.waitUntil(10_000) { compose.onAllNodesWithTag("dailyCreate").fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithTag("dailyCreate").performScrollTo().assertIsDisplayed()
                 compose.onNodeWithTag("dayCounts").assertIsDisplayed()
