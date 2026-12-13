@@ -124,7 +124,7 @@ final class BlockOverlayHost {
             }
         }
         for (key, view) in views where !used.contains(key) {
-            view.removeFromSuperview()
+            Self.retire(view)
             views[key] = nil
             reserved[key] = nil
         }
@@ -154,6 +154,19 @@ final class BlockOverlayHost {
             checkedButton = nil
         }
         textView.setNeedsLayout()
+    }
+
+    /// Takes an overlay off the text view. One that holds the first responder (a live table cell being typed in when
+    /// the note switches to Source) is only hidden here and removed after this pass: removing it now resigns the cell
+    /// inside MarkdownTextView.updateUIView, the keyboard's animation asks SwiftUI to render within that same update,
+    /// and AttributeGraph reports a cycle on the main thread without end.
+    private static func retire(_ view: UIView) {
+        guard view.holdsFirstResponder else {
+            view.removeFromSuperview()
+            return
+        }
+        view.isHidden = true
+        DispatchQueue.main.async { view.removeFromSuperview() }
     }
 
     private func overlay(for key: String, kind: MarkdownBlockKind) -> BlockOverlayView {
@@ -297,7 +310,7 @@ final class BlockOverlayHost {
     }
 
     func removeAll() {
-        views.values.forEach { $0.removeFromSuperview() }
+        views.values.forEach { Self.retire($0) }
         views = [:]
         reserved = [:]
         placements = []
@@ -1189,5 +1202,11 @@ final class OverlayControlTap: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         other.view is UITextView || other.view?.superview is UITextView
+    }
+}
+
+private extension UIView {
+    var holdsFirstResponder: Bool {
+        isFirstResponder || subviews.contains { $0.holdsFirstResponder }
     }
 }
