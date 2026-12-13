@@ -23,4 +23,23 @@ class TaskInspectorPageTest {
     fun theLegacyPhoneSheetStays() {
         assertTrue(source.substringAfter("} else if (lumen) {").substringAfter("} else {").contains("InkBottomSheet("))
     }
+
+    @Test
+    fun theLumenInspectorRowsMatchBoardOrderAndControls() {
+        val lumenBlock = source.substringAfter("if (lumen) {\n            LumenCard(").substringBefore("} else {\n            Column(Modifier.padding")
+        val due = lumenBlock.indexOf("R.string.lumen_tasks_due")
+        val remind = lumenBlock.indexOf("R.string.kb_remind_me")
+        val repeat = lumenBlock.indexOf("R.string.kb_repeat")
+        val flagged = lumenBlock.indexOf("LumenInspectorSwitchRow(")
+        val open = lumenBlock.indexOf("taskInspectorOpen")
+        val steps = lumenBlock.indexOf("steps()")
+        assertTrue("Due, Remind me, Repeat, Flagged switch, Open the note, Steps in board order",
+            due in 0 until remind && remind < repeat && repeat < flagged && flagged < open && open < steps)
+        assertTrue(lumenBlock.contains("R.drawable.ic_kb_calendar"))
+        assertTrue(lumenBlock.contains("R.drawable.ic_kb_bell"))
+        assertTrue(lumenBlock.contains("R.drawable.ic_kb_repeat"))
+        assertTrue(lumenBlock.contains("R.drawable.ic_kb_flag"))
+        assertTrue(lumenBlock.contains("R.drawable.ic_note"))
+        assertTrue(source.contains("InkSwitch(checked = checked, onCheckedChange = null)"))
+    }
 }

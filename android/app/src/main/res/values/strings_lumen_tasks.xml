@@ -29,4 +29,7 @@
     <string name="lumen_tasks_sources">Sources</string>
     <string name="lumen_tasks_sort_date">Sort: due date</string>
     <string name="lumen_tasks_sort_priority">Sort: priority</string>
+    <string name="lumen_tasks_due">Due</string>
+    <string name="lumen_tasks_never">Never</string>
+    <string name="lumen_tasks_open_note">Open the note</string>
 </resources>
