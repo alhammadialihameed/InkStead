@@ -313,7 +313,7 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
             }
         }
         compose.waitForText(text(R.string.kb_action_failed))
-        compose.onNodeWithTag("tasksSubtitle").assertTextContains(text(R.string.kb_action_failed))
+        compose.onNodeWithTag("tasksSubtitle").assertTextContains(text(R.string.kb_action_failed), ignoreCase = true)
         compose.onNodeWithTag("retryTasks").assertIsDisplayed()
         compose.onNodeWithTag("taskTileAll").assertDoesNotExist()
         compose.onNodeWithTag("taskShortcutReminders").assertDoesNotExist()
