@@ -56,6 +56,11 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
 
     @After
     fun cleanUp() {
+        org.inkstead.app.graph.GraphFollow.pending = false
+        org.inkstead.app.knowledge.PendingLink.uri = null
+        org.inkstead.app.knowledge.KnowledgeNav.openPath = { _, _ -> }
+        org.inkstead.app.knowledge.KnowledgeNav.openDoc = {}
+        org.inkstead.app.knowledge.KnowledgeNav.go = {}
         folder.deleteRecursively()
     }
 
@@ -122,6 +127,9 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
         val page = places.library.openNotebook(requireNotNull(book.notebookId)).addPage(1, "blank")
         places.library.setPosition(book.path, page.id)
         places.library.markOpened(book.path)
+        // SQLite recent() breaks equal millisecond timestamps by path ascending ("Frequency.md" < "Waves.md");
+        // after earlier tests warm up JNI/SQLite, wait a few ms so Waves.md is strictly the newest opened note.
+        Thread.sleep(5)
         places.library.markOpened("Waves.md")
         places.knowledge.calendarAdd("calendar.txt", java.time.LocalDate.now().toString(), "09:00 Seminar")
         val settings = AppSettings.inMemory().apply {
