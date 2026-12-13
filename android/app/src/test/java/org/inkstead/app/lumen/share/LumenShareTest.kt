@@ -49,4 +49,13 @@ class LumenShareTest {
             assertFalse(api, api in source)
         }
     }
+
+    @Test
+    fun theExportSheetIsOneSurface() {
+        val sheet = File("src/main/java/org/inkstead/app/lumen/share/LumenShare.kt").readText()
+            .substringAfter("internal fun LumenExportSheet(").substringBefore("private fun FormatCards(")
+        // The boards draw the title, the options and Export on one sheet colour; the cards are raised on it.
+        assertFalse(sheet.contains("surfaceGrouped") || sheet.contains("background(ink.surfaceRaised)"))
+        assertTrue(sheet.contains("background(ink.sheetSurface)") && sheet.contains("containerColor = LocalInkColors.current.sheetSurface"))
+    }
 }
