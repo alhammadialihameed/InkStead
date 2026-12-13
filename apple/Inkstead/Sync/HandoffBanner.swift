@@ -27,7 +27,7 @@ struct HandoffBanner: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(colors.onSurface)
                         .lineLimit(wrappingAtLargeSizes: 1)
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                    TimelineView(.periodic(from: ShellClock.start, by: 30)) { context in
                         // The note's and the device's names isolated, so either script keeps its punctuation (UI-08).
                         Text(verbatim: HandoffBanner.detail(handoff, now: context.date, name: PlacesBidi.name))
                             .font(.caption)

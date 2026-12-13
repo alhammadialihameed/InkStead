@@ -80,7 +80,7 @@ struct ActivityText: View {
     @State private var activityRevision = 0
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
+        TimelineView(.periodic(from: ShellClock.start, by: 30)) { context in
             // Read in here so a tick or a change of activity relabels it.
             let _ = activityRevision
             Text(verbatim: Self.label(for: entry, now: context.date, locale: locale))

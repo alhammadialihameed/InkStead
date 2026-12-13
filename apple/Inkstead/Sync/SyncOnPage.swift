@@ -368,7 +368,7 @@ struct SyncStatusCard: View {
     /// "Last change from Galaxy Tab, 2 min ago" once another device's change
     /// arrived (Status A2), else when this device last synced.
     private var lastSync: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
+        TimelineView(.periodic(from: ShellClock.start, by: 30)) { context in
             if let line = SyncFacts.lastChange(info, devices: devices, now: context.date) {
                 Text(verbatim: line)
                     .font(.caption)

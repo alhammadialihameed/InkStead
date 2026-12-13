@@ -103,7 +103,7 @@ struct LumenSyncStatusCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("sync.status.headline")
-                TimelineView(.periodic(from: .now, by: 30)) { context in
+                TimelineView(.periodic(from: ShellClock.start, by: 30)) { context in
                     Text(verbatim: lastLine(now: context.date))
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(colors.onSurfaceMuted)
