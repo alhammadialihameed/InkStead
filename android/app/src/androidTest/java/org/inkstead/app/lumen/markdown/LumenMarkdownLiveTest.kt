@@ -35,6 +35,8 @@ import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.waitForNoTag
 import org.inkstead.app.ui.waitForTag
+import org.inkstead.app.ui.waitOrSay
+import org.inkstead.app.ui.tagsOnScreen
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -118,7 +120,9 @@ class LumenMarkdownLiveTest {
         // Enter goes down the column, Next along the row.
         compose.onNodeWithTag("cellField").performTextInput("\n")
         // The next cell opens once the core has read the table again, off the main thread.
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("cellField").assertTextEquals("**Theory**") }.isSuccess }
+        compose.waitOrSay("the next cell, after ${file.readText()}", 5_000) {
+            runCatching { compose.onNodeWithTag("cellField").assertTextEquals("**Theory**") }.isSuccess
+        }
         compose.onNodeWithTag("cellField").performImeAction()
         compose.onNodeWithTag("cellField").assertTextEquals("draft مع شرح")
         compose.onNodeWithTag("cellField").performTextReplacement("جاهز ready | ok")
@@ -126,7 +130,13 @@ class LumenMarkdownLiveTest {
         compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("cell-2-1").assertTextEquals("جاهز ready | ok") }.isSuccess }
         compose.onNodeWithTag("cell-1-0").assertTextEquals("Introduction")
         undo()
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("cell-2-1").assertTextEquals("draft مع شرح") }.isSuccess }
+        runCatching {
+            compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("cell-2-1").assertTextEquals("draft مع شرح") }.isSuccess }
+        }.onFailure {
+            val cell = runCatching { compose.onNodeWithTag("cell-2-1").fetchSemanticsNode().config.toString() }.getOrElse { "none" }
+            val note = runCatching { compose.onNodeWithTag("noteText").fetchSemanticsNode().config.toString() }.getOrElse { "none" }
+            throw AssertionError("cell after undo: $cell; note: $note; tags: ${compose.tagsOnScreen()}", it)
+        }
         compose.onNodeWithTag("cell-1-0").assertTextEquals("Introduction")
         close()
         compose.waitUntil(5_000) { file.readText() == mixed.replace("Intro ", "Introduction ") }
