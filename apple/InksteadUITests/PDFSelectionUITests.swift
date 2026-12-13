@@ -34,6 +34,15 @@ final class PDFSelectionUITests: XCTestCase {
         }
         XCTAssertTrue(opened, "PDF not opened")
         sleep(1)
+        // An iPad can open with the page strip beside the page; it closes with the highlight editor, the page moves,
+        // and a later tap at the same offset missed the mark (train 6 part 4: only "A" was marked). Closed first,
+        // so the press and the tap see the same page.
+        let strip = app.descendants(matching: .any)["pdf.strip"].firstMatch
+        if strip.exists, strip.isHittable, app.buttons["pdf.sidebar"].firstMatch.isHittable {
+            app.buttons["pdf.sidebar"].firstMatch.tap()
+            _ = strip.waitForNonExistence(timeout: 3)
+            sleep(1)
+        }
         let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
         pages.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.2)).press(forDuration: 1.0)
         let bar = app.descendants(matching: .any)["pdf.selectionBar"].firstMatch
