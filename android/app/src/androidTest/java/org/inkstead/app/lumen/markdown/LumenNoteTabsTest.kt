@@ -51,6 +51,11 @@ import org.junit.runner.RunWith
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class LumenNoteTabsTest {
+    companion object {
+        // `-e lumenPortrait true` turns the tablet upright: the rail instead of the sidebar.
+        @org.junit.ClassRule @JvmField val orientation = org.inkstead.app.lumen.reader.ReaderOrientation()
+    }
+
     @get:Rule val compose = createComposeRule()
     private val library = FlowLibrary("note-tabs")
     private val settings = AppSettings.inMemory().apply {
@@ -80,9 +85,17 @@ class LumenNoteTabsTest {
     private fun Host() {
         CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides library.repository) {
             InksteadTheme {
+                // The app frame's encryption model, refreshed on every lock or unlock as EncryptionEffects does.
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val encryption = androidx.compose.runtime.remember {
+                    org.inkstead.app.encryption.EncryptionModels.of(library.repository)?.let { org.inkstead.app.encryption.EncryptionActions(it, scope) }
+                }
+                if (encryption != null) {
+                    androidx.compose.runtime.LaunchedEffect(library.repository.encryptionRevision) { encryption.model.refresh() }
+                }
                 val holder = rememberNoteTabSessions(library.repository, open.value, enabled = true)
                 tabs = holder
-                CompositionLocalProvider(LocalNoteTabSessions provides holder) {
+                CompositionLocalProvider(LocalNoteTabSessions provides holder, org.inkstead.app.encryption.LocalEncryption provides encryption) {
                     val path = shown.value
                     if (path != null) key(path) {
                         MarkdownEditorScreen(library.repository, settings, path, null, false, NoteNavigation({}, { _, _ -> }, {}))
@@ -166,6 +179,51 @@ class LumenNoteTabsTest {
         assertEquals("the caret from the saved state", TextRange(8), shownSelection())
     }
 
+    @Test fun theTabletFrameShowsTheTabsAndTheSidebarAndThePhoneStaysAsItWas() {
+        val a = note("Thesis outline.md", "# Thesis outline\nChapters.\n")
+        val b = note("Sourdough ratios.md", "# Sourdough ratios\n")
+        val app = AppSettings.inMemory().apply {
+            lumen.set(LumenArea.Shell, true)
+            lumen.set(LumenArea.Markdown, true)
+            editorModes.deviceDefault = EditorMode.Advanced
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalInkRepository provides library.repository, LocalAppSettings provides app) {
+                InksteadTheme { org.inkstead.app.ui.AppFrame(org.inkstead.app.ui.TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+            }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { org.inkstead.app.knowledge.KnowledgeNav.openPath(a, null) }
+        compose.waitForTag("noteText")
+        compose.runOnIdle { org.inkstead.app.knowledge.KnowledgeNav.openPath(b, null) }
+        compose.waitOrSay("the second note in front") { runCatching { shownText().contains("Sourdough") }.getOrDefault(false) }
+        if (org.inkstead.app.ui.TestWindow.widthDp < 600) {
+            // The phone keeps its editor: no document tabs, no sidebar, and Back in the title bar.
+            assertTrue(compose.onAllNodesWithTag("lumenDocTabs").fetchSemanticsNodes().isEmpty())
+            assertTrue(compose.onAllNodesWithTag("lumenEditingFrame").fetchSemanticsNodes().isEmpty())
+            compose.onNodeWithTag("noteBack").assertExists()
+            return
+        }
+        compose.waitForTag("lumenDocTabs")
+        compose.onNodeWithTag("lumenEditingFrame").assertExists()
+        assertTrue("no Back beside the sidebar", compose.onAllNodesWithTag("noteBack").fetchSemanticsNodes().isEmpty())
+        // Expanded: the sidebar beside the note; medium (upright): the rail.
+        if (org.inkstead.app.ui.TestWindow.widthDp >= 840) compose.onNodeWithTag("sidebar").assertExists()
+        else compose.onNodeWithTag("openDrawer").assertExists()
+        assertEquals(2, compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("noteText").performTextReplacement("# Sourdough ratios\n75% water\n")
+        // Back to the first tab with a tap: the words of the second are saved, the first shows its own.
+        compose.onAllNodesWithTag("lumenDocTab")[0].performClick()
+        compose.waitOrSay("the first tab in front") { runCatching { shownText().contains("Chapters") }.getOrDefault(false) }
+        compose.waitOrSay("the second tab saved", 3_000) { onDisk(b).contains("75% water") }
+        compose.onAllNodesWithTag("lumenDocTab")[1].performClick()
+        compose.waitOrSay("the second tab with its words") { runCatching { shownText().contains("75% water") }.getOrDefault(false) }
+        // Close the second tab: the first comes back to the front.
+        compose.onAllNodesWithTag("lumenDocTabClose")[1].performClick()
+        compose.waitOrSay("one tab left") { compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 1 }
+        assertTrue(shownText().contains("Chapters"))
+    }
+
     @Test fun aLockHidesAnEncryptedTabAtOnceAndClosesItsNote() {
         assumeTrue("needs the native core", CoreBridge.core.isNative)
         val lib = library.repository.library
@@ -186,5 +244,10 @@ class LumenNoteTabsTest {
         // Nothing typed was lost: the core saved the open note before it locked.
         encryption.unlock("correct horse battery staple")
         assertTrue(lib.openNote(sealed).text().contains("typed before the lock"))
+        // Unlocked again: the same tab opens its note afresh, with the words typed before the lock.
+        compose.waitOrSay("the tab to open again after the unlock", 10_000) {
+            runCatching { shownText().contains("typed before the lock") }.getOrDefault(false)
+        }
+        assertTrue(compose.onAllNodesWithTag("noteTabLocked").fetchSemanticsNodes().isEmpty())
     }
 }
