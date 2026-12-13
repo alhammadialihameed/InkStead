@@ -196,8 +196,29 @@ class SpeechLogicTest {
             assertEquals(1, conversations.size)
             assertTrue(conversations.single().isInbox)
             assertTrue(messages.isEmpty())
+            assertEquals("Voice notes", VOICE_FOLDER)
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    @Test
+    fun ensureConversationCallsInboxOnlyForInbox() {
+        var inboxCalls = 0
+        val lib = java.lang.reflect.Proxy.newProxyInstance(
+            SpeechLibrary::class.java.classLoader,
+            arrayOf(SpeechLibrary::class.java),
+        ) { _, method, _ ->
+            if (method.name == "voiceInbox") {
+                inboxCalls++
+                VoiceConversation.INBOX
+            } else {
+                error("Unexpected call to ${method.name}")
+            }
+        } as SpeechLibrary
+        assertEquals("Voice notes/Lecture.md", lib.ensureConversation("Voice notes/Lecture.md"))
+        assertEquals(0, inboxCalls)
+        assertEquals(VoiceConversation.INBOX, lib.ensureConversation(VoiceConversation.INBOX))
+        assertEquals(1, inboxCalls)
     }
 }

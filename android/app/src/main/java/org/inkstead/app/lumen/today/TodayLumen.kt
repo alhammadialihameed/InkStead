@@ -146,11 +146,9 @@ fun TodayPlace(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     }
 }
 
-private data class TodaySnapshot(
+private data class TodayDaySnapshot(
     val summary: Result<DailyPreview>,
     val recording: Result<org.inkstead.app.speech.RecordingSummary?>,
-    val marked: Set<String>,
-    val recent: Result<List<LibraryItem>>,
     val tasks: Result<List<TaskItem>>,
     val agenda: Result<List<AgendaItem>>,
 )
@@ -188,10 +186,10 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     val zone = clock.zone
     val toasts = remember { LumenToastState() }
 
-    var taskRetry by remember { mutableIntStateOf(0) }
-    var agendaRetry by remember { mutableIntStateOf(0) }
+    var taskRetry by remember(day) { mutableIntStateOf(0) }
+    var agendaRetry by remember(day) { mutableIntStateOf(0) }
     var recentRetry by remember { mutableIntStateOf(0) }
-    var noteRetry by remember { mutableIntStateOf(0) }
+    var noteRetry by remember(day) { mutableIntStateOf(0) }
     var pending by remember(day) { mutableStateOf(emptyList<TaskItem>()) }
     val struck = remember(pending) { pending.mapTo(mutableSetOf()) { it.id } }
     var typing by remember(day) { mutableStateOf(false) }
@@ -210,12 +208,27 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
         calendarPermissionTick++
     }
 
-    // Batch all library reads for Today behind one shelfAccess() and one state update so switching
-    // to the Today tab does not trigger six sequential recompositions on the main thread.
-    val snapshotRead = repository.overview(
-        day, zone, week, dailyFolder, calendar, repository.recentRevision, revision,
-        noteRetry, recentRetry, taskRetry, agendaRetry,
-    ) {
+    // Reads that do not depend on the selected day stay mounted when another day is picked.
+    val recentRead = repository.overview(repository.recentRevision, recentRetry) {
+        val access = shelfAccess()
+        recent(RECENT_LOOKED_AT).filter(access::visible)
+    }
+    val weekMarkedRead = repository.overview(week, calendar, revision) {
+        val kb = KnowledgeBridge.library(this)
+        val events = runCatching {
+            kb.calendarDays(calendar, week.first().toString(), week.last().toString())
+        }.getOrDefault(emptyList()).filter { it.items.isNotEmpty() }.map { it.date }
+        val dates = week.map { YearMonth.from(it) }.distinct().flatMap {
+            runCatching { kb.dailyNoteDates(it.toString()) }.getOrDefault(emptyList())
+        }
+        (dates + events).toSet()
+    }
+    var lastMarked by remember { mutableStateOf(emptySet<String>()) }
+    weekMarkedRead?.getOrNull()?.let { lastMarked = it }
+    val marked = weekMarkedRead?.getOrNull() ?: lastMarked
+
+    // Batch the day-dependent reads behind one shelfAccess() and one state update.
+    val dayRead = repository.overview(day, zone, dailyFolder, calendar, revision) {
         val access = shelfAccess()
         val kb = KnowledgeBridge.library(this)
         val date = day.toString()
@@ -241,16 +254,6 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             }
             null
         }
-        val marked = runCatching {
-            val events = runCatching {
-                kb.calendarDays(calendar, week.first().toString(), week.last().toString())
-            }.getOrDefault(emptyList()).filter { it.items.isNotEmpty() }.map { it.date }
-            val dates = week.map { YearMonth.from(it) }.distinct().flatMap {
-                runCatching { kb.dailyNoteDates(it.toString()) }.getOrDefault(emptyList())
-            }
-            (dates + events).toSet()
-        }.getOrDefault(emptySet())
-        val recent = runCatching { recent(RECENT_LOOKED_AT).filter(access::visible) }
         val tasks = runCatching {
             kb.tasks(TaskFilter()).filter { task ->
                 if (!access.allows(task.path)) return@filter false
@@ -269,19 +272,48 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             }
             entries.filter { access.allows(it.path) }
         }
-        TodaySnapshot(summary, recording, marked, recent, tasks, agenda)
+        TodayDaySnapshot(summary, recording, tasks, agenda)
     }
-    val snapshot = snapshotRead?.getOrNull()
-    val summary = snapshot?.summary
-    val recordingRead = snapshot?.recording
+    // Each retry reloads only its own part without re-reading the rest of the day.
+    val retriedSummary = if (noteRetry > 0) repository.overview(day, dailyFolder, noteRetry) {
+        val access = shelfAccess()
+        val daily = dayPreview(day.toString())
+        if (daily.locked || !access.allows(daily.path ?: dailyFolder)) {
+            DailyPreview(null, true, "", 0, 0, emptyList())
+        } else daily
+    } else null
+    val retriedTasks = if (taskRetry > 0) repository.overview(day, revision, taskRetry) {
+        val access = shelfAccess()
+        KnowledgeBridge.library(this).tasks(TaskFilter()).filter { task ->
+            if (!access.allows(task.path)) return@filter false
+            TaskGroups.dateOf(task)?.let { it == day || (day == today && it.isBefore(today)) } == true
+        }
+    } else null
+    val retriedAgenda = if (agendaRetry > 0) repository.overview(day, calendar, agendaRetry) {
+        val date = day.toString()
+        val access = shelfAccess()
+        with(KnowledgeBridge.library(this)) {
+            val entries = agenda(date, date).filter { it.source == "calendar" }.toMutableList()
+            if (entries.none { it.path == calendar }) {
+                calendarDays(calendar, date, date).firstOrNull()?.let { custom ->
+                    entries += custom.items.map {
+                        AgendaItem(custom.date, it.start, it.end, it.text, "calendar", calendar, custom.line)
+                    }
+                    entries.sortBy { it.start ?: "24:00" }
+                }
+            }
+            entries.filter { access.allows(it.path) }
+        }
+    } else null
+    val daySnapshot = dayRead?.getOrNull()
+    val summary = if (noteRetry > 0) retriedSummary else daySnapshot?.summary
+    val recordingRead = daySnapshot?.recording
     val recording = recordingRead?.getOrNull()
-    val marked = snapshot?.marked.orEmpty()
     val preview = summary?.getOrNull()
-    val recentRead = snapshot?.recent
     val hero = recentRead?.getOrNull()?.let(TodayLumenModel::hero)
-    val taskRead = snapshot?.tasks
+    val taskRead = if (taskRetry > 0) retriedTasks else daySnapshot?.tasks
     val tasks = taskRead?.getOrNull()?.let { TodayLumenModel.merge(it, pending, struck) }.orEmpty()
-    val agendaRead = snapshot?.agenda
+    val agendaRead = if (agendaRetry > 0) retriedAgenda else daySnapshot?.agenda
     val agenda = agendaRead?.getOrNull().orEmpty()
     val loaded = todayReady(listOf(recentRead, taskRead, agendaRead, summary, studyRead)) && recordingRead != null
     LaunchedEffect(showSystemCalendar, day, calendarPermissionTick) {

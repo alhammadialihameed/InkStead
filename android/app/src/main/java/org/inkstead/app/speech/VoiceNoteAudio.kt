@@ -78,7 +78,7 @@ object VoiceNoteRecorder {
         VoicePlayer.stop()
         val encoder = MicEncoder(context.applicationContext, AudioSettings(quality = AudioQuality.Speech), listener)
         return try {
-            val target = if (conversation == VoiceConversation.INBOX) library.voiceInbox() else conversation
+            val target = library.ensureConversation(conversation)
             val start = library.startVoiceNote(target)
             try {
                 // One chunk: a voice note never reaches the core's rotation size.

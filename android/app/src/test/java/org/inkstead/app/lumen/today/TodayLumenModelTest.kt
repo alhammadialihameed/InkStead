@@ -100,11 +100,19 @@ class TodayLumenModelTest {
     }
 
     @Test
-    fun todayLumenBatchesItsLibraryReadsIntoOneOverview() {
+    fun todayLumenSplitsDayIndependentReadsAndIsolatedRetries() {
         val source = java.io.File("src/main/java/org/inkstead/app/lumen/today/TodayLumen.kt").readText()
         val body = source.substringAfter("fun TodayLumen(").substringBefore("LumenCanvas(")
-            .lines().filterNot { it.trimStart().startsWith("//") }.joinToString("\n")
-        assertEquals(1, Regex("repository\\.overview\\b").findAll(body).count())
-        assertEquals(1, Regex("shelfAccess\\(\\)").findAll(body).count())
+        val recentCall = body.substringAfter("val recentRead = repository.overview(").substringBefore(")")
+        val weekCall = body.substringAfter("val weekMarkedRead = repository.overview(").substringBefore(")")
+        val dayCall = body.substringAfter("val dayRead = repository.overview(").substringBefore(")")
+        assertFalse("recentRead must not depend on day", recentCall.contains("day"))
+        assertFalse("weekMarkedRead must not depend on day", weekCall.contains("day"))
+        assertTrue("weekMarkedRead must key on week", weekCall.contains("week"))
+        assertFalse("dayRead must not re-read on individual retries",
+            listOf("noteRetry", "recentRetry", "taskRetry", "agendaRetry").any { dayCall.contains(it) })
+        assertTrue(body.contains("val retriedSummary = if (noteRetry > 0)"))
+        assertTrue(body.contains("val retriedTasks = if (taskRetry > 0)"))
+        assertTrue(body.contains("val retriedAgenda = if (agendaRetry > 0)"))
     }
 }

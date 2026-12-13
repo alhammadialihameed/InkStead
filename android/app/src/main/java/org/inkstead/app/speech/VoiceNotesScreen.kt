@@ -178,7 +178,11 @@ object VoiceNotesRequest {
     var recordOnOpen = false
 }
 
-internal const val VOICE_FOLDER = "Voice notes"
+internal val VOICE_FOLDER: String = VoiceConversation.INBOX.substringBefore('/')
+
+/** Creates the Inbox on disk only when the writer actually records or sends something into it. */
+internal fun SpeechLibrary.ensureConversation(conversation: String): String =
+    if (conversation == VoiceConversation.INBOX) voiceInbox() else conversation
 
 /**
  * Loads voice conversations without creating the "Voice notes" folder on disk: opening Voice for
@@ -1033,10 +1037,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
                     }
                 }.getOrNull()
             } ?: return@launch
-            state.io {
-                val target = if (state.current == VoiceConversation.INBOX) voiceInbox() else state.current
-                addVoicePhoto(target, tmp.path, "")
-            }
+            state.io { addVoicePhoto(ensureConversation(state.current), tmp.path, "") }
             tmp.delete()
             state.load()
         }
@@ -1102,10 +1103,7 @@ private fun Composer(state: VoiceNotesState, show: (String) -> Unit) {
         if (t.isEmpty()) return
         updateDraft("")
         scope.launch {
-            state.io {
-                val target = if (path == VoiceConversation.INBOX) voiceInbox() else path
-                addVoiceText(target, t)
-            }
+            state.io { addVoiceText(ensureConversation(path), t) }
             state.load()
         }
     }

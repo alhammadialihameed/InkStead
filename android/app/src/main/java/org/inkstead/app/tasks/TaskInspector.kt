@@ -42,6 +42,7 @@ import org.inkstead.app.ui.LocalAppSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -94,11 +95,16 @@ internal fun TaskInspector(
     onCorrect: () -> Unit,
     onOpenPath: (String, Int?) -> Unit,
     modifier: Modifier = Modifier,
-    onFlagged: (Boolean) -> Unit = {},
+    onPriority: (Int) -> Unit = {},
     steps: @Composable () -> Unit = {},
 ) {
     val ink = LocalInkColors.current
     val lumen = LocalAppSettings.current?.lumen?.tasks == true
+    var rememberedPriority by remember(task.id) { mutableIntStateOf(task.priority) }
+    if (task.priority > 0) rememberedPriority = task.priority
+    val onFlagged: (Boolean) -> Unit = { flagged ->
+        onPriority(toggledFlagPriority(task.priority, flagged, rememberedPriority))
+    }
     if (wide) {
         Surface(
             color = if (lumen) ink.surfaceSunken else ink.surfaceRaised,
@@ -436,4 +442,12 @@ private fun LumenInspectorSwitchRow(
         )
         InkSwitch(checked = checked, onCheckedChange = null)
     }
+}
+
+/** Turning Flagged off clears priority; turning it back on restores the last priority above 0 while the inspector stays open. */
+internal fun toggledFlagPriority(current: Int, flagged: Boolean, remembered: Int): Int = when {
+    !flagged -> 0
+    current > 0 -> current
+    remembered > 0 -> remembered
+    else -> 1
 }

@@ -42,4 +42,18 @@ class TaskInspectorPageTest {
         assertTrue(lumenBlock.contains("R.drawable.ic_note"))
         assertTrue(source.contains("InkSwitch(checked = checked, onCheckedChange = null)"))
     }
+
+    @Test
+    fun flaggingRestoresPrioritiesBAndCWhileInspectorStaysOpen() {
+        // Priority B (2) toggled off then on returns to B, not A.
+        var remembered = 2
+        val off = org.inkstead.app.tasks.toggledFlagPriority(current = 2, flagged = false, remembered = remembered)
+        org.junit.Assert.assertEquals(0, off)
+        org.junit.Assert.assertEquals(2, org.inkstead.app.tasks.toggledFlagPriority(current = off, flagged = true, remembered = remembered))
+        // Priority C (3) behaves the same.
+        remembered = 3
+        org.junit.Assert.assertEquals(3, org.inkstead.app.tasks.toggledFlagPriority(current = 0, flagged = true, remembered = remembered))
+        // An unflagged task with no prior priority gets A (1).
+        org.junit.Assert.assertEquals(1, org.inkstead.app.tasks.toggledFlagPriority(current = 0, flagged = true, remembered = 0))
+    }
 }
