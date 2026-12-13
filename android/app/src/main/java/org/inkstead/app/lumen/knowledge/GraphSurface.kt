@@ -59,69 +59,72 @@ internal fun GraphSurface(
             val scene by produceState<GraphScene?>(null) {
                 value = withContext(Dispatchers.Default) { graphScene(graph, width, height, font, folder) }
             }
-            val layout = scene ?: return@key
-            var zoom by remember(reset) { mutableFloatStateOf(1f) }
-            var translation by remember(reset) { mutableStateOf(Offset.Zero) }
-            val half = Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f)
-            val state = rememberTransformableState { centroid, change, pan, _ ->
-                val next = (zoom * change).coerceIn(1f, 6f)
-                val shift = translation + (centroid - half - translation) * (1f - next / zoom) + pan
-                val slack = if (embedded) next - 1f else next
-                translation = Offset(shift.x.coerceIn(-half.x * slack, half.x * slack), shift.y.coerceIn(-half.y * slack, half.y * slack))
-                zoom = next
-            }
-            // At fit a vertical swipe belongs to the page. Pan only after zooming, or in full screen.
-            Box(Modifier.fillMaxSize().transformable(state, canPan = { !embedded || zoom > 1f })
-                .pointerInput(reset) { detectTapGestures(onDoubleTap = { zoom = 1f; translation = Offset.Zero }) }
-                .graphicsLayer {
-                    scaleX = zoom
-                    scaleY = zoom
-                    translationX = translation.x
-                    translationY = translation.y
-                }, contentAlignment = AbsoluteAlignment.TopLeft) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val dashed = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
-                    val curve = Path()
-                    for (edge in graph.edges) {
-                        val a = graph.nodes[edge.from]
-                        val b = graph.nodes[edge.to]
-                        val start = layout.points[edge.from] * density
-                        val end = layout.points[edge.to] * density
-                        val delta = end - start
-                        val mid = (start + end) / 2f + Offset(-delta.y, delta.x) * 0.08f
-                        val missing = a.kind == GraphNodeKind.Missing || b.kind == GraphNodeKind.Missing
-                        val hot = a.depth == 0 || b.depth == 0
-                        curve.reset()
-                        curve.moveTo(start.x, start.y)
-                        curve.quadraticTo(mid.x, mid.y, end.x, end.y)
-                        drawPath(curve, if (hot) ink.accent else ink.outlineStrong, alpha = if (hot) 0.7f else 0.48f,
-                            style = Stroke((if (hot) 1.8.dp else 1.3.dp).toPx(), pathEffect = if (missing) dashed else null))
-                    }
+            // No early return out of key(): the compiler writes it as a method name that dex cannot hold.
+            val layout = scene
+            if (layout != null) {
+                var zoom by remember(reset) { mutableFloatStateOf(1f) }
+                var translation by remember(reset) { mutableStateOf(Offset.Zero) }
+                val half = Offset(constraints.maxWidth / 2f, constraints.maxHeight / 2f)
+                val state = rememberTransformableState { centroid, change, pan, _ ->
+                    val next = (zoom * change).coerceIn(1f, 6f)
+                    val shift = translation + (centroid - half - translation) * (1f - next / zoom) + pan
+                    val slack = if (embedded) next - 1f else next
+                    translation = Offset(shift.x.coerceIn(-half.x * slack, half.x * slack), shift.y.coerceIn(-half.y * slack, half.y * slack))
+                    zoom = next
                 }
-                graph.nodes.forEachIndexed { index, node ->
-                    val point = layout.points[index]
-                    val centre = node.depth == 0
-                    val daily = node.path in layout.daily
-                    val kind = stringResource(if (daily) R.string.lk_daily_kind else node.kind.label())
-                    val action = stringResource(if (node.kind == GraphNodeKind.Missing) R.string.graph_create_note else R.string.graph_open)
-                    Box(Modifier.absoluteOffset((point.x - 24).dp, (point.y - 24).dp).size(48.dp)
-                        .clip(CircleShape).combinedClickable(role = Role.Button, onClick = { tap(node) },
-                            onLongClickLabel = action, onLongClick = { open(node) })
-                        .semantics { contentDescription = node.title; stateDescription = kind }
-                        .testTag(if (centre) "graphCenter" else "graphNode-${node.title}"),
-                        contentAlignment = Alignment.Center) {
-                        GraphMark(node.kind, centre, daily = daily)
+                // At fit a vertical swipe belongs to the page. Pan only after zooming, or in full screen.
+                Box(Modifier.fillMaxSize().transformable(state, canPan = { !embedded || zoom > 1f })
+                    .pointerInput(reset) { detectTapGestures(onDoubleTap = { zoom = 1f; translation = Offset.Zero }) }
+                    .graphicsLayer {
+                        scaleX = zoom
+                        scaleY = zoom
+                        translationX = translation.x
+                        translationY = translation.y
+                    }, contentAlignment = AbsoluteAlignment.TopLeft) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val dashed = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()))
+                        val curve = Path()
+                        for (edge in graph.edges) {
+                            val a = graph.nodes[edge.from]
+                            val b = graph.nodes[edge.to]
+                            val start = layout.points[edge.from] * density
+                            val end = layout.points[edge.to] * density
+                            val delta = end - start
+                            val mid = (start + end) / 2f + Offset(-delta.y, delta.x) * 0.08f
+                            val missing = a.kind == GraphNodeKind.Missing || b.kind == GraphNodeKind.Missing
+                            val hot = a.depth == 0 || b.depth == 0
+                            curve.reset()
+                            curve.moveTo(start.x, start.y)
+                            curve.quadraticTo(mid.x, mid.y, end.x, end.y)
+                            drawPath(curve, if (hot) ink.accent else ink.outlineStrong, alpha = if (hot) 0.7f else 0.48f,
+                                style = Stroke((if (hot) 1.8.dp else 1.3.dp).toPx(), pathEffect = if (missing) dashed else null))
+                        }
                     }
-                    layout.captions[index]?.let { box ->
-                        val missing = node.kind == GraphNodeKind.Missing
-                        Text(node.title, Modifier.absoluteOffset(box.left.dp, box.top.dp)
-                            .width(box.width.dp).heightIn(max = box.height.dp).clipToBounds()
-                            .background(ink.surfaceRaised, RoundedCornerShape(6.dp)).clearAndSetSemantics {},
-                            style = MaterialTheme.typography.labelMedium, color = if (missing) ink.onSurfaceMuted else ink.onSurface,
-                            fontSize = if (centre) 13.sp else 12.sp, lineHeight = 15.sp,
-                            fontWeight = if (centre) FontWeight.Bold else FontWeight.Medium,
-                            fontStyle = if (missing) FontStyle.Italic else FontStyle.Normal,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    graph.nodes.forEachIndexed { index, node ->
+                        val point = layout.points[index]
+                        val centre = node.depth == 0
+                        val daily = node.path in layout.daily
+                        val kind = stringResource(if (daily) R.string.lk_daily_kind else node.kind.label())
+                        val action = stringResource(if (node.kind == GraphNodeKind.Missing) R.string.graph_create_note else R.string.graph_open)
+                        Box(Modifier.absoluteOffset((point.x - 24).dp, (point.y - 24).dp).size(48.dp)
+                            .clip(CircleShape).combinedClickable(role = Role.Button, onClick = { tap(node) },
+                                onLongClickLabel = action, onLongClick = { open(node) })
+                            .semantics { contentDescription = node.title; stateDescription = kind }
+                            .testTag(if (centre) "graphCenter" else "graphNode-${node.title}"),
+                            contentAlignment = Alignment.Center) {
+                            GraphMark(node.kind, centre, daily = daily)
+                        }
+                        layout.captions[index]?.let { box ->
+                            val missing = node.kind == GraphNodeKind.Missing
+                            Text(node.title, Modifier.absoluteOffset(box.left.dp, box.top.dp)
+                                .width(box.width.dp).heightIn(max = box.height.dp).clipToBounds()
+                                .background(ink.surfaceRaised, RoundedCornerShape(6.dp)).clearAndSetSemantics {},
+                                style = MaterialTheme.typography.labelMedium, color = if (missing) ink.onSurfaceMuted else ink.onSurface,
+                                fontSize = if (centre) 13.sp else 12.sp, lineHeight = 15.sp,
+                                fontWeight = if (centre) FontWeight.Bold else FontWeight.Medium,
+                                fontStyle = if (missing) FontStyle.Italic else FontStyle.Normal,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        }
                     }
                 }
             }
