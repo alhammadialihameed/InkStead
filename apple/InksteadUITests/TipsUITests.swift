@@ -19,6 +19,8 @@ final class TipsUITests: XCTestCase {
         app.launch()
 
         let notebook = app.buttons["library.notebook"].firstMatch
+        // A phone starts on the Notes home, where no notebook tile is shown: All notes first.
+        if !notebook.waitForExistence(timeout: 5), !PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showAllNotes(app) }
         XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
         notebook.tap()
         let lasso = app.buttons["tool.lasso"].firstMatch
