@@ -179,7 +179,15 @@ final class LargeTextRTLReadersUITests: XCTestCase {
         // The first recording asks first ("Let others know you are recording", AudioSettings): Start recording is the
         // alert's first button in every language (batch 11d, iPad: the notice stayed up, so no capsule).
         let notice = app.alerts.firstMatch
-        if notice.waitForExistence(timeout: 3), notice.buttons.count > 1 { notice.buttons.element(boundBy: 0).tap() }
+        // Not by position: in Arabic the buttons come mirrored and the first one was Cancel (train 6 part 8, iPhone).
+        if notice.waitForExistence(timeout: 3), notice.buttons.count > 1 {
+            let start = notice.buttons.matching(NSPredicate(format: "NOT (label IN %@)", ["Cancel", "إلغاء", "Annuleren"])).firstMatch
+            let button = start.exists ? start : notice.buttons.element(boundBy: 0)
+            // At the largest text the alert is taller than the screen and scrolls; its buttons start below it.
+            let screen = app.windows.firstMatch.frame
+            for _ in 0..<4 where !screen.contains(button.frame) { notice.swipeUp(velocity: .slow) }
+            button.tap()
+        }
         let capsule = app.buttons["audio.capsule"].firstMatch
         if !capsule.waitForExistence(timeout: 3) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(capsule.waitForExistence(timeout: 10), "recording did not start")

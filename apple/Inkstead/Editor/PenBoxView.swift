@@ -137,6 +137,8 @@ struct PenBoxView: View {
                     model.showsPenBox = false
                     dismiss()
                 }
+                // At the largest text the row squeezed Done to "Don / e"; the title beside it wraps instead.
+                .fixedSize(horizontal: true, vertical: false)
                 .accessibilityIdentifier("penBox.done")
             } else {
                 InkTapArea {
