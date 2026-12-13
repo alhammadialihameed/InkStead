@@ -25,12 +25,16 @@ private typealias Words = LumenImportStrings
 
 struct ImportHistoryView: View {
     let library: InkLibrary
+    /// The library's revision: a finished import or an undo reads the first page again. The view keeps its
+    /// identity across revisions, so a report open in its sheet stays open while its undo changes the library.
+    var revision = 0
     @Environment(\.inkColors) private var colors
     @Environment(\.colorScheme) private var scheme
     @State private var history = ImportHistoryPage()
     @State private var loading = false
     @State private var failed = false
     @State private var selected: Selection?
+    @State private var generation = 0
 
     private struct Selection: Identifiable { let id: String }
 
@@ -65,7 +69,12 @@ struct ImportHistoryView: View {
                 Text(verbatim: Words.tr("No imports yet")).foregroundStyle(colors.onSurfaceMuted)
             }
         }
-        .task { if history.rows.isEmpty { await load() } }
+        .task(id: revision) {
+            generation += 1
+            history = ImportHistoryPage()
+            loading = false
+            await load()
+        }
         .sheet(item: $selected) { selection in
             PastImportReport(library: library, id: selection.id) { updated in
                 history.replace(updated)
@@ -77,16 +86,22 @@ struct ImportHistoryView: View {
     private func load() async {
         guard !loading else { return }
         loading = true
-        defer { loading = false }
+        let started = generation
         let offset = UInt32(history.rows.count)
         let limit = UInt32(ImportHistoryPage.size + 1)
         do {
             let page = try await Task.detached { [library] in
                 try library.listImportRuns(offset: offset, limit: limit)
             }.value
+            // A newer revision started over meanwhile: this page belongs to the old list.
+            guard started == generation else { return }
             history.append(page)
             failed = false
-        } catch { failed = true }
+        } catch {
+            guard started == generation else { return }
+            failed = true
+        }
+        loading = false
     }
 }
 

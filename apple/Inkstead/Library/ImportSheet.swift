@@ -395,9 +395,8 @@ struct ImportSheet: View {
     @ViewBuilder private var earlierImports: some View {
         #if canImport(InksteadCore)
         if query.isEmpty, let backend = store.backend as? CoreLibraryBackend {
-            ImportHistoryView(library: backend.library)
+            ImportHistoryView(library: backend.library, revision: store.revision)
                 .id(ObjectIdentifier(backend))
-                .id(store.revision)
         }
         #endif
     }
