@@ -57,6 +57,7 @@ struct LumenSettingsSidebar: View {
                                           isSelected: aiSelected, inset: selection != nil, detail: Text(verbatim: detail))
         if selection == nil {
             NavigationLink(value: SettingsRoute.page(.ai)) { label }
+                .listRowInsets(Self.phoneRowInsets)
                 .accessibilityIdentifier("settings.group.ai")
         } else {
             InkTapArea(inList: true) {
@@ -67,6 +68,10 @@ struct LumenSettingsSidebar: View {
             .accessibilityIdentifier("settings.group.ai")
         }
     }
+
+    /// A phone's row: the 44 pt label with 4 pt above and below, the board's 52 pt row (kit `.row`); the list's own
+    /// insets made it 74 pt.
+    static let phoneRowInsets = EdgeInsets(top: 4, leading: Tokens.Spacing.s4, bottom: 4, trailing: Tokens.Spacing.s4)
 
     @ViewBuilder private func row(_ group: SettingsGroup) -> some View {
         if let selection {
@@ -83,6 +88,7 @@ struct LumenSettingsSidebar: View {
             NavigationLink(value: SettingsRoute.group(group)) {
                 LumenSettingsGroupLabel(group: group, isSelected: false, inset: false)
             }
+            .listRowInsets(Self.phoneRowInsets)
             .accessibilityIdentifier(group.identifier)
         }
     }
