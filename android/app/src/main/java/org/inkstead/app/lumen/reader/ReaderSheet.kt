@@ -40,6 +40,16 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import org.inkstead.app.design.InkTokens.Motion
+import org.inkstead.app.design.inkAnimates
+import org.inkstead.inkdesign.LumenMotionMode
+import org.inkstead.inkdesign.inMode
+import org.inkstead.inkdesign.lumenMotionMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,12 +147,20 @@ internal fun ReaderSheet(
     } else {
         InkDialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
             val view = LocalView.current
-            // Avoid Android's translucent dialog enter fade so the trailing side sheet is opaque immediately.
+            // The window's own enter fade shows the slides through a half-transparent sheet. Turn it off and slide
+            // the opaque sheet in from its edge instead (standard token); Reduce motion and e-ink: there at once,
+            // since a fade would bring the see-through frames back.
             SideEffect { (view.parent as? DialogWindowProvider)?.window?.setWindowAnimations(0) }
+            val motion = lumenMotionMode()
+            val slide = Motion.standard.inMode(motion)?.takeIf { motion == LumenMotionMode.Full && inkAnimates() }
+            val offset = remember { Animatable(if (slide == null) 0f else 1f) }
+            LaunchedEffect(Unit) { if (slide != null) offset.animateTo(0f, slide.spec()) }
+            val towardEnd = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
             Row(Modifier.fillMaxSize().imePadding()) {
                 Spacer(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = close, onClick = onClose))
                 Surface(
-                    Modifier.width(panelWidth.coerceAtMost(config.screenWidthDp.dp - 64.dp)).fillMaxHeight(),
+                    Modifier.width(panelWidth.coerceAtMost(config.screenWidthDp.dp - 64.dp)).fillMaxHeight()
+                        .graphicsLayer { translationX = offset.value * size.width * towardEnd },
                     color = ink.surfaceGrouped,
                     tonalElevation = 0.dp,
                     shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
