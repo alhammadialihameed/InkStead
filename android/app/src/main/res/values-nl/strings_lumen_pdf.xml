@@ -20,4 +20,5 @@
     <string name="lumen_pdf_info_saved">Bewaard in</string>
     <string name="lumen_pdf_paper">Sjabloon voor je pagina\'s</string>
     <string name="lumen_pdf_margin_hint">Ruimte voor notities naast de pagina</string>
+    <string name="lumen_pdf_bound_page">Gekoppeld aan PDF-pagina %1$s</string>
 </resources>

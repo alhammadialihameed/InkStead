@@ -21,4 +21,5 @@
     <string name="lumen_pdf_info_saved">Saved in</string>
     <string name="lumen_pdf_paper">Template for your pages</string>
     <string name="lumen_pdf_margin_hint">Room for notes beside the page</string>
+    <string name="lumen_pdf_bound_page">Bound to PDF page %1$s</string>
 </resources>
