@@ -100,8 +100,17 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         app.buttons["pdf.back"].firstMatch.tap()
         XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Mechanics"), "Back did not reach the library")
         waitForPDF(app)
+        // The marks take taps once the page has loaded them: a tap 2 s after opening hid the bars instead, which moves
+        // the page (train 6 part 9, iPhone; the highlight was on the page). Wait, and tap once more to bring the bars back
+        // and the page to where it was if the first tap still missed.
+        sleep(2)
         line.tap()
         let kind = app.otherElements["pdf.highlight.kind"].firstMatch
+        if !kind.waitForExistence(timeout: 3) {
+            line.tap()
+            sleep(1)
+            if !kind.exists { line.tap() }
+        }
         XCTAssertTrue(kind.waitForExistence(timeout: 5), "the highlight is gone after the PDF closed")
         XCTAssertTrue(kind.buttons["Highlight"].isSelected, "the mark is not a highlight")
         app.buttons["Done"].firstMatch.tap()

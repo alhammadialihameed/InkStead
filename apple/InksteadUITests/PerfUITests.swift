@@ -143,6 +143,10 @@ final class PerfUITests: XCTestCase {
         app.launchArguments += UITestLaunch.fresh()
         app.launch()
         let notebook = perfNotebook(in: app)
+        // A phone starts on the Notes home, where no notebook tile is shown: All notes first (an iPad starts there).
+        if !notebook.waitForExistence(timeout: 10), !PhoneLibrary.usesTabletShell(app) {
+            LibraryTestSteps.showAllNotes(app)
+        }
         XCTAssertTrue(notebook.waitForExistence(timeout: 60), "no performance notebook in the library")
         notebook.tap()
         let canvas = app.otherElements["editor.canvas"].firstMatch
