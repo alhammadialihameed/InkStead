@@ -2,9 +2,11 @@
 
 package org.inkstead.app.lumen.today
 
+import androidx.compose.ui.graphics.Color
 import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.ReadingPlace
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
 import org.junit.Assert.assertEquals
@@ -114,5 +116,68 @@ class TodayLumenModelTest {
         assertTrue(body.contains("val retriedSummary = if (noteRetry > 0)"))
         assertTrue(body.contains("val retriedTasks = if (taskRetry > 0)"))
         assertTrue(body.contains("val retriedAgenda = if (agendaRetry > 0)"))
+    }
+
+    @Test
+    fun heroDisplayTitleStripsKnownExtensionsButKeepsDotsInName() {
+        assertEquals("Kinetic theory", TodayLumenModel.displayTitle(item("Physics 201/Kinetic theory.pdf")))
+        assertEquals("Ch. 3 — Kinetic theory", TodayLumenModel.displayTitle(item("Physics 201/Ch. 3 — Kinetic theory.pdf")))
+        assertEquals("The Overstory", TodayLumenModel.displayTitle(item("Books/The Overstory.epub")))
+        assertEquals("Ch. 3 — Kinetic theory", TodayLumenModel.displayTitle(item("Ch. 3 — Kinetic theory")))
+    }
+
+    @Test
+    fun heroPercentReadUsesFractionOrPageRatio() {
+        assertNull(TodayLumenModel.percentRead(null))
+        assertEquals(32, TodayLumenModel.percentRead(ReadingPlace(page = 11, total = 38, fraction = 0.32)))
+        assertEquals(32, TodayLumenModel.percentRead(ReadingPlace(page = 11, total = 38, fraction = null)))
+        assertNull(TodayLumenModel.percentRead(ReadingPlace(page = 0, total = 0, fraction = null)))
+    }
+
+    @Test
+    fun todoTxtTasksStripRawProjectTokensAndShowFilenameNotBareTodo() {
+        val t = TaskItem(
+            id = "t1",
+            path = "todo.txt",
+            source = "todotxt",
+            line = 1,
+            text = "Problem set 6, questions 1–4 +Physics",
+            projects = listOf("Physics"),
+        )
+        assertEquals("Problem set 6, questions 1–4", TodayLumenModel.taskTitle(t))
+        assertEquals("Physics · todo.txt", TodayLumenModel.taskSubtitle(t))
+        assertEquals("Physics", TodayLumenModel.taskFolderKey(t))
+
+        val md = TaskItem(
+            id = "t2",
+            path = "Thesis/Lab meeting 3 Dec.md",
+            source = "markdown",
+            line = 4,
+            text = "Review [[Waves]] notes",
+        )
+        assertEquals("Review Waves notes", TodayLumenModel.taskTitle(md))
+        assertEquals("Thesis · Lab meeting 3 Dec", TodayLumenModel.taskSubtitle(md))
+        assertEquals("Thesis", TodayLumenModel.taskFolderKey(md))
+    }
+
+    @Test
+    fun agendaDetailsSeparatesTitleLocationAndProjects() {
+        val d = TodayLumenModel.agendaDetails("09:00-10:30 Lecture 14 · Thermodynamics @Room_B12 +Physics", hasTime = true)
+        assertEquals("Lecture 14 · Thermodynamics", d.title)
+        assertEquals("Room B12", d.place)
+        assertEquals(listOf("Physics"), d.projects)
+
+        val plain = TodayLumenModel.agendaDetails("16:30-17:00 Office hours", hasTime = true)
+        assertEquals("Office hours", plain.title)
+        assertNull(plain.place)
+        assertEquals(emptyList<String>(), plain.projects)
+    }
+
+    @Test
+    fun resolveFolderColorMatchesExactAndPrefixFolderNames() {
+        val colors = mapOf("physics 201" to Color.Red, "thesis" to Color.Blue)
+        assertEquals(Color.Blue, resolveFolderColor("Thesis", colors))
+        assertEquals(Color.Red, resolveFolderColor("Physics", colors))
+        assertNull(resolveFolderColor("Unknown", colors))
     }
 }

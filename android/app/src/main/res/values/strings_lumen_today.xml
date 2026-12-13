@@ -12,4 +12,10 @@
     <string name="lumen_today_empty_text">Today fills in as you write, add tasks and plan. Your daily note is one tap away.</string>
     <string name="lumen_today_empty_start">Start today\'s note</string>
     <string name="lumen_today_latest">Latest recording</string>
+    <string name="lumen_today_dismiss">Dismiss</string>
+    <string name="lumen_today_percent_read">%1$d%% read</string>
+    <string name="lumen_today_add_calendar">Add to calendar.txt</string>
+    <string name="lumen_today_calendar_entry">Entry</string>
+    <string name="lumen_today_calendar_hint">10:00-11:00 Dentist @clinic</string>
+    <string name="lumen_today_from_calendar">From your calendar · read only</string>
 </resources>

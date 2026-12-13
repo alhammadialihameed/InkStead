@@ -2,22 +2,74 @@
 
 package org.inkstead.app.lumen.today
 
+import kotlin.math.roundToInt
 import org.inkstead.app.knowledge.TaskItem
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.ReadingPlace
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.tasks.TaskDisplay
+
+internal data class AgendaDetails(
+    val title: String,
+    val place: String? = null,
+    val projects: List<String> = emptyList(),
+)
 
 /**
  * The pure rules of the Lumen Today place (boards Phone-Today and Tablet-Today): what the hero card shows, when its
  * glow breathes, which tasks stay on screen after they are ticked, and when the place is empty.
  */
 object TodayLumenModel {
+    private val KNOWN_EXTENSIONS = listOf(".inkstead", ".epub", ".pdf", ".ink", ".md")
+
     /**
      * The hero card is the item opened last on this device: the one place where Today shows the blue light. Folders
      * never open from here, and an encrypted item would show its name before the lock asks, so neither is a hero.
      */
     fun hero(recent: List<LibraryItem>): LibraryItem? =
         recent.firstOrNull { it.kind != org.inkstead.app.library.ItemKind.Folder && !it.encrypted && !it.titleHidden }
+
+    /** Document title for the Continue card without a known file extension (e.g. "Kinetic theory.pdf" -> "Kinetic theory"). */
+    fun displayTitle(item: LibraryItem): String {
+        val name = item.name
+        val ext = KNOWN_EXTENSIONS.firstOrNull { name.endsWith(it, ignoreCase = true) && name.length > it.length }
+        return if (ext != null) name.dropLast(ext.length) else name
+    }
+
+    /** Reading progress as an integer percentage 0..100 when the core reports a fraction or page/total. */
+    fun percentRead(place: ReadingPlace?): Int? {
+        if (place == null) return null
+        place.progress?.let { return (it * 100.0).roundToInt().coerceIn(0, 100) }
+        val page = place.pageNumber
+        val total = place.total
+        if (page != null && total != null && total > 0) return (page * 100.0 / total).roundToInt().coerceIn(0, 100)
+        return null
+    }
+
+    /** Clean task title without raw todo.txt +project/@context tokens or markdown link syntax. */
+    fun taskTitle(task: TaskItem): String = TaskDisplay.text(task)
+
+    /**
+     * Task subtitle matching the board: "Physics · todo.txt" for todo.txt items (never bare "todo"),
+     * or "Thesis · Lab meeting 3 Dec" for markdown/notebook tasks.
+     */
+    fun taskSubtitle(task: TaskItem): String {
+        if (task.source == "todotxt") {
+            val file = LibraryPaths.fileName(task.path).ifEmpty { "todo.txt" }
+            val parts = task.projects + task.contexts.map { "@$it" } + file
+            return parts.joinToString(" · ")
+        }
+        val folder = TaskDisplay.folderName(task.path).takeIf { it.isNotEmpty() }
+        val file = TaskDisplay.fileName(task.path)
+        return listOfNotNull(folder, file.takeIf { it.isNotEmpty() }).joinToString(" · ")
+    }
+
+    /** Folder or project name used to look up the task's dot color. */
+    fun taskFolderKey(task: TaskItem): String? =
+        if (task.source == "todotxt") task.projects.firstOrNull()
+        else TaskDisplay.folderName(task.path).takeIf { it.isNotEmpty() }
 
     /**
      * Whether the glow breathes: only while something is live. On Today that is the library syncing: connecting, or
@@ -47,6 +99,26 @@ object TodayLumenModel {
      */
     fun agendaTitle(title: String, hasTime: Boolean): String =
         if (hasTime) title.replaceFirst(LEADING_TIME, "").ifEmpty { title } else title
+
+    /**
+     * Parses a calendar.txt entry into its clean title, optional @location, and +projects.
+     */
+    internal fun agendaDetails(title: String, hasTime: Boolean): AgendaDetails {
+        val withoutTime = agendaTitle(title, hasTime)
+        val words = withoutTime.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        var place: String? = null
+        val projects = mutableListOf<String>()
+        val kept = mutableListOf<String>()
+        for (w in words) {
+            when {
+                w.length > 1 && w[0] == '@' && place == null -> place = w.substring(1).replace('_', ' ')
+                w.length > 1 && w[0] == '+' -> projects += w.substring(1)
+                else -> kept += w
+            }
+        }
+        val clean = kept.joinToString(" ").trim().ifEmpty { withoutTime }
+        return AgendaDetails(title = clean, place = place, projects = projects)
+    }
 
     /**
      * A time or a time range as one left-to-right run. In an Arabic row the bidi algorithm would otherwise set
