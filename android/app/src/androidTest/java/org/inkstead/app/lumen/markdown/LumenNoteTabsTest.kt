@@ -5,7 +5,6 @@ package org.inkstead.app.lumen.markdown
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -13,11 +12,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
@@ -141,8 +137,12 @@ class LumenNoteTabsTest {
             assertTrue("the same session behind the tab", back === held)
             assertTrue("undo kept", back.session.canUndo)
         }
-        // Undo still takes back what was typed before the switch.
-        compose.onNodeWithTag("noteText").performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.Z) } }
+        // Undo still takes back what was typed before the switch (the title bar's Undo; on a phone in More).
+        if (compose.onAllNodesWithTag("noteUndo").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithTag("noteMore").performClick()
+            compose.waitForTag("noteUndo")
+        }
+        compose.onNodeWithTag("noteUndo").performClick()
         compose.waitOrSay("undo after the switch") { !shownText().contains("introduction") }
         compose.waitOrSay("the other tab's words on disk", 3_000) { onDisk(b).contains("75% water") }
     }
@@ -234,6 +234,8 @@ class LumenNoteTabsTest {
         val encryption = EncryptionBridge.support?.service(lib)
         assumeTrue("needs encryption in the core", encryption != null)
         encryption!!
+        // Open as the app opens it, so the encryption model reads the library's status.
+        kotlinx.coroutines.runBlocking { library.repository.start() }
         val plain = note("Diary.md", "# Diary\nopen words\n")
         encryption.setUp("correct horse battery staple", recoveryCode = false)
         val sealed = encryption.encrypt(plain).path
