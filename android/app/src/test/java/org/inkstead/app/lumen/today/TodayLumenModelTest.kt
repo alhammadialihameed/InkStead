@@ -98,4 +98,13 @@ class TodayLumenModelTest {
         val bare = java.text.Bidi("\u0645 09:00–10:30", java.text.Bidi.DIRECTION_RIGHT_TO_LEFT)
         assertEquals(1, bare.getLevelAt(7) % 2)
     }
+
+    @Test
+    fun todayLumenBatchesItsLibraryReadsIntoOneOverview() {
+        val source = java.io.File("src/main/java/org/inkstead/app/lumen/today/TodayLumen.kt").readText()
+        val body = source.substringAfter("fun TodayLumen(").substringBefore("LumenCanvas(")
+            .lines().filterNot { it.trimStart().startsWith("//") }.joinToString("\n")
+        assertEquals(1, Regex("repository\\.overview\\b").findAll(body).count())
+        assertEquals(1, Regex("shelfAccess\\(\\)").findAll(body).count())
+    }
 }
