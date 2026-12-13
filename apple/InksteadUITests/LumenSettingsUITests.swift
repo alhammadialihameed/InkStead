@@ -201,9 +201,11 @@ final class LumenSettingsShotsUITests: XCTestCase {
         try capture("appearance", app)
         let icons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'settings.icon.'"))
         let last = app.buttons["settings.icon.OneStroke"].firstMatch
+        // On an iPad the page's list beside the groups, found by the theme segments it holds; on an iPhone the page
+        // fills the window, and the query lost the list between the check and the swipe, so the window scrolls.
         let detail = app.collectionViews.containing(.any, identifier: "settings.theme.segments").firstMatch
-        if detail.exists {
-            for _ in 0..<4 where !last.isHittable { detail.swipeUp(velocity: .slow) }
+        for _ in 0..<4 where !last.isHittable {
+            if pad, detail.exists { detail.swipeUp(velocity: .slow) } else { app.windows.firstMatch.swipeUp(velocity: .slow) }
         }
         if last.isHittable {
             XCTAssertEqual(icons.count, 5)
