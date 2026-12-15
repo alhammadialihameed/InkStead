@@ -13,7 +13,7 @@
 <meta property="og:url" content="https://inkstead.org/">
 <meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
 <link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
-<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215d">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215e">
 <script>
 (function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
@@ -451,17 +451,36 @@
       <p class="ik-lead">Choose a topic to compare how three apps handle it.</p>
       <div class="topics">
         <div class="topic-list" role="group" aria-label="Compare by topic">
-          <button type="button" data-pick-group="topic" data-pick-value="0" aria-pressed="true" aria-controls="topic-0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8v8H8zM9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/></svg>Under the hood</button>
-          <button type="button" data-pick-group="topic" data-pick-value="1" aria-pressed="false" aria-controls="topic-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg>Study a lecture</button>
-          <button type="button" data-pick-group="topic" data-pick-value="2" aria-pressed="false" aria-controls="topic-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 14h7v7h-7zM10 6h8v8M6 10v8h8"/></svg>Plan a page</button>
-          <button type="button" data-pick-group="topic" data-pick-value="3" aria-pressed="false" aria-controls="topic-3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6q0-2 2-2h6l3 3h7q2 0 2 2v10H2zM3 10h18"/></svg>Where notes live</button>
-          <button type="button" data-pick-group="topic" data-pick-value="4" aria-pressed="false" aria-controls="topic-4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg>Visual notes</button>
-          <button type="button" data-pick-group="topic" data-pick-value="5" aria-pressed="false" aria-controls="topic-5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 16-5l2 3M21 3v6h-6M21 13A9 9 0 0 1 5 18l-2-3M3 21v-6h6"/></svg>Sync options</button>
+          <button type="button" data-pick-group="topic" data-pick-value="0" aria-pressed="true" aria-controls="topic-0"><svg viewBox="0 0 32 32" stroke-width="2.15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="7" d="M5 15L26 13"/>
+              <path class="pen" pathLength="1" d="M7 7Q16 5 25 7L24 25L7 24ZM12 12L20 11L20 20L12 20ZM11 3L11 7M20 3L20 7M12 25L12 29M20 25L20 29M3 11L7 11M3 20L7 19M25 11L29 11M25 20L29 20"/>
+            </svg>Under the hood</button>
+          <button type="button" data-pick-group="topic" data-pick-value="1" aria-pressed="false" aria-controls="topic-1"><svg viewBox="0 0 32 32" stroke-width="2.15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="7" d="M4 20L28 18"/>
+              <path class="pen" pathLength="1" d="M2 16L6 15L9 22L12 6L16 27L20 9L23 21L26 15L30 16"/>
+            </svg>Study a lecture</button>
+          <button type="button" data-pick-group="topic" data-pick-value="2" aria-pressed="false" aria-controls="topic-2"><svg viewBox="0 0 32 32" stroke-width="2.15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="7" d="M5 10L14 9M18 23L27 22"/>
+              <path class="pen" pathLength="1" d="M3 5L15 4L15 14L3 15ZM17 19L29 18L29 28L17 29ZM16 9Q24 8 24 16"/>
+            </svg>Plan a page</button>
+          <button type="button" data-pick-group="topic" data-pick-value="3" aria-pressed="false" aria-controls="topic-3"><svg viewBox="0 0 32 32" stroke-width="2.15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="7" d="M7 22L25 20"/>
+              <path class="pen" pathLength="1" d="M4 13L4 6L12 6L16 10L27 9L27 13M2 14L30 13L26 25L5 26Z"/>
+            </svg>Where notes live</button>
+          <button type="button" data-pick-group="topic" data-pick-value="4" aria-pressed="false" aria-controls="topic-4"><svg viewBox="0 0 32 32" stroke-width="2.15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="7" d="M4 26L21 23"/>
+              <path class="pen" pathLength="1" d="M5 27L8 18L23 3L29 9L14 24ZM8 18L14 24M20 7L25 12"/>
+            </svg>Visual notes</button>
+          <button type="button" data-pick-group="topic" data-pick-value="5" aria-pressed="false" aria-controls="topic-5"><svg viewBox="0 0 32 32" stroke-width="2.15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="7" d="M5 17L27 15"/>
+              <path class="pen" pathLength="1" d="M4 14Q9 0 25 9L28 12L27 4M28 12L20 12M28 19Q20 33 5 22L4 29M5 22L12 21"/>
+            </svg>Sync options</button>
         </div>
         <div class="answers" aria-live="polite">
           <article id="topic-0" data-panel-group="topic" data-panel-value="0" aria-label="Under the hood">
-            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path pathLength="1" d="M6 19H64V61H6ZM24 54H46M65 40H112M188 40H235M235 19H293V61H235ZM253 54H275M130 23H170V57H130ZM142 17V23M158 17V23M142 57V63M158 57V63M124 32H130M124 48H130M170 32H176M170 48H176"/>
+            <svg class="topic-art" viewBox="0 0 200 95" stroke-width="2.7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="17" d="M61 51Q91 43 142 47"/>
+              <path class="pen" pathLength="1" d="M69 22Q104 17 130 23L129 72Q103 77 70 70ZM81 34l35-2-1 27-35 2ZM78 10l1 11m19-13-1 12m21-10-2 10M77 72v12m20-11v13m19-13 1 11M57 30l12 1M57 47h12M57 64l13-1M130 31l12-1m-13 16 15 1m-13 16 13-2"/>
             </svg>
             <dl>
             <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
@@ -473,8 +492,9 @@
           </dl>
           </article>
           <article id="topic-1" data-panel-group="topic" data-panel-value="1" aria-label="Study a lecture" hidden>
-            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path pathLength="1" d="M12 40H60M67 33V47M76 22V58M85 28V52M94 15V65M103 32V48M112 24V56M121 35V45M128 40H182M173 31L182 40L173 49M209 16L280 10L284 57L213 63ZM223 31L266 27M224 42L253 40"/>
+            <svg class="topic-art" viewBox="0 0 200 95" stroke-width="2.7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="15" d="M34 59Q63 50 102 53"/>
+              <path class="pen" pathLength="1" d="M21 45q25-4 32 0t9-8l5 23 6-43 6 59 7-46 6 30 7-16q13 6 27-1m-7-8 10 8-9 8M138 22q20-5 41-4l4 55-42 2Z M149 34l19-2m-19 13 24-2m-22 14 15-2"/>
             </svg>
             <dl>
             <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
@@ -486,8 +506,9 @@
           </dl>
           </article>
           <article id="topic-2" data-panel-group="topic" data-panel-value="2" aria-label="Plan a page" hidden>
-            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path pathLength="1" d="M13 11H89V40H13ZM211 40H287V69H211ZM89 25H150V55H211M201 45L211 55L201 65M27 25H70M226 55H271"/>
+            <svg class="topic-art" viewBox="0 0 200 95" stroke-width="2.7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="19" d="M31 33 81 30m40 32 44 2"/>
+              <path class="pen" pathLength="1" d="M24 17q30-6 60-2l-1 35q-32 3-58 1ZM88 31q31-10 42 11m-10-5 11 7 2-13M111 51l65-5 1 36-65 1ZM35 28l30-1M36 40l18-1m71 26q6 0 8 7l19-17"/>
             </svg>
             <dl>
             <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
@@ -499,8 +520,9 @@
           </dl>
           </article>
           <article id="topic-3" data-panel-group="topic" data-panel-value="3" aria-label="Where notes live" hidden>
-            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path pathLength="1" d="M24 24V15H62L73 25H116V64H24ZM25 32H115M147 13H178L190 25V65H147ZM178 13V25H190M158 37H179M158 46H173M222 13H253L265 25V65H222ZM253 13V25H265M231 49L242 34L255 49"/>
+            <svg class="topic-art" viewBox="0 0 200 95" stroke-width="2.7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="17" d="M58 67Q103 59 147 60"/>
+              <path class="pen" pathLength="1" d="M46 35L45 18Q65 15 85 17L96 29L157 27L155 43M55 39L73 38L76 23L88 23M98 31L104 16L142 19L141 38M42 40Q100 36 162 39L150 78Q103 75 50 79ZM78 58Q90 50 95 59T106 55L114 61L126 53"/>
             </svg>
             <dl>
             <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
@@ -512,8 +534,9 @@
           </dl>
           </article>
           <article id="topic-4" data-panel-group="topic" data-panel-value="4" aria-label="Visual notes" hidden>
-            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path pathLength="1" d="M12 56C82 -19 44 66 64 54S100 13 107 34S139 55 155 43Q175 28 166 48T196 43M230 49L268 11L280 23L242 61L225 66ZM230 49L242 61M261 18L273 30"/>
+            <svg class="topic-art" viewBox="0 0 200 95" stroke-width="2.7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="14" d="M29 70Q70 63 113 69"/>
+              <path class="pen" pathLength="1" d="M24 64C65 13 74 18 58 47S62 69 84 44Q101 23 95 48T116 45M117 65L125 43L160 9L175 23L140 57ZM125 43L140 57M152 18L166 31M119 60L124 63M135 44L154 26"/>
             </svg>
             <dl>
             <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
@@ -525,8 +548,9 @@
           </dl>
           </article>
           <article id="topic-5" data-panel-group="topic" data-panel-value="5" aria-label="Sync options" hidden>
-            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path pathLength="1" d="M30 10H107V69H30ZM59 60H78M203 10H243V69H203ZM218 60H228M122 30H187L176 20M187 50H122L133 60"/>
+            <svg class="topic-art" viewBox="0 0 200 95" stroke-width="2.7" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path class="marker" pathLength="1" stroke-width="16" d="M32 62L77 61M133 57L165 56"/>
+              <path class="pen" pathLength="1" d="M22 18Q53 15 84 18L82 76L23 78ZM45 69L59 69M129 16L171 14Q178 14 178 22L176 76Q155 80 132 78L129 16M145 70L160 70M92 37Q100 21 121 32L116 21M121 32L109 36M122 54Q107 70 91 56L103 51M91 56L96 67M36 53Q59 21 52 43T69 39M140 47Q151 27 150 43T165 37"/>
             </svg>
             <dl>
             <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>

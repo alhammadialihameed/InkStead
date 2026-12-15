@@ -1143,7 +1143,7 @@ html { scroll-padding-top: 84px; }
   background: transparent;
   cursor: pointer;
 }
-.topic-list svg { width: 24px; flex: none; color: var(--ik-accent); }
+.topic-list svg { width: 30px; flex: none; color: var(--pen); }
 .topic-list button[aria-pressed=true] { color: var(--ik-on-container); background: var(--ik-container); }
 .answers { min-width: 0; border-radius: 24px; padding: clamp(22px,3vw,40px); background: var(--ik-surface); }
 .answers dt { font-weight: 600; }
@@ -1167,6 +1167,7 @@ html { scroll-padding-top: 84px; }
 @media (max-width: 819px) {
   .pair-art { max-width: 360px; margin: auto; }
   .topic-list { grid-template-columns: 1fr 1fr; }
+  .topic-list svg { width: 24px; }
   .topic-list button { gap: 8px; padding: 10px 6px; font-size: 14px; }
   .systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 8px; }
 }
@@ -1290,9 +1291,25 @@ html { scroll-padding-top: 84px; }
   }
 }
 #screens [data-panel-group] { width: 100%; }
-.topic-art { width: min(100%, 310px); display: block; color: var(--ik-accent); margin: 0 auto 20px; }
+#compare { --pen: #1643b4; --marker: #ffe171; }
+.ik-theme-dark #compare { --pen: #a7c3ff; --marker: #ffe17155; }
+#compare .marker { stroke: var(--marker); }
+.topic-art {
+  width: min(100%, 300px);
+  display: block;
+  color: var(--pen);
+  margin: 0 auto 20px;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .answers article:not([hidden]) .topic-art path { stroke-dasharray: 1; animation: draw-line 750ms cubic-bezier(.2,0,0,1); }
+  .answers article:not([hidden]) .topic-art path,
+  .topic-list button[aria-pressed=true] .marker {
+    stroke-dasharray: 1;
+    animation: draw-line 300ms cubic-bezier(.2,0,0,1) backwards;
+  }
+  .answers article:not([hidden]) .topic-art .pen {
+    animation-duration: 650ms;
+    animation-delay: 90ms;
+  }
 }
 
 .ik-card.ik-sec-dark { background: #152022; }
