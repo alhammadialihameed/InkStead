@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
@@ -164,8 +164,9 @@ internal fun PdfPasswordPrompt(
                 if (wrongPassword) liveRegion = LiveRegionMode.Polite
             },
         )
-        Row(
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.Center),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s2),
             modifier = Modifier.fillMaxWidth(),
         ) {
             InkButton(
