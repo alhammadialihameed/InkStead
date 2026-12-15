@@ -121,8 +121,13 @@ struct LumenTrayLayer: View {
         // Whole on the page area.
         let clampedX = min(max(x, margin + card.width / 2), max(margin + card.width / 2, area.width - margin - card.width / 2))
         let clampedY = min(max(y, margin + card.height / 2), max(margin + card.height / 2, area.height - margin - card.height / 2))
+        // The scroll view can be shorter than its maximum frame. Keep the visible
+        // card against the tray instead of centering it in the unused space.
+        let alignment: Alignment = visibleDock.isVertical ? .center : (visibleDock == .top ? .top : .bottom)
         return LumenPenCard(model: model, tray: tray, compact: false)
-            .frame(maxWidth: min(360, area.width - 2 * margin), maxHeight: max(44, area.height - (visibleDock.isVertical ? 0 : traySize.height + gap) - margin * 2))
+            .frame(maxWidth: min(360, area.width - 2 * margin),
+                   maxHeight: max(44, area.height - (visibleDock.isVertical ? 0 : traySize.height + gap) - margin * 2),
+                   alignment: alignment)
             .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.14), radius: 16, y: 10)
             .environment(\.layoutDirection, appDirection)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
