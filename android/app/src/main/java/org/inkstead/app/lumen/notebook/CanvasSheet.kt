@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.notebook
 
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -65,10 +66,10 @@ internal fun CanvasSheet(
         }
     } else {
         InkDialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-            // Keep the canvas legible behind the panel, as on the compact sheet.
+            // Draw the same tinted scrim as the compact sheet, without a second system dim layer.
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-            SideEffect { window?.setDimAmount(ink.scrim.alpha) }
-            Row(Modifier.fillMaxSize().imePadding()) {
+            SideEffect { window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
+            Row(Modifier.fillMaxSize().background(ink.scrim).imePadding()) {
                 Spacer(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = close, onClick = onClose))
                 Surface(
                     Modifier.width(panelWidth.coerceAtMost(config.screenWidthDp.dp - 64.dp)).fillMaxHeight(),
