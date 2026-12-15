@@ -10,6 +10,7 @@ import SwiftUI
 private struct LibraryChrome: ViewModifier {
     @Bindable var store: LibraryStore
     let importInDetail: Bool
+    let playerInDetail: Bool
 
     @Environment(\.scenePhase) private var scenePhase
     /// M9: the window this is; each window keeps its own tabs.
@@ -215,7 +216,9 @@ private struct LibraryChrome: ViewModifier {
                 cover.shownChanged(shown)
             }
             .environment(\.inkOpenNamespace, openNamespace)
-            .overlay(alignment: .bottom) { LibraryMiniPlayer(store: store).clearOfFold() }
+            .overlay(alignment: .bottom) {
+                if !playerInDetail { LibraryMiniPlayer(store: store).clearOfFold() }
+            }
             .studyTimerOverlay(yieldsToBar: true)
             .task(id: store.backend == nil) { StudyTimer.shared.attach(store.backend) }
             .onChange(of: store.studyRevision) { _, _ in StudyTimer.shared.refresh() }
@@ -472,8 +475,8 @@ private struct LibraryChrome: ViewModifier {
 }
 
 extension View {
-    func libraryChrome(_ store: LibraryStore, importInDetail: Bool = false) -> some View {
-        modifier(LibraryChrome(store: store, importInDetail: importInDetail))
+    func libraryChrome(_ store: LibraryStore, importInDetail: Bool = false, playerInDetail: Bool = false) -> some View {
+        modifier(LibraryChrome(store: store, importInDetail: importInDetail, playerInDetail: playerInDetail))
     }
 }
 

@@ -561,7 +561,11 @@ struct FolderScreen: View {
                         InkButton(LumenLibraryStrings.tr("Show all"), variant: .quiet) { navigator.push(.section(.recent)) }
                             .accessibilityIdentifier("library.showRecent")
                     }
-                    RecentShelf(entries: recents, open: { store.open($0, from: title) }, lumen: true)
+                    RecentShelf(entries: recents, lumen: true) { entry in
+                        InkTapArea { activate(entry) } label: { LumenRecentTile(entry: entry) }
+                            .accessibilityIdentifier("library.recentItem")
+                            .contextMenu { menu(for: entry) }
+                    }
                 }
             } else if path.isEmpty, !recents.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
@@ -577,7 +581,9 @@ struct FolderScreen: View {
                         }
                         .accessibilityIdentifier("library.clearRecent")
                     }
-                    RecentShelf(entries: recents) { store.open($0, from: title) }
+                    RecentShelf(entries: recents) { entry in
+                        InkTapArea { store.open(entry, from: title) } label: { RecentTile(entry: entry) }
+                    }
                 }
             }
             if isLumen {

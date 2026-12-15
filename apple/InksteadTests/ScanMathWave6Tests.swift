@@ -8,6 +8,34 @@ import XCTest
 /// Wave 6A parity tests for Flow 10 (Scanning) and Flow 12 (Live Math).
 @MainActor
 final class ScanMathWave6Tests: XCTestCase {
+    func testLiveMathReview() throws {
+        let rect = CGRect(x: 10, y: 20, width: 90, height: 24)
+        func markers(_ text: String, excluding lines: [LiveMathLine] = []) -> [LiveMathLine] {
+            LiveMathReview.markers([RecognizedWordInfo(text: text, rect: rect, line: 2, strokes: [])], excluding: lines)
+        }
+        for raw in ["=8-3", "=3-8", "=616", "＝٦/٦"] {
+            let marker = try XCTUnwrap(markers(raw).first)
+            XCTAssertEqual(marker.text, raw)
+            XCTAssertEqual(marker.shown, "?")
+            XCTAssertTrue(marker.answer.isEmpty)
+            XCTAssertNil(LiveMathReview.evaluate(raw))
+            XCTAssertTrue(markers(raw, excluding: [marker]).isEmpty)
+        }
+        let page = InkPageView(frame: CGRect(x: 0, y: 0, width: 600, height: 800))
+        page.liveMathLayer.show(LiveMathReading(on: true, lines: markers("=8-3")), hidden: [], flash: false)
+        let button = try XCTUnwrap(page.liveMathElements().first as? UIAccessibilityElement)
+        XCTAssertTrue(button.accessibilityTraits.contains(.button))
+        XCTAssertEqual(button.accessibilityLabel, LumenMathStrings.tr("Review expression") + ", " + LumenMathText.isolated("=8-3"))
+        for ordinary in ["8-3=", "616", "616=", "x = 42", "6/6="] {
+            XCTAssertTrue(markers(ordinary).isEmpty)
+        }
+        try XCTSkipUnless(CoreBridge.isLinked, "needs the core")
+        for (expression, value) in [("8-3", 5.0), ("3-8", -5.0), ("6/6", 1.0), ("616", 616.0)] {
+            XCTAssertEqual(try XCTUnwrap(LiveMathReview.evaluate(expression)).value, value)
+        }
+        XCTAssertNil(LiveMathReview.evaluate("6/"))
+    }
+
     // MARK: - Flow 10.1: Capture Automatic vs Manual
 
     func testScanCaptureModeDefaultsToAutomaticAndPersistsSelection() throws {

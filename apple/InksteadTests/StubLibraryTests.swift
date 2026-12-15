@@ -32,6 +32,16 @@ final class StubLibraryTests: XCTestCase {
 
     // MARK: Tree
 
+    func testAllNotesCountMatchesTheListAcrossFolderChanges() throws {
+        let folder = try library.createFolder(in: "", name: "Courses")
+        let nested = try library.createFolder(in: folder.path, name: "Labs")
+        _ = try library.createNote(in: "", title: "Plan")
+        _ = try library.createNotebook(in: nested.path, title: "Sketches")
+        XCTAssertEqual(AllNotes.count(library), 2)
+        _ = try library.createNote(in: folder.path, title: "Cells")
+        XCTAssertEqual(AllNotes.count(library), AllNotes.list(library, sort: SortSpec()).notes.count)
+    }
+
     func testCreateListAndNames() throws {
         let folder = try library.createFolder(in: "", name: "Courses")
         let cells = try library.createNote(in: folder.path, title: "Cells")

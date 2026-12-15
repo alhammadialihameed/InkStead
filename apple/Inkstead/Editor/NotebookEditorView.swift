@@ -201,12 +201,15 @@ struct NotebookEditorView: View {
             model.flushSaves()
             store?.open(path: request.path, from: model.title, pageID: request.pageID)
         }
-        .task(id: model.toast?.id) {
-            guard let id = model.toast?.id else { return }
+        // The recording popover covers the editor and its accessibility
+        // tree. Start the hold interval when the confirmation is readable.
+        .task(id: model.audio.showsRecordingCard ? nil : model.toast?.id) {
+            guard !model.audio.showsRecordingCard, let id = model.toast?.id else { return }
             await InkMotion.penLifted()
+            guard !Task.isCancelled, model.toast?.id == id else { return }
             withInkAnimation(Tokens.Motion.toast) { shownToast = id }
             await InkMotion.toastHold()
-            if model.toast?.id == id {
+            if !Task.isCancelled, model.toast?.id == id {
                 withInkExit(Tokens.Motion.toast) { model.toast = nil }
             }
         }
@@ -397,8 +400,15 @@ struct NotebookEditorView: View {
 
     private var liveEditor: some View {
         notebookPanels
+        .sheet(item: $model.reviewedMathLine) { line in
+            LiveMathReviewSheet(line: line)
+        }
+        .onChange(of: model.isReadOnly) { if model.isReadOnly { model.reviewedMathLine = nil } }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { model.saveNow() }
+            if phase != .active {
+                model.reviewedMathLine = nil
+                model.saveNow()
+            }
         }
         .onDisappear {
             guard !isWarmUp else { return }
@@ -2056,19 +2066,20 @@ private struct LumenMathModeControl: View {
     var body: some View {
         let selection = Binding(get: { model.liveMathMode }, set: model.setLiveMathMode)
         Group {
-            if segmented {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    Label { Text(math: "Live math") } icon: { Image(systemName: "function") }
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                    InkSegmentedControl(Text(math: "Live math"), selection: selection,
-                                    segments: LiveMathMode.allCases.map { mode in
-                        InkSegment(mode, Text(verbatim: mode.title))
-                    })
-                    .frame(width: 250)
+            ViewThatFits(in: .horizontal) {
+                if segmented {
+                    // Measure translated titles before choosing the full toolbar.
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        Label { Text(math: "Live math") } icon: { Image(systemName: "function") }
+                            .font(.subheadline.weight(.semibold))
+                        InkSegmentedControl(Text(math: "Live math"), selection: selection,
+                                            segments: LiveMathMode.allCases.map { mode in
+                            InkSegment(mode, Text(verbatim: mode.title))
+                        })
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.leading, Tokens.Spacing.s2)
                 }
-                .padding(.leading, Tokens.Spacing.s2)
-            } else {
                 InkMenuButton {
                     InkPicker(selection: selection, kind: .inline) {
                         ForEach(LiveMathMode.allCases, id: \.self) { mode in

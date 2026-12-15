@@ -209,6 +209,7 @@ final class NotebookEditorModel {
     @ObservationIgnored var fingerModifierSettings = FingerModifierSettings()
     /// The page menu's Live math switch for the current page (AUD-21).
     var liveMathMode: LiveMathMode = .off
+    var reviewedMathLine: LiveMathLine?
     var liveMath = LiveMathReading()
     @ObservationIgnored var rawLiveMath = LiveMathReading()
     @ObservationIgnored var liveMathCorrections: [String: String] = [:]

@@ -22,12 +22,19 @@ extension LibraryStore {
         } else {
             cloudFolderInfo = nil
         }
-        Task { await startICloudSync() }
+        scheduleICloudRestart()
     }
 
     func stopCloudFolder() {
         folderWatcher?.stop()
         folderWatcher = nil
+        stopICloudDownloads()
+    }
+
+    func stopICloudDownloads() {
+        iCloudRestart?.cancel()
+        iCloudRestart = nil
+        iCloudGeneration += 1
         iCloudDownloader?.stop()
         iCloudDownloader = nil
     }
@@ -71,13 +78,32 @@ extension LibraryStore {
 
     // MARK: iCloud sync
 
+    func scheduleICloudRestart() {
+        guard ICloudContainer.isConfigured, !SafeMode.active, iCloudDownloader == nil, iCloudRestart == nil else { return }
+        let generation = iCloudGeneration
+        iCloudRestart = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            await startICloudSync()
+            if generation == iCloudGeneration { iCloudRestart = nil }
+        }
+    }
+
     /// iCloud sync was turned on on this iPad: tells the core where the
     /// container is now (it can move) and keeps its files downloaded.
-    func startICloudSync() async {
-        guard let backend, ICloudContainer.isConfigured else { return }
+    func startICloudSync(resolve: @escaping @Sendable () -> URL? = { ICloudContainer.syncFolder() },
+                         query: NSMetadataQuery = NSMetadataQuery()) async {
+        guard let backend = await iCloudBackendForRestart() else { return }
+        await connectICloud(backend, resolve: resolve, query: query)
+    }
+
+    func iCloudBackendForRestart() async -> LibraryBackend? {
+        guard let backend, !SafeMode.active else { return nil }
+        let generation = iCloudGeneration
         await updateSyncStatus()
-        guard syncInfo.clouds.contains(.iCloud) else { return }
-        await connectICloud(backend)
+        guard !Task.isCancelled, self.backend === backend, generation == iCloudGeneration,
+              syncInfo.isEnabled, !syncInfo.secretsMissing, !syncInfo.secretsUnavailable,
+              syncInfo.clouds.contains(.iCloud) else { return nil }
+        return backend
     }
 
     /// Syncs through the iCloud container, turning sync on first when it was
@@ -85,26 +111,37 @@ extension LibraryStore {
     func connectICloud() async -> SyncSetupResult {
         guard let backend else { return .failed }
         let wasOff = !syncInfo.isEnabled
+        let generation = iCloudGeneration
         guard await connectICloud(backend) else { return .failed }
         let code = wasOff ? (try? backend.recoveryCode()) : nil
         await updateSyncStatus()
+        guard self.backend === backend, generation == iCloudGeneration else { return .cancelled }
         AppSettings.shared.attach(backend)
         return .done(recoveryCode: code)
     }
 
     @discardableResult
-    private func connectICloud(_ backend: LibraryBackend) async -> Bool {
+    private func connectICloud(_ backend: LibraryBackend,
+                               resolve: @escaping @Sendable () -> URL? = { ICloudContainer.syncFolder() },
+                               query: NSMetadataQuery = NSMetadataQuery()) async -> Bool {
+        let generation = iCloudGeneration
         let box = UncheckedSendable(backend)
         do {
-            let folder = try await Task.detached(priority: .userInitiated) { () -> URL in
-                guard let folder = ICloudContainer.syncFolder() else { throw ICloudError.unavailable }
-                _ = try box.value.enableFolderSync(.iCloud, folder: folder.path(percentEncoded: false))
-                return folder
-            }.value
-            if iCloudDownloader == nil {
-                let downloader = ICloudDownloader(folder: folder) { [weak self] in self?.syncNow() }
-                iCloudDownloader = downloader
-                downloader.start()
+            let resolved = await Task.detached(priority: .userInitiated) { resolve() }.value
+            guard self.backend === backend, generation == iCloudGeneration, !Task.isCancelled else { return false }
+            guard let folder = resolved else { throw ICloudError.unavailable }
+            let result = await Self.onCoreQueue {
+                Result { _ = try box.value.enableFolderSync(.iCloud, folder: folder.path(percentEncoded: false)) }
+            }
+            guard self.backend === backend, generation == iCloudGeneration else { return false }
+            _ = try result.get()
+            if iCloudDownloader?.folder != folder {
+                iCloudDownloader?.stop()
+                iCloudDownloader = nil
+                let downloader = ICloudDownloader(folder: folder, query: query) { [weak self] in self?.syncNow() }
+                // Keep the successful core setup and its recovery code even
+                // if metadata is not ready. Foregrounding retries the query.
+                if downloader.start() { iCloudDownloader = downloader }
             }
             return true
         } catch {

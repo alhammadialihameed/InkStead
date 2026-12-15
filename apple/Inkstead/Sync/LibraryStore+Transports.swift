@@ -88,16 +88,21 @@ extension LibraryStore {
     /// cloud stays, so other devices keep working.
     func disconnectCloud(_ service: CloudService) {
         guard let backend else { return }
-        do {
-            try backend.disableCloudSync(service)
-            if service.isFolder {
-                iCloudDownloader?.stop()
-                iCloudDownloader = nil
+        if service.isFolder { stopICloudDownloads() }
+        let box = UncheckedSendable(backend)
+        Task {
+            // Serialize disconnect with a restart that has already reached
+            // the core, so a late enable cannot undo the user's choice.
+            let result = await Self.onCoreQueue {
+                Result { try box.value.disableCloudSync(service) }
             }
-        } catch {
-            errorMessage = error.userMessage
+            guard self.backend === backend else { return }
+            if case .failure(let error) = result {
+                errorMessage = error.userMessage
+                if service.isFolder { scheduleICloudRestart() }
+            }
+            await updateSyncStatus()
         }
-        refreshSyncStatus()
     }
 
     /// Folder sync over WebDAV or Nextcloud (SYN-19), or signing in again

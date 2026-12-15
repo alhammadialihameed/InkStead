@@ -147,7 +147,7 @@ struct EntryTileArt: View {
                             .font(.system(size: 30, weight: .semibold))
                             .foregroundStyle(colors.onAccentContainer)
                     }
-            case .notebook where entry.path == StarterContent.path:
+            case .notebook where entry.path == StarterContent.path && (entry.cover == nil || !LumenFlags.shared.library):
                 // The sample shows its first page (flow 1, Q-UI-14).
                 SamplePageArt(entry: entry)
             case .notebook where entry.cover != nil:
@@ -166,16 +166,39 @@ struct EntryTileArt: View {
     }
 }
 
+/// A recycled tile must never display the previous file's content, even
+/// between a lock or library change and the next asynchronous read.
+struct LibraryPreviewSource: Equatable {
+    let entry: LibraryEntry
+    let read: LumenReadKey
+
+    @MainActor init?(_ entry: LibraryEntry, in store: LibraryStore) {
+        let read = LumenReadKey(store)
+        guard read.access.library != nil, !read.access.locked, read.access.presented == nil,
+              !entry.encrypted, !entry.locked, !entry.titleHidden else { return nil }
+        self.entry = entry
+        self.read = read
+    }
+}
+
+private struct TilePreview<Value> {
+    let source: LibraryPreviewSource
+    let value: Value
+}
+
 /// A Markdown note as a paper card with its title and first lines.
 private struct NoteCard: View {
     let entry: LibraryEntry
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
-    @State private var lines: [String] = []
-    @State private var tags: [String] = []
+    @State private var preview: TilePreview<(lines: [String], tags: [String])>?
 
     var body: some View {
+        let source = LibraryPreviewSource(entry, in: store)
+        let visible = preview?.source == source ? preview?.value : nil
+        let lines = visible?.lines ?? []
+        let tags = visible?.tags ?? []
         RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
             .fill(colors.surfaceRaised)
             .overlay(
@@ -213,19 +236,20 @@ private struct NoteCard: View {
                 .padding(Tokens.Spacing.s3)
             }
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous))
-            .task(id: "\(entry.path)#\(entry.modifiedMs)") {
-                guard let backend = store.backend, !entry.encrypted else {
-                    lines = []
-                    tags = []
+            .task(id: source) {
+                guard let source, let backend = store.backend else {
+                    preview = nil
                     return
                 }
-                let path = entry.path
-                let text = await Task.detached(priority: .utility) { backend.preview(of: path) }.value ?? ""
-                // Lumen (LumenFlags.library): a template's {{tokens}} are left out of the picture of the page.
-                lines = LumenFlags.shared.library
-                    ? LumenPreview.withoutTemplateTokens(MarkdownPreview.lines(text, count: 8, title: entry.name), count: 3)
-                    : MarkdownPreview.lines(text, count: 3, title: entry.name)
-                tags = MarkdownPreview.tags(text, count: 2)
+                let lumen = LumenFlags.shared.library
+                let value = await Task.detached(priority: .utility) {
+                    let text = backend.preview(of: source.entry.path) ?? ""
+                    let lines = MarkdownPreview.lines(text, count: lumen ? 8 : 3, title: source.entry.name)
+                    return (lines: lumen ? LumenPreview.withoutTemplateTokens(lines, count: 3) : lines,
+                            tags: MarkdownPreview.tags(text, count: 2))
+                }.value
+                guard !Task.isCancelled, source == LibraryPreviewSource(entry, in: store) else { return }
+                preview = TilePreview(source: source, value: value)
             }
     }
 }
@@ -277,28 +301,36 @@ struct SamplePageArt: View {
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
-    @State private var image: UIImage?
+    @State private var thumbnail: TilePreview<UIImage>?
 
     var body: some View {
+        let source = LibraryPreviewSource(entry, in: store)
         RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous)
             .fill(colors.page)
             .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFit()
+                if let thumbnail, thumbnail.source == source {
+                    Image(uiImage: thumbnail.value).resizable().scaledToFit()
                 }
             }
             .overlay(alignment: .bottomTrailing) { TileKindLabel(text: L10n.tr("Sample")) }
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.s, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
-            .task(id: "\(entry.path)#\(entry.modifiedMs)") {
-                guard let folder = store.backend?.fileURL(for: entry.path) else { return }
-                image = await Task.detached(priority: .utility) { Self.firstPage(in: folder) }.value
+            .task(id: source) {
+                guard let source, let folder = store.backend?.fileURL(for: entry.path) else {
+                    thumbnail = nil
+                    return
+                }
+                let preview = await Task.detached(priority: .utility) {
+                    Perf.measure("sample page preview") { Self.firstPage(in: folder) }
+                }.value
+                guard !Task.isCancelled, source == LibraryPreviewSource(entry, in: store) else { return }
+                thumbnail = preview.map { TilePreview(source: source, value: $0) }
             }
     }
 
     /// The first page of `book.json` from its SVG preview, without a page color
     /// (the tile's own shows through, so the dark theme's Tinted pages work too).
-    private static func firstPage(in folder: URL) -> UIImage? {
+    nonisolated private static func firstPage(in folder: URL) -> UIImage? {
         struct Book: Decodable {
             struct Page: Decodable { let id: String; let order: String }
             let pages: [Page]
@@ -344,31 +376,54 @@ struct SamplePageArt: View {
     }
 
     /// "#RRGGBB" as a color; the ink black without one.
-    private static func color(_ hex: String?) -> UIColor {
+    nonisolated private static func color(_ hex: String?) -> UIColor {
         guard let hex, hex.hasPrefix("#"), hex.count == 7, let value = UInt32(hex.dropFirst(), radix: 16) else { return .black }
         return UIColor(red: CGFloat(value >> 16 & 0xFF) / 255, // ink-content: a text color the page preview itself stores
                         green: CGFloat(value >> 8 & 0xFF) / 255, blue: CGFloat(value & 0xFF) / 255, alpha: 1)
     }
 
     /// The `<text>` elements of a page preview, with their place, size and face.
-    static func texts(in svg: String) -> [TextLine] {
-        guard let element = try? NSRegularExpression(pattern: #"<text ([^>]*)>([^<]*)</text>"#) else { return [] }
-        let source = svg as NSString
-        return element.matches(in: svg, range: NSRange(location: 0, length: source.length)).compactMap { match in
-            let attributes = source.substring(with: match.range(at: 1))
-            func value(_ name: String) -> String? {
-                guard let range = attributes.range(of: name + "=\"[^\"]*\"", options: .regularExpression) else { return nil }
-                return String(attributes[range].dropFirst(name.count + 2).dropLast())
+    nonisolated static func texts(in svg: String) -> [TextLine] {
+        let reader = PreviewTextReader()
+        // The bundled sample uses plain text. Saving a page wraps each line in
+        // a positioned tspan and can nest style runs inside that line.
+        let parser = XMLParser(data: Data(("<root>" + svg + "</root>").utf8))
+        parser.shouldResolveExternalEntities = false
+        parser.delegate = reader
+        return parser.parse() ? reader.lines : []
+    }
+
+    private final class PreviewTextReader: NSObject, XMLParserDelegate {
+        var lines: [TextLine] = []
+        private var current: TextLine?
+        private var baseRTL = false
+
+        func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
+                    qualifiedName: String?, attributes a: [String: String]) {
+            if name == "text", let x = a["x"].flatMap(Double.init), let y = a["y"].flatMap(Double.init) {
+                baseRTL = a["direction"] == "rtl"
+                current = TextLine(x: x, y: y, size: a["font-size"].flatMap(Double.init) ?? 15,
+                                   family: a["font-family"] ?? "serif",
+                                   bold: (a["font-weight"].flatMap(Int.init) ?? 400) >= 600,
+                                   color: SamplePageArt.color(a["fill"]), text: "", rightToLeft: baseRTL)
+            } else if name == "tspan", let x = a["x"].flatMap(Double.init), var line = current {
+                if !line.text.isEmpty { lines.append(line) }
+                line.text = ""
+                line.x = x
+                line.y += a["dy"].flatMap(Double.init) ?? 0
+                line.rightToLeft = a["direction"].map { $0 == "rtl" } ?? baseRTL
+                current = line
             }
-            guard let x = value("x").flatMap(Double.init), let y = value("y").flatMap(Double.init) else { return nil }
-            let text = source.substring(with: match.range(at: 2))
-                .replacingOccurrences(of: "&amp;", with: "&").replacingOccurrences(of: "&lt;", with: "<")
-                .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&quot;", with: "\"")
-            return TextLine(
-                x: x, y: y, size: value("font-size").flatMap(Double.init) ?? 15,
-                family: value("font-family") ?? "serif", bold: (value("font-weight").flatMap(Int.init) ?? 400) >= 600,
-                color: color(value("fill")), text: text, rightToLeft: value("direction") == "rtl"
-            )
+        }
+
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            current?.text.append(string)
+        }
+
+        func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+            guard name == "text" else { return }
+            if let current, !current.text.isEmpty { lines.append(current) }
+            current = nil
         }
     }
 }

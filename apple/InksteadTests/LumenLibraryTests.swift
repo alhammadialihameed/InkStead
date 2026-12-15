@@ -37,6 +37,30 @@ final class LumenLibraryTests: XCTestCase {
         }
     }
 
+    func testPreviewCannotFollowAReusedTileOrAnOldLibrary() throws {
+        let store = LibraryStore(backend: StubLibraryBackend())
+        let other = LibraryStore(backend: StubLibraryBackend())
+        var note = entry("One.md", .note)
+        let source = try XCTUnwrap(LibraryPreviewSource(note, in: store))
+        XCTAssertNotEqual(source, LibraryPreviewSource(entry("Two.md", .note), in: store))
+        XCTAssertNotEqual(source, LibraryPreviewSource(note, in: other))
+        note.modifiedMs += 1
+        XCTAssertNotEqual(source, LibraryPreviewSource(note, in: store))
+        XCTAssertNil(LibraryPreviewSource(entry("One.md", .note, encrypted: true), in: store))
+        XCTAssertNil(LibraryPreviewSource(entry("Book.ink", .notebook, locked: true), in: store))
+    }
+
+    func testSavedWelcomePageKeepsPositionedLinesAndNestedRuns() {
+        let svg = """
+        <svg><text x="20" y="40" font-size="16"><tspan x="20" dy="0">One &amp; <tspan font-weight="bold">two</tspan></tspan><tspan x="250" dy="21" direction="rtl">مرحبا</tspan></text></svg>
+        """
+        let lines = SamplePageArt.texts(in: svg)
+        XCTAssertEqual(lines.map(\.text), ["One & two", "مرحبا"])
+        XCTAssertEqual(lines.map(\.x), [20, 250])
+        XCTAssertEqual(lines.map(\.y), [40, 61])
+        XCTAssertEqual(lines.map(\.rightToLeft), [false, true])
+    }
+
     func testWelcomePageUsesTheDirectionOfEachLineAtThumbnailScale() throws {
         let svg = #"<text x="525.25" y="95" direction="rtl">أهلاً بك في Inkstead</text><text x="70" y="145">Welcome</text>"#
         let lines = SamplePageArt.texts(in: svg)

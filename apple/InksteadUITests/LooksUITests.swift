@@ -39,6 +39,46 @@ final class LooksUITests: XCTestCase {
     }
 
     @MainActor
+    func testRecentNotebookOpensAndSharesGridActions() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "This route opens All notes in the tablet sidebar.")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh() + ["-lumen.all", "-demo.liveMath"]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let canvas = PhoneLibrary.openNotebook(app, titled: "Live math")
+        app.buttons["editor.back"].firstMatch.tap()
+        let recent = app.buttons["library.recentItem"].firstMatch
+        XCTAssertTrue(recent.waitForExistence(timeout: 10))
+        recent.tap()
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        app.buttons["editor.back"].firstMatch.tap()
+        menu(app, on: recent, choose: "item.rename")
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(recent.label.contains("Live math"))
+        menu(app, on: recent, choose: "item.cover")
+        let waves = app.buttons["cover.teal-waves"].firstMatch
+        XCTAssertTrue(waves.waitForExistence(timeout: 5))
+        waves.tap()
+        app.buttons["cover.done"].firstMatch.tap()
+        menu(app, on: recent, choose: "item.rename")
+        let field = app.textFields["rename.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "Geometry")
+        app.buttons["Rename"].firstMatch.tap()
+        let renamed = tile(app, "notebook", startingWith: "Geometry")
+        XCTAssertTrue(renamed.waitForExistence(timeout: 10))
+        XCTAssertTrue(recent.label.contains("Geometry"))
+        recent.tap()
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        app.buttons["editor.back"].firstMatch.tap()
+        menu(app, on: renamed, choose: "item.cover")
+        XCTAssertTrue(waves.waitForExistence(timeout: 5))
+        XCTAssertTrue(waves.isSelected)
+    }
+
+    @MainActor
     func testFolderLookCoverAndPins() {
         let app = XCUIApplication()
         app.launchArguments = ["-demo.seed"]

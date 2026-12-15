@@ -16,28 +16,12 @@ enum AllNotes {
         // from its menu didn't lead All notes).
         let pinned = pinnedPaths(backend)
         var notes: [LibraryEntry] = []
-        var folders = [""]
-        var visited = 0
-        var hasFolders = false
-        while !folders.isEmpty, visited < folderLimit, notes.count < entryLimit {
-            let folder = folders.removeFirst()
-            visited += 1
-            guard let children = try? backend.listFolder(folder, sort: SortSpec()) else { continue }
-            let queued = folders.count
-            for entry in children {
-                if entry.kind == .folder {
-                    hasFolders = true
-                    folders.append(entry.path)
-                } else if notes.count < entryLimit {
-                    var entry = entry
-                    if pinned.contains(entry.path) { entry.pinned = true }
-                    notes.append(entry)
-                }
-            }
-            // The shelf needs direct subfolder counts, without another walk of the library.
-            didList(folder, folders.count - queued)
+        let result = walk(backend, didList: didList) { item in
+            var entry = item
+            if pinned.contains(entry.path) { entry.pinned = true }
+            notes.append(entry)
         }
-        return (sorted(notes, by: sort), hasFolders)
+        return (sorted(notes, by: sort), result.hasFolders)
     }
 
     /// Every note, notebook and file, the newest change first: what a picker offers after the recents.
@@ -68,9 +52,36 @@ enum AllNotes {
         }
     }
 
-    /// How many notes All notes lists, for the sidebar's count.
+    /// Counts need the same traversal limits as the list, but no pin lookup,
+    /// materialized result or localized sorting of thousands of titles.
     static func count(_ backend: LibraryBackend) -> Int {
-        list(backend, sort: SortSpec()).notes.count
+        walk(backend, didList: { _, _ in }, visit: { _ in }).count
+    }
+
+    private static func walk(_ backend: LibraryBackend, didList: (String, Int) -> Void,
+                             visit: (LibraryEntry) -> Void) -> (count: Int, hasFolders: Bool) {
+        var folders = [""]
+        var visited = 0
+        var count = 0
+        var hasFolders = false
+        while !folders.isEmpty, visited < folderLimit, count < entryLimit {
+            let folder = folders.removeFirst()
+            visited += 1
+            guard let children = try? backend.listFolder(folder, sort: SortSpec()) else { continue }
+            let queued = folders.count
+            for entry in children {
+                if entry.kind == .folder {
+                    hasFolders = true
+                    folders.append(entry.path)
+                } else if count < entryLimit {
+                    count += 1
+                    visit(entry)
+                }
+            }
+            // The shelf needs direct subfolder counts, without another walk of the library.
+            didList(folder, folders.count - queued)
+        }
+        return (count, hasFolders)
     }
 
     /// `entries` in the order `sort` asks, then pinned first (keeping that order within each group). Folders first

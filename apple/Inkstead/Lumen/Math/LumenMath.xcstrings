@@ -1,6 +1,52 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Review expression" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مراجعة التعبير"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review expression"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berekening controleren"
+          }
+        }
+      }
+    },
+    "Check the order and operators. Enter the full expression without the equals sign." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحقق من الترتيب وعلامات العمليات. أدخل التعبير كاملًا من دون علامة المساواة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the order and operators. Enter the full expression without the equals sign."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer de volgorde en de rekentekens. Voer de volledige berekening in zonder het gelijkteken."
+          }
+        }
+      }
+    },
     "Math" : {
       "extractionState" : "manual",
       "localizations" : {
