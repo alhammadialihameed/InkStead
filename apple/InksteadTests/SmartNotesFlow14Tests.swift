@@ -75,6 +75,7 @@ final class SmartNotesFlow14Tests: XCTestCase {
     // MARK: Ask card
 
     func testSuggestionsAreTheScreensCopyAndRoundTrip() {
+        TestLanguage.pinEnglish(for: self)
         XCTAssertEqual(AIAskSuggestion.allCases.map(\.label), ["Explain", "Check my working", "Summarize"])
         for suggestion in AIAskSuggestion.allCases {
             XCTAssertEqual(AIAskSuggestion.from(label: suggestion.label), suggestion)
@@ -83,6 +84,7 @@ final class SmartNotesFlow14Tests: XCTestCase {
     }
 
     func testReadsLineQuotesTheSelectionOnOneLine() {
+        TestLanguage.pinEnglish(for: self)
         let line = AIAskCardText.reads("T = 2π √(L / g)\nL = 0.80 m\n\n", external: false, reading: false)
         XCTAssertEqual(line, "Reads: T = 2π √(L / g), L = 0.80 m · on this device")
         let long = AIAskCardText.reads(String(repeating: "x", count: 200), external: true, reading: false)
@@ -94,11 +96,13 @@ final class SmartNotesFlow14Tests: XCTestCase {
     }
 
     func testAnswerOnPaperDropsSourceNumbers() {
+        TestLanguage.pinEnglish(for: self)
         XCTAssertEqual(AIAskCardText.plain("g ≈ 9.86 m/s² [1], within 1 % of 9.81 [1, 2]."), "g ≈ 9.86 m/s², within 1 % of 9.81.")
         XCTAssertEqual(AIAskCardText.answered(external: false), "Answered on this device")
     }
 
     func testCardStartsReadingAndHasNothingToContinueYet() {
+        TestLanguage.pinEnglish(for: self)
         let model = AIAskSelectionModel(service: service(), notePath: "Lab.ink")
         XCTAssertTrue(model.reading)
         XCTAssertEqual(model.readsLine, "Reading the selection…")
@@ -188,6 +192,7 @@ final class SmartNotesFlow14Tests: XCTestCase {
     }
 
     func testFooterNamesTheEngine() {
+        TestLanguage.pinEnglish(for: self)
         XCTAssertEqual(NoteViewText.engineName("local"), "Local model")
         XCTAssertEqual(NoteViewText.engineName("system"), "System model")
         let view = AISavedView(name: "Key points", path: "Lab.views/Key points.md", view: "key-points", made: "today 10:42",

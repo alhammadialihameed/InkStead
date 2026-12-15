@@ -12,6 +12,7 @@ final class EditorFlow2Tests: XCTestCase {
     private var model: NotebookEditorModel!
 
     override func setUpWithError() throws {
+        TestLanguage.pinEnglish(for: self)
         library = StubLibraryBackend()
         let item = try library.createNotebook(title: "Physics lab")
         model = try NotebookEditorModel(library: library, notebookID: item.id)

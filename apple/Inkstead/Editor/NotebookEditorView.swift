@@ -203,7 +203,8 @@ struct NotebookEditorView: View {
         }
         // The recording popover covers the editor and its accessibility
         // tree. Start the hold interval when the confirmation is readable.
-        .task(id: model.audio.showsRecordingCard ? nil : model.toast?.id) {
+        // Observe page-specific audio state only while a toast is pending.
+        .task(id: model.toast.flatMap { model.audio.showsRecordingCard ? nil : $0.id }) {
             guard !model.audio.showsRecordingCard, let id = model.toast?.id else { return }
             await InkMotion.penLifted()
             guard !Task.isCancelled, model.toast?.id == id else { return }

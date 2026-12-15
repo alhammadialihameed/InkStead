@@ -119,6 +119,7 @@ final class MarkdownFlow3Tests: XCTestCase {
     }
 
     func testSummaryRow() {
+        TestLanguage.pinEnglish(for: self)
         let locale = Locale(identifier: "en_US")
         let now = DayString.date("2026-11-06")!
         XCTAssertEqual(BaseColumns.summary(kind: .name, values: Array(repeating: "x", count: 9), tasks: [], locale: locale), "9 notes")

@@ -27,6 +27,7 @@ final class SyncDevicesTests: XCTestCase {
     }
 
     func testDevicesSaysWhenThisDeviceIsAlone() {
+        TestLanguage.pinEnglish(for: self)
         let iPad = SyncDevice(id: "a", name: "My iPad", platform: "ipados", lastSeenMs: 0, isThisDevice: true)
         let iPhone = SyncDevice(id: "b", name: "My iPhone", platform: "ios", lastSeenMs: 0, isThisDevice: true)
         XCTAssertEqual(SyncDeviceWords.onlyThisDevice([iPad]), "Only this iPad so far. Add a device to sync with your iPhone or Mac.")

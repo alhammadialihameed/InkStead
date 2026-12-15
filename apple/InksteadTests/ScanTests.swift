@@ -69,6 +69,7 @@ final class ScanTests: XCTestCase {
     // MARK: Saving
 
     func testEachDestinationSaysWhereTheScanGoes() {
+        TestLanguage.pinEnglish(for: self)
         var plan = ScanSavePlan(destination: .pdf, name: "Lab 4 worksheet", folder: "School", notebook: nil, notePath: nil, pages: 4)
         XCTAssertEqual(plan.pathLine, "School/Lab 4 worksheet.pdf")
         XCTAssertEqual(plan.buttonTitle, "Save PDF")
@@ -114,6 +115,7 @@ final class ScanTests: XCTestCase {
     #endif
 
     func testTheReviewAndSaveLinesReadAsThePrototype() {
+        TestLanguage.pinEnglish(for: self)
         // C8: the count only.
         XCTAssertEqual(ScanRules.reviewLine(pages: 4), "4 pages")
         XCTAssertEqual(ScanRules.reviewLine(pages: 1), "1 page")
@@ -128,6 +130,7 @@ final class ScanTests: XCTestCase {
     // MARK: Recognizing
 
     func testTheProgressReadsAsTheResultBoards() {
+        TestLanguage.pinEnglish(for: self)
         XCTAssertEqual(ScanRules.ocrTitle(done: 1, total: 4, paused: false), "Recognizing text · page 2 of 4")
         XCTAssertEqual(ScanRules.ocrTitle(done: 1, total: 4, paused: true), "Paused · 1 of 4 pages ready")
         XCTAssertEqual(ScanRules.ocrNote(done: 0), "Keep reading or writing. Pages are ready one by one.")

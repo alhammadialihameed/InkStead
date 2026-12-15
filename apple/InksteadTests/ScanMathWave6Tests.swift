@@ -147,6 +147,7 @@ final class ScanMathWave6Tests: XCTestCase {
     // MARK: - Flow 10.4: Recognition paused on low battery -> Resume now
 
     func testScanOCRPausesOnLowBatteryAndResumesNowForSession() async throws {
+        TestLanguage.pinEnglish(for: self)
         let suite = "scan-ocr-battery-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
