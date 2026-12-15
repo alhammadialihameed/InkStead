@@ -107,10 +107,11 @@ enum LumenMath {
 
     @MainActor
     static func replace(_ field: XCUIElement, with text: String) {
-        field.tap()
-        // Tapping a centred formula can put the caret before the first digit.
-        field.typeKey("a", modifierFlags: .command)
-        field.typeText(text)
+        // The formula is left-to-right in every locale. Tap beyond the final
+        // digit because the simulator can ignore Command-A in this sheet.
+        let previous = field.value as? String ?? ""
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + text)
         XCTAssertEqual(field.value as? String, text)
     }
 }
