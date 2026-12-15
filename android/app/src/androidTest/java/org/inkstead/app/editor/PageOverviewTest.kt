@@ -14,7 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCanvas
@@ -50,7 +50,7 @@ class PageOverviewTest {
         compose.runOnUiThread {
             controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
         }
-        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
         beforeOverview()
         compose.onNodeWithTag("more").performClick()

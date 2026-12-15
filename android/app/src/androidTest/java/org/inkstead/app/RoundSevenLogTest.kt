@@ -6,7 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.junit.Rule
 import org.inkstead.app.ai.*
 
@@ -17,7 +17,7 @@ class RoundSevenLogTest {
 
     @Test fun rejectedClearShowsRowAndRetry() {
         compose.setContent {
-            InksteadTheme { LogRows(LogState(listOf(row), R.string.log_clear_failed), false) {} }
+            LumenTestTheme { LogRows(LogState(listOf(row), R.string.log_clear_failed), false) {} }
         }
         compose.onNodeWithText("Sample").assertExists()
         compose.onNodeWithTag("logRetry").assertHasClickAction()

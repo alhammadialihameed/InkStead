@@ -26,7 +26,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.ui.AppFrame
@@ -90,7 +90,7 @@ class ScanFlowTest {
 
     private fun start() = compose.setContent {
         CompositionLocalProvider(LocalInkRepository provides repository) {
-            InksteadTheme { AppFrame(AppLayout.Sidebar) { CoreBridge.Version("9.9.9", isNative = true) } }
+            LumenTestTheme { AppFrame(AppLayout.Sidebar) { CoreBridge.Version("9.9.9", isNative = true) } }
         }
     }
 

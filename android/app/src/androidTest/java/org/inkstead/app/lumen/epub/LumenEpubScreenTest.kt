@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.epub
 
+import org.inkstead.app.lumen.lumenTestSettings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,11 +22,9 @@ import org.inkstead.app.core.DocumentBridge
 import org.inkstead.app.document.EpubLocation
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.reader.EpubReaderScreen
 import org.inkstead.app.testing.ContentFragmentActivity
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.waitForTag
@@ -50,7 +49,7 @@ class LumenEpubScreenTest {
         library.delete()
     }
 
-    private fun open(enabled: Boolean, shot: ReadingShot = ReadingShot.Light, resume: Boolean = false) {
+    private fun open(cleanInstall: Boolean, shot: ReadingShot = ReadingShot.Light, resume: Boolean = false) {
         val file = library.root.resolve("The Orchard.epub")
         // The reader keeps a book's type settings by path: each test starts from the defaults, as a new book does.
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
@@ -62,7 +61,7 @@ class LumenEpubScreenTest {
             doc.setEpubPosition(EpubLocation("chapter.xhtml", "epubcfi(/6/2)", 0.4f))
             doc.save()
         }
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Epub, enabled) }
+        val settings = lumenTestSettings(cleanInstall)
         if (shot == ReadingShot.Dark) settings.updateDarkPages(org.inkstead.app.document.DarkPages.Tinted)
         ContentFragmentActivity.content = {
             CompositionLocalProvider(LocalAppSettings provides settings) {
@@ -74,10 +73,10 @@ class LumenEpubScreenTest {
         compose.waitForTag("epubProgress", 20_000)
     }
 
-    @Test fun classicReaderKeepsItsToolbar() {
+    @Test fun upgradedEpubScreenUsesLumen() {
         open(false)
-        compose.onNodeWithTag("lumen.epubTitle").assertDoesNotExist()
-        compose.onNodeWithTag("lumen.epubTools").assertDoesNotExist()
+        compose.onNodeWithTag("lumen.epubTitle").assertExists()
+        compose.onNodeWithTag("lumen.epubTools").assertExists()
         compose.onNodeWithTag("epubBookmark").assertExists()
     }
 

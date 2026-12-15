@@ -2,6 +2,10 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performScrollToNode
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,19 +13,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
 import org.junit.Assert.assertEquals
@@ -56,7 +58,7 @@ class PhoneNewFabTest {
         val repository = InkRepository(CoreBridge.core, File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
         compose.setContent {
             CompositionLocalProvider(LocalInkRepository provides repository) {
-                InksteadTheme { AppFrame(AppLayout.BottomBar) { version } }
+                LumenTestTheme { AppFrame(AppLayout.BottomBar) { version } }
             }
         }
         waitForTag("notesHome")
@@ -72,7 +74,7 @@ class PhoneNewFabTest {
     }
 
     private fun tab(label: String) =
-        compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("bottomBar"))).performClick()
+        compose.onNodeWithTag("tab-$label").performClick()
 
     @Test
     fun allNotesHasTheFabAndNoPlusInItsToolbar() {
@@ -106,19 +108,26 @@ class PhoneNewFabTest {
     }
 
     @Test
-    fun tasksMakesANewTaskFromItsFab() {
+    fun tasksAddsANewTaskFromTheList() {
         tab("Tasks")
         waitForTag("tasksScreen")
-        // The bar's New task gave way to the FAB.
-        assertTrue(compose.onAllNodesWithTag("newTask").fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithTag("newButton").assertIsDisplayed().performClick()
-        compose.onNodeWithText("New task").assertIsDisplayed()
+        compose.waitForTag("taskTileToday")
+        if (compose.onAllNodesWithTag("taskTileGrid").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("taskTileAll").performScrollTo().performClick()
+        }
+        compose.waitForTag("quickTaskText")
+        compose.onNodeWithTag("newTask").assertDoesNotExist()
+        val name = "Buy graph paper"
+        compose.onNodeWithTag("quickTaskText").performScrollTo().performTextInput(name)
+        compose.onNodeWithTag("quickTaskAdd").performScrollTo().performClick()
+        compose.waitForTag("editTask")
+        compose.onNodeWithTag("taskList").performScrollToNode(hasContentDescription(name))
     }
 
     @Test
     fun todayHasTodaysNoteWriteAndTypeInItsFabMenu() {
         tab("Today")
-        waitForTag("todayScreen")
+        waitForTag("todayLumen")
         compose.onNodeWithTag("newButton").performClick()
         waitForTag("newMenu")
         listOf("new-Daily", "new-Write", "new-Type").forEach { compose.onNodeWithTag(it).assertIsDisplayed() }

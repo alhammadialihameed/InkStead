@@ -25,7 +25,7 @@ import androidx.test.runner.lifecycle.Stage
 import kotlinx.coroutines.runBlocking
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.encryption.AppLockGate
@@ -155,7 +155,7 @@ class ExportLockTest {
         // As MainActivity does it: the frame, and the lock over it.
         ContentFragmentActivity.content = {
             CompositionLocalProvider(LocalInkRepository provides library.repository, LocalExchangePorts provides ports) {
-                InksteadTheme {
+                LumenTestTheme {
                     AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) }
                     AppLockGate()
                 }

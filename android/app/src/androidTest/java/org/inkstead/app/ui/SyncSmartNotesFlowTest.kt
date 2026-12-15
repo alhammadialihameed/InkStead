@@ -93,7 +93,7 @@ class SyncSmartNotesFlowTest {
 
         // Add device: the QR code, and six words instead. The stub's device waits, so the code stays.
         StubSync.pairingDelayMs = 10 * 60_000L
-        compose.onNodeWithTag("syncAddDeviceRow").performScrollTo().performClick()
+        compose.onNodeWithTag("lumenSyncAddDevice").performScrollTo().performClick()
         compose.waitForTag("pairingQr")
         compose.onNodeWithTag("pairToggle").performClick()
         compose.waitForTag("pairWords")

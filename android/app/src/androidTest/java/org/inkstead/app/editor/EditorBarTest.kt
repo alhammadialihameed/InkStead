@@ -7,7 +7,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCanvas
@@ -41,7 +41,7 @@ class EditorBarTest {
         compose.runOnUiThread {
             controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
         }
-        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
         fun has(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
         for (tag in listOf("notebookBack", "togglePanel", "notebookTitle", "undo", "redo", "shareNotebook", "more")) {
@@ -50,17 +50,12 @@ class EditorBarTest {
         for (tag in listOf("findButton", "notebookInfo", "transcriptButton", "readMode", "guides")) {
             assertTrue("$tag is still in the bar", !has(tag))
         }
-        if (compose.hasPhoneToolbar()) {
-            // A phone (A6): the pen in hand, the width and More tools in the docked toolbar.
-            for (tag in listOf("phonePen", "phoneWidth", "tool-More")) assertTrue("$tag is not in the toolbar", has(tag))
-        } else {
-            for (tool in listOf("Ballpoint", "Fountain", "Pencil", "Highlighter", "Eraser", "Lasso")) {
-                assertTrue("$tool is not in the tray", has("tool-$tool"))
-            }
-            for (tool in listOf("Shapes", "Text", "Tape", "Laser")) {
-                assertTrue("$tool is still in the tray", !has("tool-$tool"))
-            }
-            assertTrue("no More tools in the tray", has("tool-More"))
+        for (tag in listOf("lumen.tray", "lumen.title", "tool-More", "lumen.tray.grip")) {
+            assertTrue("Missing $tag", has(tag))
         }
+        for (tool in listOf("Ballpoint", "Fountain", "Pencil", "Highlighter", "Eraser", "Lasso", "Shapes")) {
+            assertTrue("$tool is not in the tray", has("tool-$tool"))
+        }
+        for (tool in listOf("Text", "Tape", "Laser")) assertTrue("$tool is still in the tray", !has("tool-$tool"))
     }
 }

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 
 internal val exchangeReview get() = InstrumentationRegistry.getArguments().getString("exchangeReview")
 
@@ -23,7 +23,7 @@ internal val exchangeReview get() = InstrumentationRegistry.getArguments().getSt
 internal fun ReviewTheme(content: @Composable () -> Unit) {
     val variant = exchangeReview
     if (variant == null) {
-        InksteadTheme(content = content)
+        LumenTestTheme(content = content)
         return
     }
     val config = Configuration(LocalConfiguration.current).apply {
@@ -41,7 +41,7 @@ internal fun ReviewTheme(content: @Composable () -> Unit) {
         LocalConfiguration provides config,
         LocalResources provides context.resources,
         LocalLayoutDirection provides if (variant == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
-    ) { InksteadTheme(darkTheme = variant == "dark", content = content) }
+    ) { LumenTestTheme(darkTheme = variant == "dark", content = content) }
 }
 
 internal fun ComposeTestRule.reviewShot(area: String) {

@@ -13,7 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.InkRepository
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -52,7 +52,7 @@ class BaseFabTest {
 
     private fun show(newAsFab: Boolean) {
         compose.setContent {
-            InksteadTheme { BaseScreen(repository, base, onBack = {}, onOpen = {}, newAsFab = newAsFab) }
+            LumenTestTheme { BaseScreen(repository, base, onBack = {}, onOpen = {}, newAsFab = newAsFab) }
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("baseScreen").fetchSemanticsNodes().isNotEmpty() }
     }

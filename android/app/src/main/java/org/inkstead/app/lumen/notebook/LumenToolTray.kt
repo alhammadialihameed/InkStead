@@ -24,6 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.roundToInt
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,7 +89,7 @@ internal val penCardColors = listOf(
     "#1B2547FF", "#111114FF", "#6B6F7AFF", "#2457C5FF", "#0E7C74FF", "#2F7A3BFF", "#9E2A44FF", "#C8372DFF",
 )
 
-/** Spacing for the horizontal pen tray so all phone tools, colours, finger and fold fit (board `.m-tray.ph`). */
+/** Compact and regular art share the same 48 dp interaction grid. */
 internal data class TrayRowMetrics(
     val toolWidth: Dp,
     val swatchWidth: Dp,
@@ -102,14 +105,13 @@ internal fun trayRowMetrics(compact: Boolean, availableWidth: Dp): TrayRowMetric
         toolWidth = 48.dp, swatchWidth = 48.dp, swatchDiameter = 24.dp,
         sepWidth = 13.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 4.dp,
     )
-    // Phones: the board's slots for the tools and colours. Finger and Fold keep the full 48 dp touch target
-    // (Material minimum); the tools and colours give up width instead (see [fitTrayMiddle]).
+    // Compact art stays small inside full-size touch targets.
     availableWidth < 368.dp -> TrayRowMetrics(
-        toolWidth = 34.dp, swatchWidth = 28.dp, swatchDiameter = 22.dp,
+        toolWidth = 48.dp, swatchWidth = 48.dp, swatchDiameter = 22.dp,
         sepWidth = 5.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 4.dp,
     )
     else -> TrayRowMetrics(
-        toolWidth = 38.dp, swatchWidth = 30.dp, swatchDiameter = 22.dp,
+        toolWidth = 48.dp, swatchWidth = 48.dp, swatchDiameter = 22.dp,
         sepWidth = 7.dp, actionWidth = 48.dp, foldWidth = 48.dp, endPadding = 6.dp,
     )
 }
@@ -123,42 +125,18 @@ internal data class TrayMiddleFit(
     val viewport: Dp?,
 )
 
-internal const val TRAY_MIN_TOOL_WIDTH = 29f
-internal const val TRAY_MIN_SWATCH_WIDTH = 26f
-
-/**
- * Narrows the tool and colour slots (never below 29 and 26 dp) until they fit [room]. When even that is too wide
- * (split screen), the row scrolls and its viewport ends on a slot edge, so at rest no swatch is cut mid-circle.
- */
+/** In overflow the divider sits on a slot boundary so either end can show whole targets. */
 internal fun fitTrayMiddle(room: Dp, metrics: TrayRowMetrics, toolCount: Int, swatchCount: Int): TrayMiddleFit {
-    fun need(tool: Float, swatch: Float) = toolCount * tool + metrics.sepWidth.value + swatchCount * swatch
-    val maxTool = metrics.toolWidth.value
-    val maxSwatch = metrics.swatchWidth.value
-    val minTool = minOf(TRAY_MIN_TOOL_WIDTH, maxTool)
-    val minSwatch = minOf(TRAY_MIN_SWATCH_WIDTH, maxSwatch)
-    val excess = need(maxTool, maxSwatch) - room.value
-    if (excess <= 0f) return TrayMiddleFit(metrics.toolWidth, metrics.swatchWidth, metrics.swatchDiameter, null)
-    val give = toolCount * (maxTool - minTool) + swatchCount * (maxSwatch - minSwatch)
-    val f = if (give <= 0f) 1f else (excess / give).coerceAtMost(1f)
-    // Whole tenths of a dp, rounded down, so rounding never pushes the row past the room.
-    fun down(v: Float) = kotlin.math.floor(v * 10f) / 10f
-    val tool = down(maxTool - (maxTool - minTool) * f)
-    val swatch = down(maxSwatch - (maxSwatch - minSwatch) * f)
-    val diameter = minOf(metrics.swatchDiameter.value, swatch - 6f).dp
-    if (need(tool, swatch) <= room.value) return TrayMiddleFit(tool.dp, swatch.dp, diameter, null)
-    val edges = buildList {
-        var x = 0f
-        repeat(toolCount) { x += tool; add(x) }
-        x += metrics.sepWidth.value
-        repeat(swatchCount) { x += swatch; add(x) }
-    }
-    val viewport = edges.lastOrNull { it <= room.value } ?: room.value
-    return TrayMiddleFit(tool.dp, swatch.dp, diameter, viewport.dp)
+    val slots = toolCount + swatchCount
+    val slot = metrics.toolWidth
+    val viewport = if (slot * slots + metrics.sepWidth <= room) null
+        else slot * (room / slot).toInt().coerceIn(0, slots)
+    return TrayMiddleFit(slot, metrics.swatchWidth, metrics.swatchDiameter, viewport)
 }
 
 internal fun phoneTrayTotalWidth(availableWidth: Dp, toolCount: Int = 4, swatchCount: Int = 3, hasFinger: Boolean = true): Dp {
     val m = trayRowMetrics(compact = true, availableWidth = availableWidth)
-    val grip = 22.dp
+    val grip = 48.dp
     val finger = if (hasFinger) m.sepWidth + m.actionWidth else 0.dp
     val fixed = grip + finger + m.foldWidth + m.endPadding
     val fit = fitTrayMiddle(availableWidth - fixed, m, toolCount, swatchCount)
@@ -212,7 +190,7 @@ internal fun LumenToolTray(
     }
     @Composable
     fun colors(metrics: TrayRowMetrics, fit: TrayMiddleFit? = null) {
-        separator(metrics.sepWidth)
+        separator(if (fit?.viewport == null) metrics.sepWidth else 0.dp)
         val pen = state.lastPen
         val current = state.styles.getValue(pen).color
         val quick = androidx.compose.runtime.remember(pen, state.presets, compact) {
@@ -274,24 +252,48 @@ internal fun LumenToolTray(
         } else {
             BoxWithConstraints {
                 val metrics = trayRowMetrics(compact, maxWidth)
-                // Fit pen, highlighter, eraser, lasso, three colours, finger and fold on standard phones;
-                // let the middle scroll in narrow split windows so nothing is cut off.
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // In very narrow split windows even one cell cannot fit between the fixed actions.
+                // Keep all controls reachable by scrolling the whole row there.
+                val fixed = 48.dp + metrics.foldWidth + metrics.endPadding +
+                    (if (fingerDrawing != null) metrics.sepWidth + metrics.actionWidth else 0.dp) +
+                    (if (moreTools != null && !compact) metrics.actionWidth else 0.dp)
+                if (maxWidth < fixed + metrics.toolWidth) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        grip()
+                        pens(metrics.toolWidth)
+                        colors(metrics)
+                        finger(metrics)
+                        moreTools?.invoke()
+                        fold(metrics.foldWidth)
+                    }
+                } else Row(verticalAlignment = Alignment.CenterVertically) {
                     grip()
                     // The tools and colours take what Finger, More and Fold leave (those keep 48 dp to touch).
                     BoxWithConstraints(Modifier.weight(1f, fill = false)) {
                         val toolCount = trayTools(tools, state.tool).size + if (onExcerpt != null) 1 else 0
                         val swatchCount = trayFavorites(state.lastPen, state.presets).take(if (compact) 2 else 4).size + 1
-                        val fit = if (compact) fitTrayMiddle(maxWidth, metrics, toolCount, swatchCount) else null
+                        val fit = fitTrayMiddle(maxWidth, metrics, toolCount, swatchCount)
                         val scroll = rememberScrollState()
                         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-                        val viewport = fit?.viewport
-                        val width = if (viewport != null) Modifier.width(viewport) else Modifier
+                        val viewport = fit.viewport
+                        val density = LocalDensity.current
+                        val slotPx = with(density) { fit.toolWidth.roundToPx() }
+                        // Round each cell independently, just as Row measures them at fractional densities.
+                        val width = if (viewport == null) Modifier else Modifier.width(with(density) {
+                            (slotPx * (viewport / fit.toolWidth).roundToInt()).toDp()
+                        })
+                        val moving = scroll.isScrollInProgress
+                        LaunchedEffect(moving, slotPx, viewport) {
+                            if (!moving && viewport != null) {
+                                val nearest = (scroll.value.toFloat() / slotPx).roundToInt() * slotPx
+                                if (nearest != scroll.value) scroll.scrollTo(nearest)
+                            }
+                        }
                         Row(
                             width.trayEndFade(scroll.canScrollForward, rtl, ink.onSurface).horizontalScroll(scroll),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            pens(fit?.toolWidth ?: metrics.toolWidth)
+                            pens(fit.toolWidth)
                             colors(metrics, fit)
                         }
                     }

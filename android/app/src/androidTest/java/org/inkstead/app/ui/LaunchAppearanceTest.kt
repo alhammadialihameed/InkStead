@@ -28,7 +28,7 @@ import org.junit.Test
 class LaunchAppearanceTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    @Test fun launchWithAndWithoutThePreview() {
+    @Test fun launchUsesLumenWithoutPreviewExtras() {
         val runner = InstrumentationRegistry.getInstrumentation()
         val args = InstrumentationRegistry.getArguments()
         val preview = LumenFlags.allForThisRun
@@ -44,6 +44,7 @@ class LaunchAppearanceTest {
         val cold = args.getString("coldLaunch")
         try {
             // Reset process-wide state that earlier tests in the same shard can leave behind.
+            LumenFlags.allForThisRun = false
             LumenFlags.onForThisRun = emptySet()
             org.inkstead.app.display.EinkMotion.off = false
             org.inkstead.app.display.EinkMotion.reduce = false
@@ -63,30 +64,25 @@ class LaunchAppearanceTest {
                 capturePhoneTabs(it)
                 return
             }
-            val modes = if (cold == null) listOf(false, true) else listOf(cold == "lumen")
-            for (enabled in modes) {
-                LumenFlags.allForThisRun = false
-                LumenFlags.onForThisRun = emptySet()
-                val intent = Intent(runner.targetContext, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra("lumen.all", enabled)
-                val start = SystemClock.elapsedRealtime()
-                ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-                    scenario.onActivity { check(LumenFlags.allForThisRun == enabled) }
-                    if (cold != null) {
-                        compose.waitForTag("onboarding", 20_000)
-                        val elapsed = SystemClock.elapsedRealtime() - start
-                        val process = SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
-                        runner.sendStatus(2, Bundle().apply { putString("coldProcessMs", process.toString()) })
-                        runner.sendStatus(2, Bundle().apply { putString("coldActivityMs", elapsed.toString()) })
-                    }
-                    if (args.getString("lumenShots") == "true") {
-                        SystemClock.sleep(2500)
-                        ReadingShot.Light.save("launch", if (enabled) "lumen" else "classic")
-                    }
+            val intent = Intent(runner.targetContext, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val start = SystemClock.elapsedRealtime()
+            ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+                scenario.onActivity { check(!LumenFlags.allForThisRun && LumenFlags.onForThisRun.isEmpty()) }
+                compose.waitForTag("lumenFirstRunMark", 20_000)
+                if (cold != null) {
+                    compose.waitForTag("onboarding", 20_000)
+                    val elapsed = SystemClock.elapsedRealtime() - start
+                    val process = SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
+                    runner.sendStatus(2, Bundle().apply { putString("coldProcessMs", process.toString()) })
+                    runner.sendStatus(2, Bundle().apply { putString("coldActivityMs", elapsed.toString()) })
                 }
-                runner.waitForIdleSync()
+                if (args.getString("lumenShots") == "true") {
+                    SystemClock.sleep(2500)
+                    ReadingShot.Light.save("launch", "lumen")
+                }
             }
+            runner.waitForIdleSync()
             if (args.getString("mainTabs") == "true") capturePhoneTabs()
         } finally {
             LumenFlags.allForThisRun = preview
@@ -126,7 +122,6 @@ class LaunchAppearanceTest {
             settings.phoneTab = "Notes"
             val intent = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("lumen.all", true)
             if (document != null) {
                 val dark = document.endsWith("-dark")
                 val pdf = document.startsWith("pdf-")

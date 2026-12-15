@@ -324,34 +324,38 @@ class LumenNotebookTest {
     }
 
     @Test
-    fun phoneTrayKeepsFingerAndFoldAt48DpAndFitsWithoutScrolling() {
-        listOf(328.dp, 336.dp, 379.dp, 388.dp).forEach { room ->
-            val m = trayRowMetrics(compact = true, availableWidth = room)
-            assertEquals(48.dp, m.actionWidth)
-            assertEquals(48.dp, m.foldWidth)
-            val fixed = 22.dp + m.sepWidth + m.actionWidth + m.foldWidth + m.endPadding
-            val fit = fitTrayMiddle(room - fixed, m, toolCount = 4, swatchCount = 3)
-            assertEquals("$room: the row fits without scrolling", null, fit.viewport)
-            assertTrue("$room: tools stay at least 29 dp wide", fit.toolWidth.value >= TRAY_MIN_TOOL_WIDTH)
-            assertTrue("$room: the swatch ring fits its slot", fit.swatchDiameter + 6.dp <= fit.swatchWidth)
+    fun trayTargetsStayFullSizeAndScrollOnlyWhenNecessary() {
+        for (compact in listOf(true, false)) {
+            for (width in listOf(250, 328, 336, 379, 388, 512, 840, 1200)) {
+                val metrics = trayRowMetrics(compact, width.dp)
+                val room = width.dp - (48.dp + metrics.sepWidth + metrics.actionWidth + metrics.foldWidth + metrics.endPadding)
+                for (tools in listOf(4, 5, 7)) {
+                    val colors = if (compact) 3 else 5
+                    val fit = fitTrayMiddle(room, metrics, tools, colors)
+                    for (size in listOf(metrics.actionWidth, metrics.foldWidth, fit.toolWidth, fit.swatchWidth)) {
+                        assertEquals(48.dp, size)
+                    }
+                    assertTrue(fit.swatchDiameter + 6.dp <= fit.swatchWidth)
+                    if (room >= 48.dp * (tools + colors) + metrics.sepWidth) {
+                        assertEquals("unnecessary overflow at $width", null, fit.viewport)
+                    } else {
+                        val viewport = requireNotNull(fit.viewport)
+                        assertTrue(viewport >= 48.dp && viewport <= room)
+                        assertEquals(0f, viewport.value % 48f, 0f)
+                        assertTrue("another target could fit", viewport + 48.dp > room)
+                    }
+                }
+            }
         }
-        // A standard phone keeps the board's slots unchanged.
-        val m = trayRowMetrics(compact = true, availableWidth = 388.dp)
-        val fit = fitTrayMiddle(388.dp - (22.dp + m.sepWidth + 96.dp + m.endPadding), m, 4, 3)
-        assertEquals(m.toolWidth, fit.toolWidth)
-        assertEquals(m.swatchWidth, fit.swatchWidth)
     }
 
     @Test
     fun aSplitScreenTrayScrollsAndStopsOnASlotEdge() {
-        val m = trayRowMetrics(compact = true, availableWidth = 250.dp)
-        val fit = fitTrayMiddle(150.dp, m, toolCount = 4, swatchCount = 3)
-        val viewport = requireNotNull(fit.viewport)
-        assertTrue(viewport <= 150.dp)
-        val tool = fit.toolWidth.value
-        val swatch = fit.swatchWidth.value
-        val edges = (1..4).map { it * tool } + (1..3).map { 4 * tool + m.sepWidth.value + it * swatch }
-        assertTrue("viewport $viewport ends on a slot edge", edges.any { kotlin.math.abs(it - viewport.value) < 0.01f })
+        val metrics = trayRowMetrics(compact = true, availableWidth = 250.dp)
+        val fit = fitTrayMiddle(150.dp, metrics, toolCount = 4, swatchCount = 3)
+        assertEquals(144.dp, fit.viewport)
+        assertEquals(48.dp, fit.toolWidth)
+        assertEquals(48.dp, fit.swatchWidth)
     }
 
     @Test

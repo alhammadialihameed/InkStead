@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.markdown
 
+import androidx.compose.ui.test.onNodeWithText
+import org.inkstead.app.lumen.lumenTestSettings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
@@ -14,7 +16,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.markdown.EditorMode
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
@@ -28,7 +29,7 @@ import org.junit.runner.RunWith
 
 /**
  * The Markdown editor behind LumenFlags.markdown, at compact and tablet widths with the stub core: on, the Lumen title bar, the
- * empty note, the docked formatting bar with Hide keyboard and the properties card; off, the editor as it was.
+ * empty note, the docked formatting bar with Hide keyboard and the properties card on clean installs and upgrades.
  */
 @RunWith(AndroidJUnit4::class)
 class LumenMarkdownEditorTest {
@@ -47,7 +48,6 @@ class LumenMarkdownEditorTest {
     }
 
     private fun lumenOn(mode: EditorMode = EditorMode.Simple) = AppSettings.inMemory().also {
-        it.lumen.set(LumenArea.Markdown, true)
         it.editorModes.deviceDefault = mode
     }
 
@@ -129,19 +129,19 @@ class LumenMarkdownEditorTest {
     }
 
     @Test
-    fun flagOffKeepsTheClassicEditor() {
-        val settings = AppSettings.inMemory().also { it.editorModes.deviceDefault = EditorMode.Advanced }
+    fun upgradedMarkdownEditorUsesLumen() {
+        val settings = lumenTestSettings(false).also { it.editorModes.deviceDefault = EditorMode.Advanced }
         open(settings)
         newNote("Waves")
         waitForTag("noteTitle")
-        assertTrue(gone("lumenNoteBar"))
-        assertTrue(gone("lumenEmptyNote"))
+        waitForTag("lumenNoteBar")
+        compose.onNodeWithTag("lumenEmptyNote").assertIsDisplayed()
+        compose.onNodeWithTag("lumenStartWriting").performClick()
         compose.onNodeWithTag("noteText").performTextReplacement("---\nstatus: Draft\n---\n# Waves\nTide.")
-        // The classic chip line: its status chip, and no Lumen card.
-        waitForTag("statusChip")
-        assertTrue(gone("lumenProperties"))
+        waitForTag("lumenProperties")
+        compose.onNodeWithTag("statusChip").assertTextContains("Draft", substring = true)
         waitForTag("formattingBar")
-        assertTrue(gone("fmtStrike"))
-        assertTrue(gone("fmtHideKeyboard"))
+        compose.onNodeWithTag("fmtStrike").assertIsDisplayed()
+        compose.onNodeWithTag("fmtHideKeyboard").assertExists()
     }
 }

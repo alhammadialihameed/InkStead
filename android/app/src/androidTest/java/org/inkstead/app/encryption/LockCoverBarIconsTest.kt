@@ -2,6 +2,7 @@
 
 package org.inkstead.app.encryption
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.view.View
 import android.view.Window
 import androidx.compose.runtime.Composable
@@ -16,8 +17,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.design.InkDialog
 import org.inkstead.app.design.InksteadTheme
-import org.inkstead.app.lumen.LumenArea
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,7 +25,7 @@ import org.junit.runner.RunWith
 
 /**
  * The lock cover is a window of its own, drawn behind the system bars, as AppLockGate shows it. Its bar icons follow the
- * cover: dark on the light theme, light on the dark one, for the classic screen and the Lumen cover.
+ * cover: dark on the light theme, light on the dark one, on clean installs and upgrades.
  */
 @RunWith(AndroidJUnit4::class)
 class LockCoverBarIconsTest {
@@ -47,8 +46,8 @@ class LockCoverBarIconsTest {
     }
 
     /** Whether the cover's status and navigation bar icons are the dark ones (for a light background). */
-    private fun coverIcons(dark: Boolean, lumen: Boolean): Pair<Boolean, Boolean> {
-        val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Settings, lumen) }
+    private fun coverIcons(dark: Boolean, cleanInstall: Boolean): Pair<Boolean, Boolean> {
+        val settings = lumenTestSettings(cleanInstall)
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 InksteadTheme(darkTheme = dark) {
@@ -74,14 +73,14 @@ class LockCoverBarIconsTest {
     }
 
     @Test
-    fun theClassicLightCoverHasDarkIcons() = assertEquals(true to true, coverIcons(dark = false, lumen = false))
+    fun theUpgradedLightCoverHasDarkIcons() = assertEquals(true to true, coverIcons(dark = false, cleanInstall = false))
 
     @Test
-    fun theClassicDarkCoverHasLightIcons() = assertEquals(false to false, coverIcons(dark = true, lumen = false))
+    fun theUpgradedDarkCoverHasLightIcons() = assertEquals(false to false, coverIcons(dark = true, cleanInstall = false))
 
     @Test
-    fun theLumenLightCoverHasDarkIcons() = assertEquals(true to true, coverIcons(dark = false, lumen = true))
+    fun theLumenLightCoverHasDarkIcons() = assertEquals(true to true, coverIcons(dark = false, cleanInstall = true))
 
     @Test
-    fun theLumenDarkCoverHasLightIcons() = assertEquals(false to false, coverIcons(dark = true, lumen = true))
+    fun theLumenDarkCoverHasLightIcons() = assertEquals(false to false, coverIcons(dark = true, cleanInstall = true))
 }

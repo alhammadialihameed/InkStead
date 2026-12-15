@@ -14,7 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.exchange.ExchangeBridge
 import org.inkstead.app.knowledge.KnowledgeNav
@@ -57,7 +57,7 @@ class ExportLibraryTest {
         val ports = ExchangePorts(ExchangeBridge.support) { _, files -> shared = files }
         compose.setContent {
             CompositionLocalProvider(LocalInkRepository provides lib.repository, LocalExchangePorts provides ports) {
-                InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+                LumenTestTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
             }
         }
         compose.waitOrSay("the library") { exists("library") || exists("notesHome") || exists("bottomBar") }

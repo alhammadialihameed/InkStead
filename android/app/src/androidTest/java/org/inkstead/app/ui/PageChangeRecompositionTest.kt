@@ -9,7 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.EditorCompositions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,7 +41,7 @@ class PageChangeRecompositionTest {
 
     @Test
     fun goingToAnotherPageDoesNotRebuildTheNotebooksHost() {
-        compose.setContent { InksteadTheme { AppFrame(TestWindow.layout) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(TestWindow.layout) { version } } }
         waitFor("newButton")
         compose.onNodeWithTag("newButton").performClick()
         waitFor("new-Notebook")

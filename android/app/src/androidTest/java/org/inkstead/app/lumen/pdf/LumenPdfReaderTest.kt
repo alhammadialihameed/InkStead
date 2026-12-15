@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.pdf
 
+import org.inkstead.app.editor.assertAccessibleTray
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -39,7 +41,6 @@ import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.SurfaceTouches
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppFrame
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.TestWindow
@@ -59,7 +60,7 @@ import java.io.File
 
 /**
  * The Lumen PDF reader (LumenArea.Pdf) on a device, on the native core: Annotate brings out the notebook's tray, which
- * never covers the page in any dock; the page bar pages back and forth; with the flag off the reader is as it was.
+ * never covers the page in any dock; the page bar pages back and forth on clean installs and upgrades.
  */
 @RunWith(AndroidJUnit4::class)
 class LumenPdfReaderTest {
@@ -96,8 +97,8 @@ class LumenPdfReaderTest {
         doc.close()
     }
 
-    private fun open(lumen: Boolean, textScale: Float = 1f, language: String = "en", dark: Boolean = false) {
-        val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Pdf, lumen) }
+    private fun open(cleanInstall: Boolean, textScale: Float = 1f, language: String = "en", dark: Boolean = false) {
+        val settings = lumenTestSettings(cleanInstall)
         val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val resources = compose.activity.createConfigurationContext(config).resources
         compose.setContent {
@@ -215,7 +216,7 @@ class LumenPdfReaderTest {
 
     @Test
     fun annotateBringsOutTheTrayAndADockedTrayNeverCoversThePage() {
-        open(lumen = true)
+        open(cleanInstall = true)
         compose.waitForTag("lumen.pdfBar")
         assertTrue("no tray while reading", gone("lumen.tray"))
         compose.onNodeWithTag("toolAnnotate").performClick()
@@ -252,7 +253,8 @@ class LumenPdfReaderTest {
                 androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 compose.waitForIdle()
             } else {
-                assertTrue("the excerpt pen in the $name tray", bounds("tool-Excerpt").let { it.width > 0f && it.height > 0f })
+                compose.onNodeWithTag("tool-Excerpt").performScrollTo().assertIsDisplayed()
+                assertTrue("the excerpt pen in the $name tray", bounds("tool-Excerpt").let { it.width >= 48 * compose.density.density - 1 && it.height >= 48 * compose.density.density - 1 })
             }
         }
         // Reading again puts the tray away.
@@ -263,7 +265,7 @@ class LumenPdfReaderTest {
 
     @Test
     fun thePageBarPagesBackAndForth() {
-        open(lumen = true)
+        open(cleanInstall = true)
         compose.waitForTag("lumen.pdfBar")
         val first = compose.activity.getString(R.string.editor_context, 1, 3)
         val second = compose.activity.getString(R.string.editor_context, 2, 3)
@@ -289,14 +291,14 @@ class LumenPdfReaderTest {
     fun theSelectionMenuIsOneRowOnAnOrdinaryPhone() {
         val screen = compose.activity.resources.configuration
         assumeTrue("needs 400 dp and English at the normal size", screen.screenWidthDp >= 400 && screen.fontScale == 1f && screen.locales[0].language == "en")
-        open(lumen = true)
+        open(cleanInstall = true)
         selectAWord()
         assertEquals(bounds("selCopy").top, bounds("selMore").top, 1f)
     }
 
     @Test
     fun everyActionOfTheSelectionMenuFitsWithLargeText() {
-        open(lumen = true, textScale = 1.5f)
+        open(cleanInstall = true, textScale = 1.5f)
         selectAWord()
         val least = 55 * compose.density.density
         for (tag in listOf("selCopy", "selNote", "clipToNote", "selFlashcard", "selMore")) {
@@ -308,10 +310,14 @@ class LumenPdfReaderTest {
     }
 
     @Test
-    fun withTheFlagOffTheReaderIsAsItWas() {
-        open(lumen = false)
-        assertTrue(gone("lumen.pdfBar"))
+    fun upgradedPdfReaderUsesLumen() {
+        open(cleanInstall = false)
+        compose.waitForTag("lumen.pdfBar")
         assertTrue(gone("lumen.tray"))
-        assertTrue(gone("lumen.pagePill"))
+        compose.waitForTag("lumen.pagePill")
+        compose.onNodeWithTag("toolAnnotate").performClick()
+        compose.waitForTag("lumen.tray")
+        compose.onNodeWithTag("tool-Highlighter").assertExists()
+        compose.assertAccessibleTray()
     }
 }

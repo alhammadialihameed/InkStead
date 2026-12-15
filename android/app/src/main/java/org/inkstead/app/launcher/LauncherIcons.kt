@@ -11,7 +11,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import java.util.concurrent.Executors
 import org.inkstead.app.R
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.LumenFlags
 import org.inkstead.app.ui.AppSettings
 
@@ -57,10 +56,8 @@ internal class LauncherIcons(private val app: Context) : DefaultLifecycleObserve
         background = true
         worker.execute {
             val prefs = AppSettings.prefs(app)
-            val flags = LumenFlags({ key -> prefs.getString(key, null) }, { _, _ -> })
-            val enabled = flags.isOn(LumenArea.Settings)
             val stored = prefs.getString(LauncherIcon.KEY, null)
-            val choice = LauncherIcon.desired(stored, enabled, Build.VERSION.SDK_INT)
+            val choice = LauncherIcon.desired(stored, LumenFlags.DEFAULT_ON, Build.VERSION.SDK_INT)
             if (!background) return@execute
             if (choice == LauncherIcon.Lumen && stored != null) prefs.edit().remove(LauncherIcon.KEY).apply()
             // Each stop reconciles the actual aliases, including an interrupted Android 10–12 switch.

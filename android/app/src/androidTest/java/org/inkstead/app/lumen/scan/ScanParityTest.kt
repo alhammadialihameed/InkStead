@@ -28,7 +28,6 @@ import java.io.File
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.scan.*
 import org.inkstead.app.ui.AppSettings
@@ -107,7 +106,7 @@ class ScanParityTest {
         assertEquals(2, pages.size)
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(CoreBridge.core, File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Scan, true) }
+        val settings = AppSettings.inMemory()
         val window = compose.activity.window
         var step by mutableStateOf(Step.Start)
         var found by mutableStateOf(false)

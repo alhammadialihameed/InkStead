@@ -12,12 +12,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.editor.SurfaceTouches
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.perf.PerfDemo
 import org.junit.After
 import org.junit.Rule
@@ -27,7 +25,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
-/** Run in a fresh instrumentation process with interactionTheme=classic or lumen. */
+/** Run in a fresh instrumentation process with interactionTheme=lumen. */
 class LibraryInteractionTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val fixture = FlowLibrary("interaction")
@@ -72,9 +70,7 @@ class LibraryInteractionTest {
         val lib = repo.library
         lib.attachIndex(fixture.dir.resolve("index").apply { mkdirs() }.absolutePath)
         val theme = InstrumentationRegistry.getArguments().getString("interactionTheme")
-        val enabled = theme != "classic"
         val settings = AppSettings.inMemory().apply {
-            if (enabled) LumenArea.entries.forEach { lumen.set(it, true) }
             updateReadyCard(false)
         }
         repeat(if (theme == null) 8 else 105) {
@@ -92,15 +88,14 @@ class LibraryInteractionTest {
             }
             compose.waitForTag("homeFolder-Course 0", 20_000)
         }
-        fun tab(name: String, label: Int) {
-            if (enabled) compose.onNodeWithTag("tab-$name").performClick()
-            else compose.onNode(hasText(text(label)) and hasAnyAncestor(hasTestTag("bottomBar"))).performClick()
+        fun tab(name: String) {
+            compose.onNodeWithTag("tab-$name").performClick()
         }
         measure("tab") {
-            tab("Today", R.string.today)
+            tab("Today")
             compose.waitForTag("todaySettings")
         }
-        tab("Notes", R.string.notes)
+        tab("Notes")
         compose.waitForTag("home-allNotes")
         fun scroll(tag: String) {
             compose.onNodeWithTag(tag).performTouchInput { swipeUp(durationMillis = 450) }
@@ -122,7 +117,7 @@ class LibraryInteractionTest {
         val touches = SurfaceTouches(compose)
         measure("zoom") { touches.pinch(touches.at(.5f, .5f), 150f, 450f) }
         measure("scrollBook") { touches.drag(touches.at(.5f, .72f), touches.at(.5f, .28f), points = 2) }
-        if (enabled) compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
+        compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
         measure("write") {
             touches.drag(touches.at(.35f, .45f), touches.at(.65f, .5f), tool = MotionEvent.TOOL_TYPE_STYLUS)
         }

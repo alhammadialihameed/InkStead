@@ -54,8 +54,6 @@ class RecordingLibraryScreenTest {
         }
         val rec = audio.importRecording(checkNotNull(book.notebookId), tone.path, "Lab meeting")
         val settings = AppSettings.inMemory().apply {
-            lumen.set(LumenArea.Library, true)
-            lumen.set(LumenArea.Voice, true)
             updateReadyCard(false)
         }
         val voice = mutableStateOf(false)

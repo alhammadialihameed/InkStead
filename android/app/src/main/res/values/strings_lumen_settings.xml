@@ -8,7 +8,7 @@
     <string name="lumen_settings_warm_paper_detail">Cream interface and pages in Light.</string>
     <string name="lumen_settings_quick_note">Quick note</string>
     <string name="lumen_settings_developer">Developer</string>
-    <string name="lumen_settings_developer_footer">Turns on the new design one area at a time, on this device only.</string>
+    <string name="lumen_settings_developer_footer">Switches apply to this session only. All areas start in Lumen.</string>
     <string name="lumen_settings_all_on">Every Lumen area is on for this start (lumen.all).</string>
     <string name="lumen_area_shell">Lumen shell</string>
     <string name="lumen_area_first_run">First run</string>

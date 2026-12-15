@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.settings
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.os.SystemClock
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -32,8 +33,7 @@ import org.junit.runner.RunWith
 
 /**
  * The Lumen lock cover (LumenArea.Settings), through the real AppLockGate in a FragmentActivity: the Lumen Arch tile and
- * Unlock, Quick note only when a capture is allowed while locked, and the cover stays until the check passes. With the
- * flag off the lock screen is the classic one.
+ * Unlock, Quick note only when a capture is allowed while locked, and the cover stays until the check passes. The same applies after an upgrade.
  */
 @RunWith(AndroidJUnit4::class)
 class LumenLockCoverTest {
@@ -74,10 +74,10 @@ class LumenLockCoverTest {
         }
     }
 
-    private fun settings(lumen: Boolean): AppSettings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Settings, lumen) }
+    private fun settings(cleanInstall: Boolean): AppSettings = lumenTestSettings(cleanInstall)
 
     /** The lock as AppLockGate draws it over [behind], with the Lumen settings flag [lumen]. */
-    private fun locked(lumen: Boolean, quickCapture: Boolean) {
+    private fun locked(cleanInstall: Boolean, quickCapture: Boolean) {
         onMain {
             lock.save(AppLockSettings(on = true, afterMinutes = 0, quickCapture = quickCapture))
             val now = System.currentTimeMillis()
@@ -85,7 +85,7 @@ class LumenLockCoverTest {
             lock.returned(now)
         }
         assertTrue(lock.locked)
-        val settings = settings(lumen)
+        val settings = settings(cleanInstall)
         ContentFragmentActivity.content = {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 InksteadTheme {
@@ -100,7 +100,7 @@ class LumenLockCoverTest {
 
     @Test
     fun theLumenCoverHasTheArchUnlockAndQuickNoteWhenCapturesAreAllowed() {
-        locked(lumen = true, quickCapture = true)
+        locked(cleanInstall = true, quickCapture = true)
         waitForTag("lumenLockCover")
         assertTrue(exists("lumenLockMark"))
         assertTrue(exists("appLockUnlock"))
@@ -113,7 +113,7 @@ class LumenLockCoverTest {
 
     @Test
     fun theLumenCoverHasNoQuickNoteWhenCapturesWaitForTheUnlock() {
-        locked(lumen = true, quickCapture = false)
+        locked(cleanInstall = true, quickCapture = false)
         waitForTag("lumenLockCover")
         SystemClock.sleep(500)
         assertFalse(exists("appLockOther-0"))
@@ -121,15 +121,16 @@ class LumenLockCoverTest {
     }
 
     @Test
-    fun withTheFlagOffTheLockIsTheClassicOne() {
-        locked(lumen = false, quickCapture = true)
-        assertFalse(exists("lumenLockCover"))
-        assertFalse(exists("appLockOther-0"))
+    fun upgradedLockCoverUsesLumen() {
+        locked(cleanInstall = false, quickCapture = true)
+        waitForTag("lumenLockCover")
+        assertTrue(exists("lumenLockCover"))
+        assertTrue(exists("appLockOther-0"))
     }
 
     @Test
     fun theLumenCoverStaysUntilTheCheckPasses() {
-        locked(lumen = true, quickCapture = true)
+        locked(cleanInstall = true, quickCapture = true)
         waitForTag("lumenLockCover")
         // A failed check leaves it locked.
         onMain { runBlocking { lock.unlock { false } } }

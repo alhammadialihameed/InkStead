@@ -29,7 +29,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.editor.LocalInkRepository
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.lumen.reader.ReaderOrientation
 import org.inkstead.app.markdown.EditorMode
@@ -66,7 +65,6 @@ class LumenMarkdownLiveTest {
 
     @Test fun copyAndTypeAcrossHiddenMarkers() {
         val settings = AppSettings.inMemory().apply {
-            lumen.set(LumenArea.Markdown, true)
             editorModes.deviceDefault = EditorMode.Advanced
         }
         val text = "Read **Carnot** today."
@@ -101,7 +99,6 @@ class LumenMarkdownLiveTest {
             return file
         }
         val settings = AppSettings.inMemory().apply {
-            lumen.set(LumenArea.Markdown, true)
             editorModes.deviceDefault = EditorMode.Advanced
         }
         val shown = mutableStateOf<String?>(name).also { showing = it }
@@ -307,7 +304,6 @@ class LumenMarkdownLiveTest {
 
     private fun checkLive(shot: ReadingShot) {
         val settings = AppSettings.inMemory().apply {
-            lumen.set(LumenArea.Markdown, true)
             editorModes.deviceDefault = EditorMode.Advanced
         }
         val folder = library.root.resolve("Thesis").apply { mkdirs() }

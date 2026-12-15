@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.sync
 
+import org.inkstead.app.lumen.lumenTestSettings
 import org.inkstead.app.lumen.share.reviewShot
 import org.inkstead.app.lumen.share.ReviewTheme
 import android.content.res.Configuration
@@ -36,8 +37,6 @@ import org.inkstead.app.ink.StubSync
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
 import org.inkstead.app.library.SyncText
-import org.inkstead.app.lumen.LumenArea
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.sync.SyncSettingsScreen
 import org.junit.After
@@ -50,7 +49,7 @@ import org.junit.runner.RunWith
 
 /**
  * Settings › Sync and devices on its Lumen flag: on, the Lumen cards over the same page, whose actions and pages are the
- * classic ones; off, the page as it was. Runs on the stub core at any window width, so on the phone and the tablet.
+ * same after an upgrade. Runs on the stub core at any window width, so on the phone and the tablet.
  */
 @RunWith(AndroidJUnit4::class)
 class LumenSyncScreenTest {
@@ -111,7 +110,7 @@ class LumenSyncScreenTest {
     @Volatile
     private var now = System.currentTimeMillis()
 
-    private fun show(lumen: Boolean, on: Boolean = true, status: SyncStatus? = null, language: String = "en", connecting: Boolean = false) {
+    private fun show(cleanInstall: Boolean, on: Boolean = true, status: SyncStatus? = null, language: String = "en", connecting: Boolean = false) {
         // The made-up device would ask to join while a test reads the words of the code.
         StubSync.pairingDelayMs = 10 * 60_000L
         val handler = Handler(Looper.getMainLooper())
@@ -120,7 +119,7 @@ class LumenSyncScreenTest {
         if (!connecting) now += SyncText.CONNECT_WINDOW_MS
         if (on && status == null) repository.library.enableSync("https://sync.example.org", "Test device", "android")
         InstrumentationRegistry.getInstrumentation().runOnMainSync { repository.refreshSync() }
-        val settings = AppSettings.inMemory().apply { this.lumen.set(LumenArea.Sync, lumen) }
+        val settings = lumenTestSettings(cleanInstall)
         compose.setContent {
             val configuration = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
             val localized = context.createConfigurationContext(configuration)
@@ -141,7 +140,7 @@ class LumenSyncScreenTest {
 
     @Test
     fun theStatusCardSyncsAndAddsADeviceThroughTheClassicPage() {
-        show(lumen = true)
+        show(cleanInstall = true)
         waitForTag("lumenSyncNow")
         compose.onNodeWithTag("lumenSyncNow").performScrollTo().performClick()
         compose.waitUntil(5_000) { synced == 1 }
@@ -160,7 +159,7 @@ class LumenSyncScreenTest {
     /** Revoke is in the device's details, with the same question as before. */
     @Test
     fun aDeviceOpensItsDetails() {
-        show(lumen = true)
+        show(cleanInstall = true)
         compose.waitUntil(10_000) { compose.onAllNodesWithText("last seen", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("last seen", substring = true).performScrollTo().performClick()
         waitForTag("deviceDetailsRevoke")
@@ -168,7 +167,7 @@ class LumenSyncScreenTest {
 
     @Test
     fun withSyncOffOnlyTheWaysOfThisBuildAreThere() {
-        show(lumen = true, on = false)
+        show(cleanInstall = true, on = false)
         waitForTag("lumenSyncOff")
         for (method in LumenSync.ways(org.inkstead.app.ui.sync.syncOffer())) assertTrue(method.name, exists("syncMethod-${method.name}"))
         assertFalse("Inkstead Sync does not run yet", exists("syncMethod-Inkstead"))
@@ -179,7 +178,7 @@ class LumenSyncScreenTest {
     /** ADR 0002: the one way on is the recovery page the classic banner opens; nothing turns sync on again by itself. */
     @Test
     fun missingKeysLeadToTheRecoveryPage() {
-        show(lumen = true, status = SyncStatus(SyncState.Error, "https://sync.example.org", 0, 0, 1, null, secretsMissing = true))
+        show(cleanInstall = true, status = SyncStatus(SyncState.Error, "https://sync.example.org", 0, 0, 1, null, secretsMissing = true))
         waitForTag("syncKeysMissing")
         assertFalse(exists("syncTurnOn"))
         assertFalse(exists("lumenSyncNow"))
@@ -189,7 +188,7 @@ class LumenSyncScreenTest {
 
     @Test
     fun offlineSaysWhatWaitsOnAPlainCard() {
-        show(lumen = true, status = SyncStatus(SyncState.Offline, "https://sync.example.org", 4, 1, 2, null))
+        show(cleanInstall = true, status = SyncStatus(SyncState.Offline, "https://sync.example.org", 4, 1, 2, null))
         waitForTag("lumenSyncState")
         compose.onNodeWithText("4 changes waiting").assertIsDisplayed()
         assertTrue(exists("lumenSyncStateTile"))
@@ -199,7 +198,7 @@ class LumenSyncScreenTest {
     /** While the first connection is being made the card is the glowing hero, not the offline one. */
     @Test
     fun theFirstSecondsSayConnecting() {
-        show(lumen = true, status = SyncStatus(SyncState.Offline, "https://sync.example.org", 4, 1, 2, null), connecting = true)
+        show(cleanInstall = true, status = SyncStatus(SyncState.Offline, "https://sync.example.org", 4, 1, 2, null), connecting = true)
         waitForTag("lumenSyncState")
         compose.onNodeWithText("Reaching sync.example.org").assertIsDisplayed()
         assertFalse(exists("lumenSyncStateTile"))
@@ -207,7 +206,7 @@ class LumenSyncScreenTest {
 
     @Test
     fun inArabicTheStateTileStandsOnTheRight() {
-        show(lumen = true, on = false, language = "ar")
+        show(cleanInstall = true, on = false, language = "ar")
         waitForTag("lumenSyncOff")
         val card = compose.onNodeWithTag("lumenSyncOff").fetchSemanticsNode().boundsInRoot
         val tile = compose.onNodeWithTag("lumenSyncStateTile", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
@@ -215,21 +214,21 @@ class LumenSyncScreenTest {
     }
 
     @Test
-    fun withTheFlagOffThePageIsTheClassicOne() {
-        show(lumen = false)
+    fun upgradedSyncScreenUsesLumen() {
+        show(cleanInstall = false)
         waitForTag("syncHero")
-        assertFalse(exists("lumenSyncNow"))
-        assertFalse(exists("lumenSyncAddDevice"))
+        assertTrue(exists("lumenSyncNow"))
+        assertTrue(exists("lumenSyncAddDevice"))
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Revoke").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("syncAddDeviceRow").performScrollTo().performClick()
+        compose.onNodeWithTag("lumenSyncAddDevice").performScrollTo().performClick()
         waitForTag("addDevice")
-        compose.onNodeWithText("Scan this code with your other tablet").assertIsDisplayed()
+        compose.onNodeWithText("Scan this code with your other device").assertIsDisplayed()
         assertEquals(0, synced)
     }
 
     @Test fun bothDeviceActionsAreInsideTheStatusCard() {
         fourDevices = true
-        show(lumen = true)
+        show(cleanInstall = true)
         for (id in listOf("local", "mobile", "reader", "computer")) waitForTag("device-$id")
         waitForTag("lumenSyncNow")
         for (action in listOf("lumenSyncNow", "lumenSyncAddDevice")) {
