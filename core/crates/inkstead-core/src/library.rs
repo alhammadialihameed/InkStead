@@ -275,6 +275,9 @@ pub struct Library {
     /// Notes the apps have open, so a second open shares the first and a
     /// rename or move can carry them along.
     notes: Mutex<HashMap<String, Weak<Note>>>,
+    /// Only sealed log records survive an unavailable recovery directory.
+    pub(crate) lock_recovery: Mutex<Vec<(String, Vec<u8>)>>,
+    pub(crate) locking_notes: std::sync::atomic::AtomicBool,
     /// Notebooks the apps have open, so updates from other devices reach
     /// them.
     notebooks: Mutex<HashMap<NotebookId, Weak<Mutex<Notebook>>>>,
@@ -386,6 +389,8 @@ impl Library {
             ignore,
             index: Arc::default(),
             notes: Mutex::default(),
+            lock_recovery: Mutex::default(),
+            locking_notes: Default::default(),
             notebooks: Mutex::default(),
             tree: Mutex::default(),
             cache,
@@ -1049,10 +1054,17 @@ impl Library {
                 "{path:?} is not a note path"
             )));
         }
-        if encrypted && !self.log.vault().is_unlocked() {
+        let unavailable = || {
+            encrypted
+                && (self
+                    .locking_notes
+                    .load(std::sync::atomic::Ordering::Acquire)
+                    || !self.log.vault().is_unlocked())
+        };
+        let notes = lock(&self.notes);
+        if unavailable() {
             return Err(Error::Locked);
         }
-        let notes = lock(&self.notes);
         if let Some(note) = notes.get(&rel).and_then(Weak::upgrade) {
             return Ok(note);
         }
@@ -1081,6 +1093,10 @@ impl Library {
             self.convert_to_text(&id, &rel)?;
         }
         let mut notes = lock(&self.notes);
+        // A lock may have taken its snapshot while the notes mutex was released.
+        if unavailable() {
+            return Err(Error::Locked);
+        }
         if let Some(note) = notes.get(&rel).and_then(Weak::upgrade) {
             return Ok(note);
         }

@@ -443,6 +443,11 @@ pub struct InkNote {
 
 #[uniffi::export]
 impl InkNote {
+    /// This handle was closed by a vault lock. Reopen after unlocking.
+    pub fn retired_by_lock(&self) -> bool {
+        self.inner.retired_by_lock()
+    }
+
     pub fn path(&self) -> String {
         self.inner.relative_path()
     }
