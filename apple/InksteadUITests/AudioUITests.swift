@@ -73,6 +73,7 @@ final class AudioUITests: XCTestCase {
         app.buttons["Hide"].firstMatch.tap()
         let marked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Moment 1 marked at")).firstMatch
         XCTAssertTrue(marked.waitForExistence(timeout: 3), "no numbered toast after Mark moment")
+        XCTAssertTrue(app.buttons["Rename"].firstMatch.isHittable, "Rename unavailable")
         capsule.tap()
         XCTAssertTrue(app.buttons["audio.stop"].firstMatch.waitForExistence(timeout: 5), "recording card not shown again")
         app.buttons["audio.stop"].firstMatch.tap()

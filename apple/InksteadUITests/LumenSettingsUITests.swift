@@ -18,7 +18,7 @@ final class LumenSettingsUITests: XCTestCase {
 
     @MainActor
     private func phone() throws -> XCUIApplication {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "These routes use the iPhone tab bar and settings sheet.")
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh(keepCrashes: true).filter { $0 != "-library.reset" && $0 != "-perf.noWarmEditor" } + ["-ui.startup", "library"]
         app.launchArguments += ["-lumen.settings", "-lumen.shell", "-lumen.today", "-lumen.notebook"]
