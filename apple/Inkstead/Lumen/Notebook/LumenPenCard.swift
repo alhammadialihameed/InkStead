@@ -165,7 +165,14 @@ struct LumenPenCard: View {
                 guard let choice else { return }
                 PenPressure.set(choice)
                 pressure = choice
-            }), segments: PressureCurveChoice.allCases.map { InkSegment(Optional($0), Text(verbatim: $0.title)) })
+            }), segments: PressureCurveChoice.allCases.map { choice in
+                let title = switch choice {
+                case .light: LumenNotebookStrings.tr("Soft")
+                case .standard: LumenNotebookStrings.tr("Natural")
+                case .firm: LumenNotebookStrings.tr("Firm")
+                }
+                return InkSegment(Optional(choice), Text(verbatim: title))
+            })
         }
     }
 

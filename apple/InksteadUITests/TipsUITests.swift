@@ -42,14 +42,17 @@ final class TipsUITests: XCTestCase {
         XCTAssertFalse(gotIt.waitForExistence(timeout: 2), "a seen tip came back")
     }
 
-    /// The compact tray puts both tools in the pen fan.
+    /// Favorites that do not fit move to the front of More tools.
     @MainActor
     private func chooseTool(_ app: XCUIApplication, _ id: String) {
-        let fan = app.buttons["tool.fan"].firstMatch
-        if fan.exists { fan.tap() }
+        XCTAssertTrue(app.otherElements["lumen.tray"].firstMatch.waitForExistence(timeout: 5))
         let tool = app.buttons[id].firstMatch
-        XCTAssertTrue(tool.waitForExistence(timeout: 5), "Missing tool: \(id)")
-        tool.tap()
+        if tool.exists && tool.isHittable {
+            tool.tap()
+        } else {
+            app.buttons["tool.more"].firstMatch.tap()
+            MoreToolsPanel.tile(app, id).tap()
+        }
     }
 
     /// Flow 2: "Write on the page. Tap the active pen again for its settings."
@@ -66,21 +69,11 @@ final class TipsUITests: XCTestCase {
 
         PhoneLibrary.openNotebook(app)
         let line = app.descendants(matching: .any).matching(identifier: "tip.pen").firstMatch
-        if pad {
-            XCTAssertTrue(line.waitForExistence(timeout: 5), "the pen line did not show")
-            XCTAssertTrue(line.label.contains("Tap the active pen again"), line.label)
-        } else {
-            // The compact bar keeps the active pen in the fan and has no room for a tip above it.
-            let fan = app.buttons["tool.fan"].firstMatch
-            XCTAssertTrue(fan.waitForExistence(timeout: 5))
-            XCTAssertFalse(line.waitForExistence(timeout: 1))
-            fan.tap()
-        }
-
-        let ballpoint = app.buttons["tool.ballpoint"].firstMatch
-        XCTAssertTrue(ballpoint.isSelected, "the ballpoint is the active pen")
-        ballpoint.tap()
-        XCTAssertTrue(app.buttons["penBox.save"].firstMatch.waitForExistence(timeout: 5), "the pen box did not open")
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "the pen line did not show")
+        let active = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool.' AND selected == true")).firstMatch
+        XCTAssertTrue(active.waitForExistence(timeout: 5))
+        active.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["penBox.width"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(line.waitForExistence(timeout: 1), "the line stayed with the pen box open")
     }
 }

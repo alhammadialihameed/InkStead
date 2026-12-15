@@ -85,10 +85,8 @@ enum LumenMath {
         XCTAssertTrue(app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 30), "canvas not shown")
         var insert = app.buttons["insert.formula"].firstMatch
         if !insert.waitForExistence(timeout: 3) {
-            // More tools: "tool.more" on the iPad's tray, "tool.moreTools" on the iPhone's bar.
-            var more = app.buttons["tool.more"].firstMatch
-            if !more.waitForExistence(timeout: 3) { more = app.buttons["tool.moreTools"].firstMatch }
-            try XCTSkipUnless(more.waitForExistence(timeout: 5), "no More tools on this device's toolbar")
+            let more = app.buttons["tool.more"].firstMatch
+            XCTAssertTrue(more.waitForExistence(timeout: 5), "no More tools on the Lumen tray")
             more.tap()
             insert = MoreToolsPanel.tile(app, "insert.formula")
             XCTAssertTrue(insert.waitForExistence(timeout: 5), "no Formula in More tools")
