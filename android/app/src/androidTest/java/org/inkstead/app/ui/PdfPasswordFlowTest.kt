@@ -3,14 +3,17 @@
 package org.inkstead.app.ui
 
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -66,6 +69,7 @@ class PdfPasswordFlowTest {
 
     private fun startReaderApp(locked: () -> Boolean = { false }) {
         val settings = AppSettings.inMemory()
+        compose.runOnUiThread { compose.activity.enableEdgeToEdge() }
         val window = compose.activity.window
         for (area in LumenArea.entries) {
             assertTrue("Expected Lumen by default for $area", settings.lumen.isOn(area))
@@ -102,9 +106,15 @@ class PdfPasswordFlowTest {
         compose.onNodeWithTag("pdfReader").assertDoesNotExist()
     }
 
-    private fun submit(value: String) {
-        compose.onNodeWithTag("pdfPasswordField").performTextInput(value)
-        compose.onNodeWithTag("pdfPasswordOpen").performClick()
+    private fun submit(value: String, useKeyboard: Boolean = false) {
+        val field = compose.onNodeWithTag("pdfPasswordField")
+        field.performTextInput(value)
+        val open = compose.onNodeWithTag("pdfPasswordOpen").assertIsEnabled()
+        if (useKeyboard) {
+            field.performImeAction()
+        } else {
+            open.performScrollTo().assertIsDisplayed().performClick()
+        }
     }
 
     private fun expectReader() {
@@ -147,7 +157,7 @@ class PdfPasswordFlowTest {
             Thread.sleep(45_000)
         }
         compose.onNodeWithTag("pdfPasswordField").performTextInput("unfinished")
-        compose.onNodeWithTag("pdfPasswordCancel").performClick()
+        compose.onNodeWithTag("pdfPasswordCancel").performScrollTo().assertIsDisplayed().performClick()
         compose.waitForNoTag("pdfPasswordPrompt")
         compose.openAllNotes()
         assertArrayEquals(original, file.readBytes())
@@ -193,13 +203,13 @@ class PdfPasswordFlowTest {
         compose.waitForNoTag("pdfPasswordPrompt")
         compose.runOnIdle { locked.value = false }
         expectPrompt()
-        submit(password)
+        submit(password, useKeyboard = true)
         expectReader()
         compose.runOnIdle { locked.value = true }
         compose.waitForNoTag("pdfReader")
         compose.runOnIdle { locked.value = false }
         expectPrompt()
-        compose.onNodeWithTag("pdfPasswordCancel").performClick()
+        compose.onNodeWithTag("pdfPasswordCancel").performScrollTo().assertIsDisplayed().performClick()
         compose.openAllNotes()
         assertArrayEquals(original, library.root.resolve("protected.pdf").readBytes())
     }
