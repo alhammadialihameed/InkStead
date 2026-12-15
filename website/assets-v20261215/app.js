@@ -57,14 +57,11 @@
     document.querySelectorAll('[data-platform-pick]').forEach(function (btn) {
       btn.setAttribute('aria-checked', btn.getAttribute('data-platform-pick') === p ? 'true' : 'false');
     });
-    // Sync platform-aware copy tokens and keyboard shortcut badges
+    // Keep the caption in sync with the selected screenshot.
     document.querySelectorAll('[data-plat-apple][data-plat-android]').forEach(function (el) {
       el.textContent = p === 'android' ? el.getAttribute('data-plat-android') : el.getAttribute('data-plat-apple');
     });
-    // On /download/, select iPad (apple) or Android tablet (android) when toggling top platform switch
-    var dlTarget = p === 'android' ? 'android' : 'ipad';
-    var dlBtn = document.querySelector('[data-pick-group="dl-dev"][data-pick-value="' + dlTarget + '"]');
-    if (dlBtn) dlBtn.click();
+
   }
 
   applyPlatform(getSavedPlatform());
@@ -105,7 +102,7 @@
   }
   preserveRefParam();
 
-  // 4. Generic tabbed/picker switcher (used on Home, Download, Switch, Sync, Articles)
+  // A group keeps its selection when the visitor switches platforms.
   document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-pick-group][data-pick-value]');
     if (!btn) return;
@@ -153,206 +150,27 @@
     });
   });
 
-  // 6. Security page: interactive "What leaves your tablet" switches
-  function updatePrivacySummary() {
-    var switches = Array.from(document.querySelectorAll('[data-leave-switch]'));
-    if (!switches.length) return;
-    var active = [];
-    switches.forEach(function (sw) {
-      var on = sw.getAttribute('aria-checked') === 'true';
-      var lane = sw.closest('[data-leave-lane]');
-      if (lane) {
-        lane.setAttribute('data-active', on ? 'true' : 'false');
-      }
-      if (on) active.push(sw.getAttribute('data-leave-label'));
-    });
-    var summary = document.getElementById('ik-leave-summary');
-    if (summary) {
-      summary.textContent = active.length ? active.join(' + ') : 'Nothing at all';
-      summary.style.color = active.length ? 'var(--ik-accent)' : 'var(--ik-success)';
-    }
+  const menu = document.getElementById('ik-nav-links');
+  const menuButton = document.querySelector('[data-nav-toggle]');
+  function closeMenu() {
+    menu.dataset.open = 'false';
+    menuButton.setAttribute('aria-expanded', 'false');
   }
-
-  document.addEventListener('click', function (e) {
-    var sw = e.target.closest('[data-leave-switch]');
-    if (!sw) return;
-    var on = sw.getAttribute('aria-checked') === 'true';
-    sw.setAttribute('aria-checked', on ? 'false' : 'true');
-    updatePrivacySummary();
+  menu.addEventListener('click', event => {
+    if (event.target.closest('a')) closeMenu();
   });
-
-  // Security page: recovery code reveal toggle
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest('[data-toggle-code]');
-    if (!btn) return;
-    var grid = document.getElementById('ik-recovery-grid');
-    if (!grid) return;
-    var shown = btn.getAttribute('aria-pressed') === 'true';
-    btn.setAttribute('aria-pressed', shown ? 'false' : 'true');
-    btn.textContent = shown ? 'Show example' : 'Hide example';
-    grid.querySelectorAll('[data-code-word]').forEach(function (cell) {
-      cell.textContent = shown ? '••••' : cell.getAttribute('data-code-word');
-    });
-  });
-
-  // Security page: crash report preview toggle
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest('[data-toggle-report]');
-    if (!btn) return;
-    var pre = document.getElementById('ik-crash-report');
-    if (!pre) return;
-    var open = !pre.hidden;
-    pre.hidden = open;
-    btn.setAttribute('aria-expanded', open ? 'false' : 'true');
-    btn.textContent = open ? 'Read report' : 'Hide report';
-  });
-
-  // 7. Docs search palette (Cmd/Ctrl+K) and inline filter
-  var DOC_INDEX = [
-    { title: 'Getting started', coll: 'Start here', href: '/docs/getting-started/' },
-    { title: 'Install Inkstead & release status', coll: 'Start here', href: '/download/' },
-    { title: 'Platforms: iPad, Android, e-ink & Huawei', coll: 'Start here', href: '/docs/platforms/' },
-    { title: 'Pen, ink, and the floating toolbar', coll: 'Write and read', href: '/docs/pen-and-ink/' },
-    { title: 'Markdown, wikilinks, and Obsidian vaults', coll: 'Write and read', href: '/docs/markdown/' },
-    { title: 'Pair a tablet with a QR code', coll: 'Sync and backup', href: '/docs/pair-a-tablet/' },
-    { title: 'Sync options, encryption, and recovery codes', coll: 'Sync and backup', href: '/docs/sync-and-encryption/' },
-    { title: 'Moving from Goodnotes, Notability, Obsidian & OneNote', coll: 'Sync and switch', href: '/docs/switching/' },
-    { title: 'Plain-file library & open formats (.md, .inkj, .pdf.ink)', coll: 'Reference', href: '/docs/file-formats/' },
-    { title: 'Privacy and security overview', coll: 'Privacy', href: '/security/' },
-    { title: 'Privacy Policy (legal)', coll: 'Legal', href: '/privacy/' },
-    { title: 'Terms of Service', coll: 'Legal', href: '/terms/' }
-  ];
-
-  function renderPaletteResults(query) {
-    var list = document.getElementById('ik-palette-results');
-    var note = document.getElementById('ik-palette-note');
-    if (!list) return;
-    var q = (query || '').trim().toLowerCase();
-    var words = q.split(/\s+/).filter(Boolean);
-    var hits = q
-      ? DOC_INDEX.filter(function (item) {
-          var hay = (item.title + ' ' + item.coll).toLowerCase();
-          return words.every(function (w) { return hay.indexOf(w) >= 0; });
-        })
-      : DOC_INDEX.slice(0, 7);
-    if (note) {
-      note.textContent = q
-        ? (hits.length ? hits.length + ' matching guide' + (hits.length === 1 ? '' : 's') : 'No guides match "' + query + '".')
-        : 'Popular guides';
-    }
-    list.innerHTML = hits.map(function (item, i) {
-      return '<a href="' + item.href + '" style="display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:6px 12px;border-radius:10px;color:var(--ik-ink);text-decoration:none;background:' + (i === 0 ? 'var(--ik-surface)' : 'transparent') + '"><span style="font-size:15px;font-weight:600">' + item.title + '</span><span style="font-size:12px;color:var(--ik-muted);flex-shrink:0">' + item.coll + '</span></a>';
-    }).join('');
-  }
-
-  function setPaletteOpen(open) {
-    var modal = document.getElementById('ik-search-modal');
-    if (!modal) return;
-    modal.setAttribute('data-open', open ? 'true' : 'false');
-    if (open) {
-      var input = document.getElementById('ik-palette-input');
-      if (input) {
-        input.value = '';
-        renderPaletteResults('');
-        setTimeout(function () { input.focus(); }, 20);
-      }
-    }
-  }
-
-  document.addEventListener('click', function (e) {
-    if (e.target.closest('[data-open-palette]')) {
-      setPaletteOpen(true);
-    } else if (e.target.id === 'ik-search-modal' || e.target.closest('[data-close-palette]')) {
-      setPaletteOpen(false);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.dataset.open === 'true') {
+      closeMenu();
+      menuButton.focus();
     }
   });
-
-  document.addEventListener('keydown', function (e) {
-    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
-      if (document.getElementById('ik-search-modal')) {
-        e.preventDefault();
-        setPaletteOpen(true);
-      }
-    } else if (e.key === 'Escape') {
-      setPaletteOpen(false);
-    }
+  document.addEventListener('click', event => {
+    if (!event.target.closest('.ik-nav')) closeMenu();
   });
-
-  var paletteInput = document.getElementById('ik-palette-input');
-  if (paletteInput) {
-    paletteInput.addEventListener('input', function () {
-      renderPaletteResults(paletteInput.value);
-    });
-  }
-
-  // Docs home inline filter
-  var filterInput = document.getElementById('ik-docs-filter');
-  if (filterInput) {
-    filterInput.addEventListener('input', function () {
-      var q = filterInput.value.trim().toLowerCase();
-      var words = q.split(/\s+/).filter(Boolean);
-      var shownCount = 0;
-      document.querySelectorAll('[data-doc-card]').forEach(function (card) {
-        var hay = (card.textContent || '').toLowerCase();
-        var match = !words.length || words.every(function (w) { return hay.indexOf(w) >= 0; });
-        card.hidden = !match;
-        if (match) shownCount++;
-      });
-      var note = document.getElementById('ik-docs-filter-note');
-      if (note) {
-        note.textContent = q ? (shownCount ? shownCount + ' section' + (shownCount === 1 ? '' : 's') + ' match' : 'No guides match "' + filterInput.value + '".') : '';
-      }
-    });
-  }
-
-  // 8. Article copy-link & copy-markdown buttons
-  document.addEventListener('click', function (e) {
-    var copyLinkBtn = e.target.closest('[data-copy-link]');
-    if (copyLinkBtn && navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href).then(function () {
-        var orig = copyLinkBtn.textContent;
-        copyLinkBtn.textContent = 'Copied';
-        setTimeout(function () { copyLinkBtn.textContent = orig; }, 1600);
-      });
-    }
-    var copyMdBtn = e.target.closest('[data-copy-md]');
-    if (copyMdBtn && navigator.clipboard) {
-      var main = document.querySelector('main');
-      var text = main ? main.innerText.trim() : document.title;
-      navigator.clipboard.writeText('# ' + document.title + '\n\n' + text).then(function () {
-        var orig = copyMdBtn.textContent;
-        copyMdBtn.textContent = 'Copied';
-        setTimeout(function () { copyMdBtn.textContent = orig; }, 1600);
-      });
-    }
+  document.addEventListener('focusin', event => {
+    if (!event.target.closest('.ik-nav')) closeMenu();
   });
-
-  // 9. QR pairing 4-step walkthrough on /docs/pair-a-tablet/
-  var qrSteps = document.querySelectorAll('[data-qr-step]');
-  if (qrSteps.length) {
-    var currentStep = 0;
-    function setQrStep(idx) {
-      currentStep = Math.max(0, Math.min(qrSteps.length - 1, idx));
-      qrSteps.forEach(function (btn, i) {
-        var on = i === currentStep;
-        btn.setAttribute('aria-current', on ? 'step' : 'false');
-        btn.style.background = on ? 'var(--ik-raised)' : 'transparent';
-        btn.style.boxShadow = on ? '0 8px 24px rgba(16,32,34,.08), inset 0 0 0 1px var(--ik-line)' : 'none';
-      });
-      var badge = document.getElementById('ik-qr-step-label');
-      if (badge) badge.textContent = 'Step ' + (currentStep + 1) + ' of ' + qrSteps.length;
-      document.querySelectorAll('[data-qr-visual]').forEach(function (v) {
-        v.hidden = parseInt(v.getAttribute('data-qr-visual'), 10) !== currentStep;
-      });
-    }
-    document.addEventListener('click', function (e) {
-      var stepBtn = e.target.closest('[data-qr-step]');
-      if (stepBtn) setQrStep(parseInt(stepBtn.getAttribute('data-qr-step'), 10));
-      if (e.target.closest('[data-qr-prev]')) setQrStep(currentStep - 1);
-      if (e.target.closest('[data-qr-next]')) setQrStep(currentStep + 1);
-    });
-    setQrStep(0);
-  }
 })();
 
 (function () {
@@ -401,8 +219,8 @@
 // Keep the pointer offset independent of the gradients' slow idle transforms.
 (function () {
   const fine = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
-  const cards = '.ik-bento > .ik-card, #compare article, main:not(.ik-art) .ik-card-surface';
-  const surfaces = document.querySelectorAll('.ik-hero, #get, ' + cards);
+  const cards = '.ik-bento > .ik-card, .answers, .pair-art';
+  const surfaces = document.querySelectorAll('.ik-hero, #get, #switch, ' + cards);
   let active;
 
   function reset() {
@@ -438,6 +256,6 @@
         entry.target.classList.add('ik-arrive');
       }
     });
-    document.querySelectorAll(cards + ', #screens img, main:not(.ik-art) h1:not(.ik-rise)').forEach(el => observer.observe(el));
+    document.querySelectorAll('.desk, .pair-art, .systems').forEach(el => observer.observe(el));
   }
 })();

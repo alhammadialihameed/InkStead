@@ -5,15 +5,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inkstead — Your notes, by pen, in plain files</title>
-<meta name="description" content="Inkstead is a local-first notes app for handwriting, Markdown, PDFs, and EPUBs in one plain-file library.">
+<meta name="description" content="Inkstead is a cross-platform notes app with a Rust core for handwriting, Markdown, PDFs, and EPUBs in one plain-file library.">
 <link rel="canonical" href="https://inkstead.org/">
 <meta property="og:title" content="Inkstead — Your notes, by pen, in plain files">
-<meta property="og:description" content="Inkstead is a local-first notes app for handwriting, Markdown, PDFs, and EPUBs in one plain-file library.">
+<meta property="og:description" content="Inkstead is a cross-platform notes app with a Rust core for handwriting, Markdown, PDFs, and EPUBs in one plain-file library.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://inkstead.org/">
 <meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
 <link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
-<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215b">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215c">
 <script>
 (function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
@@ -24,10 +24,17 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <nav class="ik-nav" aria-label="Main">
   <div class="ik-nav-inner">
-    <a class="ik-brand" href="/" aria-label="Inkstead home"><img src="/assets-v20261215/mark.svg?v=20261215b" width="28" height="28" alt=""><span>Inkstead</span></a>
+    <a class="ik-brand" href="#top" aria-label="Inkstead home"><img src="/assets-v20261215/mark.svg?v=20261215b" width="28" height="28" alt=""><span>Inkstead</span></a>
     <div id="ik-nav-links" class="ik-nav-links" data-open="false">
-      <a href="/features/">Features</a><a href="/switch/">Switch</a><a href="/sync/">Sync</a><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/download/">Status</a>
-      <span class="ik-stars" title="Private repository · 15 December 2026">GitHub <span role="img" aria-label="stars">★</span> 0 <small>Private</small></span>
+      <a href="#highlights">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="#switch">Switch</a>
+      <a href="#sync">Sync</a>
+      <a href="#security">Security</a>
+      <a href="#compare">Compare</a>
+      <a href="#specs">Status</a>
+      <a href="#get" class="wait">Join waitlist</a>
+      <span class="ik-stars" title="Private repository · 15 December 2026">GitHub <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="stars"><path d="m12 1 3.35 7.1 7.65.94-5.67 5.38L18.9 22 12 18.2 5.1 22l1.57-7.58L1 9.04l7.65-.94Z"/></svg> 0 <small>Private</small></span>
     </div>
     <div class="ik-nav-right">
       <span class="ik-plat-switch" role="radiogroup" aria-label="Platform">
@@ -52,20 +59,6 @@
     </div>
   </div>
 </nav>
-<div class="ik-subbar">
-  <div class="ik-subbar-inner">
-    <a class="ik-subbar-title" href="#top">Inkstead</a>
-    <div class="ik-subbar-links">
-      <a href="#highlights">Highlights</a>
-      <a href="#formats">Formats</a>
-      <a href="#compare">Compare</a>
-      <a href="#specs">Tech specs</a>
-
-      <a class="ik-btn ik-btn-primary ik-btn-sm" href="#get">Join waitlist</a>
-    </div>
-  </div>
-</div>
-
 <main id="main">
   <section id="top" class="ik-hero">
     <div class="ik-blobs" aria-hidden="true">
@@ -74,14 +67,14 @@
       <span class="ik-blob3"></span>
     </div>
     <div class="ik-wrap" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:14px">
-      <span class="ik-pill ik-rise">In active development</span>
+
       <h1 class="ik-h1 ik-rise" style="animation-delay:60ms">Inkstead</h1>
       <p class="ik-rise" style="margin:0;font-size:clamp(21px,2.6vw,32px);font-weight:600;letter-spacing:-0.015em;animation-delay:120ms">Your notes, by pen, in plain files.</p>
       <div class="ik-rise" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center;margin-top:8px;animation-delay:180ms">
         <a class="ik-btn ik-btn-primary" href="#get">Join the alpha waitlist</a>
         <a class="ik-btn ik-btn-outline" href="#notebook">Try the pen</a>
       </div>
-      <p class="ik-rise" style="margin:0;font-size:14px;color:var(--ik-muted);animation-delay:240ms">Free and open source at release. Native apps for iPad, iPhone and Android, built on Rust.</p>
+      <p class="ik-rise promises"><a href="#license">Open source at release</a><a href="#specs">Cross-platform</a><a href="#compare">Rust core</a></p>
     </div>
 
     <div class="ik-stage">
@@ -100,9 +93,9 @@
   </section>
 
   <section id="notebook" class="ik-sec ik-sec-surface" aria-labelledby="try-heading">
-    <span class="ik-kicker">Interactive concept</span>
+
     <h2 class="ik-h2" id="try-heading">Write on the page.</h2>
-    <p>Pick a pen or highlighter. Use + to add a sticky note or shape. Your changes stay in this tab until you reload.</p>
+    <p>Try a pen or highlighter in this interactive demo. Use + to add a sticky note or shape. Your changes stay in this tab until you reload.</p>
     <button class="ik-btn ik-btn-primary" id="draw-mode" aria-pressed="false" hidden>Enable drawing</button>
     <div class="desk">
       <div class="ik-float-card" aria-hidden="true"><b>thesis.md</b><br># Methods<br>– optical trap<br>– [[calibration]]</div>
@@ -121,24 +114,24 @@
   <section id="highlights" class="ik-sec ik-sec-surface">
     <div class="ik-wrap" style="display:flex;flex-direction:column;gap:28px">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px">
-        <h2 class="ik-h2">Get the highlights.</h2>
-        <a href="/features/" style="font-size:16px;font-weight:600;text-decoration:none">See all features &rsaquo;</a>
+        <h2 class="ik-h2">From first draft to final exam.</h2>
+        <a href="#tools" style="font-size:16px;font-weight:600;text-decoration:none">More tools &rsaquo;</a>
       </div>
 
       <div class="ik-bento">
-        <div class="ik-card ik-wide" style="justify-content:space-between">
+        <div id="pen" class="ik-card ik-wide" style="justify-content:space-between">
           <span style="font-size:16px;font-weight:600;color:var(--ik-muted)">Pen</span>
           <span style="font-family:var(--ik-font-read);font-weight:600;font-size:clamp(42px,6vw,78px);line-height:0.98;letter-spacing:-0.03em;color:var(--ik-accent)">Choose your pen.</span>
           <p style="margin:0;font-size:17px;line-height:1.5;max-width:52ch;color:var(--ik-body)">Custom Metal rendering on iPad and front-buffer ink on Android. Ballpoint, fountain pen, pencil, highlighter and calligraphy pen with shared stroke geometry in Rust.</p>
         </div>
 
-        <div class="ik-card">
+        <div id="reading" class="ik-card">
           <span style="font-size:16px;font-weight:600;color:var(--ik-muted)">Reading</span>
           <strong style="font-size:28px;line-height:1.12;letter-spacing:-0.015em">PDFs and EPUBs you can write on.</strong>
           <p style="margin:0;color:var(--ik-muted)">Annotate PDFs and EPUBs directly with your pen. Your ink lives alongside the file in an open <code>.pdf.ink/</code> folder.</p>
         </div>
 
-        <div class="ik-card ik-sec-dark" style="box-shadow:none">
+        <div id="audio" class="ik-card ik-sec-dark" style="box-shadow:none">
           <span style="font-size:16px;font-weight:600;color:#a3b2b3">Listening</span>
           <strong style="font-size:28px;line-height:1.12">Tap a word you wrote. Hear what was said.</strong>
           <p style="margin:0;font-size:15px;color:#c8d6d7">Recordings stay synced to your ink timeline, and on-device transcription runs locally with <code>whisper.cpp</code>.</p>
@@ -184,7 +177,7 @@
           <p style="margin:0;color:var(--ik-muted)">SQLite FTS5 indexes Markdown, PDF text, transcripts and recognized handwriting locally on your device.</p>
         </div>
 
-        <div class="ik-card ik-wide ik-fixed" style="background:#f5f0e6;color:#28231a;box-shadow:inset 0 0 0 1px #d9cfbb;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;align-items:center">
+        <div id="markdown" class="ik-card ik-wide ik-fixed" style="background:#f5f0e6;color:#28231a;box-shadow:inset 0 0 0 1px #d9cfbb;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:24px;align-items:center">
           <div style="display:flex;flex-direction:column;gap:12px">
             <span style="font-size:16px;font-weight:600;color:#5b5344">Markdown</span>
             <strong style="font-size:clamp(28px,3.4vw,38px);line-height:1.08;letter-spacing:-0.02em">Notes that link to each other.</strong>
@@ -196,7 +189,7 @@
           </div>
         </div>
 
-        <div class="ik-card">
+        <div id="study" class="ik-card">
           <span style="font-size:16px;font-weight:600;color:var(--ik-muted)">Tasks</span>
           <strong style="font-size:28px;line-height:1.12">Plain-text tasks, with screens of their own.</strong>
           <div style="margin-top:auto;display:flex;flex-direction:column;gap:6px;font-family:var(--ik-font-mono);font-size:12px">
@@ -206,7 +199,7 @@
           <span style="font-size:14px;color:var(--ik-muted)"><code>todo.txt</code>, <code>calendar.txt</code>, checklists and reminders.</span>
         </div>
 
-        <div class="ik-card ik-wide ik-sec-blue" style="box-shadow:none">
+        <div id="whiteboard" class="ik-card ik-wide ik-sec-blue" style="box-shadow:none">
           <span style="font-size:16px;font-weight:600;color:#a3b2b3">Whiteboard</span>
           <strong style="font-size:clamp(28px,3.4vw,38px);line-height:1.08">For when a page is too small.</strong>
           <p style="margin:0;font-size:17px;color:#c8d6d7;max-width:56ch">An infinite dotted canvas for diagrams, shapes, connectors, text, sticky notes and freehand ink.</p>
@@ -215,6 +208,17 @@
     </div>
   </section>
 
+  <section class="ik-wrap extras" id="tools">
+    <h2 class="ik-h2">More tools for your notes.</h2>
+    <div class="ik-faq">
+        <details><summary>Annotate without locking in your files.</summary><div class="ik-faq-body">PDFs render natively via PDFKit on Apple and pdfium on Android. Highlights and ink strokes are stored in open sidecar folders (<code>.pdf.ink/</code>), and you can export flattened PDFs whenever you want.</div></details>
+        <details><summary>Plan the week.</summary><div class="ik-faq-body">Collect tasks in lists, break a task into steps and check what’s due this week.</div></details>
+        <details><summary>Keep the sketch. Hide the answers.</summary><div class="ik-faq-body">Put annotations on a separate layer, hide it for practice or export just that layer. Circle a group of strokes to move it with the lasso.</div></details>
+        <details><summary>Work on the same page.</summary><div class="ik-faq-body">Invite someone to a shared library. Members on the same local network can keep editing together without an internet connection.</div></details>
+        <details><summary>Turn a note into a study guide.</summary><div class="ik-faq-body">Ask about a selection, extract key points or draft flashcards to review before saving. AI is off by default. Choose which tools to enable in Settings.</div></details>
+        <details><summary>Replay a recording. Review a card.</summary><div class="ik-faq-body">Open a recording from your notebook and play it back. Built-in flashcards use FSRS-6 spaced repetition alongside <code>todo.txt</code> and <code>calendar.txt</code>.</div></details>
+    </div>
+  </section>
   <!-- Formats -->
   <section id="formats" class="ik-sec" style="text-align:center">
     <div class="ik-wrap" style="display:flex;flex-direction:column;align-items:center;gap:18px">
@@ -223,7 +227,7 @@
       <div class="ik-fanbox">
         <div class="ik-fan-item ik-fan0">
           <div class="ik-sheet-preview">
-            <span style="font-family:var(--ik-font-mono);font-size:10px;color:#4b5b5d">Welcome.ink/page-01.inkj</span>
+            <span style="font-family:var(--ik-font-mono);font-size:12px;color:#4b5b5d">Welcome.ink/page-01.inkj</span>
             <strong style="font-family:var(--ik-font-read);font-size:17px">Handwriting</strong>
             <span style="font-size:12px;line-height:1.55;color:#2c3a3c">Open vector ink format with pressure, tilt, layers, and shape recognition.</span>
           </div>
@@ -231,7 +235,7 @@
         </div>
         <div class="ik-fan-item ik-fan1">
           <div class="ik-sheet-preview">
-            <span style="font-family:var(--ik-font-mono);font-size:10px;color:#4b5b5d">Paper.pdf + .pdf.ink/</span>
+            <span style="font-family:var(--ik-font-mono);font-size:12px;color:#4b5b5d">Paper.pdf + .pdf.ink/</span>
             <strong style="font-family:var(--ik-font-read);font-size:17px">2. Method</strong>
             <span style="font-size:12px;line-height:1.55;color:#2c3a3c">Highlight and write on PDFs while keeping the original document untouched.</span>
           </div>
@@ -239,7 +243,7 @@
         </div>
         <div class="ik-fan-item ik-fan2">
           <div class="ik-sheet-preview" style="background:#fbf7ee">
-            <span style="font-family:var(--ik-font-mono);font-size:10px;color:#5b5344">Book.epub</span>
+            <span style="font-family:var(--ik-font-mono);font-size:12px;color:#5b5344">Book.epub</span>
             <strong style="font-family:var(--ik-font-read);font-size:17px">Chapter 1</strong>
             <span style="font-family:var(--ik-font-read);font-size:12px;line-height:1.6;color:#28231a">Reflowable reading with margin notes, highlights, and low-glare Paper theme.</span>
           </div>
@@ -247,7 +251,7 @@
         </div>
         <div class="ik-fan-item ik-fan3">
           <div class="ik-sheet-preview">
-            <span style="font-family:var(--ik-font-mono);font-size:10px;color:#4b5b5d">Thesis outline.md</span>
+            <span style="font-family:var(--ik-font-mono);font-size:12px;color:#4b5b5d">Thesis outline.md</span>
             <span style="font-family:var(--ik-font-mono);font-size:11px;line-height:1.65;color:#152022"># Thesis outline<br>## Chapters<br>- [x] Drift check<br>- [ ] Book trap</span>
           </div>
           <strong style="font-size:15px">Markdown</strong>
@@ -260,42 +264,83 @@
   <section id="switch" class="ik-sec ik-sec-blue">
     <div class="ik-wrap" style="display:flex;flex-wrap:wrap;gap:48px;align-items:center">
       <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:16px">
-        <span class="ik-kicker">Switching</span>
-        <h2 class="ik-h2">Move in without<br>starting over.</h2>
-        <p style="margin:0;font-size:18px;line-height:1.55;color:#c8d6d7">Import notebooks from Goodnotes, Notability, Evernote and OneNote with handwriting kept editable. An Obsidian vault opens right in place.</p>
-        <a href="/switch/" style="font-size:17px;font-weight:600;text-decoration:none">How to move your notes &rsaquo;</a>
+        <h2 class="ik-h2">Move in without starting over.</h2>
+        <p>Choose your current app or file type to see what carries over.</p>
+        <div class="sources" role="group" aria-label="Import from">
+          <button type="button" data-pick-group="sw-app" data-pick-value="0" aria-pressed="true">Goodnotes</button>
+          <button type="button" data-pick-group="sw-app" data-pick-value="1" aria-pressed="false">Notability</button>
+          <button type="button" data-pick-group="sw-app" data-pick-value="2" aria-pressed="false">Obsidian</button>
+          <button type="button" data-pick-group="sw-app" data-pick-value="3" aria-pressed="false">Evernote</button>
+          <button type="button" data-pick-group="sw-app" data-pick-value="4" aria-pressed="false">OneNote</button>
+          <button type="button" data-pick-group="sw-app" data-pick-value="5" aria-pressed="false">PDF &amp; .zip</button>
+        </div>
       </div>
-      <div style="flex:1 1 360px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
-        <span style="padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-weight:600">Goodnotes</span>
-        <span style="padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-weight:600">Notability</span>
-        <span style="padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-weight:600">Obsidian</span>
-        <span style="padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-weight:600">Evernote</span>
-        <span style="padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-weight:600">OneNote</span>
-        <span style="padding:14px 18px;border-radius:14px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font-weight:600">PDF &amp; .zip</span>
+      <div class="transfer" aria-live="polite">
+        <article data-panel-group="sw-app" data-panel-value="0">
+          <h3>From Goodnotes</h3>
+          <p>Export notebooks as <code>.goodnotes</code> or PDF. Inkstead imports pages and vector strokes into editable <code>.inkj</code> notebooks, keeping your folder structure intact.</p>
+          <p><strong>What comes over</strong> Editable strokes, highlights, backgrounds, PDFs, folder hierarchy.</p>
+          <p>App-specific stickers and proprietary Goodnotes audio formats may flatten to static elements.</p>
+        </article>
+        <article data-panel-group="sw-app" data-panel-value="1" hidden>
+          <h3>From Notability</h3>
+          <p>Import <code>.note</code> archives or PDF exports. Handwriting, typed text, and linked audio recordings convert into open Inkstead notebooks.</p>
+          <p><strong>What comes over</strong> Editable handwriting, PDF backgrounds, audio recordings, subjects/dividers.</p>
+          <p>Proprietary Notability-only themes convert to the nearest paper template.</p>
+        </article>
+        <article data-panel-group="sw-app" data-panel-value="2" hidden>
+          <h3>From Obsidian</h3>
+          <p>Point Inkstead directly at your existing Obsidian vault folder. No conversion step and no duplicate copy required.</p>
+          <p><strong>What comes over</strong> Markdown files, YAML frontmatter, <code>[[wikilinks]]</code>, tags, callouts, attachments.</p>
+          <p>Community JavaScript plugins do not run inside Inkstead; plain Markdown content stays untouched.</p>
+        </article>
+        <article data-panel-group="sw-app" data-panel-value="3" hidden>
+          <h3>From Evernote</h3>
+          <p>Export notebooks as <code>.enex</code> files and import them into Inkstead. HTML notes convert cleanly to Markdown with embedded images and PDFs saved next to them.</p>
+          <p><strong>What comes over</strong> Notes, tags, creation dates, images, PDF attachments, checklists.</p>
+          <p>Complex web-clipper layouts simplify to clean readable Markdown.</p>
+        </article>
+        <article data-panel-group="sw-app" data-panel-value="4" hidden>
+          <h3>From OneNote</h3>
+          <p>Sign in with read-only Microsoft <code>Notes.Read</code> access (tokens stay in memory only) or import exported packages to bring sections and handwriting into Inkstead.</p>
+          <p><strong>What comes over</strong> Sections, pages, typed text, images, and pen ink where exposed.</p>
+          <p>Password-protected OneNote sections must be unlocked before export.</p>
+        </article>
+        <article data-panel-group="sw-app" data-panel-value="5" hidden>
+          <h3>From PDF &amp; .zip</h3>
+          <p>Open a PDF in your library or unpack a ZIP archive before importing its files.</p>
+          <p><strong>What comes over</strong> PDF pages and supported files from the archive.</p>
+          <p>A flattened PDF preserves the appearance of handwriting, not individual pen strokes.</p>
+        </article>
       </div>
+    </div>
+    <div id="faq" class="ik-wrap ik-faq">
+<details><summary>Does importing change my original files?</summary><div class="ik-faq-body">No. Importing from Goodnotes, Notability, Evernote or OneNote creates new files in your Inkstead library and leaves your original exports untouched.</div></details>
+<details><summary>Can I keep using Obsidian on my desktop alongside Inkstead?</summary><div class="ik-faq-body">Yes. Inkstead reads and writes standard Markdown, YAML frontmatter, wikilinks and tags directly in your folder.</div></details>
+<details><summary>What happens to OneNote login tokens?</summary><div class="ik-faq-body">Microsoft OneNote import requests read-only <code>Notes.Read</code> access. Access tokens are held only in memory during import and discarded as soon as you sign out or close the import.</div></details>
     </div>
   </section>
 
   <!-- Real app showcase by view -->
   <section id="screens" class="ik-sec ik-sec-surface" style="text-align:center">
     <div class="ik-wrap" style="display:flex;flex-direction:column;align-items:center;gap:24px">
-      <h2 class="ik-h2">Inside the app.</h2>
-      <p class="ik-lead" style="max-width:56ch">Explore the development build with sample notes. Switch platforms in the navigation to see the other version.</p>
+      <h2 class="ik-h2" id="library">Inside the app.</h2>
+      <p class="ik-lead" style="max-width:56ch">Explore the development build with sample notes. Use the iOS and Android switch above to change platforms.</p>
       <div data-shot="apple" class="ik-seg" role="group" aria-label="Choose Apple screenshot">
         <button type="button" data-pick-group="apple-shot" data-pick-value="pen" aria-pressed="true">Pen settings (iPad)</button>
         <button type="button" data-pick-group="apple-shot" data-pick-value="notes" aria-pressed="false">Notebook (iPad)</button>
         <button type="button" data-pick-group="apple-shot" data-pick-value="library" aria-pressed="false">Library (iPhone)</button>
       </div>
-      <div data-shot="apple" data-panel-group="apple-shot" data-panel-value="pen" style="width:100%">
-        <img width="1800" height="1251" class="ik-apple-shot" src="/assets-v20261215/screenshots/ipad-pencard.webp" loading="lazy" alt="Adjust pen width, opacity and color on iPad">
+      <div data-shot="apple" data-panel-group="apple-shot" data-panel-value="pen">
+        <img width="1800" height="1251" class="ik-device-shot" src="/assets-v20261215/screenshots/ipad-pencard.webp" loading="lazy" alt="Adjust pen width, opacity and color on iPad">
         <p class="ik-shot-caption">Adjust pen width, opacity and color on iPad</p>
       </div>
-      <div data-shot="apple" data-panel-group="apple-shot" data-panel-value="notes" hidden style="width:100%">
-        <img width="1800" height="1251" class="ik-apple-shot" src="/assets-v20261215/screenshots/ipad-notebook.webp" loading="lazy" alt="Handwritten thermodynamics notes on iPad">
+      <div data-shot="apple" data-panel-group="apple-shot" data-panel-value="notes" hidden>
+        <img width="1800" height="1251" class="ik-device-shot" src="/assets-v20261215/screenshots/ipad-notebook.webp" loading="lazy" alt="Handwritten thermodynamics notes on iPad">
         <p class="ik-shot-caption">Handwritten thermodynamics notes on iPad</p>
       </div>
-      <div data-shot="apple" data-panel-group="apple-shot" data-panel-value="library" hidden style="width:100%">
-        <img width="828" height="1800" class="ik-apple-shot" src="/assets-v20261215/screenshots/iphone-library.webp" loading="lazy" alt="Browse folders, tags and recent notes on iPhone">
+      <div data-shot="apple" data-panel-group="apple-shot" data-panel-value="library" hidden>
+        <img width="828" height="1800" class="ik-device-shot" src="/assets-v20261215/screenshots/iphone-library.webp" loading="lazy" alt="Browse folders, tags and recent notes on iPhone">
         <p class="ik-shot-caption">Browse folders, tags and recent notes on iPhone</p>
       </div>
       <div data-shot="android" class="ik-seg" role="group" aria-label="Choose app screenshot">
@@ -303,9 +348,11 @@
         <button type="button" data-pick-group="home-shot" data-pick-value="pen-tablet" aria-pressed="false">Pen inspector (Tablet)</button>
         <button type="button" data-pick-group="home-shot" data-pick-value="tasks-tablet" aria-pressed="false">Tables &amp; tasks (Tablet)</button>
         <button type="button" data-pick-group="home-shot" data-pick-value="md-phone" aria-pressed="false">Markdown (Phone)</button>
+        <button type="button" data-pick-group="home-shot" data-pick-value="board" aria-pressed="false">Whiteboard</button>
+        <button type="button" data-pick-group="home-shot" data-pick-value="shelf" aria-pressed="false">Library</button>
       </div>
 
-      <div data-shot="android" data-panel-group="home-shot" data-panel-value="md-tablet" style="width:100%">
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="md-tablet">
         <div class="ik-tablet-bezel">
           <div class="ik-tablet-screen">
             <img src="/assets-v20261215/screenshots/markdown-info-tablet.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Inkstead Markdown editor with library sidebar, multiple tabs, properties, wikilinks, and Note Info pane on an Android tablet">
@@ -314,7 +361,7 @@
         <p class="ik-shot-caption"><span class="ik-platform-tag">Android tablet</span><span>Multi-tab Markdown editor, YAML properties, wikilinks, and Note Info inspector</span></p>
       </div>
 
-      <div data-shot="android" data-panel-group="home-shot" data-panel-value="pen-tablet" hidden style="width:100%">
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="pen-tablet" hidden>
         <div class="ik-tablet-bezel">
           <div class="ik-tablet-screen">
             <img src="/assets-v20261215/screenshots/pen-inspector-tablet.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Inkstead Fountain pen inspector card open over a handwritten notebook page on an Android tablet">
@@ -323,7 +370,7 @@
         <p class="ik-shot-caption"><span class="ik-platform-tag">Android tablet</span><span>Fountain pen inspector with width presets, opacity, colors, pressure curve, and stylus controls</span></p>
       </div>
 
-      <div data-shot="android" data-panel-group="home-shot" data-panel-value="tasks-tablet" hidden style="width:100%">
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="tasks-tablet" hidden>
         <div class="ik-tablet-bezel">
           <div class="ik-tablet-screen">
             <img src="/assets-v20261215/screenshots/markdown-tasks-tablet.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Inkstead Markdown note showing a chapters table and interactive checkboxes on an Android tablet">
@@ -332,7 +379,7 @@
         <p class="ik-shot-caption"><span class="ik-platform-tag">Android tablet</span><span>Structured Markdown tables and interactive checklists backed by plain files</span></p>
       </div>
 
-      <div data-shot="android" data-panel-group="home-shot" data-panel-value="md-phone" hidden style="width:100%">
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="md-phone" hidden>
         <div class="ik-phone-bezel">
           <div class="ik-phone-screen">
             <img src="/assets-v20261215/screenshots/markdown-phone.webp" width="720" height="1616" loading="lazy" decoding="async" alt="Inkstead Markdown note on an Android phone with properties, wikilinks, and a chapters table">
@@ -340,99 +387,151 @@
         </div>
         <p class="ik-shot-caption"><span class="ik-platform-tag">Android phone</span><span>Compact phone layout with properties, wikilinks, tables, and quick formatting bar</span></p>
       </div>
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="board" hidden>
+        <img class="ik-device-shot" src="/assets-v20261215/screenshots/whiteboard-ink-phone-land.webp" width="1200" height="534" loading="lazy" alt="Ink and shapes on the Android whiteboard">
+      </div>
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="shelf" hidden class="ik-grid-3">
+        <img src="/assets-v20261215/screenshots/library-light-tablet.webp" width="400" height="640" loading="lazy" alt="Android library in light mode">
+        <img src="/assets-v20261215/screenshots/library-dark-tablet.webp" width="400" height="640" loading="lazy" alt="Android library in dark mode">
+        <img src="/assets-v20261215/screenshots/library-rtl-tablet.webp" width="400" height="640" loading="lazy" alt="Android library in Arabic">
+      </div>
     </div>
   </section>
 
+  <section class="ik-sec" id="sync">
+    <div class="ik-wrap pairing">
+      <div>
+        <h2 class="ik-h2">Sync across devices.</h2>
+        <p class="ik-lead">Start with a local folder. Pair another device to take your library with you. Sync is still in development.</p>
+      </div>
+      <svg class="pair-art" viewBox="0 0 360 170" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+        <rect x="10" y="12" width="172" height="140" rx="14"/><rect x="269" y="31" width="74" height="124" rx="12"/>
+        <path d="M296 41h20M82 141h28" stroke-linecap="round"/>
+        <path class="ink-line" pathLength="1" d="M34 100Q82 3 65 84T105 75Q98 98 144 72M281 102Q304 53 296 91T322 83" stroke="var(--ik-accent)" stroke-width="4" stroke-linecap="round"/>
+        <path d="M196 75h56l-10-10m10 30h-56l10 10" stroke="var(--ik-accent)" stroke-linejoin="round"/>
+      </svg>
+      <div id="security">
+        <h2 class="ik-h2">Privacy and security.</h2>
+        <p class="ik-lead">Your notes stay on your device until you choose to sync or share. Keep your recovery code somewhere safe so you can regain access to your encrypted library.</p>
+        <a href="/privacy/">Read the privacy policy</a>
+      </div>
+    </div>
+  </section>
   <section id="compare" class="ik-sec" aria-labelledby="compare-title">
     <div class="ik-wrap">
       <h2 class="ik-h2" id="compare-title">How note apps compare.</h2>
-      <p class="ik-lead">See how each app handles the same task. Follow the links for details from each team.</p>
-      <div class="ik-grid-3">
-        <article class="ik-card">
-          <h3>Under the hood</h3>
-          <dl>
-            <dt><a href="/docs/platforms/">Inkstead</a></dt>
+      <p class="ik-lead">Choose a topic to compare how three apps handle it.</p>
+      <div class="topics">
+        <div class="topic-list" role="group" aria-label="Compare by topic">
+          <button type="button" data-pick-group="topic" data-pick-value="0" aria-pressed="true" aria-controls="topic-0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8v8H8zM9 1v3m6-3v3M9 20v3m6-3v3M1 9h3m-3 6h3m16-6h3m-3 6h3"/></svg>Under the hood</button>
+          <button type="button" data-pick-group="topic" data-pick-value="1" aria-pressed="false" aria-controls="topic-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4"/></svg>Study a lecture</button>
+          <button type="button" data-pick-group="topic" data-pick-value="2" aria-pressed="false" aria-controls="topic-2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 14h7v7h-7zM10 6h8v8M6 10v8h8"/></svg>Plan a page</button>
+          <button type="button" data-pick-group="topic" data-pick-value="3" aria-pressed="false" aria-controls="topic-3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6q0-2 2-2h6l3 3h7q2 0 2 2v10H2zM3 10h18"/></svg>Where notes live</button>
+          <button type="button" data-pick-group="topic" data-pick-value="4" aria-pressed="false" aria-controls="topic-4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M4 16l4 4"/></svg>Visual notes</button>
+          <button type="button" data-pick-group="topic" data-pick-value="5" aria-pressed="false" aria-controls="topic-5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 0 1 16-5l2 3M21 3v6h-6M21 13A9 9 0 0 1 5 18l-2-3M3 21v-6h6"/></svg>Sync options</button>
+        </div>
+        <div class="answers" aria-live="polite">
+          <article id="topic-0" data-panel-group="topic" data-panel-value="0" aria-label="Under the hood">
+            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path pathLength="1" d="M6 19H64V61H6ZM24 54H46M65 40H112M188 40H235M235 19H293V61H235ZM253 54H275M130 23H170V57H130ZM142 17V23M158 17V23M142 57V63M158 57V63M124 32H130M124 48H130M170 32H176M170 48H176"/>
+            </svg>
+            <dl>
+            <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
             <dd>One Rust core handles ink, files and sync. SwiftUI on Apple and Kotlin with Compose on Android provide native controls.</dd>
             <dt><a href="https://www.goodnotes.com/blog/behind-the-scenes-cross-platform">Goodnotes</a></dt>
             <dd>Its engineering team describes compiling Swift to WebAssembly to share logic across platforms.</dd>
             <dt><a href="https://joplinapp.org/help/dev/spec/architecture/">Joplin</a></dt>
             <dd>React Native on mobile and Electron on desktop share a JavaScript backend.</dd>
           </dl>
-        </article>
-        <article class="ik-card">
-          <h3>Study a lecture</h3>
-          <dl>
-            <dt><a href="/features/#study">Inkstead</a></dt>
+          </article>
+          <article id="topic-1" data-panel-group="topic" data-panel-value="1" aria-label="Study a lecture" hidden>
+            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path pathLength="1" d="M12 40H60M67 33V47M76 22V58M85 28V52M94 15V65M103 32V48M112 24V56M121 35V45M128 40H182M173 31L182 40L173 49M209 16L280 10L284 57L213 63ZM223 31L266 27M224 42L253 40"/>
+            </svg>
+            <dl>
+            <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
             <dd>Replay audio, draft flashcards from a note and review them with spaced repetition.</dd>
             <dt><a href="https://blog.notability.com/post/whats-new-in-notability">Notability</a></dt>
             <dd>Turn recordings into transcripts and summaries, then ask questions about the material.</dd>
             <dt><a href="https://www.goodnotes.com/blog/goodnotes-vs-notability">Goodnotes</a></dt>
             <dd>Record a session alongside handwritten notes and revisit the audio as you study.</dd>
           </dl>
-        </article>
-        <article class="ik-card">
-          <h3>Plan a page</h3>
-          <dl>
-            <dt><a href="/features/#whiteboard">Inkstead</a></dt>
+          </article>
+          <article id="topic-2" data-panel-group="topic" data-panel-value="2" aria-label="Plan a page" hidden>
+            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path pathLength="1" d="M13 11H89V40H13ZM211 40H287V69H211ZM89 25H150V55H211M201 45L211 55L201 65M27 25H70M226 55H271"/>
+            </svg>
+            <dl>
+            <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
             <dd>Sketch a diagram on a whiteboard and connect ideas with shapes and sticky notes.</dd>
             <dt><a href="https://starnote.ai/">StarNote</a></dt>
             <dd>Start with a daily planner template and expand the writing space when you need more room.</dd>
             <dt><a href="https://www.getnoteful.com/">Noteful</a></dt>
             <dd>Mix paper templates in a notebook and keep annotations on separate layers.</dd>
           </dl>
-        </article>
-        <article class="ik-card">
-          <h3>Where notes live</h3>
-          <dl>
-            <dt><a href="/docs/file-formats/">Inkstead</a></dt>
+          </article>
+          <article id="topic-3" data-panel-group="topic" data-panel-value="3" aria-label="Where notes live" hidden>
+            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path pathLength="1" d="M24 24V15H62L73 25H116V64H24ZM25 32H115M147 13H178L190 25V65H147ZM178 13V25H190M158 37H179M158 46H173M222 13H253L265 25V65H222ZM253 13V25H265M231 49L242 34L255 49"/>
+            </svg>
+            <dl>
+            <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
             <dd>Markdown files and ink folders sit beside your PDFs and EPUBs.</dd>
             <dt><a href="https://obsidian.md/help/data-storage">Obsidian</a></dt>
             <dd>A vault is a local folder of Markdown notes and attachments.</dd>
             <dt><a href="https://joplinapp.org/help/apps/import_export/">Joplin</a></dt>
             <dd>Organize notes in notebooks and export them as a JEX archive.</dd>
           </dl>
-        </article>
-        <article class="ik-card">
-          <h3>Visual notes</h3>
-          <dl>
-            <dt><a href="/docs/pen-and-ink/">Inkstead</a></dt>
+          </article>
+          <article id="topic-4" data-panel-group="topic" data-panel-value="4" aria-label="Visual notes" hidden>
+            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path pathLength="1" d="M12 56C82 -19 44 66 64 54S100 13 107 34S139 55 155 43Q175 28 166 48T196 43M230 49L268 11L280 23L242 61L225 66ZM230 49L242 61M261 18L273 30"/>
+            </svg>
+            <dl>
+            <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
             <dd>Write on a PDF with a pen. The original file stays intact.</dd>
             <dt><a href="https://obsidian.md/help/Plugins/Canvas">Obsidian</a></dt>
             <dd>Arrange notes and images on a canvas and connect them with lines.</dd>
             <dt><a href="https://joplinapp.org/help/apps/drawing_tool/">Joplin</a></dt>
             <dd>Insert a freehand drawing into a mobile note and reopen it to edit.</dd>
           </dl>
-        </article>
-        <article class="ik-card">
-          <h3>Sync options</h3>
-          <dl>
-            <dt><a href="/docs/pair-a-tablet/">Inkstead</a></dt>
+          </article>
+          <article id="topic-5" data-panel-group="topic" data-panel-value="5" aria-label="Sync options" hidden>
+            <svg class="topic-art" viewBox="0 0 300 80" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path pathLength="1" d="M30 10H107V69H30ZM59 60H78M203 10H243V69H203ZM218 60H228M122 30H187L176 20M187 50H122L133 60"/>
+            </svg>
+            <dl>
+            <dt><img src="/assets-v20261215/mark.svg?v=20261215b" width="32" height="32" alt="">Inkstead</dt>
             <dd>Pair a second device with your library. Sync is still in development.</dd>
             <dt><a href="https://obsidian.md/help/sync-notes">Obsidian</a></dt>
             <dd>Use Obsidian Sync or sync the vault folder with another service.</dd>
             <dt><a href="https://joplinapp.org/help/apps/sync/">Joplin</a></dt>
             <dd>Choose Joplin Cloud, Nextcloud, Dropbox or another sync target.</dd>
           </dl>
-        </article>
+          </article>
+        </div>
       </div>
     </div>
   </section>
 
   <section id="specs" class="ik-sec">
     <div class="ik-wrap" style="display:flex;flex-direction:column;gap:32px">
-      <h2 class="ik-h2">Tech specs</h2>
-      <p class="ik-lead">The apps will be free and open source. The repository is private during development. Dedicated Mac, Windows and Linux apps are planned after version 1.0.</p>
-      <div class="ik-grid-3" style="border-top:1px solid var(--ik-outline)">
-        <div style="padding:20px 12px 24px 0;border-bottom:1px solid var(--ik-outline)"><h3 style="margin:0 0 6px;font-size:14px;color:var(--ik-muted)">1.0 Platforms</h3><p style="margin:0">iPadOS 18+ and iOS 18+ (plus Apple silicon Macs as Designed for iPad), and Android 10+ tablets, phones, BOOX e-ink, older Huawei HarmonyOS 2&ndash;4, and ChromeOS. HarmonyOS NEXT is currently paused.</p></div>
-        <div style="padding:20px 12px 24px 0;border-bottom:1px solid var(--ik-outline)"><h3 style="margin:0 0 6px;font-size:14px;color:var(--ik-muted)">Architecture</h3><p style="margin:0">Shared Rust core (<code>inkstead-core</code>) via UniFFI with native SwiftUI + Metal on Apple and native Jetpack Compose + front-buffer ink on Android.</p></div>
-        <div style="padding:20px 12px 24px 0;border-bottom:1px solid var(--ik-outline)"><h3 style="margin:0 0 6px;font-size:14px;color:var(--ik-muted)">Pens</h3><p style="margin:0">Apple Pencil, S Pen, USI, BOOX pens, M-Pencil on HarmonyOS 2&ndash;4, and other active styluses. Pressure, tilt, hover and palm rejection.</p></div>
-        <div style="padding:20px 12px 24px 0;border-bottom:1px solid var(--ik-outline)"><h3 style="margin:0 0 6px;font-size:14px;color:var(--ik-muted)">Plain files</h3><p style="margin:0">Markdown (<code>.md</code>), open ink pages (<code>.ink/*.inkj</code>), PDF with sidecar ink (<code>.pdf.ink/</code>), EPUB, <code>todo.txt</code>, and <code>calendar.txt</code>.</p></div>
-        <div style="padding:20px 12px 24px 0;border-bottom:1px solid var(--ik-outline)"><h3 style="margin:0 0 6px;font-size:14px;color:var(--ik-muted)">No Play Services</h3><p style="margin:0">One unified Android build for Google Play, F-Droid, BOOX and older Huawei tablets, with zero Google Play Services or Firebase dependencies.</p></div>
-        <div style="padding:20px 12px 24px 0;border-bottom:1px solid var(--ik-outline)"><h3 style="margin:0 0 6px;font-size:14px;color:var(--ik-muted)">License</h3><p style="margin:0">Apps and Rust core: GNU GPL-3.0-or-later (with App Store additional permission). Sync server: AGPL-3.0-or-later.</p></div>
+      <h2 class="ik-h2">Cross-platform, by design.</h2>
+      <p class="ik-lead">In development for iPad, iPhone and Android. Native interfaces share one Rust core for ink, files and sync.</p>
+      <ul class="systems"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3zM10 18h4"/></svg>iPadOS</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20H6zM10 5h4m-3 14h2"/></svg>iOS</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 17a10 10 0 0 1 20 0zM6 8 3 4m15 4 3-4M7 13h.5m9 0h.5"/></svg>Android</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 8h8M9 14 4 6m11 9-4 6"/></svg>ChromeOS</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2h14v20H5zM8 7h8m-8 4h6m-6 4h8"/></svg>BOOX</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12v20H6zM9 9v6m6-6v6m-6-3h6"/></svg>Huawei</li></ul>
+      <h3>Desktop apps planned after 1.0</h3>
+      <ul class="systems"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v13H4zM2 19h20M9 17v2m6-2v2"/></svg>macOS</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l18-3v20L3 19zM11 4v16M3 12h18"/></svg>Windows</li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9Q6 1 12 2t4 7l4 9-4 3-4-1-4 1-4-3zM10 7h.1m4 0h.1M10 10l2 1 2-1M8 15l-1 4m9-4 1 4"/></svg>Linux</li></ul>
+      <p id="license">The apps will be free and open source at release. The repository is private during development.</p>
+      <div class="ik-faq">
+        <details><summary>1.0 Platforms</summary><div class="ik-faq-body">iPadOS 18+ and iOS 18+ (plus Apple silicon Macs as Designed for iPad), and Android 10+ tablets, phones, BOOX e-ink, older Huawei HarmonyOS 2&ndash;4, and ChromeOS. HarmonyOS NEXT is currently paused.</div></details>
+        <details><summary>Architecture</summary><div class="ik-faq-body">Shared Rust core (<code>inkstead-core</code>) via UniFFI with native SwiftUI + Metal on Apple and native Jetpack Compose + front-buffer ink on Android.</div></details>
+        <details><summary>Pens</summary><div class="ik-faq-body">Apple Pencil, S Pen, USI, BOOX pens, M-Pencil on HarmonyOS 2&ndash;4, and other active styluses. Pressure, tilt, hover and palm rejection.</div></details>
+        <details><summary>Plain files</summary><div class="ik-faq-body">Markdown (<code>.md</code>), open ink pages (<code>.ink/*.inkj</code>), PDF with sidecar ink (<code>.pdf.ink/</code>), EPUB, <code>todo.txt</code>, and <code>calendar.txt</code>.</div></details>
+        <details><summary>No Play Services</summary><div class="ik-faq-body">One unified Android build for Google Play, F-Droid, BOOX and older Huawei tablets, with zero Google Play Services or Firebase dependencies.</div></details>
+        <details><summary>License</summary><div class="ik-faq-body">Apps and Rust core: GNU GPL-3.0-or-later (with App Store additional permission). Sync server: AGPL-3.0-or-later.</div></details>
       </div>
     </div>
   </section>
-
   <!-- Final CTA -->
   <section id="get" class="ik-sec" style="text-align:center;position:relative;overflow:hidden">
     <div class="ik-blobs" aria-hidden="true">
@@ -463,50 +562,18 @@
         <button class="ik-btn ik-btn-primary" type="submit">Join the alpha waitlist</button>
         <p role="status" aria-atomic="true"></p>
       </form>
-      <a href="/waitlist/">Open the standalone waitlist form</a>
+      <a class="fallback" href="/waitlist/">Use the standalone form</a>
     </div>
+    <div class="signature" aria-hidden="true">Inkstead</div>
   </section>
 </main>
-<footer class="ik-footer">
-  <div class="ik-footer-grid">
-    <div class="ik-footer-col">
-      <strong>Features</strong>
-      <a href="/features/#pen">Pen and ink</a>
-      <a href="/features/#reading">PDF and EPUB</a>
-      <a href="/features/#markdown">Markdown</a>
-      <a href="/features/#audio">Audio and transcripts</a>
-      <a href="/features/#study">Study and tasks</a>
-      <a href="/features/#whiteboard">Whiteboard</a>
-    </div>
-    <div class="ik-footer-col">
-      <strong>Inkstead</strong>
-      <a href="/download/">Release status</a>
-      <a href="#get">Join the alpha waitlist</a>
-
-      <a href="/sync/">Sync</a>
-      <a href="/switch/">Switch to Inkstead</a>
-    </div>
-    <div class="ik-footer-col">
-      <strong>Help and docs</strong>
-      <a href="/docs/">Documentation</a>
-      <a href="/docs/getting-started/">Getting started</a>
-      <a href="/docs/pair-a-tablet/">Pair a tablet</a>
-      <a href="/docs/file-formats/">File formats</a>
-      <a href="mailto:support@inkstead.org">support@inkstead.org</a>
-    </div>
-    <div class="ik-footer-col">
-      <strong>Trust and legal</strong>
-      <a href="/security/">Privacy and security</a>
-      <a href="/privacy/">Privacy Policy</a>
-      <a href="/terms/">Terms of Service</a>
-
-    </div>
-  </div>
-  <div class="ik-footer-bottom">
-    <span>Inkstead · Apps GPL-3.0-or-later, Sync Server AGPL-3.0-or-later</span>
-    <span><a href="/privacy/">Privacy Policy</a> · <a href="/terms/">Terms of Service</a> · <a href="mailto:support@inkstead.org">support@inkstead.org</a></span>
-  </div>
+<footer class="endbar">
+  <span>© 2026 Inkstead</span>
+  <a href="#top">Back to top</a>
+  <a href="mailto:support@inkstead.org">Support</a>
+  <a href="/privacy/">Privacy</a>
+  <a href="/terms/">Terms</a>
 </footer>
-<script src="/assets-v20261215/app.js?v=20261215b" defer></script>
+<script src="/assets-v20261215/app.js?v=20261215c" defer></script>
 </body>
 </html>
