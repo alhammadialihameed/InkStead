@@ -113,8 +113,8 @@ struct NotebookEditorView: View {
     /// Lumen: the inspector (Pen, Page, Info), and where its panel is on the screen (iPad).
     @State private var showsInspector = false
     @State private var inspectorFrame: CGRect?
-    /// Lumen whiteboard: height of the active selection bar so corner zoom controls and minimap stay clear of it.
-    @State private var selectionBarHeight: CGFloat = 0
+    /// Lumen whiteboard: reserve the tool options as well as the selection bar above the tray.
+    @State private var bottomBarHeight: CGFloat = 0
     /// Absent in previews.
     @Environment(LibraryStore.self) private var store: LibraryStore?
     @Environment(\.isEditorWarmUp) private var isWarmUp
@@ -708,7 +708,7 @@ struct NotebookEditorView: View {
                     model: model,
                     areaWidth: boardWidth,
                     showsMinimap: CanvasSettings.shared.showMinimap,
-                    selectionBarHeight: model.selection.isEmpty || model.isReadOnly ? 0 : selectionBarHeight
+                    bottomBarHeight: bottomBarHeight
                 )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.currentPageIsWhiteboard, CanvasSettings.shared.showMinimap, model.hasCanvas {
@@ -775,10 +775,6 @@ struct NotebookEditorView: View {
                 }
                 if !model.selection.isEmpty, !model.isReadOnly {
                     LassoBar(model: model, onContinueInAsk: { aiSheet = .ask($0) })
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                            if lumenWhiteboard { selectionBarHeight = height }
-                        }
-                        .onDisappear { selectionBarHeight = 0 }
                         .transition(.inkPop(anchor: .bottom))
                 }
                 // The pen box as a panel above the floating tray (flow 2, Pen settings A2). Lumen: the pen card at
@@ -828,6 +824,11 @@ struct NotebookEditorView: View {
                 } else if placement.isVertical, model.hasRailOptions {
                     ToolOptionsBar(model: model)
                 }
+            }
+            .onGeometryChange(for: CGFloat.self) { [lumenWhiteboard] geometry in
+                lumenWhiteboard ? geometry.size.height : 0
+            } action: { height in
+                bottomBarHeight = height
             }
             .padding(.bottom, Tokens.Spacing.s4)
             .modifier(LumenTrayRoom(tray: showsLumenTray ? lumenTray : nil, isCompact: isCompact))

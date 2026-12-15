@@ -31,6 +31,22 @@ final class LumenWhiteboardUITests: XCTestCase {
     }
 
     @MainActor
+    func testLassoOptionsLeaveZoomAndMinimapAccessible() {
+        let (app, canvas) = LumenWhiteboard.open()
+        LumenWhiteboard.scribble(app, canvas)
+        app.buttons["tool.lasso"].firstMatch.tap()
+        let elements = app.descendants(matching: .any)
+        let options = elements["toolOptions"].firstMatch
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        for id in ["whiteboard.zoom", "canvas.minimap"] {
+            let item = elements[id].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), id)
+            XCTAssertTrue(item.isHittable, id)
+            XCTAssertFalse(item.frame.intersects(options.frame), id)
+        }
+    }
+
+    @MainActor
     func testExportBoard() {
         let (app, canvas) = LumenWhiteboard.open()
         LumenWhiteboard.scribble(app, canvas)
