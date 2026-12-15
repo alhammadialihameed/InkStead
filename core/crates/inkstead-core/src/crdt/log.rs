@@ -984,6 +984,8 @@ pub(crate) struct MigrationCandidate {
 
 /// Reads all device logs of a library and appends to this device's log.
 pub struct CrdtLog {
+    #[cfg(test)]
+    pub(crate) fail_sealed_append: std::sync::atomic::AtomicBool,
     live_ink: Arc<Mutex<HashMap<String, usize>>>,
     root: PathBuf,
     device: DeviceId,
@@ -1035,6 +1037,8 @@ impl CrdtLog {
     /// `root` is the `.inkstead/crdt/` folder.
     pub fn new(root: PathBuf, device: DeviceId) -> Self {
         CrdtLog {
+            #[cfg(test)]
+            fail_sealed_append: Default::default(),
             live_ink: Default::default(),
             root,
             device,
@@ -1288,6 +1292,14 @@ impl CrdtLog {
         doc_id: &str,
         data: &[u8],
     ) -> Result<()> {
+        #[cfg(test)]
+        if kind == RecordKind::Sealed
+            && self
+                .fail_sealed_append
+                .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            return Err(std::io::Error::other("injected sealed append failure")).at(&self.root);
+        }
         let record = encode_record(kind, doc_id, data)?;
         let current = writer.as_ref().is_some_and(|writer| {
             let path = self.device_dir().join(segment_name(writer.number));
