@@ -57,9 +57,6 @@ final class LumenImportPresentationTests: XCTestCase {
         try StubPDF.blankDocument().write(to: source)
         let store = LibraryStore(backend: library)
         store.encryption = EncryptionInfo(isSetUp: true, isUnlocked: true)
-        let previous = LumenFlags.shared.importer
-        LumenFlags.shared.set(.importer, true)
-        defer { LumenFlags.shared.set(.importer, previous) }
         store.openImport(into: "")
         let run = ImportRun(app: .other, parent: "")
         store.importRun = run

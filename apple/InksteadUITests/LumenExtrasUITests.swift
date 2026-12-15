@@ -18,6 +18,22 @@ final class LumenExtrasUITests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyTrashIsBelowItemsAndCanBeCancelled() {
+        let app = LumenExtras.launch(extra: ["-demo.seed"])
+        _ = LumenExtras.trashANote(app)
+        LumenExtras.openTrash(app)
+        let item = app.descendants(matching: .any)["trash.item"].firstMatch
+        let empty = app.buttons["trash.empty"].firstMatch
+        XCTAssertTrue(empty.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(empty.frame.minY, item.frame.minY)
+        empty.tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testRestoreAllCountsAnUnprotectedNote() {
         let app = LumenExtras.launch(extra: ["-demo.seed"])
         _ = LumenExtras.trashANote(app)
@@ -85,7 +101,7 @@ final class LumenExtrasUITests: XCTestCase {
 
     @MainActor
     func testTheEncryptedNotesLockAsksForThePassword() {
-        let app = LumenExtras.launch(extra: ["-extras.unlockPreview"])
+        let app = LumenExtras.launch(extra: ["-extras.unlockPreview"], keepCrashes: true)
         XCTAssertTrue(app.descendants(matching: .any)["lock.password"].firstMatch.waitForExistence(timeout: 10), "no password field")
         XCTAssertFalse(app.buttons["lock.unlock"].firstMatch.isEnabled, "Unlock before a password")
     }
@@ -104,10 +120,10 @@ final class LumenExtrasUITests: XCTestCase {
 
 enum LumenExtras {
     @MainActor
-    static func launch(language: String = "en", theme: String? = nil, extra: [String] = []) -> XCUIApplication {
+    static func launch(language: String = "en", theme: String? = nil, extra: [String] = [], keepCrashes: Bool = false) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments += ["-lumen.extras"] + extra + UITestLaunch.fresh(language: language)
+        app.launchArguments += ["-lumen.extras"] + extra + UITestLaunch.fresh(language: language, keepCrashes: keepCrashes)
             + (theme.map { ["-ui.theme", $0] } ?? [])
         UITestLaunch.silenceLogs(app)
         app.launch()

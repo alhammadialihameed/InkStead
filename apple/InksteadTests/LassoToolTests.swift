@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import CoreGraphics
+import UIKit
 import XCTest
 @testable import Inkstead
 
@@ -139,10 +140,13 @@ final class LassoToolTests: XCTestCase {
         model.duplicateSelection()
         XCTAssertEqual(try strokes().count, before + 1, "Duplicate")
         try select([stroke.id])
-        model.copySelection(cut: true)
+        // Keep this round trip independent of the shared system clipboard.
+        let pasteboard = UIPasteboard.withUniqueName()
+        defer { UIPasteboard.remove(withName: pasteboard.name) }
+        model.copySelection(cut: true, pasteboard: pasteboard)
         XCTAssertEqual(try strokes().count, before, "Cut")
         XCTAssertFalse(try strokes().contains { $0.id == stroke.id })
-        model.paste(at: CGPoint(x: 200, y: 500))
+        model.paste(at: CGPoint(x: 200, y: 500), pasteboard: pasteboard)
         XCTAssertEqual(try strokes().count, before + 1, "Paste")
     }
 

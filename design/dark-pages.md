@@ -8,6 +8,12 @@ Settings › Appearance › Pages in dark theme:
 
 The words say what happens to the page (Ali, 2026-11-27, A8-3); "Paper" and "Tinted" are only the stored values.
 
+**Notebooks (Apple, train 5).** Notebook pages, whiteboards and handwriting inside Markdown stay white in the dark
+theme with either choice, and their ink is shown exactly as written. The editor tinted only the page in front while
+the pages around it, drawn from the core's page pictures, stayed white, and the ink was not adjusted. Until the ink
+rules below live in the core and every page picture follows them, one light rendering is used for every page. Dark
+still applies to PDF and ePub.
+
 The setting (`ui.theme.darkPages`: `paper` or `tinted`) is stored once per device and applies to every
 document: notebooks, handwriting inside Markdown, PDF and ePub, study cards and scans. It has no effect in
 the light and paper themes.

@@ -95,19 +95,26 @@ struct LumenTaskChip: View {
     }
 }
 
-/// The same draft drives the live reading and the line submitted to the model.
+/// Parse the preview off the UI thread, and submit the exact text present at the tap.
 struct LumenTaskQuickAdd: View {
-    let onAdd: (TasksModel.Draft) -> Bool
+    let onAdd: (TasksModel.Draft) async -> Bool
+
+    @State private var parsed: (text: String, lang: String, draft: TasksModel.Draft)?
+    @State private var saving = false
 
     @State private var text = ""
     @FocusState private var focused: Bool
     @Environment(\.inkColors) private var colors
 
     var body: some View {
-        let draft = TasksModel.Draft(text, lang: KL.lang)
+        let lang = KL.lang
+        let draft = parsed?.text == text && parsed?.lang == lang ? parsed?.draft : nil
         VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
             input(draft)
-            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                .padding(.horizontal, 12)
+                .frame(minHeight: 56)
+                .background(colors.surfaceRaised, in: RoundedRectangle(cornerRadius: 18))
+            if let draft, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let date = TaskDates.due(draft.due) + (draft.time.map { " " + $0 } ?? "")
                 let reading = [LumenTasksStrings.tr("Read as"), date] + draft.tokens
                 Text(verbatim: reading.joined(separator: " · "))
@@ -120,9 +127,16 @@ struct LumenTaskQuickAdd: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tasks.quickAdd")
+        .task(id: lang + "|" + text) {
+            let input = text
+            guard !input.isEmpty else { parsed = nil; return }
+            let value = await Task.detached(priority: .userInitiated) { TasksModel.Draft(input, lang: lang) }.value
+            guard !Task.isCancelled, input == text else { return }
+            parsed = (input, lang, value)
+        }
     }
 
-    private func input(_ draft: TasksModel.Draft) -> some View {
+    private func input(_ draft: TasksModel.Draft?) -> some View {
         HStack(spacing: Tokens.Spacing.s2) {
             Image(systemName: "plus.circle.fill")
                 .font(.title3)
@@ -130,19 +144,26 @@ struct LumenTaskQuickAdd: View {
                 .accessibilityHidden(true)
             InkTextField(Text(verbatim: LumenTasksStrings.tr("New task")), text: $text,
                          prompt: Text(verbatim: LumenTasksStrings.tr("New task")), focus: $focused, labelHidden: true)
-                .onSubmit { add(draft) }
+                .onSubmit { add() }
                 .accessibilityIdentifier("tasks.quickAdd.field")
-            InkButton(variant: .primary, action: { add(draft) }) { Text(verbatim: LumenTasksStrings.tr("Add")) }
-                .disabled(draft.title.isEmpty)
+            InkButton(variant: .primary, action: { add() }) { Text(verbatim: LumenTasksStrings.tr("Add")) }
+                .disabled(saving || text.isEmpty || draft?.title.isEmpty == true)
                 .accessibilityIdentifier("tasks.quickAdd.add")
         }
     }
 
-    private func add(_ draft: TasksModel.Draft) {
-        guard !draft.title.isEmpty, onAdd(draft) else { return }
-        text = ""
-        // The keyboard goes, so the new task is in view (on an iPhone it would cover the list), as New task closes.
-        focused = false
+    private func add() {
+        guard !saving, !text.isEmpty else { return }
+        let input = text, lang = KL.lang
+        saving = true
+        Task {
+            defer { saving = false }
+            // Return can arrive before the last preview has finished parsing.
+            let draft = await Task.detached(priority: .userInitiated) { TasksModel.Draft(input, lang: lang) }.value
+            guard !draft.title.isEmpty, await onAdd(draft), input == text else { return }
+            text = ""
+            focused = false
+        }
     }
 }
 

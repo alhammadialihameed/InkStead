@@ -118,12 +118,93 @@ extension TextLineSpan {
     }
 }
 
+extension MarkdownTableAlignment {
+    init(_ alignment: MdTableAlignment) {
+        switch alignment {
+        case .unspecified: self = .unspecified
+        case .left: self = .left
+        case .center: self = .center
+        case .right: self = .right
+        }
+    }
+}
+
+extension MarkdownTable {
+    init(_ table: MdTable) {
+        self.init(
+            start: Int(table.start), end: Int(table.end),
+            alignments: table.alignments.map(MarkdownTableAlignment.init),
+            rows: table.rows.map { row in
+                MarkdownTableRow(
+                    start: Int(row.start), end: Int(row.end), header: row.header,
+                    cells: row.cells.map { MarkdownTableCell(start: Int($0.start), end: Int($0.end)) }
+                )
+            },
+            safeToDraw: table.safeToDraw
+        )
+    }
+}
+
+extension CoreTextEdit {
+    init(_ edit: TextEdit) {
+        self.init(start: Int(edit.start), length: Int(edit.len), text: edit.text)
+    }
+}
+
+extension SlideSplitMode {
+    init(_ split: SlideSplit) {
+        switch split {
+        case .breaks: self = .dividers
+        case .headingOne: self = .heading1
+        case .headingTwo: self = .heading2
+        case .scroll: self = .singleScrolling
+        }
+    }
+
+    var core: SlideSplit {
+        switch self {
+        case .dividers: .breaks
+        case .heading1: .headingOne
+        case .heading2: .headingTwo
+        case .singleScrolling: .scroll
+        }
+    }
+}
+
+extension SlideSplitSummary {
+    init(_ info: SlideSplitInfo) {
+        self.init(
+            selected: SlideSplitMode(info.selected),
+            breaks: Int(info.breaks),
+            headingOne: Int(info.headingOne),
+            headingTwo: Int(info.headingTwo),
+            scroll: Int(info.scroll)
+        )
+    }
+}
+
 // MARK: - Free functions
 
 enum CoreKnowledgeFunctions {
     static func markdownBlocks(_ text: String) -> [MarkdownBlock] {
         let blocks = (try? InksteadCore.markdownBlocks(text: text)) ?? []
         return blocks.map(MarkdownBlock.init)
+    }
+
+    static func markdownTables(_ text: String) -> [MarkdownTable] {
+        InksteadCore.markdownTables(text: text).map(MarkdownTable.init)
+    }
+
+    static func markdownCellPatch(_ text: String, start: Int, end: Int, value: String) -> CoreTextEdit? {
+        InksteadCore.markdownCellPatch(text: text, start: k32(start), end: k32(end), value: value).map(CoreTextEdit.init)
+    }
+
+    static func slideSplitInfo(_ text: String) -> SlideSplitSummary {
+        SlideSplitSummary(InksteadCore.slideSplitInfo(text: text))
+    }
+
+    static func slideSplitPatch(_ text: String, choice: SlideSplitMode) -> CoreTextEdit? {
+        InksteadCore.slideSplitPatch(text: text, choice: choice.core).map(CoreTextEdit.init)
     }
 
     static func highlightCode(lang: String, code: String, dark: Bool, firstLine: Int, lastLine: Int) -> [CodeStyleSpan] {
@@ -245,11 +326,11 @@ extension CoreLibraryBackend: KnowledgeBackend {
     }
 
     func setTaskDone(_ id: String, done: Bool) throws -> TaskEntry? {
-        try library.setTaskDone(id: id, done: done).map(TaskEntry.init)
+        try Perf.measure("set task done") { try library.setTaskDone(id: id, done: done) }.map(TaskEntry.init)
     }
 
     func setTaskFields(_ id: String, fields: TaskFieldValues) throws {
-        try library.setTaskFields(id: id, fields: fields.core)
+        try Perf.measure("set task fields") { try library.setTaskFields(id: id, fields: fields.core) }
     }
 
     func snoozeTask(_ id: String, untilMs: Int64) throws {

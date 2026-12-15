@@ -22,6 +22,16 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertTrue(WorkspaceScreen.showsTabStrip(lumen: true, count: 2))
     }
 
+    func testSinglePDFTabUsesLumenChromeByDefault() {
+        let pdf = PresentedItem.document(path: "Mechanics.pdf")
+        let epub = PresentedItem.document(path: "Book.epub")
+
+        XCTAssertTrue(WorkspaceScreen.usesLumenChrome(item: pdf, flags: .shared))
+        XCTAssertFalse(WorkspaceScreen.usesLumenChrome(item: epub, flags: .shared))
+        XCTAssertFalse(WorkspaceScreen.showsTabStrip(lumen: WorkspaceScreen.usesLumenChrome(item: pdf, flags: .shared), count: 1))
+        XCTAssertTrue(WorkspaceScreen.showsTabStrip(lumen: WorkspaceScreen.usesLumenChrome(item: pdf, flags: .shared), count: 2))
+    }
+
     func testOpeningAddsAfterTheFrontTabOrShowsTheOpenOne() {
         let m = model(["a.md", "b.md"])
         XCTAssertEqual(paths(m), ["a.md", "b.md"])

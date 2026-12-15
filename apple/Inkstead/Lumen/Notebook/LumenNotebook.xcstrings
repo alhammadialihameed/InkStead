@@ -47,6 +47,29 @@
         }
       }
     },
+    "All pen settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل إعدادات القلم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All pen settings"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle peninstellingen"
+          }
+        }
+      }
+    },
     "An empty board" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -395,6 +418,29 @@
         }
       }
     },
+    "Firm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قوي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Firm"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stevig"
+          }
+        }
+      }
+    },
     "Fit the board" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -530,6 +576,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pdf maken…"
+          }
+        }
+      }
+    },
+    "Natural" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طبيعي"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natural"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Natuurlijk"
+          }
+        }
+      }
+    },
+    "One finger draws, two scroll" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ارسم بإصبع ومرّر بإصبعين"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One finger draws, two scroll"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teken met één vinger, scrol met twee"
           }
         }
       }
@@ -718,6 +810,29 @@
         }
       }
     },
+    "Pen draws, finger scrolls" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب بالقلم ومرّر بإصبعك"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pen draws, finger scrolls"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schrijf met de pen, scrol met je vinger"
+          }
+        }
+      }
+    },
     "Pen tray" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -879,6 +994,29 @@
         }
       }
     },
+    "Pens and tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الأقلام والأدوات"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pens and tools"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pennen en gereedschap"
+          }
+        }
+      }
+    },
     "Red ballpoint" : {
       "comment" : "A built-in pen's name (core penbox.rs), shown while the person hasn't renamed it.",
       "extractionState" : "manual",
@@ -903,6 +1041,29 @@
         }
       }
     },
+    "Save to Pen box" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ في علبة الأقلام"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save to Pen box"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewaar in pennendoos"
+          }
+        }
+      }
+    },
     "Show the pen tray" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -922,6 +1083,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pennenbalk tonen"
+          }
+        }
+      }
+    },
+    "Soft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ناعم"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soft"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zacht"
+          }
+        }
+      }
+    },
+    "Tap the active pen again for its settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط على القلم النشط مرة أخرى لعرض إعداداته."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the active pen again for its settings."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik nogmaals op de actieve pen voor de instellingen."
+          }
+        }
+      }
+    },
+    "Two fingers tap to undo, three to redo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اضغط بإصبعين للتراجع وبثلاثة للإعادة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two fingers tap to undo, three to redo."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik met twee vingers om ongedaan te maken en met drie om opnieuw uit te voeren."
           }
         }
       }
@@ -1107,6 +1337,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uitzoomen"
+          }
+        }
+      }
+    },
+    "There’s nothing on this board to export." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد ما يمكن تصديره على هذه اللوحة."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There’s nothing on this board to export."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op dit bord staat niets om te exporteren."
           }
         }
       }

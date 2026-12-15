@@ -42,7 +42,7 @@ enum LumenEpub {
 
 // MARK: - Title
 
-/// The book's title over its chapter and author (board `title-pill`): semibold 13 over medium 11, so both lines fit
+/// The book's title over its chapter and author (board `title-pill`): semibold 15 over medium 12, so both lines fit
 /// the bar's glass group in the bar's muted
 /// colour, leading on an iPad, centred on an iPhone. It wraps at the large text sizes; it never shrinks.
 struct LumenEpubTitle: View {
@@ -54,12 +54,12 @@ struct LumenEpubTitle: View {
     var body: some View {
         VStack(alignment: centred ? .center : .leading, spacing: 0) {
             Text(verbatim: title)
-                .font(.footnote.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
                 .lineLimit(wrappingAtLargeSizes: 1)
             if let subtitle {
                 Text(verbatim: subtitle)
-                    .font(.caption2.weight(.medium))
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(colors.onSurfaceMuted)
                     .lineLimit(wrappingAtLargeSizes: 1)
             }

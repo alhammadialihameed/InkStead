@@ -30,6 +30,7 @@ public struct InkTextField: View {
     private let prompt: Text?
     private let hint: Text?
     private let error: Text?
+    private let separateError: Bool
     private let kind: Kind
     private let optional: Text?
     private let strength: (InkPasswordStrength, Text)?
@@ -57,6 +58,7 @@ public struct InkTextField: View {
         prompt: Text? = nil,
         hint: Text? = nil,
         error: Text? = nil,
+        separateError: Bool = false,
         kind: Kind = .plain,
         optional: Text? = nil,
         strength: (InkPasswordStrength, Text)? = nil,
@@ -70,6 +72,7 @@ public struct InkTextField: View {
         self.prompt = prompt
         self.hint = hint
         self.error = error
+        self.separateError = separateError
         self.kind = kind
         self.optional = optional
         self.strength = strength
@@ -152,7 +155,7 @@ public struct InkTextField: View {
         .fixedSize(horizontal: false, vertical: true)
         // The label above is hidden from VoiceOver, so the field carries it: "Server address, text field, …".
         .accessibilityLabel(label)
-        .accessibilityHint(error ?? hint ?? Text(verbatim: ""))
+        .accessibilityHint((separateError ? nil : error) ?? hint ?? Text(verbatim: ""))
     }
 
     @ViewBuilder
@@ -197,7 +200,7 @@ public struct InkTextField: View {
                 .foregroundStyle(look.error)
                 .fixedSize(horizontal: false, vertical: true)
                 .transition(.opacity)
-                .accessibilityHidden(true)
+                .accessibilityHidden(!separateError)
         } else if let hint {
             hint
                 .font(.footnote)

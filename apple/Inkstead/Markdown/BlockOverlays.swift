@@ -89,7 +89,8 @@ final class BlockOverlayHost {
 
     /// Brings the overlays in step with the blocks after a restyle.
     func update(blocks: [MarkdownBlock], keys: [String], activeIndex: Int?, mode: MarkdownMode, text: NSString,
-                context: BlockOverlayContext, settings: RichBlockSettings, sourceOnly: Set<String>, checked: CheckedGroup?) {
+                context: BlockOverlayContext, settings: RichBlockSettings, sourceOnly: Set<String>, checked: CheckedGroup?,
+                changed: [NSRange]? = nil) {
         guard let textView else { return }
         var used = Set<String>()
         var newPlacements: [(String, Int)] = []
@@ -104,17 +105,26 @@ final class BlockOverlayHost {
                 }
                 guard index != activeIndex, RichBlockStyler.usesOverlay(block, settings: settings), !sourceOnly.contains(key) else { continue }
                 let view = overlay(for: key, kind: block.kind)
+                // A preceding edit shifts the anchor, but must not re-render an
+                // unchanged diagram or re-read an ink file. Column editors also
+                // retain absolute ranges, so refresh those when their offsets move.
+                let refresh = changed == nil || view.block == nil || view.blockIndex != index ||
+                    (block.kind == .columns && view.block?.columns != block.columns) ||
+                    (block.kind == .table && view.block?.table != block.table) ||
+                    changed?.contains(where: { NSIntersectionRange($0, block.range).length > 0 }) == true
                 view.block = block
                 view.blockIndex = index
-                let content = NSIntersectionRange(block.contentRange, NSRange(location: 0, length: text.length))
-                view.configure(block: block, source: text.substring(with: content), context: context)
-                reserved[key] = view.desiredHeight(width: width)
+                if refresh {
+                    let content = NSIntersectionRange(block.contentRange, NSRange(location: 0, length: text.length))
+                    view.configure(block: block, source: text.substring(with: content), context: context)
+                    reserved[key] = view.desiredHeight(width: width)
+                }
                 used.insert(key)
                 newPlacements.append((key, block.start))
             }
         }
         for (key, view) in views where !used.contains(key) {
-            view.removeFromSuperview()
+            Self.retire(view)
             views[key] = nil
             reserved[key] = nil
         }
@@ -146,6 +156,19 @@ final class BlockOverlayHost {
         textView.setNeedsLayout()
     }
 
+    /// Takes an overlay off the text view. One that holds the first responder (a live table cell being typed in when
+    /// the note switches to Source) is only hidden here and removed after this pass: removing it now resigns the cell
+    /// inside MarkdownTextView.updateUIView, the keyboard's animation asks SwiftUI to render within that same update,
+    /// and AttributeGraph reports a cycle on the main thread without end.
+    private static func retire(_ view: UIView) {
+        guard view.holdsFirstResponder else {
+            view.removeFromSuperview()
+            return
+        }
+        view.isHidden = true
+        DispatchQueue.main.async { view.removeFromSuperview() }
+    }
+
     private func overlay(for key: String, kind: MarkdownBlockKind) -> BlockOverlayView {
         if let view = views[key] { return view }
         let view: BlockOverlayView
@@ -155,6 +178,7 @@ final class BlockOverlayHost {
         case .columns: view = ColumnsOverlayView()
         case .base: view = BaseOverlayView()
         case .inkBlock: view = InkOverlayView()
+        case .table: view = LiveTableOverlayView()
         default: view = CodeOverlayView()
         }
         view.key = key
@@ -286,7 +310,7 @@ final class BlockOverlayHost {
     }
 
     func removeAll() {
-        views.values.forEach { $0.removeFromSuperview() }
+        views.values.forEach { Self.retire($0) }
         views = [:]
         reserved = [:]
         placements = []
@@ -1178,5 +1202,11 @@ final class OverlayControlTap: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         other.view is UITextView || other.view?.superview is UITextView
+    }
+}
+
+private extension UIView {
+    var holdsFirstResponder: Bool {
+        isFirstResponder || subviews.contains { $0.holdsFirstResponder }
     }
 }

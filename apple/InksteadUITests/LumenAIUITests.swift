@@ -4,7 +4,7 @@ import UIKit
 import XCTest
 
 /// AI in Lumen (`-lumen.ai`, Debug builds) on the Ask layout with invented text (`-lumen.ai.fixtures`, no engine and
-/// no key): every answer carries the AI mark, and with the flag off nothing of the Lumen look shows.
+/// no key): every answer carries the AI mark, including the default launch.
 final class LumenAIUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -12,7 +12,7 @@ final class LumenAIUITests: XCTestCase {
 
     @MainActor
     func testEveryAnswerCarriesTheAIMark() throws {
-        let app = LumenAI.openFixtures(lumen: true)
+        let app = LumenAI.openFixtures()
         let marks = app.descendants(matching: .any).matching(identifier: "ai.mark")
         // One in the engine's badge, one on each of the two answers.
         XCTAssertTrue(marks.element(boundBy: 2).waitForExistence(timeout: 5), "not every answer is marked AI: \(marks.count)")
@@ -22,16 +22,16 @@ final class LumenAIUITests: XCTestCase {
     }
 
     @MainActor
-    func testWithTheFlagOffTheAskLayoutIsAsBefore() throws {
-        let app = LumenAI.openFixtures(lumen: false)
+    func testDefaultAskLayoutLabelsTheEngine() throws {
+        let app = LumenAI.openFixtures()
         XCTAssertTrue(app.descendants(matching: .any)["ai.engine"].firstMatch.waitForExistence(timeout: 10), "no engine badge")
-        XCTAssertFalse(app.descendants(matching: .any)["ai.mark"].firstMatch.exists, "the Lumen AI mark shows with the flag off")
+        XCTAssertEqual(app.descendants(matching: .any)["ai.mark"].firstMatch.label, "Made with AI")
     }
 
     /// The summary is on its card with the AI mark.
     @MainActor
     func testTheSummaryCarriesTheAIMark() throws {
-        let app = LumenAI.openFixtures(lumen: true, screen: "summary")
+        let app = LumenAI.openFixtures(screen: "summary")
         let card = app.descendants(matching: .any)["ai.made"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "the summary is not on its card")
         XCTAssertTrue(card.descendants(matching: .any)["ai.mark"].firstMatch.exists, "the summary is not marked AI")
@@ -40,7 +40,7 @@ final class LumenAIUITests: XCTestCase {
     /// A note's view is on its card with the AI mark and where it was made.
     @MainActor
     func testAViewCarriesTheAIMarkAndWhereItWasMade() throws {
-        let app = LumenAI.openFixtures(lumen: true, screen: "views")
+        let app = LumenAI.openFixtures(screen: "views")
         let card = app.descendants(matching: .any)["ai.made"].firstMatch
         XCTAssertTrue(card.descendants(matching: .any)["ai.mark"].firstMatch.exists, "the view is not marked AI")
         XCTAssertTrue(app.staticTexts["ai.made.caption"].firstMatch.label.hasPrefix("Made on this device"))
@@ -50,7 +50,7 @@ final class LumenAIUITests: XCTestCase {
     /// and taking a passage out still changes what is sent.
     @MainActor
     func testTheSendSheetKeepsItsChoicesAndCancelIsAsWideAsSend() throws {
-        let app = LumenAI.openFixtures(lumen: true, screen: "send")
+        let app = LumenAI.openFixtures(screen: "send")
         let cancel = app.buttons["ai.consent.cancel"].firstMatch
         let send = app.buttons["ai.consent.send"].firstMatch
         XCTAssertTrue(cancel.exists, "no Cancel")
@@ -67,24 +67,23 @@ final class LumenAIUITests: XCTestCase {
             .firstMatch.waitForExistence(timeout: 3), "taking a passage out did not change what is sent: \(tokens.label)")
     }
 
-    /// With the flag off the sheet is as before: Cancel at its own width, apart from Send.
     @MainActor
-    func testTheSendSheetIsAsBeforeWithTheFlagOff() throws {
-        let app = LumenAI.openFixtures(lumen: false, screen: "send")
+    func testDefaultSendSheetMakesCancelAsAccessibleAsSend() throws {
+        let app = LumenAI.openFixtures(screen: "send")
         let cancel = app.buttons["ai.consent.cancel"].firstMatch
         let send = app.buttons["ai.consent.send"].firstMatch
-        XCTAssertGreaterThan(send.frame.minX - cancel.frame.maxX, 40, "the buttons moved together with the flag off")
-        XCTAssertFalse(app.descendants(matching: .any)["ai.mark"].firstMatch.exists)
+        XCTAssertTrue(cancel.isHittable && send.isHittable)
+        XCTAssertEqual(cancel.frame.width, send.frame.width, accuracy: 1)
     }
 }
 
 enum LumenAI {
     /// - Parameter screen: nil for Ask; "summary", "send" or "views" for that sheet's fixture.
     @MainActor
-    static func openFixtures(lumen: Bool, screen: String? = nil, language: String = "en", extra: [String] = []) -> XCUIApplication {
+    static func openFixtures(screen: String? = nil, language: String = "en", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         let fixture = screen.map { "-lumen.ai.fixtures.\($0)" } ?? "-lumen.ai.fixtures"
-        app.launchArguments += [fixture, "-lumen.fresh"] + (lumen ? ["-lumen.ai"] : []) + extra + UITestLaunch.fresh(language: language)
+        app.launchArguments += [fixture] + extra + UITestLaunch.fresh(language: language)
         UITestLaunch.silenceLogs(app)
         app.launch()
         let first = switch screen {
@@ -134,7 +133,7 @@ final class LumenAIShotsUITests: XCTestCase {
 
     @MainActor
     private func capture(_ screen: String?, name: String) throws {
-        let app = LumenAI.openFixtures(lumen: true, screen: screen, language: language, extra: ["-ui.theme", theme])
+        let app = LumenAI.openFixtures(screen: screen, language: language, extra: ["-ui.theme", theme])
         Thread.sleep(forTimeInterval: 1.5)
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
         let file = outputDir.appendingPathComponent("\(device)-\(theme)-\(language)-ai-\(name).png")

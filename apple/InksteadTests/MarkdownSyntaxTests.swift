@@ -148,6 +148,18 @@ final class MarkdownSyntaxTests: XCTestCase {
         XCTAssertEqual(MarkdownPreview.tags("Notes #bio and #course/physics #third", count: 2), ["#bio", "#course/physics"])
     }
 
+    /// Train 5: the iPad tiles of Voice notes showed `<!-- inkstead:text id=… -->` as their first line.
+    func testPreviewLeavesOutHtmlComments() {
+        let voice = "# Inbox\n\n<!-- inkstead:text id=v_t note=\"a b\" -->\nJust text\n<!-- inkstead:voice id=v_1 dur=4.2 -->\nSpoken"
+        XCTAssertEqual(MarkdownPreview.lines(voice, title: "Inbox"), ["Just text", "Spoken"])
+        XCTAssertEqual(MarkdownPreview.lines("Before <!-- hidden --> after"), ["Before  after"])
+        XCTAssertEqual(MarkdownPreview.lines("<!-- one\ntwo -->\nShown"), ["Shown"])
+        // A comment in a code block is text.
+        XCTAssertEqual(MarkdownPreview.lines("```\n<!-- code -->\n```"), [])
+        // An unclosed comment inside a line is text, and the lines after it stay.
+        XCTAssertEqual(MarkdownPreview.lines("Kept <!-- text\nNext"), ["Kept <!-- text", "Next"])
+    }
+
     func testPreviewSkipsHeadingEqualToTitle() {
         let text = "---\ncourse: Physics\n---\n# The pendulum\n\nSecond lab.\n## Method"
         XCTAssertEqual(MarkdownPreview.lines(text, title: "The pendulum"), ["Second lab.", "Method"])

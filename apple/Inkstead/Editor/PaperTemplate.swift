@@ -28,10 +28,16 @@ enum PaperTemplate {
     private static let gridSpacing: CGFloat = 14.17  // 5 mm
     private static let dotDiameter: CGFloat = 1.2
 
+    // A board reports its full coordinate space. Only the viewport renderer can tile it.
+    static func canDrawPage(_ size: CGSize) -> Bool {
+        size.width > 0 && size.height > 0 && size.width < 1_000_000 && size.height < 1_000_000
+    }
+
     /// Draws the pattern for `name` on a page of `size` points. The context is
     /// in page points. Unknown names draw nothing, like a blank page.
     /// `rtl` puts the margin of lined paper on the right.
     static func draw(_ name: String, in ctx: CGContext, size: CGSize, line: CGColor, rtl: Bool = false) {
+        guard canDrawPage(size) else { return }
         ctx.saveGState()
         defer { ctx.restoreGState() }
         ctx.setStrokeColor(line)

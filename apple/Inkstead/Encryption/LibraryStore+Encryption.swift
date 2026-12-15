@@ -85,9 +85,18 @@ extension LibraryStore {
     /// that locked notebook (PAG-25).
     func tabTitle(_ tab: OpenTab) -> String {
         _ = revision
-        guard case .notebook = tab.item, encryption.lockedNotebooks.contains(tab.path),
-              let entry = try? backend?.item(tab.path), entry.titleHidden else { return tab.title }
-        return entry.shownName
+        let isNotebook = if case .notebook = tab.item { true } else { false }
+        let locked = isNotebook && encryption.lockedNotebooks.contains(tab.path)
+        let entry = locked ? try? backend?.item(tab.path) : nil
+        return Self.tabTitle(tab.title, lockedNotebook: locked, titleHidden: entry.map(\.titleHidden))
+    }
+
+    /// Only a locked notebook hides its title, as the core decides (`titleHidden`); encrypted notes and password
+    /// PDFs show the file name. A locked notebook that can't be read says "Locked notebook": a title never shows
+    /// because a check failed.
+    static func tabTitle(_ title: String, lockedNotebook: Bool, titleHidden: Bool?) -> String {
+        guard lockedNotebook else { return title }
+        return titleHidden == false ? title : EL.tr("Locked notebook")
     }
 
     func refreshEncryption() {
@@ -115,13 +124,30 @@ extension LibraryStore {
     /// Called every 30 seconds while the app is in front, and when it comes
     /// or goes; the core decides whether the auto-lock time has passed.
     func lockEncryptionIfIdle(inBackground: Bool) {
-        guard let backend, encryption.isUnlocked else { return }
-        _ = try? backend.lockEncryptionIfIdle(inBackground: inBackground)
+        // A failed lock can leave sealed edits in memory. The core retries
+        // their persistence on each idle check, even while locked.
+        guard let backend else { return }
+        do {
+            if try backend.lockEncryptionIfIdle(inBackground: inBackground) { refreshEncryption() }
+        } catch {
+            // The core can still drop the keys after a save fails.
+            refreshEncryption()
+            errorMessage = EncryptionFailure(error).message
+        }
     }
 
     func lockEncryptionNow() {
-        try? backend?.lockEncryption()
-        Announcer.say(AL.tr("Encrypted notes locked"), important: true)
+        guard let backend else { return }
+        do {
+            try backend.lockEncryption()
+            refreshEncryption()
+            if encryption.isSetUp && !encryption.isUnlocked {
+                Announcer.say(AL.tr("Encrypted notes locked"), important: true)
+            }
+        } catch {
+            refreshEncryption()
+            errorMessage = EncryptionFailure(error).message
+        }
     }
 
     /// "Encrypt…" in the item menu.
@@ -263,11 +289,31 @@ extension LibraryStore {
     }
 }
 
+/// Which of the password-screen hosts presents: the shell, or the screen covering it (the open items). A sheet
+/// can't be presented under a full-screen cover, so the shell's host asked in vain while an item was open, and a
+/// locked tab showed only its Unlock button (train 5, `locked`).
+enum EncryptionPromptHost {
+    static func presents(isCovering: Bool, coveringScreens: Int) -> Bool {
+        isCovering == (coveringScreens > 0)
+    }
+}
+
 /// The library's password screens and confirmations.
 private struct EncryptionPrompts: ViewModifier {
     @Bindable var store: LibraryStore
+    let isCovering: Bool
 
     @Environment(\.inkColors) private var colors
+
+    private var isOnTop: Bool {
+        EncryptionPromptHost.presents(isCovering: isCovering, coveringScreens: store.coveringScreens)
+    }
+
+    private var prompt: Binding<EncryptionPrompt?> {
+        Binding(get: { isOnTop ? store.encryptionPrompt : nil }, set: { store.encryptionPrompt = $0 })
+    }
+
+    private var confirms: Bool { isOnTop && store.encryptionConfirm != nil }
 
     func body(content: Content) -> some View {
         content
@@ -278,7 +324,7 @@ private struct EncryptionPrompts: ViewModifier {
                     store.encryptionPrompt = .unlock(then: nil)
                 }
             }
-            .sheet(item: $store.encryptionPrompt) { prompt in
+            .sheet(item: prompt) { prompt in
                 Group {
                     if let backend = store.backend {
                         sheet(prompt, backend: backend)
@@ -288,7 +334,7 @@ private struct EncryptionPrompts: ViewModifier {
             }
             .inkAlert(
                 Text(verbatim: confirmTitle),
-                isPresented: Binding(get: { store.encryptionConfirm != nil }, set: { if !$0 { store.encryptionConfirm = nil } }),
+                isPresented: Binding(get: { confirms }, set: { if !$0 { store.encryptionConfirm = nil } }),
                 message: store.encryptionConfirm.map { Text(verbatim: confirmMessage($0)) },
                 actions: store.encryptionConfirm.map(confirmActions) ?? []
             )
@@ -467,7 +513,8 @@ struct EncryptionUnlockScreen: View {
 }
 
 extension View {
-    func encryptionPrompts(_ store: LibraryStore) -> some View {
-        modifier(EncryptionPrompts(store: store))
+    /// `isCovering` for a cover over the shell (the open items); only the screen on top asks.
+    func encryptionPrompts(_ store: LibraryStore, isCovering: Bool = false) -> some View {
+        modifier(EncryptionPrompts(store: store, isCovering: isCovering))
     }
 }

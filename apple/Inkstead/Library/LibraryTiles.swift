@@ -80,7 +80,7 @@ struct ActivityText: View {
     @State private var activityRevision = 0
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
+        TimelineView(.periodic(from: ShellClock.start, by: 30)) { context in
             // Read in here so a tick or a change of activity relabels it.
             let _ = activityRevision
             Text(verbatim: Self.label(for: entry, now: context.date, locale: locale))
@@ -272,7 +272,7 @@ private struct CoverLabel: View {
 
 /// The sample notebook's tile: its first page, drawn from the page's saved
 /// preview on the page color, with "Sample" on it.
-private struct SamplePageArt: View {
+struct SamplePageArt: View {
     let entry: LibraryEntry
 
     @Environment(LibraryStore.self) private var store
@@ -322,15 +322,25 @@ private struct SamplePageArt: View {
                     : UIFont(descriptor: UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body).withDesign(.serif)
                         ?? UIFontDescriptor(), size: line.size * scale))
                     ?? .systemFont(ofSize: line.size * scale)
-                let string = NSAttributedString(string: line.text, attributes: [.font: font, .foregroundColor: line.color])
-                string.draw(at: CGPoint(x: line.x * scale, y: line.y * scale - font.ascender))
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.baseWritingDirection = line.rightToLeft ? .rightToLeft : .leftToRight
+                let string = NSAttributedString(string: line.text, attributes: [
+                    .font: font, .foregroundColor: line.color, .paragraphStyle: paragraph
+                ])
+                string.draw(at: CGPoint(x: line.left(scale: scale, width: string.size().width), y: line.y * scale - font.ascender))
             }
         }
     }
 
-    private struct TextLine {
+    struct TextLine {
         var x: CGFloat, y: CGFloat, size: CGFloat
         var family: String, bold: Bool, color: UIColor, text: String
+        var rightToLeft: Bool
+
+        // SVG anchors the start of the line. UIKit draws from its left edge in either direction.
+        func left(scale: CGFloat, width: CGFloat) -> CGFloat {
+            x * scale - (rightToLeft ? width : 0)
+        }
     }
 
     /// "#RRGGBB" as a color; the ink black without one.
@@ -341,7 +351,7 @@ private struct SamplePageArt: View {
     }
 
     /// The `<text>` elements of a page preview, with their place, size and face.
-    private static func texts(in svg: String) -> [TextLine] {
+    static func texts(in svg: String) -> [TextLine] {
         guard let element = try? NSRegularExpression(pattern: #"<text ([^>]*)>([^<]*)</text>"#) else { return [] }
         let source = svg as NSString
         return element.matches(in: svg, range: NSRange(location: 0, length: source.length)).compactMap { match in
@@ -357,7 +367,7 @@ private struct SamplePageArt: View {
             return TextLine(
                 x: x, y: y, size: value("font-size").flatMap(Double.init) ?? 15,
                 family: value("font-family") ?? "serif", bold: (value("font-weight").flatMap(Int.init) ?? 400) >= 600,
-                color: color(value("fill")), text: text
+                color: color(value("fill")), text: text, rightToLeft: value("direction") == "rtl"
             )
         }
     }

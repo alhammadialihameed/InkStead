@@ -13,6 +13,7 @@ final class PDFReaderUITests: XCTestCase {
     private func launch(_ extra: [String] = []) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += ["-demo.coreGaps"] + extra
         app.launchArguments += UITestLaunch.fresh()
         // The one-time hint stays out of the way of what the tests tap.
@@ -145,18 +146,45 @@ final class PDFReaderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].firstMatch.waitForExistence(timeout: 5), "the page pill did not open the contents")
     }
 
+    /// The file name is public. The PDF view, metadata and rendered previews
+    /// must stay out of the accessibility tree until the password succeeds.
+    @MainActor
+    func testLockedLumenPDFExposesOnlyItsFileNameAndPrompt() {
+        let app = launch(["-demo.readerStates", "-lumen.pdf", "-lumen.shell"])
+        XCTAssertTrue(open("Exam 2025", app))
+        let field = app.secureTextFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        let elements = app.descendants(matching: .any)
+        let file = elements["pdf.state.title"].firstMatch
+        XCTAssertEqual(file.label, "Exam 2025.pdf")
+        let privateContent = NSPredicate(format: "identifier IN %@ OR identifier BEGINSWITH %@", [
+            "pdf.title", "pdf.pages", "pdf.view", "pdf.strip", "pdf.pagePill", "pdf.pageNumber",
+            "pdf.sidebar", "pdf.inspector", "pdf.scrubber", "pdf.more.info", "pdf.annotated.results"
+        ], "pdf.thumbnail.")
+        XCTAssertFalse(elements.matching(privateContent).firstMatch.exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@", "Exam 2025", "Page 1 of 1")).firstMatch.exists)
+        field.tap()
+        field.typeText("wrong")
+        app.buttons["pdf.password.open"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["That password didn't work. Check caps lock and try again."].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(elements.matching(privateContent).firstMatch.exists)
+        XCTAssertEqual(file.label, "Exam 2025.pdf")
+    }
+
     /// A wrong password clears the field and says what to check; Open waits for new typing.
     @MainActor
     func testAWrongPasswordClearsTheFieldAndSaysWhatToCheck() throws {
         let app = launch(["-demo.readerStates"])
         XCTAssertTrue(open("Exam 2025", app), "the locked PDF is not in the library")
         let field = app.secureTextFields.firstMatch
-        if !field.waitForExistence(timeout: 20) {
-            if app.descendants(matching: .any)["pdf.damaged"].exists {
-                throw XCTSkip("the PDF engine does not open password-protected files yet (needs the core)")
-            }
-            XCTFail("no password field")
-        }
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.descendants(matching: .any)["pdf.password.remember"].exists)
+        field.tap()
+        field.typeText("unsent")
+        app.buttons["pdf.password.cancel"].firstMatch.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(open("Exam 2025", app))
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
         let openButton = app.buttons["pdf.password.open"].firstMatch
         XCTAssertFalse(openButton.isEnabled, "Open works without a password")
         field.tap()

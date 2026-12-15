@@ -355,12 +355,22 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
     /// changes (rotation, split view).
     private var lastFit: CGFloat = 0
     private var lastViewportSize: CGSize = .zero
+    var fillsPaperWidth = false {
+        didSet { if oldValue != fillsPaperWidth { setNeedsLayout() } }
+    }
+
+    static func paperMargin(width: CGFloat, fullWidth: Bool) -> CGFloat {
+        fullWidth ? 0 : (width > 700 ? Tokens.Spacing.s8 : Tokens.Spacing.s3)
+    }
+
     var inspectorInset: UIEdgeInsets = .zero {
         didSet {
             if inspectorInset != oldValue { setNeedsLayout() }
         }
     }
     private(set) var isWhiteboard = false
+    var lumenWhiteboard = LumenFlags.shared.whiteboard
+    private var lastBoardSize: CGSize = .zero
     private var pendingFocus: CGPoint?
 
     /// Half the side of the whiteboard area in points. The core allows
@@ -528,7 +538,14 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             drawAtFirstFit: !didFitInitially
         )
         if isWhiteboard {
-            pendingFocus = content.focus ?? .zero
+            if lumenWhiteboard, samePage, wasWhiteboard, didFitInitially, !visiblePageRect.isEmpty {
+                // A sheet may republish the same page. Keep the point the user was looking at.
+                let visible = visiblePageRect
+                pendingFocus = CGPoint(x: visible.midX, y: visible.midY)
+            } else {
+                lastBoardSize = .zero
+                pendingFocus = content.focus ?? .zero
+            }
         }
         setNeedsLayout()
         if !isWhiteboard {
@@ -608,7 +625,7 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
 
     /// Page width: the widest page fills the view's width.
     private var fitWidthScale: CGFloat {
-        let margin = bounds.width > 700 ? Tokens.Spacing.s8 : Tokens.Spacing.s3
+        let margin = Self.paperMargin(width: bounds.width, fullWidth: fillsPaperWidth && !isHorizontalFlow)
         return max(0.1, (bounds.width - 2 * margin) / largestPage.width)
     }
 
@@ -655,13 +672,31 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         if isWhiteboard {
             setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: 1, wholePage: nil))
             scrollView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: keyboardOverlap, right: 0)
+            let size = scrollView.bounds.size
+            if lumenWhiteboard, size.width <= 0 || size.height <= 0 { return }
             if !didFitInitially {
                 didFitInitially = true
                 scrollView.zoomScale = 1
-                pageView.updateResolution(zoom: 1)
+                if lumenWhiteboard {
+                    // Centering below synchronously paints the visible tiles. Drawing at
+                    // the uncentered origin first would produce an empty first bitmap.
+                    pageView.zoomDidChange(1)
+                } else {
+                    pageView.updateResolution(zoom: 1)
+                }
             }
+            let previous = lastBoardSize
+            if lumenWhiteboard { lastBoardSize = size }
             if let focus = pendingFocus {
                 pendingFocus = nil
+                center(onPage: focus, animated: false)
+            } else if lumenWhiteboard, previous != size, previous != .zero, !isZooming {
+                // UIKit has resized the scroll view. Preserve the old center in
+                // document coordinates, including when a sheet stops covering it.
+                let visible = visiblePageRect
+                let zoom = scrollView.zoomScale
+                let focus = CGPoint(x: visible.minX + previous.width / (2 * zoom),
+                                    y: visible.minY + previous.height / (2 * zoom))
                 center(onPage: focus, animated: false)
             }
             zoomWindow?.frame = zoomWindowFrame
@@ -674,7 +709,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
         lastViewportSize = scrollView.bounds.size
         let zoomBefore = scrollView.zoomScale
         let offset = scrollView.contentOffset
-        let atTop = offset.y <= -scrollView.contentInset.top + 1
+        let previousTop = scrollView.contentInset.top
+        let atTop = offset.y <= -previousTop + 1
         lastFit = fit
         setZoomLimits(pageView.touchState.model.zoomLimits(pageWidth: fitWidthScale, wholePage: isHorizontalFlow ? fit : nil))
         let firstFit = !didFitInitially
@@ -690,6 +726,8 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             // The live page's top: a notebook opens at its last page.
             let top = pageView.frame.minY * scrollView.zoomScale - scrollView.contentInset.top
             scrollView.contentOffset = CGPoint(x: -scrollView.contentInset.left + inspectorInset.left, y: top)
+        } else if atTop, !isZooming, previousTop != scrollView.contentInset.top, previousSize == lastViewportSize {
+            scrollView.contentOffset.y = -scrollView.contentInset.top
         } else if !isHorizontalFlow, !isZooming, previousSize != lastViewportSize {
             let ratio = scrollView.zoomScale / zoomBefore
             let inset = scrollView.contentInset
@@ -714,17 +752,17 @@ final class InkCanvasView: UIView, UIScrollViewDelegate, UIPencilInteractionDele
             let zoom = scrollView.zoomScale
             let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - bottomClearance - contentSize.height * zoom) / 2)
             scrollView.contentInset = UIEdgeInsets(
-                top: vertical, left: max(0, (scrollView.bounds.width - leftmost.width * zoom) / 2),
+                top: max(inspectorInset.top, vertical), left: max(0, (scrollView.bounds.width - leftmost.width * zoom) / 2),
                 bottom: vertical + bottomClearance + keyboardOverlap, right: max(0, (scrollView.bounds.width - rightmost.width * zoom) / 2)
             )
             return
         }
         let content = CGSize(width: contentSize.width * scrollView.zoomScale, height: contentSize.height * scrollView.zoomScale)
         let horizontal = max(0, (scrollView.bounds.width - content.width) / 2)
-        let vertical = max(Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
+        let vertical = max(fillsPaperWidth ? 0 : Tokens.Spacing.s4, (scrollView.bounds.height - content.height) / 2)
         // Room at the bottom so the last lines can be scrolled above the tool tray.
         let bottom = vertical + bottomClearance + keyboardOverlap
-        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal + inspectorInset.left,
+        scrollView.contentInset = UIEdgeInsets(top: max(inspectorInset.top, vertical), left: horizontal + inspectorInset.left,
                                                bottom: bottom, right: horizontal + inspectorInset.right)
     }
 
@@ -1576,6 +1614,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         render.openTape = []
         render.editingObject = nil
         render.darkPage = appearance.page.isDarkColor
+        render.boardFrameLabels = whiteboard && canvas?.lumenWhiteboard == true
         renderContext = render
         hiddenIDs = []
         events = []
@@ -2130,13 +2169,19 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
         }
     }
 
+    // The local background must never change the template synced to other devices.
+    static func boardBackground(_ template: String, lumen: Bool) -> String {
+        lumen && template == "blank" ? "dotted" : template
+    }
+
     /// Page, template and everything shown in `rect` (page points).
     private func drawPage(in ctx: CGContext, rect: CGRect, clip: Bool) {
         ctx.setFillColor(appearance.page.cgColor)
         ctx.fill(rect)
         let line = appearance.templateLine.cgColor
         if whiteboard {
-            CanvasRenderer.drawWhiteboardBackground(template, in: ctx, rect: rect, zoom: zoom, color: line)
+            let background = Self.boardBackground(template, lumen: LumenFlags.shared.whiteboard)
+            CanvasRenderer.drawWhiteboardBackground(background, in: ctx, rect: rect, zoom: zoom, color: line)
         } else {
             PaperTemplate.draw(template, in: ctx, size: pageSize, line: line, rtl: rtl)
         }

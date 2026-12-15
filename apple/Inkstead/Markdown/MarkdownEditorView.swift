@@ -354,7 +354,9 @@ struct MarkdownEditorView: View {
             }
         }
         .fullScreenCover(isPresented: $presenting) {
-            SlideShowView(library: model.library, notePath: model.path, text: model.text) { presenting = false }
+            SlideShowView(library: model.library, notePath: model.path, text: model.text,
+                          onApplyEdit: { model.applyCoreEdit($0) },
+                          onClose: { presenting = false })
                 .inkThemed()
         }
         .sheet(item: Binding(get: { baseSource.map(BaseSheetItem.init) }, set: { baseSource = $0?.source })) { item in
@@ -415,15 +417,21 @@ struct MarkdownEditorView: View {
             store.notePosition(path: model.path)
             model.startPresence()
         }
+        .task(id: model.path) {
+            // A PDF's annotations open for reading if the original still exists.
+            let path = model.path
+            annotatedPDF = nil
+            guard path.lowercased().hasSuffix(".pdf.md") else { return }
+            let pdf = String(path.dropLast(3))
+            let library = UncheckedSendable(model.library)
+            let exists = await Task.detached(priority: .userInitiated) {
+                (try? library.value.item(pdf)) != nil
+            }.value
+            guard exists, !Task.isCancelled, model.path == path else { return }
+            annotatedPDF = pdf
+            if model.mode != .reading { model.setMode(.reading) }
+        }
         .onAppear {
-            // P7: the annotations file of a PDF opens in reading mode.
-            if model.path.lowercased().hasSuffix(".pdf.md") {
-                let pdf = String(model.path.dropLast(3))
-                if (try? model.library.item(pdf)) != nil {
-                    annotatedPDF = pdf
-                    if model.mode != .reading { model.setMode(.reading) }
-                }
-            }
             if graphFollows {
                 graphFollows = false
                 infoTab = .graph
@@ -1035,66 +1043,51 @@ private struct MarkdownTitleBar: View {
         .readsAIState(aiService, into: $aiState)
     }
 
-    /// Lumen (boards read/markdown): on an iPad the title pill (Back, Outline, the title over its folder and view)
-    /// and the bar's groups on glass: Undo and Redo; the view, the blocks, Views, Info, Share and More. On an iPhone
-    /// Back on its own, the title in the middle, and the view, Info and More (Redo is in More). No line under the
-    /// bar: the controls float on the page.
+    @Environment(\.workspacePane) private var pane
+
+    @State private var readerFiles: LumenReaderFiles?
+
+    private var fileRequest: LumenReaderFiles.Request? {
+        guard LumenMarkdown.isOn, !isCompact else { return nil }
+        return LumenReaderFiles.Request(store: store, library: model.library, path: model.path)
+    }
+
+    private var currentFiles: LumenReaderFiles? {
+        readerFiles?.request == fileRequest ? readerFiles : nil
+    }
+
     private var lumenBar: some View {
-        LumenGlassGroup {
-            HStack(spacing: Tokens.Spacing.s3) {
-                if isCompact {
-                    LumenGlassCircle { backButton }
-                    Spacer(minLength: 0)
-                    lumenPhoneTitle
-                        .layoutPriority(1)
-                    Spacer(minLength: 0)
-                    LumenGlassCapsule {
-                        undoButton
-                        if model.editorMode == .advanced {
-                            viewShortcut
-                        }
-                        viewsButton
-                        infoButton
-                        moreMenu
-                    }
-                } else {
-                    LumenTitlePill {
-                        backButton
-                        outlineButton
-                    } title: {
-                        lumenTitleBlock
-                    }
-                    .beforeFold()
-                    .layoutPriority(1)
-                    Spacer(minLength: Tokens.Spacing.s2)
-                    PresenceBar(path: model.path)
-                    LumenGlassCapsule {
-                        undoButton
-                        redoButton
-                    }
-                    LumenGlassCapsule {
-                        if model.editorMode == .advanced {
-                            modePicker
-                            viewShortcut
-                            if model.mode != .reading {
-                                InsertBlockMenu(model: model, onTemplate: onTemplate)
-                            }
-                        }
-                        viewsButton
-                        infoButton
-                        shareMenu
-                        moreMenu
-                    }
-                }
+        LumenReaderHeader {
+            backButton
+        } title: {
+            if !isCompact { outlineButton }
+            lumenTitleBlock.beforeFold()
+        } actions: {
+            if !isCompact {
+                PresenceBar(path: model.path)
+                undoButton
+                redoButton
+                barDivider
             }
+            if model.editorMode == .advanced {
+                viewShortcut
+                modePicker
+                if !isCompact && model.mode != .reading { InsertBlockMenu(model: model, onTemplate: onTemplate) }
+            }
+            viewsButton
+            infoButton
+            if !isCompact { shareMenu }
+            moreMenu
         }
         .font(.body)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .padding(.horizontal, isCompact ? Tokens.Spacing.s4 : Tokens.Spacing.s4)
-        .padding(.vertical, Tokens.Spacing.s2)
-        .frame(minHeight: 68)
         .background(colors.surface)
         .accessibilityElement(children: .contain)
+        .task(id: fileRequest) {
+            guard let request = fileRequest else { readerFiles = nil; return }
+            let result = await LumenReaderFiles.read(request, in: model.library, markdown: true)
+            guard !Task.isCancelled, request == fileRequest else { return }
+            readerFiles = result
+        }
         .accessibilityIdentifier("markdown.titleBar")
         .readsAIState(aiService, into: $aiState)
     }
@@ -1102,12 +1095,15 @@ private struct MarkdownTitleBar: View {
     /// The pill's words: the title (semibold 15) over the folder and the open view (medium 12, muted).
     private var lumenTitleBlock: some View {
         InkTapArea(action: onRename) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: isCompact ? .center : .leading, spacing: 1) {
                 Text(verbatim: model.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
                     .lineLimit(1)
-                Text(verbatim: lumenSubtitle)
+                Group {
+                    if isCompact { Text(model.mode.title) }
+                    else { Text(verbatim: lumenSubtitle) }
+                }
                     .font(.caption.weight(.medium))
                     .foregroundStyle(colors.onSurfaceMuted)
                     .lineLimit(1)
@@ -1119,29 +1115,6 @@ private struct MarkdownTitleBar: View {
         .accessibilityIdentifier("markdown.title")
     }
 
-    /// The iPhone's title in the middle of the bar: the title over the open view.
-    private var lumenPhoneTitle: some View {
-        InkTapArea(action: onRename) {
-            VStack(spacing: 1) {
-                Text(verbatim: model.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                    .lineLimit(1)
-                if model.editorMode == .advanced {
-                    Text(model.mode.title)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .lineLimit(1)
-                }
-            }
-            .frame(minHeight: Tokens.Size.hitTarget)
-        }
-        .accessibilityHint(Text("Rename note"))
-        .accessibilityShowsLargeContentViewer { Text(verbatim: model.title) }
-        .accessibilityIdentifier("markdown.title")
-    }
-
-    /// "Thesis · Live": the folder, then the open view in the Advanced editor.
     private var lumenSubtitle: String {
         guard model.editorMode == .advanced else { return context }
         let view = switch model.mode {
@@ -1153,7 +1126,16 @@ private struct MarkdownTitleBar: View {
     }
 
     private var backButton: some View {
-        TitleBarButton(label: backTitle, id: "markdown.back", action: onBack) {
+        // Back still pops a linked note before leaving the root document.
+        let library = LumenMarkdown.isOn && LumenFlags.shared.shell && pane?.path == model.path ? pane?.onLibrary : nil
+        return TitleBarButton(label: library == nil ? backTitle : Text(verbatim: WSL.tr("Library")), id: "markdown.back", action: {
+            if let library {
+                model.saveNow()
+                library()
+            } else {
+                onBack()
+            }
+        }) {
             Image(systemName: "chevron.backward")
         }
     }
@@ -1216,7 +1198,7 @@ private struct MarkdownTitleBar: View {
 
     @ViewBuilder
     private var shareMenu: some View {
-        if let url = model.library.fileURL(for: model.path) {
+        if let url = LumenMarkdown.isOn ? currentFiles?.shareURL : model.library.fileURL(for: model.path) {
             InkMenuButton {
                 ShareLink(item: url) {
                     Label("Share", systemImage: "square.and.arrow.up")
@@ -1250,7 +1232,15 @@ private struct MarkdownTitleBar: View {
 
     private var moreMenu: some View {
         InkMenuButton {
-            if isCompact && model.editorMode == .advanced {
+            if LumenMarkdown.isOn {
+                if isCompact {
+                    InkMenuItemButton("Undo", systemImage: "arrow.uturn.backward", action: model.undo)
+                        .disabled(!model.canUndo)
+                        .accessibilityIdentifier("markdown.undo")
+                }
+                LumenReaderTabActions(close: onBack)
+            }
+            if !LumenMarkdown.isOn && isCompact && model.editorMode == .advanced {
                 viewsPicker
             }
             // #184: the editor in use; opens the Simple / Advanced sheet.
@@ -1319,7 +1309,7 @@ private struct MarkdownTitleBar: View {
             InkMenuItemButton("Delete", systemImage: "trash", role: .destructive) { onDelete() }
                 .accessibilityIdentifier("markdown.delete")
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: LumenMarkdown.isOn ? "ellipsis" : "ellipsis.circle")
                 .foregroundStyle(colors.onSurface)
                 .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
         }
@@ -1344,7 +1334,7 @@ private struct MarkdownTitleBar: View {
                     Text("View")
                 }
             } label: {
-                Image(systemName: model.mode == .reading ? "book" : (model.mode == .source ? "chevron.left.forwardslash.chevron.right" : "text.cursor"))
+                Image(systemName: LumenMarkdown.isOn || model.mode == .reading ? "book" : (model.mode == .source ? "chevron.left.forwardslash.chevron.right" : "text.cursor"))
                     .foregroundStyle(colors.onSurface)
                     .frame(width: Tokens.Size.hitTarget, height: Tokens.Size.hitTarget)
             }
@@ -1473,19 +1463,29 @@ private struct FormattingBar: View {
         HStack(spacing: 2) {
             button(.heading, Text("Heading"), isOn: headingLevel > 0) {
                 HStack(alignment: .lastTextBaseline, spacing: 1) {
-                    Text(verbatim: "H").font(.reading(.body, weight: .semibold))
+                    Text(verbatim: "H").font(LumenMarkdown.isOn ? .body.weight(.medium) : .reading(.body, weight: .semibold))
                     if headingLevel > 0 {
                         Text(verbatim: "\(headingLevel)").font(.caption2.weight(.semibold))
                     }
                 }
             }
-            button(.bold, Text("Bold")) { Text(verbatim: "B").font(.body.weight(.heavy)) }
-            button(.italic, Text("Italic")) { Text(verbatim: "I").font(.reading(.title3).italic()) }
+            button(.bold, Text("Bold")) { Text(verbatim: "B").font(.body.weight(LumenMarkdown.isOn ? .semibold : .heavy)) }
+            button(.italic, Text("Italic")) { Text(verbatim: "I").font(LumenMarkdown.isOn ? .body.italic() : .reading(.title3).italic()) }
+            if LumenMarkdown.isOn {
+                button(.strike, Text("Strikethrough")) { Image(systemName: "strikethrough") }
+                button(.highlight, Text("Highlight")) { Image(systemName: "highlighter") }
+                button(.code, Text("Code")) { Image(systemName: "chevron.left.forwardslash.chevron.right") }
+                divider
+                button(.link, Text("Link")) { Image(systemName: "link") }
+            }
             button(.wikilink, Text("Link to a note"), isOn: model.linkQuery != nil, minWidth: 46) {
                 Text(verbatim: "[[ ]]").font(.system(.footnote, design: .monospaced).weight(.semibold)).kerning(-1)
             }
-            divider
+            if !LumenMarkdown.isOn { divider }
             button(.bullet, Text("Bulleted list")) { Image(systemName: "list.bullet") }
+            if LumenMarkdown.isOn {
+                button(.numbered, Text("Numbered list")) { Image(systemName: "list.number") }
+            }
             button(.task, Text("Task"), isOn: model.currentTaskLine != nil) { Image(systemName: "checkmark.square") }
             button(.quote, Text("Quote")) { Image(systemName: "text.quote") }
             divider
@@ -1534,19 +1534,21 @@ private struct FormattingBar: View {
                     Image(systemName: "calendar.badge.clock")
                 }
             }
-            InkMenuButton {
-                menuButton(.strike, "Strikethrough", "strikethrough")
-                menuButton(.highlight, "Highlight", "highlighter")
-                menuButton(.code, "Code", "chevron.left.forwardslash.chevron.right")
-                menuButton(.link, "Link", "link")
-                menuButton(.numbered, "Numbered list", "list.number")
-            } label: {
-                barLabel { Image(systemName: "ellipsis") }
+            if !LumenMarkdown.isOn {
+                InkMenuButton {
+                    menuButton(.strike, "Strikethrough", "strikethrough")
+                    menuButton(.highlight, "Highlight", "highlighter")
+                    menuButton(.code, "Code", "chevron.left.forwardslash.chevron.right")
+                    menuButton(.link, "Link", "link")
+                    menuButton(.numbered, "Numbered list", "list.number")
+                } label: {
+                    barLabel { Image(systemName: "ellipsis") }
+                }
+                .accessibilityLabel(Text("More formatting"))
+                .accessibilityIdentifier("format.more")
             }
-            .accessibilityLabel(Text("More formatting"))
-            .accessibilityIdentifier("format.more")
         }
-        .padding(.horizontal, Tokens.Spacing.s2)
+        .padding(.horizontal, LumenMarkdown.isOn ? 0 : Tokens.Spacing.s2)
         .padding(.vertical, 6)
         .fixedSize()
     }
@@ -1560,8 +1562,8 @@ private struct FormattingBar: View {
         icon()
             .foregroundStyle(isOn ? colors.onAccentContainer : colors.onSurface)
             .padding(.horizontal, 6)
-            .frame(minWidth: minWidth, minHeight: 40)
-            .inkSelected(isOn, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .frame(minWidth: LumenMarkdown.isOn ? max(44, minWidth) : minWidth, minHeight: LumenMarkdown.isOn ? 44 : 40)
+            .inkSelected(isOn, in: RoundedRectangle(cornerRadius: LumenMarkdown.isOn ? 22 : 11, style: .continuous))
             .contentShape(Rectangle())
     }
 

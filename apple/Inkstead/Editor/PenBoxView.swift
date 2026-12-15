@@ -10,6 +10,7 @@ struct PenBoxView: View {
     /// The Pen tab of the Lumen notebook inspector: the content alone, without its own close button or scrolling
     /// (the inspector has both).
     var inInspector = false
+    var lumen = false
 
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -31,6 +32,7 @@ struct PenBoxView: View {
 
     var body: some View {
         if inInspector {
+            let _ = EditorBodies.ran(.penPanel)
             content
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("penBox")
@@ -135,6 +137,8 @@ struct PenBoxView: View {
                     model.showsPenBox = false
                     dismiss()
                 }
+                // At the largest text the row squeezed Done to "Don / e"; the title beside it wraps instead.
+                .fixedSize(horizontal: true, vertical: false)
                 .accessibilityIdentifier("penBox.done")
             } else {
                 InkTapArea {
@@ -239,17 +243,26 @@ struct PenBoxView: View {
                         InkTapArea {
                             model.selectTool(.pen(tool))
                         } label: {
-                            Text(tool.name)
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
-                                .padding(.horizontal, Tokens.Spacing.s3)
-                                .padding(.vertical, 7)
-                                // Selected: fill and accent edge (its edge was accent-container, as faint as the fill).
-                                // Not selected: the outline-strong edge of a control (outline is decoration only, DS-3).
-                                .inkSelected(selected, in: Capsule(), unselectedFill: colors.surfaceRaised)
-                                .overlay { if !selected { Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1) } }
-                                .frame(minHeight: Tokens.Size.hitTarget)
+                            if lumen || inInspector {
+                                LumenDockTool(glyph: TrayGlyph(InkIcon.forTool(tool)) ?? .ballpoint,
+                                              ink: InkColor(hex: InkColor.opaque(model.styles[tool]?.color ?? ""))?.color ?? .black,
+                                              dock: .bottom, compact: true, selected: selected)
+                                    .background(colors.surfaceSunken, in: RoundedRectangle(cornerRadius: 12))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                            } else {
+                                Text(tool.name)
+                                    .font(.footnote.weight(.medium))
+                                    .foregroundStyle(selected ? colors.onAccentContainer : colors.onSurface)
+                                    .padding(.horizontal, Tokens.Spacing.s3)
+                                    .padding(.vertical, 7)
+                                    // Selected: fill and accent edge (its edge was accent-container, as faint as the fill).
+                                    // Not selected: the outline-strong edge of a control (outline is decoration only, DS-3).
+                                    .inkSelected(selected, in: Capsule(), unselectedFill: colors.surfaceRaised)
+                                    .overlay { if !selected { Capsule().strokeBorder(colors.outlineStrong, lineWidth: 1) } }
+                                    .frame(minHeight: Tokens.Size.hitTarget)
+                            }
                         }
+                        .accessibilityLabel(tool.name)
                         .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }

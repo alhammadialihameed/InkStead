@@ -80,6 +80,7 @@ extension NotebookEditorModel {
     func canvasContent(for info: InkPageInfo) -> CanvasPageContent {
         var content = CanvasPageContent()
         content.objects = Perf.measure("content: objects") { (try? board?.objects()) ?? [] }
+        boardMarkers = info.isWhiteboard && LumenFlags.shared.whiteboard ? content.objects.map(LumenBoardMarker.init) : []
         Perf.measure("content: layers") { reloadLayers() }
         content.layers = layers
         templateArt = Perf.measure("content: template") { notebookCanvas?.templateArt(pageID: info.id) }
@@ -96,13 +97,14 @@ extension NotebookEditorModel {
         return content
     }
 
-    var renderContext: CanvasRenderContext {
+    var renderContext: CanvasRenderContext { renderContext(for: board) }
+
+    private func renderContext(for board: CanvasPageBackend?) -> CanvasRenderContext {
         var context = CanvasRenderContext()
         let notebook = notebookCanvas
         context.assetPath = { src in notebook?.assetPath(src) ?? src }
         let library = self.library
         context.markdownSpans = { text in library.markdownSpans(text) }
-        let board = self.board
         context.fragmentSVG = { text in
             // A sticker drawn as ink: an `.inkj` fragment, drawn through its SVG.
             text.hasPrefix("{") ? (try? board?.fragmentSVG(text)) : nil
@@ -158,8 +160,22 @@ extension NotebookEditorModel {
     // MARK: Editing helpers
 
     /// Book-keeping after the core changed the page; the canvas draws `change` itself.
-    func noteEdited(_ change: InkPageChange) {
-        strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
+    func updateBoardMarkers(_ change: InkPageChange) {
+        guard !change.addedObjects.isEmpty || !change.removedObjects.isEmpty,
+              currentPageIsWhiteboard, LumenFlags.shared.whiteboard else { return }
+        let replaced = Set(change.removedObjects + change.addedObjects.map(\.id))
+        boardMarkers = boardMarkers.filter { !replaced.contains($0.id) } + change.addedObjects.map(LumenBoardMarker.init)
+    }
+
+    func noteEdited(_ change: InkPageChange, pendingOnCanvas: Bool = false) {
+        updateBoardMarkers(change)
+        // Pen-up commits to the core before the canvas receives the change. Menu edits
+        // have already updated the canvas, so counting their delta again would double it.
+        if let canvas, !pendingOnCanvas {
+            strokeCount = canvas.strokeCount
+        } else {
+            strokeCount = max(0, (canvas?.strokeCount ?? strokeCount) + change.added.count - change.removed.count)
+        }
         refreshUndoState()
         if !change.isEmpty { markEdited() }
     }
@@ -407,7 +423,7 @@ extension NotebookEditorModel {
         )
         do {
             let result = try Perf.measure("pen-up: core commit") { try board.commit(style: style, points: points, options: options) }
-            Perf.measure("pen-up: note edited") { noteEdited(result.change) }
+            Perf.measure("pen-up: note edited") { noteEdited(result.change, pendingOnCanvas: true) }
             switch result.kind {
             case "scribble":
                 toast = EditorToast(message: CanvasL10n.tr("Scribbled out"), actionTitle: CanvasL10n.tr("Undo")) { [weak self] in
@@ -695,7 +711,7 @@ extension NotebookEditorModel {
 
     // MARK: Copy and paste (PEN-13)
 
-    func copySelection(cut: Bool = false) {
+    func copySelection(cut: Bool = false, pasteboard: UIPasteboard = .general) {
         guard let board, !canvasSelection.isEmpty else { return }
         do {
             let fragment = try board.copy(canvasSelection)
@@ -710,7 +726,12 @@ extension NotebookEditorModel {
                     }
                 }
             }
-            UIPasteboard.general.setItems([item])
+            pasteboard.setItems([item])
+            // A denied pasteboard read must never turn Cut into Delete.
+            if cut, pasteboard.data(forPasteboardType: CanvasPasteboard.fragmentType) != Data(fragment.utf8) {
+                errorMessage = CanvasL10n.tr("Could not verify the copy. The selection is still on the page.")
+                return
+            }
             let count = selectionCountPhrase
             if cut {
                 deleteSelection()
@@ -725,10 +746,9 @@ extension NotebookEditorModel {
     }
 
     /// Pastes ink, an image or text at a page point (PAG-14).
-    func paste(at point: CGPoint? = nil) {
+    func paste(at point: CGPoint? = nil, pasteboard: UIPasteboard = .general) {
         guard let board, !isReadOnly else { return }
         let at = point ?? defaultInsertPoint
-        let pasteboard = UIPasteboard.general
         do {
             if let data = pasteboard.data(forPasteboardType: CanvasPasteboard.fragmentType),
                let fragment = String(data: data, encoding: .utf8) {
@@ -1268,7 +1288,8 @@ extension NotebookEditorModel {
 
     func fitContent() {
         guard let board, let box = try? board.contentBounds(), !box.isNull, !box.isEmpty else { return }
-        canvas?.show(pageRect: box, animated: true)
+        let animate = !LumenFlags.shared.whiteboard || (!InkMotion.isOff && !InkMotion.isReduced)
+        canvas?.show(pageRect: box, animated: animate)
     }
 
     func centerWhiteboard(on point: CGPoint, animated: Bool = true) {
@@ -1437,6 +1458,7 @@ extension NotebookEditorModel {
 
     /// Exports the notebook as PDF, one PNG per chosen page, or an `.ink` notebook archive (`2:e2-export`, `13:export*`).
     func exportNotebook(options: NotebookExportOptions, pageIDs: [String], layerIDs: [String]) -> [URL]? {
+        emptyBoardExport = false
         flushSaves()
         let safeName = title.replacingOccurrences(of: "/", with: "-")
         let exportDir = FileManager.default.temporaryDirectory
@@ -1542,8 +1564,25 @@ extension NotebookEditorModel {
         let pageLookup = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
 
         for (index, pageID) in pageIDs.enumerated() {
-            let info = pageLookup[pageID]
-            let size = CGSize(width: max(info?.width ?? Units.a4.width, 1), height: max(info?.height ?? Units.a4.height, 1))
+            guard let info = pageLookup[pageID] else { return nil }
+            let fileURL = directory.appendingPathComponent("\(baseName)-page-\(index + 1).png")
+            // Branch before allocating a page-sized bitmap, including for old synced boards.
+            if info.isWhiteboard || !PaperTemplate.canDrawPage(info.size) {
+                do {
+                    let data = try boardPNG(info, allowedLayers: allowedLayers, includeTape: includeTape,
+                                            includeTemplate: includeTemplate, single: pageIDs.count == 1)
+                    try data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+                    urls.append(fileURL)
+                } catch BoardPNGError.empty {
+                    emptyBoardExport = true
+                    return nil
+                } catch {
+                    report(error)
+                    return nil
+                }
+                continue
+            }
+            let size = info.size
             let format = UIGraphicsImageRendererFormat()
             format.scale = 2.0
             format.opaque = true
@@ -1555,8 +1594,8 @@ extension NotebookEditorModel {
                 cg.setFillColor(UIColor.white.cgColor) // ink-content: exported PNG page paper background
                 cg.fill(CGRect(origin: .zero, size: size))
 
-                if includeTemplate, let template = info?.template, template != "blank" {
-                    drawExportTemplate(template, in: cg, size: size)
+                if includeTemplate, info.template != "blank" {
+                    drawExportTemplate(info.template, in: cg, size: size)
                 }
 
                 for stroke in strokes where stroke.outline.count >= 6 {
@@ -1575,7 +1614,6 @@ extension NotebookEditorModel {
                 }
             }
 
-            let fileURL = directory.appendingPathComponent("\(baseName)-page-\(index + 1).png")
             do {
                 try data.write(to: fileURL, options: .atomic)
                 urls.append(fileURL)
@@ -1587,7 +1625,63 @@ extension NotebookEditorModel {
         return urls.isEmpty ? nil : urls
     }
 
+    /// Notebook PNG export can select layers and omit tape. Measure only the items
+    /// that will actually be rendered, including objects left of the board origin.
+    private func boardPNG(_ info: InkPageInfo, allowedLayers: Set<String>, includeTape: Bool,
+                          includeTemplate: Bool, single: Bool) throws -> Data {
+        guard info.isWhiteboard, !info.locked, let notebookCanvas else { throw CocoaError(.fileReadNoPermission) }
+        let page = try notebook.openPage(id: info.id)
+        guard let board = page as? CanvasPageBackend else { throw CocoaError(.featureUnsupported) }
+        let strokes = try page.strokes().filter { includeTape || $0.style.tool != .tape }
+        let objects = try board.objects()
+        var layers = try notebookCanvas.layers(pageID: info.id)
+        if !allowedLayers.isEmpty {
+            for index in layers.indices {
+                layers[index].visible = allowedLayers.contains(layers[index].id)
+            }
+        }
+        let groups = CanvasRenderer.groups(
+            strokes: Dictionary(uniqueKeysWithValues: strokes.map { ($0.id, $0) }),
+            objects: Dictionary(uniqueKeysWithValues: objects.map { ($0.id, $0) }),
+            sequence: Dictionary(uniqueKeysWithValues: strokes.enumerated().map { ($0.element.id, $0.offset) }),
+            layers: layers, hidden: []
+        )
+        var bounds = CGRect.null
+        for group in groups where group.opacity > 0 {
+            for item in group.items {
+                switch item {
+                case .stroke(let stroke): bounds = bounds.union(stroke.bbox)
+                case .object(let object): bounds = bounds.union(object.bounds)
+                }
+            }
+        }
+        if single && bounds.isNull { throw BoardPNGError.empty }
+        // Keep the page in a multi-page export, even when it contains no marks.
+        let area = (bounds.isNull ? CGRect(origin: .zero, size: Units.a4) : bounds).insetBy(dx: -36, dy: -36)
+        guard area.width.isFinite, area.height.isFinite, area.minX.isFinite, area.minY.isFinite else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let scale = min(2, 4096 / max(area.width, area.height))
+        let pixels = CGSize(width: min(4096, ceil(area.width * scale)), height: min(4096, ceil(area.height * scale)))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let paperColor = includeTemplate ? paper(of: info.id).color : ""
+        let context = renderContext(for: board)
+        return UIGraphicsImageRenderer(size: pixels, format: format).pngData { renderer in
+            let cg = renderer.cgContext
+            cg.setFillColor(PaperColors.uiColor(paperColor).cgColor)
+            cg.fill(CGRect(origin: .zero, size: pixels))
+            cg.scaleBy(x: scale, y: scale)
+            cg.translateBy(x: -area.minX, y: -area.minY)
+            CanvasRenderer.draw(groups, in: cg, context: context)
+        }
+    }
+
+    private enum BoardPNGError: Error { case empty }
+
     private func drawExportTemplate(_ template: String, in cg: CGContext, size: CGSize) {
+        guard PaperTemplate.canDrawPage(size) else { return }
         cg.saveGState()
         cg.setStrokeColor(UIColor.systemGray4.withAlphaComponent(0.6).cgColor) // ink-content: exported template lines
         cg.setLineWidth(0.5)

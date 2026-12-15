@@ -23,6 +23,7 @@ final class LibraryReadyUITests: XCTestCase {
         var arguments = UITestLaunch.fresh()
         if let at = arguments.firstIndex(of: "-library.readyCard"), at + 1 < arguments.count { arguments[at + 1] = "YES" }
         app.launchArguments += arguments
+        app.launchArguments += ["-lumen.fresh"]
         UITestLaunch.silenceLogs(app)
         app.launch()
         if !PhoneLibrary.usesTabletShell(app) {

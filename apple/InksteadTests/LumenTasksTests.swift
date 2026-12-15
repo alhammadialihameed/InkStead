@@ -6,16 +6,19 @@ import XCTest
 import InksteadCore
 #endif
 
-/// The Lumen Tasks place (`LumenFlags.tasks`): off by default, its words in three languages, and presentation only:
+/// The Lumen Tasks place (`LumenFlags.tasks`): its words in three languages, and presentation only:
 /// the Lumen views reach no task, reminder or file-writing API; the rows and the quick add call the model as before.
 @MainActor
 final class LumenTasksTests: XCTestCase {
-    func testTheTasksFlagIsOffByDefault() {
-        let suite = UserDefaults(suiteName: "LumenTasksTests")!
-        suite.removePersistentDomain(forName: "LumenTasksTests")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).tasks)
+    func testOpenSummaryCountsSourcesSeparatelyFromTasks() {
+        XCTAssertEqual(TasksModel.openSummary(count: 0, sources: 0), KL.tr("\(0) open"))
+        XCTAssertEqual(TasksModel.openSummary(count: 2, sources: 1), KL.tr("\(2) open, from one source"))
+        XCTAssertEqual(TasksModel.openSummary(count: 2, sources: 2), KL.tr("\(2) open, from \(2) notes and files"))
+    }
+
+    func testTasksUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.tasks)
         XCTAssertEqual(LumenArea.tasks.key, "lumen.tasks")
-        XCTAssertEqual(LumenFlags.argument(for: .tasks), "-lumen.tasks")
     }
 
     /// The Lumen views draw: no reminder scheduling, ReminderPrivacy, task line writing or checkbox toggling of their

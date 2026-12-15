@@ -22,6 +22,11 @@ struct TemplatePickerSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    private var colorOnly: Bool {
+        guard case .change(let ids) = sheet else { return false }
+        return !model.allowsPaperPatterns(for: ids)
+    }
+
     private var isAdding: Bool { sheet == .add }
     /// Size and orientation are chosen for new pages only; a page keeps its size.
     private var choosesSize: Bool { !isChanging }
@@ -38,11 +43,11 @@ struct TemplatePickerSheet: View {
         VStack(spacing: 0) {
             header
             Rectangle().fill(colors.surfaceSunken).frame(height: 1)
-            categories
-            if stacked {
+            if !colorOnly { categories }
+            if stacked || colorOnly {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                        grid
+                        if !colorOnly { grid }
                         options
                     }
                     .padding(.horizontal, Tokens.Spacing.s6)
@@ -154,6 +159,7 @@ struct TemplatePickerSheet: View {
 
     /// "Lined, cream, A4 portrait": the paper the page will have.
     private var summary: String {
+        if colorOnly { return PaperColors.title(paper.color) }
         guard case .change(let ids) = sheet else { return paper.summary }
         let current = model.paper(of: ids.first ?? "")
         var shown = paper
@@ -234,7 +240,7 @@ struct TemplatePickerSheet: View {
                         .accessibilityIdentifier("template.where")
                 }
             }
-            if isAdding || isChanging {
+            if !colorOnly && (isAdding || isChanging) {
                 InkToggle(isOn: $useForNewPages) {
                     Text("Use for new pages")
                         .font(.subheadline)
@@ -305,7 +311,11 @@ struct TemplatePickerSheet: View {
                 case .add: model.addPage(paper: paper, position: position, useForNewPages: useForNewPages)
                 case .change(let ids):
                     // The overview changes the paper of several pages at once.
-                    for id in ids { model.setPaper(template: paper.template, color: paper.color, for: id) }
+                    for id in ids {
+                        // A mixed selection changes only color, preserving each regular page's pattern.
+                        let template = colorOnly ? model.paper(of: id).template : paper.template
+                        model.setPaper(template: template, color: paper.color, for: id)
+                    }
                     if useForNewPages { model.setPageDefaults(paper) }
                 case .defaults: model.setPageDefaults(paper)
                 }

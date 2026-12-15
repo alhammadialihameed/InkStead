@@ -178,6 +178,7 @@ final class NotebookEditorModel {
     private(set) var canRedo = false
     var selection: [String] = []
     var strokeCount = 0
+    var boardMarkers: [LumenBoardMarker] = []
     /// Something on the pages changed since the notebook opened (flow 11:
     /// the first-open hint goes away).
     private(set) var hasEdits = false
@@ -195,6 +196,7 @@ final class NotebookEditorModel {
     var videoPlayback: VideoPlayback?
     /// Deleted pages, kept 30 days (PAG-08); the newest first.
     private(set) var deletedPages: [InkDeletedPage] = []
+    var emptyBoardExport = false
     var errorMessage: String?
 
     // M10 state (NotebookEditorModel+InkTools.swift).
@@ -477,6 +479,7 @@ final class NotebookEditorModel {
 
     func apply(_ change: InkPageChange) {
         canvas?.apply(change)
+        updateBoardMarkers(change)
         strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
         refreshUndoState()
         if !change.isEmpty { markEdited() }
@@ -964,7 +967,8 @@ final class NotebookEditorModel {
 
     func setTemplate(_ template: String, for id: String) {
         do {
-            try notebook.setTemplate(pageID: id, template: template)
+            let stored = allowsPaperPatterns(for: [id]) ? template : "blank"
+            try notebook.setTemplate(pageID: id, template: stored)
             try reloadPages()
             if currentPage?.id == id { showCurrentPage() }
         } catch {
@@ -1028,7 +1032,9 @@ final class NotebookEditorModel {
         windowFollow = nil
         if !pageID.isEmpty, pageID == currentPage?.id, let page {
             let strokes = (try? page.strokes()) ?? []
-            canvas?.follow(strokes: strokes, objects: (try? board?.objects()) ?? [])
+            let objects = (try? board?.objects()) ?? []
+            canvas?.follow(strokes: strokes, objects: objects)
+            if currentPageIsWhiteboard && LumenFlags.shared.whiteboard { boardMarkers = objects.map(LumenBoardMarker.init) }
             strokeCount = strokes.count
             refreshUndoState()
         }
@@ -1142,6 +1148,7 @@ final class NotebookEditorModel {
         guard !change.isEmpty else { return 0 }
         if !selection.isEmpty, !Set(change.removed).isDisjoint(with: selection) { clearSelection() }
         canvas?.apply(change)
+        updateBoardMarkers(change)
         strokeCount = canvas?.strokeCount ?? max(0, strokeCount + change.added.count - change.removed.count)
         refreshUndoState()
         if let id = currentPage?.id { thumbnails.invalidate(id) }

@@ -17,18 +17,11 @@ final class LumenSearchTests: XCTestCase {
         super.tearDown()
     }
 
-    private func flags(_ launched: Set<LumenArea> = []) -> LumenFlags {
-        LumenFlags(defaults: UserDefaults(suiteName: "LumenSearchTests")!, savedValues: [:], allOn: false, launched: launched)
-    }
 
-    // MARK: Flag off: the classic place, as it was
-
-    func testTheSearchFlagIsOffByDefault() {
-        XCTAssertFalse(flags().search)
-        XCTAssertFalse(SearchScreen.showsLumen(flags()))
-        XCTAssertFalse(SearchScreen.showsLumen(flags([.shell, .library])), "other areas leave Search classic")
-        XCTAssertTrue(SearchScreen.showsLumen(flags([.search])))
+    func testSearchUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.search)
         XCTAssertEqual(LumenArea.search.key, LumenFlagKey.search)
+        XCTAssertTrue(SearchScreen.showsLumen(.shared))
     }
 
     func testTheClassicPlaceIsUnchanged() throws {

@@ -23,6 +23,23 @@ final class LumenPDFUITests: XCTestCase {
         LumenPDF.annotate(app)
         let tray = app.otherElements["lumen.tray"].firstMatch
         XCTAssertTrue(tray.waitForExistence(timeout: 5), "no Lumen tray while annotating")
+        if LumenPDF.isPhone(app) {
+            let colors = app.buttons.matching(identifier: "pdf.tool.quickColor")
+            XCTAssertEqual(colors.count, 2)
+            // 44 pt targets; the frame comes back as 43.99999 after the tray's layout rounding.
+            for color in colors.allElementsBoundByIndex + [app.buttons["pdf.tool.current"].firstMatch] {
+                XCTAssertTrue(color.isHittable)
+                XCTAssertGreaterThanOrEqual(color.frame.width, 44 - 0.01)
+                XCTAssertGreaterThanOrEqual(color.frame.height, 44 - 0.01)
+            }
+            app.buttons["pdf.tool.more"].firstMatch.tap()
+            let excerpt = app.buttons["pdf.tool.excerpt"].firstMatch
+            XCTAssertTrue(excerpt.waitForExistence(timeout: 5))
+            excerpt.tap()
+            let pen = app.buttons["pdf.tool.ballpoint"].firstMatch
+            pen.tap()
+            XCTAssertTrue(pen.isSelected)
+        }
         let pages = app.descendants(matching: .any)["pdf.pages"].firstMatch
         let area = pages.frame.intersection(app.windows.firstMatch.frame)
         let origin = app.coordinate(withNormalizedOffset: .zero)
@@ -170,6 +187,7 @@ enum LumenPDF {
     static func open(language: String = "en", extra: [String] = []) throws -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += ["-demo.coreGaps", "-lumen.pdf", "-pen.fingerDrawing", "always"] + extra
         app.launchArguments += UITestLaunch.fresh(language: language)
         app.launchArguments += ["-pdf.readerHint.shown", "YES"]
@@ -186,8 +204,8 @@ enum LumenPDF {
 
     @MainActor
     static func showAnnotatedPages(_ app: XCUIApplication) {
-        app.buttons["pdf.sidebar"].firstMatch.tap()
         let pages = app.buttons["pdf.sidebar.pages"].firstMatch
+        if !pages.exists { app.buttons["pdf.sidebar"].firstMatch.tap() }
         XCTAssertTrue(pages.waitForExistence(timeout: 5))
         pages.tap()
         let filter = app.descendants(matching: .any)["pdf.pages.filter"].firstMatch

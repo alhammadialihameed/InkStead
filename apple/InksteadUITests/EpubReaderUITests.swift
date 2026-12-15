@@ -21,7 +21,11 @@ final class EpubReaderUITests: XCTestCase {
     private func launch() -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += ["-demo.epubReader"]
+        // A theme picked in an earlier test is kept as the reader's default for new books (EpubReaderScreen
+        // .storedTheme) and survives -library.reset: every test here starts from Match app.
+        app.launchArguments += ["-epub.themeChoice", "auto", "-epub.book.Timekeeping.epub.themeChoice", "auto"]
         app.launchArguments += UITestLaunch.fresh()
         UITestLaunch.silenceLogs(app)
         app.launch()

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import PDFKit
-import os
-import Security
 import SwiftUI
 
 /// Opens a PDF or EPUB from the library full screen (DOC-01, DOC-08).
@@ -35,11 +33,12 @@ struct PDFReaderScreen: View {
     let onClose: () -> Void
 
     @State private var model: PDFReaderModel?
-    @State private var failure: String?
-    @State private var locked: PDFDocument?
+    @State private var initialPage = 0
+    @State private var failed = false
+    @State private var needsPassword = false
+    @State private var attempt = 0
     @State private var password = ""
     @State private var wrongPassword = false
-    @State private var rememberPassword = false
     /// Bumped on a wrong password: the field shakes once.
     @State private var shakes = 0
     @FocusState private var passwordFocused: Bool
@@ -56,14 +55,14 @@ struct PDFReaderScreen: View {
             if let model {
                 PDFReaderView(
                     model: model, backTitle: backTitle,
-                    startPage: model.startPage(requested: startPosition), onClose: close
+                    startPage: initialPage, onClose: close
                 )
             } else {
                 NavigationStack {
                     Group {
-                        if let locked {
-                            passwordPrompt(locked)
-                        } else if failure != nil {
+                        if needsPassword {
+                            passwordPrompt
+                        } else if failed {
                             damaged
                         } else {
                             opening
@@ -75,7 +74,7 @@ struct PDFReaderScreen: View {
                     .navigationBarBackButtonHidden(true)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
-                            DocBarButton(text: backTitle, id: "pdf.back", action: onClose) {
+                            DocBarButton(text: backTitle, id: "pdf.back", action: cancel) {
                                 Image(systemName: "chevron.backward").font(.body.weight(.semibold))
                             }
                         }
@@ -91,7 +90,8 @@ struct PDFReaderScreen: View {
                 }
             }
         }
-        .task { await open() }
+        .task(id: attempt) { await open() }
+        .onDisappear { password = "" }
     }
 
     // MARK: Opening
@@ -124,8 +124,6 @@ struct PDFReaderScreen: View {
 
     // MARK: Damaged
 
-    /// What went wrong and what to do, in words; the error itself goes to the log, never on screen (it named the
-    /// core's types and a missing library's search paths). Try again opens it again (`pdf-damaged`).
     private var damaged: some View {
         let notesFile = (try? library.item(path + ".md")) != nil ? fileName + ".md" : nil
         let reason = Text("The file is damaged: Inkstead couldn't read its list of pages.")
@@ -163,8 +161,8 @@ struct PDFReaderScreen: View {
 
     private var tryAgainButton: some View {
         InkButton("Try again") {
-            failure = nil
-            Task { await open() }
+            failed = false
+            attempt += 1
         }
         .accessibilityIdentifier("pdf.tryAgain")
     }
@@ -172,59 +170,80 @@ struct PDFReaderScreen: View {
     // MARK: Opening the file
 
     private func open() async {
-        guard model == nil, failure == nil, locked == nil else { return }
+        guard model == nil, !failed else { return }
+        let submitted = password.isEmpty ? nil : password
+        password = ""
         let library = library
         let path = path
-        let result: Result<(DocumentBackend, PDFDocument), Error> = await Task.detached(priority: .userInitiated) {
-            do {
-                guard let documents = library.documents else { throw DocumentError.unsupported }
-                let backend = try documents.openDocument(path)
-                let pdf = PDFReaderScreen.displayDocument(library: library, path: path)
-                return .success((backend, pdf))
-            } catch {
-                return .failure(error)
-            }
-        }.value
-        switch result {
-        case .success(let (backend, pdf)):
-            if pdf.isLocked {
-                // A password kept on this device opens it at once.
-                if let saved = PDFPasswordKeychain.password(for: path) {
-                    if pdf.unlock(withPassword: saved) {
-                        start(backend: backend, pdf: pdf)
-                        return
-                    }
-                    PDFPasswordKeychain.set(nil, for: path)
+        do {
+            let (backend, pdf) = try await Task.detached(priority: .userInitiated) {
+                try PDFReaderScreen.openPDF(library: library, path: path, password: submitted)
+            }.value
+            guard !Task.isCancelled else { return }
+            needsPassword = false
+            await start(backend: backend, pdf: pdf)
+        } catch {
+            guard !Task.isCancelled else { return }
+            switch error {
+            case PDFPasswordError.required:
+                needsPassword = true
+            case PDFPasswordError.incorrect:
+                needsPassword = true
+                wrongPassword = true
+                passwordFocused = true
+                if !(systemReduceMotion || appReduceMotion) {
+                    withInkAnimation(Tokens.Motion.popover) { shakes += 1 }
                 }
-                locked = pdf
-                pendingBackend = backend
-            } else {
-                start(backend: backend, pdf: pdf)
+            case PDFPasswordError.cancelled:
+                onClose()
+            default:
+                needsPassword = false
+                failed = true
             }
-        case .failure(let error):
-            Self.log.error("PDF did not open: \(error.userMessage, privacy: .private)")
-            failure = error.userMessage
         }
     }
 
-    @State private var pendingBackend: DocumentBackend?
-    private static let log = Logger(subsystem: "org.inkstead.app", category: "documents")
+    nonisolated static func openPDF(library: LibraryBackend, path: String, password: String?) throws
+        -> (DocumentBackend, PDFDocument) {
+        guard let documents = library.documents else { throw DocumentError.unsupported }
+        let backend: DocumentBackend
+        if let password {
+            backend = try documents.openPdfWithPassword(path: path, password: password)
+        } else {
+            backend = try documents.openDocument(path)
+        }
+        let pdf = try displayDocument(library: library, path: path)
+        if pdf.isLocked {
+            guard let password else { throw PDFPasswordError.required }
+            guard pdf.unlock(withPassword: password), !pdf.isLocked else { throw PDFPasswordError.incorrect }
+        }
+        return (backend, pdf)
+    }
 
-    private func start(backend: DocumentBackend, pdf: PDFDocument) {
-        let opened = PDFReaderModel(library: library, backend: backend, pdf: pdf)
+    private func start(backend: DocumentBackend, pdf: PDFDocument) async {
+        guard !pdf.isLocked, !Task.isCancelled else { return }
+        let library = library
+        let opening = await Task.detached(priority: .userInitiated) {
+            PDFOpeningState(library: library, backend: backend)
+        }.value
+        guard !Task.isCancelled, !pdf.isLocked else { return }
+        let opened = PDFReaderModel(library: library, backend: backend, pdf: pdf, opening: opening)
+        initialPage = opened.startPage(requested: startPosition, readingPage: opening.readingPage)
         MarginPDFPage.register(opened.marginTable, for: pdf)
         opened.load()
         model = opened
     }
 
     /// PDFKit's document for the file, or the stub's blank pages.
-    nonisolated static func displayDocument(library: LibraryBackend, path: String) -> PDFDocument {
-        var document: PDFDocument?
-        if let url = library.fileURL(for: path) {
-            // From the URL, so PDFKit reads pages on demand (DOC-14).
-            document = PDFDocument(url: url)
+    nonisolated static func displayDocument(library: LibraryBackend, path: String) throws -> PDFDocument {
+        let result: PDFDocument
+        if let url = library.fileURL(for: path), let document = PDFDocument(url: url) {
+            result = document
+        } else if library is StubLibraryBackend, let blank = PDFDocument(data: StubPDF.blankDocument()) {
+            result = blank
+        } else {
+            throw DocumentError.unsupported
         }
-        let result = document ?? PDFDocument(data: StubPDF.blankDocument()) ?? PDFDocument()
         // The delegate must be in place before PDFKit makes any page object.
         let delegate = MarginDocumentDelegate()
         objc_setAssociatedObject(result, &MarginDocumentDelegate.key, delegate, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
@@ -234,9 +253,7 @@ struct PDFReaderScreen: View {
 
     // MARK: Password
 
-    /// `pdf-password`: the file's name, the field with Show password, Remember on this device (the keychain),
-    /// Cancel and Open. A wrong password clears the field, keeps the focus and says what to check.
-    private func passwordPrompt(_ document: PDFDocument) -> some View {
+    private var passwordPrompt: some View {
         ScrollView {
             VStack(spacing: Tokens.Spacing.s4) {
                 Image(systemName: "lock.doc")
@@ -256,22 +273,20 @@ struct PDFReaderScreen: View {
                 InkTextField(
                     Text("Password"), text: $password,
                     error: wrongPassword ? Text("That password didn't work. Check caps lock and try again.") : nil,
-                    kind: .password, leftToRight: true, focus: $passwordFocused
+                    separateError: true, kind: .password, leftToRight: true, focus: $passwordFocused
                 )
-                .textContentType(.password)
-                .onSubmit { unlock(document) }
+                .privacySensitive()
+                .onSubmit { unlock() }
                 .modifier(Shake(shakes: CGFloat(shakes)))
                 .accessibilityIdentifier("pdf.password")
-                InkToggle("Remember on this device", isOn: $rememberPassword)
-                    .accessibilityIdentifier("pdf.password.remember")
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Tokens.Spacing.s3) {
                         cancelButton
-                        openButton(document)
+                        openButton
                     }
                     // iPhone: full width, Open first.
                     VStack(spacing: Tokens.Spacing.s2) {
-                        openButton(document).frame(maxWidth: .infinity)
+                        openButton.frame(maxWidth: .infinity)
                         cancelButton.frame(maxWidth: .infinity)
                     }
                 }
@@ -288,32 +303,25 @@ struct PDFReaderScreen: View {
     }
 
     private var cancelButton: some View {
-        InkButton("Cancel", variant: .secondary, action: onClose)
+        InkButton("Cancel", variant: .secondary, action: cancel)
             .accessibilityIdentifier("pdf.password.cancel")
     }
 
-    private func openButton(_ document: PDFDocument) -> some View {
-        InkButton("Open") { unlock(document) }
+    private var openButton: some View {
+        InkButton("Open") { unlock() }
             .disabled(password.isEmpty)
             .accessibilityIdentifier("pdf.password.open")
     }
 
-    private func unlock(_ document: PDFDocument) {
+    private func unlock() {
         guard !password.isEmpty else { return }
-        guard document.unlock(withPassword: password), let backend = pendingBackend else {
-            wrongPassword = true
-            password = ""
-            passwordFocused = true
-            if !(systemReduceMotion || appReduceMotion) {
-                withInkAnimation(Tokens.Motion.popover) { shakes += 1 }
-            }
-            return
-        }
-        if rememberPassword { PDFPasswordKeychain.set(password, for: path) }
+        needsPassword = false
+        attempt += 1
+    }
+
+    private func cancel() {
         password = ""
-        locked = nil
-        pendingBackend = nil
-        start(backend: backend, pdf: document)
+        onClose()
     }
 
     private func close() {
@@ -335,39 +343,6 @@ private struct Shake: GeometryEffect {
 
     func effectValue(size: CGSize) -> ProjectionTransform {
         ProjectionTransform(CGAffineTransform(translationX: 6 * sin(shakes * .pi * 6), y: 0))
-    }
-}
-
-/// "Remember on this device": a PDF's password in the keychain, on this device only, by the file's path.
-enum PDFPasswordKeychain {
-    private static let service = "org.inkstead.pdf-password"
-
-    private static func query(_ path: String) -> [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: path,
-            kSecAttrSynchronizable as String: kCFBooleanFalse as Any,
-        ]
-    }
-
-    static func password(for path: String) -> String? {
-        var q = query(path)
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    /// Replaces the password; nil removes it.
-    static func set(_ password: String?, for path: String) {
-        SecItemDelete(query(path) as CFDictionary)
-        guard let password, !password.isEmpty, let data = password.data(using: .utf8) else { return }
-        var q = query(path)
-        q[kSecValueData as String] = data
-        q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        SecItemAdd(q as CFDictionary, nil)
     }
 }
 

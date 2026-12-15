@@ -19,6 +19,9 @@ final class LumenTasksUITests: XCTestCase {
     func testAddAndCheckMarkdownStep() {
         let app = LumenTasks.open()
         LumenTasks.addStep(app, text: "Check units")
+        let edit = app.descendants(matching: .any)["tasks.step.edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertEqual(edit.label, "Edit step Check units")
         let step = app.buttons["tasks.step.toggle"].firstMatch
         step.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'tasks.step.toggle' AND value == 'Done'"))
@@ -121,6 +124,10 @@ enum LumenTasks {
         XCTAssertTrue(tasks.waitForExistence(timeout: 5), "Tasks not in the sidebar or the tab bar")
         tasks.tap()
         let all = app.descendants(matching: .any)["tasks.list.all"].firstMatch
+        // The launch transition can eat the first tap. Never tap an already selected tab again.
+        if !all.waitForExistence(timeout: 3), app.tabBars.firstMatch.exists, tasks.exists, !tasks.isSelected {
+            tasks.tap()
+        }
         XCTAssertTrue(all.waitForExistence(timeout: 10))
         if !landing { all.tap() }
         return app

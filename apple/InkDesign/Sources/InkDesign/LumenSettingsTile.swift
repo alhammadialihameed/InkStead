@@ -33,6 +33,9 @@ public enum LumenTileHue: String, CaseIterable, Sendable {
 }
 
 public enum LumenSettingsTileLook {
+    /// The largest a tile grows with Dynamic Type: a 44 pt target's size, about AX1.
+    public static let maxSide: CGFloat = 44
+
     /// Whether the tile drops its hue for the Settings rows' tile: Increase Contrast and e-ink mode.
     public static func isPlain(increasedContrast: Bool, eink: Bool) -> Bool {
         increasedContrast || eink
@@ -48,7 +51,9 @@ public struct LumenSettingsTile: View {
     @Environment(\.inkEInk) private var eink
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .body) private var side: CGFloat = 30
-    @ScaledMetric(relativeTo: .body) private var symbol: CGFloat = 16
+    // The boards draw a 17 pt line icon (stroke 1.9 on a 24 grid) in the 30 pt tile: about a 14 pt symbol at medium
+    // weight. 16 pt semibold filled the tile beside the board's rows.
+    @ScaledMetric(relativeTo: .body) private var symbol: CGFloat = 14
 
     public init(_ systemImage: String, hue: LumenTileHue) {
         self.systemImage = systemImage
@@ -57,8 +62,12 @@ public struct LumenSettingsTile: View {
 
     public var body: some View {
         let plain = LumenSettingsTileLook.isPlain(increasedContrast: contrast == .increased, eink: eink)
+        // The tile grows with the text up to the accessibility sizes, then stops: at the largest size an 80 pt tile
+        // left the row's name a few letters a line ("Gener-al").
+        let side = min(self.side, LumenSettingsTileLook.maxSide)
+        let symbol = min(self.symbol, LumenSettingsTileLook.maxSide * 14 / 30)
         Image(systemName: systemImage)
-            .font(.system(size: symbol, weight: .semibold))
+            .font(.system(size: symbol, weight: .medium))
             .foregroundStyle(plain ? SettingsRowsTokens.tileSymbol(colors) : Color(hex: 0xFFFFFF))
             .frame(width: side, height: side)
             .background(RoundedRectangle(cornerRadius: side * 8 / 30, style: .continuous)

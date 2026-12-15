@@ -94,6 +94,29 @@ final class PageRotateTests: XCTestCase {
         }
     }
 
+    func testFullWidthStrokeCoordinatesSurviveResizeAndRotation() throws {
+        let id = try XCTUnwrap(model.currentPage?.id)
+        canvas.fillsPaperWidth = true
+        for size in [CGSize(width: 402, height: 874), CGSize(width: 1180, height: 820), CGSize(width: 820, height: 1180)] {
+            canvas.frame = CGRect(origin: .zero, size: size)
+            canvas.refit()
+            canvas.layoutIfNeeded()
+            let slot = canvas.pageView.convert(canvas.pageView.bounds, to: canvas)
+            XCTAssertEqual(slot.minX, 0, accuracy: 1)
+            XCTAssertEqual(slot.width, size.width, accuracy: 1)
+            let turn = canvas.pageTurn
+            for fraction: CGFloat in [0.02, 0.5, 0.98] {
+                let touch = CGPoint(x: size.width * fraction, y: slot.minY + slot.height * 0.3)
+                let expected = CGPoint(x: turn.shownSize.width * fraction, y: turn.shownSize.height * 0.3)
+                    .applying(turn.toPage)
+                let page = canvas.pageView.convert(touch, from: canvas)
+                XCTAssertEqual(page.x, expected.x, accuracy: 1)
+                XCTAssertEqual(page.y, expected.y, accuracy: 1)
+            }
+            model.rotatePages([id], quarters: 1)
+        }
+    }
+
     func testUndoTurnsThePagesBack() throws {
         let id = try XCTUnwrap(model.currentPage?.id)
         model.rotatePages([id], quarters: -1)

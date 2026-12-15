@@ -22,6 +22,8 @@ struct MathSheet: View {
     static let solveRange: ClosedRange<Double> = -100...100
 
     @State private var formula = ""
+    @State private var draft = MathReadingDraft()
+    @State private var correcting = false
     @State private var reading = false
     @State private var recognition: InkMathRecognition?
     @State private var readFailed = false
@@ -47,6 +49,12 @@ struct MathSheet: View {
     private var engine: MathBackend { MathEngine.shared }
     /// The Lumen look of Math (`LumenFlags.math`, off by default): the answer as a card, capsule symbol keys.
     private var lumen: Bool { LumenFlags.shared.math }
+
+    private var hasReading: Bool {
+        lumen && !readFailed && recognition?.candidates.isEmpty == false
+    }
+
+    private var editingReading: Bool { hasReading && !draft.typing }
 
     private var latex: String? {
         let trimmed = formula.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -103,8 +111,20 @@ struct MathSheet: View {
                             .accessibilityIdentifier("math.readFailed")
                         }
                     }
+                    if lumen, let handwriting {
+                        Section {
+                            Image(uiImage: handwriting)
+                                .resizable().scaledToFit()
+                                .frame(maxWidth: handwriting.size.width, maxHeight: handwriting.size.height)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityLabel(MathL10n.tr("The handwriting the formula was read from"))
+                                .accessibilityIdentifier("math.handwriting")
+                        } header: {
+                            Text(verbatim: LumenMathStrings.tr("Your handwriting"))
+                        }
+                    }
                     formulaSection
-                    alternativesSection
+                    if !lumen { alternativesSection }
                     if let outcome { outcomeSection(outcome) }
                     actionsSection
                     settingsSection
@@ -129,7 +149,7 @@ struct MathSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     InkBarButton(isEditing ? MathL10n.tr("Save formula") : MathL10n.tr("Insert as formula")) {
                         guard let latex else { return }
-                        model.insertFormula(latex, source: source)
+                        model.insertFormula(latex, source: lumen ? draft.insertion(for: source) : source)
                         dismiss()
                     }
                     .disabled(latex == nil)
@@ -140,7 +160,10 @@ struct MathSheet: View {
         .task {
             if case .typed = source { fieldFocused = true }
             await load()
-            if readFailed { fieldFocused = true }
+            if readFailed {
+                if lumen { formula = draft.switchInput(from: formula) }
+                fieldFocused = true
+            }
         }
         .task(id: "\(latex ?? "")|\(scheme == .dark)") { await renderPreview() }
         .task(id: scheme == .dark) { drawHandwriting() }
@@ -152,17 +175,20 @@ struct MathSheet: View {
 
     private var formulaSection: some View {
         Section {
-            InkTextField(Text(verbatim: MathL10n.tr("Type a formula or LaTeX")), text: $formula,
-                         prompt: Text(verbatim: MathL10n.tr("Type a formula or LaTeX")), kind: .multiline,
-                         leftToRight: true, focus: $fieldFocused, labelHidden: true)
-                .font(.body.monospaced())
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                // Lumen: the left-to-right field laid out left to right too, so its inset is the same as in English
-                // (in Arabic the first character touched the edge).
-                .environment(\.layoutDirection, lumen ? .leftToRight : layoutDirection)
-                .accessibilityIdentifier("math.formula")
-            symbolKeys
+            if !editingReading || correcting {
+                let label = editingReading ? LumenMathStrings.tr("Correct reading") : MathL10n.tr("Type a formula or LaTeX")
+                InkTextField(Text(verbatim: label), text: $formula,
+                             prompt: Text(verbatim: label), kind: .multiline,
+                             leftToRight: true, focus: $fieldFocused, labelHidden: true)
+                    .font(.body.monospaced())
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    // Lumen: the left-to-right field laid out left to right too, so its inset is the same as in English
+                    // (in Arabic the first character touched the edge).
+                    .environment(\.layoutDirection, lumen ? .leftToRight : layoutDirection)
+                    .accessibilityIdentifier("math.formula")
+                symbolKeys
+            }
             if let preview {
                 // At most its own size: the snapshot is drawn at the screen's
                 // scale, and stretching it to the row blurred it (#171).
@@ -183,7 +209,26 @@ struct MathSheet: View {
                     .foregroundStyle(colors.onSurfaceMuted)
                     .frame(maxWidth: .infinity)
             }
-            if let handwriting {
+            if editingReading, let recognition {
+                let choices = MathReadingDraft.choices(recognition.candidates, current: formula)
+                if choices.count > 1 {
+                    LumenMathReadings(choices: choices, current: formula, display: { value in
+                        (try? engine.displayText(value, settings: settings)) ?? value
+                    }, choose: { value in
+                        formula = value
+                        fieldFocused = false
+                        correcting = false
+                    })
+                }
+            }
+            if hasReading {
+                readingControls
+            }
+            if lumen, latex != nil {
+                let can = abilities
+                LumenMathOperations(abilities: can, evaluate: { evaluateOrExplain(can) }, solve: solve, graph: graph)
+            }
+            if !lumen, let handwriting {
                 // The strokes it is read from, at their own size: sharp, in the theme's ink (T3).
                 Image(uiImage: handwriting)
                     .frame(maxWidth: .infinity)
@@ -191,7 +236,8 @@ struct MathSheet: View {
                     .accessibilityIdentifier("math.handwriting")
             }
         } header: {
-            Text(math: "Formula")
+            if editingReading { Text(verbatim: LumenMathStrings.tr("Read as")) }
+            else { Text(math: "Formula") }
         } footer: {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                 if let parseError {
@@ -202,11 +248,41 @@ struct MathSheet: View {
                         .textSelection(.enabled)
                         .environment(\.layoutDirection, .leftToRight)
                 }
-                if recognition?.fromText == true, !(recognition?.candidates.isEmpty ?? true) {
+                if !draft.typing, recognition?.fromText == true, !(recognition?.candidates.isEmpty ?? true) {
                     Text(math: "No math model is installed, so the text recognizer read this. Check it before you use it.")
                 }
             }
         }
+    }
+
+    private var readingControls: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { inputButtons }.fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 8) { inputButtons }
+        }
+    }
+
+    @ViewBuilder private var inputButtons: some View {
+        if editingReading {
+            InkButton(variant: .quiet, action: {
+                correcting.toggle()
+                fieldFocused = correcting
+            }) {
+                Text(verbatim: correcting ? MathL10n.tr("Done") : LumenMathStrings.tr("Correct reading"))
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("math.correctReading")
+        }
+        InkButton(variant: .quiet, action: {
+            formula = draft.switchInput(from: formula)
+            correcting = false
+            fieldFocused = draft.typing
+            outcome = nil
+        }) {
+            Text(verbatim: draft.typing ? LumenMathStrings.tr("Use handwriting") : LumenMathStrings.tr("Type instead"))
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("math.switchInput")
     }
 
     /// π √ x² a/b × ± θ Δ ≈ ≤: each puts its LaTeX at the end of the formula.
@@ -328,28 +404,22 @@ struct MathSheet: View {
     }
 
     private var actionsSection: some View {
-        let can = abilities
+        let can = lumen ? InkMathAbilities() : abilities
         return Section {
             // Evaluate is always offered; with unknowns it says what to use instead (f12-recognize-error).
-            if latex != nil {
-                InkMenuItemButton(MathL10n.tr("Evaluate"), systemImage: "equal") {
-                    if can.evaluate {
-                        evaluate()
-                    } else {
-                        let unknowns = ListFormatter.localizedString(byJoining: can.unknowns)
-                        outcome = .failure(MathL10n.tr("This has unknowns. Use Solve or Graph.")
-                            + (can.unknowns.isEmpty ? "" : "\n" + MathL10n.format("Unknown here: %@", unknowns)))
-                    }
+            if !lumen {
+                if latex != nil {
+                    InkMenuItemButton(MathL10n.tr("Evaluate"), systemImage: "equal") { evaluateOrExplain(can) }
+                        .accessibilityIdentifier("math.evaluate")
                 }
-                .accessibilityIdentifier("math.evaluate")
-            }
-            if can.solve, let unknown = can.unknowns.first {
-                InkMenuItemButton(MathL10n.format("Solve for %@", unknown), systemImage: "x.squareroot") { solve() }
-                    .accessibilityIdentifier("math.solve")
-            }
-            if can.graph {
-                InkMenuItemButton(MathL10n.tr("Graph"), systemImage: "chart.xyaxis.line") { graph() }
-                    .accessibilityIdentifier("math.graph")
+                if can.solve, let unknown = can.unknowns.first {
+                    InkMenuItemButton(MathL10n.format("Solve for %@", unknown), systemImage: "x.squareroot") { solve() }
+                        .accessibilityIdentifier("math.solve")
+                }
+                if can.graph {
+                    InkMenuItemButton(MathL10n.tr("Graph"), systemImage: "chart.xyaxis.line") { graph() }
+                        .accessibilityIdentifier("math.graph")
+                }
             }
             InkMenuItemButton(MathL10n.tr("Copy LaTeX"), systemImage: "doc.on.doc") {
                 guard let latex else { return }
@@ -458,7 +528,7 @@ struct MathSheet: View {
             do {
                 let result = try await model.recognizeMath(strokes: ids)
                 recognition = result
-                if let best = result.candidates.first {
+                if let best = result.candidates.first, !lumen || !best.latex.isEmpty {
                     formula = best.latex
                 } else {
                     readFailed = true
@@ -466,6 +536,16 @@ struct MathSheet: View {
             } catch {
                 readFailed = true
             }
+        }
+    }
+
+    private func evaluateOrExplain(_ can: InkMathAbilities) {
+        if can.evaluate {
+            evaluate()
+        } else {
+            let unknowns = ListFormatter.localizedString(byJoining: can.unknowns)
+            outcome = .failure(MathL10n.tr("This has unknowns. Use Solve or Graph.")
+                               + (can.unknowns.isEmpty ? "" : "\n" + MathL10n.format("Unknown here: %@", unknowns)))
         }
     }
 
@@ -510,6 +590,7 @@ struct MathSheet: View {
     }
 
     private func renderPreview() async {
+        if lumen { preview = nil }
         guard let latex, RenderService.hasAssets else {
             preview = nil
             return

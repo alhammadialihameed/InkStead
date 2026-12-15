@@ -348,19 +348,10 @@ final class Phase5JourneysUITests: XCTestCase {
         }
     }
 
-    /// Settings › Speech and AI › AI › AI features on, then Done.
+    /// Settings › AI › AI features on, then Done.
     @MainActor
     private func turnOnAI(_ app: XCUIApplication) {
         tap(app.buttons["settings.open"], "no Settings")
-        let group = app.buttons["settings.group.audio"].firstMatch
-        for _ in 0..<6 where !(group.exists && group.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
-            _ = group.waitForExistence(timeout: 1)
-        }
-        group.tap()
-        // The shared step (as MarkdownViewsUITests): it drags the Audio and AI page itself. This test's own drag, a
-        // fifth in from the leading side, landed on the Settings sidebar on an iPad and never scrolled the page to AI.
         LibraryTestSteps.openAISettings(app)
         let toggle = app.descendants(matching: .any)["ai.settings.enabled"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch")

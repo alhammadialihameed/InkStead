@@ -14,6 +14,11 @@ final class VoiceNotesModel {
     /// Transcripts with word times, by audio path, loaded on play.
     private(set) var transcripts: [String: InkTranscript] = [:]
     private(set) var isLoaded = false
+    private var threads: [String: [InkVoiceMessage]] = [:]
+    private var generation = 0
+    private(set) var recordings: [LumenRecording] = []
+    private(set) var canCreate = false
+    var drafts: [String: String] = [:]
     var searchQuery = ""
     var notice: String?
 
@@ -34,10 +39,10 @@ final class VoiceNotesModel {
         conversations.first { $0.path == current }
     }
 
-    private var recordingGeneration = 0
-
     func openRecording(in path: String, messages: [InkVoiceMessage]) {
-        recordingGeneration += 1
+        generation += 1
+        if !current.isEmpty { threads[current] = self.messages }
+        threads[path] = messages
         VoicePlayer.shared.stop()
         current = path
         searchQuery = ""
@@ -46,38 +51,99 @@ final class VoiceNotesModel {
 
     // MARK: Loading
 
-    func load() async {
+    struct BrowserRow: Identifiable {
+        let id: String
+        let title: String
+        let index: Int
+        let message: InkVoiceMessage?
+    }
+
+    var browserRows: [BrowserRow] {
+        let needle = trimmedSearchQuery
+        return conversations.enumerated().compactMap { index, conversation in
+            let title = conversation.isInbox ? SpeechL10n.tr("Inbox") : conversation.title
+            let all = conversation.path == current ? messages : threads[conversation.path] ?? []
+            let matches = Self.filter(messages: all, query: needle, conversationTitle: title, conversationPath: conversation.path)
+            guard needle.isEmpty || !matches.isEmpty || title.localizedStandardContains(needle) else { return nil }
+            return BrowserRow(id: conversation.path, title: title, index: index, message: matches.last)
+        }
+    }
+
+    var matchingRecordings: [LumenRecording] {
+        let needle = trimmedSearchQuery
+        return recordings.filter { needle.isEmpty || $0.title.localizedStandardContains(needle) || $0.notebook.localizedStandardContains(needle) }
+    }
+
+    @MainActor
+    func load(browse requested: Bool? = nil) async {
+        let browse = requested ?? LumenVoice.isOn
+        generation += 1
+        let request = generation
         let library = library
+        let backend = backend
         let wanted = current
-        let generation = recordingGeneration
-        let (list, path, items) = await Task.detached(priority: .userInitiated) { () -> ([InkVoiceConversation], String, [InkVoiceMessage]) in
-            let inbox = (try? library.voiceInbox()) ?? "Voice notes/Inbox.md"
-            let list = (try? library.voiceConversations()) ?? []
-            let path = list.contains { $0.path == wanted } ? wanted : inbox
-            return (list, path, (try? library.voiceMessages(conversation: path)) ?? [])
+        let snapshot = await Task.detached(priority: .userInitiated) {
+            if !browse {
+                let inbox = (try? library.voiceInbox()) ?? "Voice notes/Inbox.md"
+                let list = (try? library.voiceConversations()) ?? []
+                let path = list.contains { $0.path == wanted } ? wanted : inbox
+                return (list, path, [path: (try? library.voiceMessages(conversation: path)) ?? []], true)
+            }
+            let privacy = LumenLibraryPrivacy(backend.encryptionInfo())
+            let allowed = !privacy.hides("Voice notes")
+            let list = allowed ? ((try? library.voiceConversations()) ?? []).filter {
+                !privacy.hides($0.path)
+            } : []
+            let path = list.first { $0.path == wanted }?.path ?? list.first?.path ?? ""
+            var threads: [String: [InkVoiceMessage]] = [:]
+            for conversation in list {
+                threads[conversation.path] = (try? library.voiceMessages(conversation: conversation.path)) ?? []
+            }
+            return (list, path, threads, allowed)
         }.value
-        guard generation == recordingGeneration else { return }
-        conversations = list
-        current = path
-        messages = items
+        guard !Task.isCancelled, generation == request else { return }
+        conversations = snapshot.0
+        current = snapshot.1
+        threads = snapshot.2
+        messages = threads[current] ?? []
+        canCreate = snapshot.3
         isLoaded = true
-        for message in items where transcripts[message.audioPath ?? ""] != nil {
+        for message in messages where transcripts[message.audioPath ?? ""] != nil {
             reloadTranscript(message)
         }
     }
 
+    @MainActor
+    func loadRecordings() async {
+        let backend = backend
+        let rows = await Task.detached(priority: .utility) {
+            LumenRecording.read(backend, privacy: LumenLibraryPrivacy(backend.encryptionInfo()))
+        }.value
+        if !Task.isCancelled { recordings = rows }
+    }
+
     /// The inbox conversation, where a recording from the library goes.
+    @MainActor
     func selectInbox() async {
         let library = library
         let inbox = await Task.detached { (try? library.voiceInbox()) ?? "Voice notes/Inbox.md" }.value
         await select(inbox)
     }
 
+    @MainActor
     func select(_ path: String) async {
         guard path != current else { return }
-        current = path
         VoicePlayer.shared.stop()
-        await load()
+        if LumenVoice.isOn {
+            guard let next = threads[path] else { return }
+            generation += 1
+            threads[current] = messages
+            current = path
+            messages = next
+        } else {
+            current = path
+            await load()
+        }
     }
 
     func reloadTranscript(_ message: InkVoiceMessage) {
@@ -91,9 +157,12 @@ final class VoiceNotesModel {
 
     // MARK: Messages
 
+    @MainActor
     func createConversation(_ title: String) async {
         do {
             let made = try library.createVoiceConversation(title: title)
+            VoicePlayer.shared.stop()
+            messages = []
             current = made.path
             await load()
         } catch {

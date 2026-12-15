@@ -152,6 +152,7 @@ targets:
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_EMIT_LOC_STRINGS: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "PaperArch LightOn NibArch OneStroke"
         ENABLE_PREVIEWS: YES
 
   # M6: quick capture and Today widgets, and the Quick note control (ORG-14).

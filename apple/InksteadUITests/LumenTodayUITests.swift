@@ -33,6 +33,23 @@ final class LumenTodayUITests: XCTestCase {
     }
 
     @MainActor
+    func testWeekdaysKeepTheirOwnSpaceAtLargestTextSize() {
+        let app = launchToday(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'today.day.'"))
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 10))
+        let frames = days.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }.sorted { $0.minX < $1.minX }
+        XCTAssertGreaterThanOrEqual(frames.count, 2)
+        for (day, next) in zip(frames, frames.dropFirst()) {
+            XCTAssertLessThanOrEqual(day.maxX, next.minX, "weekday targets overlap")
+            XCTAssertGreaterThanOrEqual(day.width, 44)
+        }
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = (UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone") + "-light-en-Today-large"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
     func testWeekAndAgendaShots() {
         let app = launchToday()
         let calendar = app.buttons["today.calendar"].firstMatch
@@ -40,7 +57,7 @@ final class LumenTodayUITests: XCTestCase {
         let count = app.descendants(matching: .any)["lumen.today.taskCount"].firstMatch
         XCTAssertTrue(count.wait(for: \.label, toEqual: "2", timeout: 20))
         func capture(_ name: String) {
-            let shot = XCTAttachment(screenshot: app.screenshot())
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
             shot.name = name
             shot.lifetime = .keepAlways
             add(shot)
@@ -99,11 +116,11 @@ final class LumenTodayUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchToday() -> XCUIApplication {
+    private func launchToday(extra: [String] = []) -> XCUIApplication {
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         if pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
-        app.launchArguments += UITestLaunch.fresh() + ["-demo.seed", "-demo.today", "-lumen.shell", "-lumen.today"]
+        app.launchArguments += UITestLaunch.fresh() + ["-demo.seed", "-demo.today", "-lumen.shell", "-lumen.today"] + extra
         UITestLaunch.silenceLogs(app)
         app.launch()
         if pad {
@@ -112,8 +129,11 @@ final class LumenTodayUITests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 5), "no Today in the sidebar")
             row.tap()
         } else {
-            let tab = app.buttons["lumen.tab.today"].firstMatch
-            XCTAssertTrue(tab.waitForExistence(timeout: 10), "no tab bar")
+            // The system can expose the visible tab label instead of the SwiftUI identifier after a relaunch.
+            let tab = app.tabBars.buttons.matching(NSPredicate(
+                format: "identifier == %@ OR label == %@", "lumen.tab.today", "Today"
+            )).firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 15), "no Today tab")
             tab.tap()
         }
         // The hero card is the Lumen Today's own (a container's identifier would hide those of the rows inside it).

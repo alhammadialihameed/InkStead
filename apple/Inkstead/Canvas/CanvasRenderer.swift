@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import CoreText
+import SwiftUI
 import UIKit
 
 // Draws a page's content with Core Graphics: layers bottom to top, strokes and
@@ -30,6 +31,7 @@ struct CanvasRenderContext {
     var replayOpacity: [String: Float] = [:]
     /// The page is dark: highlights are screened onto it, so they stay visible (Highlighter T3).
     var darkPage = false
+    var boardFrameLabels = false
     /// How to draw a watercolor stroke (PEN-34), by its id, on a dark page or not.
     var watercolorPaint: ((String, Bool) -> InkWatercolorPaint?)?
     /// The paper under the watercolor, from the core.
@@ -336,7 +338,7 @@ enum CanvasRenderer {
         case .linkCard:
             drawLinkCard(object, in: ctx)
         case .frame:
-            drawFrame(object, in: ctx)
+            drawFrame(object, in: ctx, context: context)
         case .connector:
             drawConnector(object, in: ctx)
         case .checkbox:
@@ -563,8 +565,12 @@ enum CanvasRenderer {
         UIGraphicsPopContext()
     }
 
-    private static func drawFrame(_ object: InkObject, in ctx: CGContext) {
+    private static func drawFrame(_ object: InkObject, in ctx: CGContext, context: CanvasRenderContext) {
         let rect = object.rect
+        if context.boardFrameLabels {
+            drawBoardFrame(rect, name: object.string("name") ?? "", dark: context.darkPage, in: ctx)
+            return
+        }
         ctx.addRect(rect)
         ctx.setStrokeColor(UIColor(white: 0.55, alpha: 1).cgColor) // ink-content: link cards and frames are drawn on the page, as the page prints them
         ctx.setLineWidth(1)
@@ -577,6 +583,35 @@ enum CanvasRenderer {
         NSAttributedString(string: name, attributes: [
             .font: UIFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: UIColor(white: 0.35, alpha: 1), // ink-content: link cards and frames are drawn on the page, as the page prints them
         ]).draw(at: CGPoint(x: rect.minX, y: rect.minY - 20))
+        UIGraphicsPopContext()
+    }
+
+    /// The frame name belongs to the board bitmap. It moves with the frame
+    /// without a view or a geometry pass per object during pan and zoom.
+    private static func drawBoardFrame(_ rect: CGRect, name: String, dark: Bool, in ctx: CGContext) {
+        let theme = dark ? Tokens.dark : Tokens.light
+        let edge = UIBezierPath(roundedRect: rect, cornerRadius: 22)
+        ctx.setStrokeColor(UIColor(theme.outlineStrong).cgColor)
+        ctx.setLineWidth(2)
+        ctx.setLineDash(phase: 0, lengths: [6, 4])
+        ctx.addPath(edge.cgPath)
+        ctx.strokePath()
+        ctx.setLineDash(phase: 0, lengths: [])
+        guard !name.isEmpty, rect.width > 64 else { return }
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        paragraph.baseWritingDirection = .natural
+        let title = NSAttributedString(string: name, attributes: [
+            .font: UIFont.systemFont(ofSize: 16, weight: .semibold),
+            .foregroundColor: UIColor(theme.surface), .paragraphStyle: paragraph
+        ])
+        let measured = title.size()
+        let tab = CGRect(x: rect.minX + 18, y: rect.minY - 17, width: min(ceil(measured.width) + 28, rect.width - 36), height: 32)
+        ctx.setFillColor(UIColor(theme.onSurface).cgColor)
+        ctx.addPath(UIBezierPath(roundedRect: tab, cornerRadius: 10).cgPath)
+        ctx.fillPath()
+        UIGraphicsPushContext(ctx)
+        title.draw(in: tab.insetBy(dx: 14, dy: max(0, floor((tab.height - measured.height) / 2))))
         UIGraphicsPopContext()
     }
 

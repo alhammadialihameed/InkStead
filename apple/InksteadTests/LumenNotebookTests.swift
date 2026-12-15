@@ -6,7 +6,7 @@ import XCTest
 import InksteadCore
 #endif
 
-/// The Lumen notebook's pen tray (`LumenFlags.notebook`): off by default; where a dropped tray lands is the core's
+/// The Lumen notebook's pen tray (`LumenFlags.notebook`): where a dropped tray lands is the core's
 /// rule, with left and right the screen's; one position per device class, kept and synced through the core; the
 /// classic toolbar's place carried over the first time.
 @MainActor
@@ -19,11 +19,8 @@ final class LumenNotebookTests: XCTestCase {
         }
     }
 
-    func testTheNotebookFlagIsOffByDefault() {
-        let suite = UserDefaults(suiteName: "LumenNotebookTests")!
-        suite.removePersistentDomain(forName: "LumenNotebookTests")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).notebook)
-        XCTAssertEqual(LumenFlags.argument(for: .notebook), "-lumen.notebook")
+    func testNotebookUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.notebook)
     }
 
     // MARK: Where the tray lands: the core's snap

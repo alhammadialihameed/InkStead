@@ -141,6 +141,14 @@ final class LumenKitTests: XCTestCase {
         XCTAssertFalse(LumenGlow.isShown(increasedContrast: false, differentiateWithoutColor: false, eink: true))
     }
 
+    func testWideTodayLightFadesBeforeThePageNumber() throws {
+        let surface = GlowTokens.card(Tokens.light)
+        let glow = LumenGlow(leadingLight: true).frame(width: 800, height: 180).background(surface)
+        let image = try Pixels(glow, theme: .light)
+        try image.assertNot(x: 136, y: 81, is: surface, "light behind Continue")
+        try image.assert(x: 640, y: 81, is: surface, "plain card behind the page number")
+    }
+
     func testTheGlowCardInEInkIsTheCardAlone() throws {
         let card = LumenGlowCard { Text(verbatim: "Today") }.frame(width: 240, height: 120)
         let image = try Pixels(card, theme: .eink)

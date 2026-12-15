@@ -315,7 +315,9 @@ struct CollabSheetModifier: ViewModifier {
                 case .share: ShareLibraryView()
                 case .join(let link): JoinInviteView(link: link)
                 case .shareItem(let entry): ShareItemView(entry: entry)
-                case .libraries: LibrariesView()
+                case .libraries:
+                    if LumenFlags.shared.share { NavigationStack { LumenSharingHome() } }
+                    else { LibrariesView() }
                 }
             }
             .environment(store)

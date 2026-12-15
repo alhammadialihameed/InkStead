@@ -31,9 +31,14 @@ struct MarkdownTheme {
     var text: UIColor
     var muted: UIColor
     var faded: UIColor
+    var onAccent: UIColor
+    var liveFill: UIColor
     var accent: UIColor
     var accentContainer: UIColor
+    var surface: UIColor
     var sunken: UIColor
+    var outline: UIColor
+    var outlineStrong: UIColor
     var highlight: UIColor
     var danger: UIColor
     /// Font size multiplier from Dynamic Type.
@@ -43,24 +48,34 @@ struct MarkdownTheme {
     /// The note's own font (UI-27, its `font` property): a built-in name or a kept catalog font's id; nil keeps
     /// the reading font.
     var bodyFamily: String?
-    /// Lumen (LumenFlags.markdown): checked tasks are struck through in the muted colour, as the board draws them.
-    var strikesDoneTasks = false
+    var lumen = false
+
+    private func usesLiveType(_ mode: MarkdownMode) -> Bool {
+        lumen && mode == .live && (bodyFamily?.isEmpty ?? true)
+    }
 
     init(colors: Tokens.Color, scale: CGFloat = 1, dark: Bool = false) {
         isDark = dark
         text = UIColor(colors.onSurface)
         muted = UIColor(colors.onSurfaceMuted)
         faded = UIColor(colors.onSurfaceMuted).withAlphaComponent(0.22)
+        onAccent = UIColor(colors.onAccent)
+        liveFill = UIColor(colors.onSurfaceMuted).withAlphaComponent(dark ? 0.24 : 0.15)
         accent = UIColor(colors.accent)
         accentContainer = UIColor(colors.accentContainer)
+        surface = UIColor(colors.surface)
         sunken = UIColor(colors.surfaceSunken)
+        outline = UIColor(colors.outline)
+        outlineStrong = UIColor(colors.outlineStrong)
         highlight = UIColor(Tokens.Ink.hlYellow).withAlphaComponent(0.45)
         danger = UIColor(colors.danger)
         self.scale = scale
     }
 
     func bodyFont(_ mode: MarkdownMode) -> UIFont {
-        mode == .source ? mono(Tokens.TypeSize.code) : serif(Tokens.TypeSize.mdBody, weight: .regular)
+        // The system cascade shapes Arabic and mixed-script runs with the matching face.
+        if usesLiveType(mode) { return UIFont.systemFont(ofSize: 17 * scale) }
+        return mode == .source ? mono(Tokens.TypeSize.code) : serif(Tokens.TypeSize.mdBody, weight: .regular)
     }
 
     func serif(_ size: CGFloat, weight: UIFont.Weight) -> UIFont {
@@ -76,6 +91,15 @@ struct MarkdownTheme {
 
     func headingFont(level: Int, mode: MarkdownMode) -> UIFont {
         if mode == .source { return mono(Tokens.TypeSize.code + CGFloat(max(0, 4 - level)), weight: .bold) }
+        if usesLiveType(mode) {
+            let size: CGFloat = switch level {
+            case 1: 34
+            case 2: 22.1
+            case 3: 20
+            default: 17
+            }
+            return UIFont.systemFont(ofSize: size * scale, weight: .bold)
+        }
         let size: CGFloat
         switch level {
         case 1: size = Tokens.TypeSize.mdH1
@@ -91,8 +115,12 @@ struct MarkdownTheme {
         return (arabic ? Tokens.LineHeight.arBody : Tokens.LineHeight.mdBody) * scale
     }
 
-    func headingLineHeight(level: Int) -> CGFloat {
-        switch level {
+    func headingLineHeight(level: Int, mode: MarkdownMode) -> CGFloat {
+        if usesLiveType(mode) {
+            let font = headingFont(level: level, mode: mode)
+            return ceil(max(font.lineHeight, font.pointSize * 1.15))
+        }
+        return switch level {
         case 1: Tokens.LineHeight.mdH1 * scale
         case 2: Tokens.LineHeight.mdH2 * scale
         case 3: Tokens.LineHeight.mdH3 * scale
@@ -153,10 +181,10 @@ enum MarkdownStyler {
     /// returned as placements for `InlineMathHost`.
     static func style(_ storage: NSTextStorage, spans: [MarkdownSpan], mode: MarkdownMode, cursorLine: NSRange?,
                       theme: MarkdownTheme, blocks: RichBlockInput?,
-                      inlineMath: InlineMathInput?) -> (hidden: [NSRange], inlineMath: [InlineMathPlacement]) {
+                      inlineMath: InlineMathInput?, scope: NSRange? = nil) -> (hidden: [NSRange], inlineMath: [InlineMathPlacement]) {
         let text = storage.string as NSString
-        let whole = NSRange(location: 0, length: text.length)
-        guard whole.length > 0 else { return ([], []) }
+        let whole = scope ?? NSRange(location: 0, length: text.length)
+        guard whole.length > 0, NSMaxRange(whole) <= text.length else { return ([], []) }
 
         storage.beginEditing()
         defer { storage.endEditing() }
@@ -168,8 +196,8 @@ enum MarkdownStyler {
 
         // Paragraph styles per line: natural direction from the first strong
         // character (MD-01), and a taller line for Arabic (UI-08).
-        var location = 0
-        while location < text.length {
+        var location = whole.location
+        while location < NSMaxRange(whole) {
             var start = 0, end = 0, contentsEnd = 0
             text.getLineStart(&start, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: location, length: 0))
             let line = NSRange(location: start, length: end - start)
@@ -179,18 +207,19 @@ enum MarkdownStyler {
             location = end
         }
 
-        for span in spans {
+        let local = scope == nil ? spans : spans.filter { $0.start < NSMaxRange(whole) && $0.end > whole.location }
+        for span in local {
             let range = clamp(span.range, to: whole)
             guard range.length > 0 else { continue }
             apply(span, range: range, storage: storage, mode: mode, theme: theme)
         }
         var hidden: [NSRange] = []
         if let blocks {
-            hidden = RichBlockStyler.apply(storage, input: blocks, mode: mode, theme: theme)
+            hidden = RichBlockStyler.apply(storage, input: blocks, mode: mode, theme: theme, scope: scope)
         }
         var placements: [InlineMathPlacement] = []
         if mode == .live, let inlineMath, inlineMath.enabled {
-            for span in spans where span.kind == .math {
+            for span in local where span.kind == .math {
                 let range = clamp(span.range, to: whole)
                 guard range.length > 2, !isOnCursorLine(range, cursorLine),
                       !hidden.contains(where: { NSIntersectionRange($0, range).length > 0 }),
@@ -208,7 +237,10 @@ enum MarkdownStyler {
                 placements.append(InlineMathPlacement(range: range, formula: formula))
             }
         }
-        fadeSyntax(storage, spans: spans, mode: mode, cursorLine: cursorLine, theme: theme, inEditing: true, hidden: hidden)
+        fadeSyntax(storage, spans: local, mode: mode, cursorLine: cursorLine, theme: theme, inEditing: true, hidden: hidden)
+        if theme.lumen, mode == .live {
+            LumenLiveParagraph.apply(storage, spans: local, active: cursorLine, theme: theme, hidden: hidden, scope: whole)
+        }
         return (hidden, placements)
     }
 
@@ -264,7 +296,7 @@ enum MarkdownStyler {
         case .heading:
             storage.addAttribute(.font, value: theme.headingFont(level: span.level, mode: mode), range: range)
             if mode != .source {
-                storage.addAttribute(.paragraphStyle, value: paragraph(height: theme.headingLineHeight(level: span.level), spacingBefore: 8), range: range)
+                storage.addAttribute(.paragraphStyle, value: paragraph(height: theme.headingLineHeight(level: span.level, mode: mode), spacingBefore: 8), range: range)
             }
         case .bold:
             addTrait(.traitBold, storage: storage, range: range)
@@ -297,7 +329,7 @@ enum MarkdownStyler {
             storage.addAttribute(.foregroundColor, value: theme.accent, range: taskBox(range, in: storage.string as NSString))
         case .taskDone:
             storage.addAttribute(.foregroundColor, value: theme.muted, range: range)
-            if theme.strikesDoneTasks {
+            if theme.lumen {
                 let words = doneTaskWords(range, in: storage.string as NSString)
                 if words.length > 0 {
                     storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: words)

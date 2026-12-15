@@ -305,13 +305,19 @@ enum MarkdownPreview {
 
     /// Up to `count` non-empty lines with the Markdown markers taken off.
     /// A first heading equal to `title` is skipped, since the tile shows the
-    /// title already.
+    /// title already. HTML comments are left out: the editor never shows them, and Voice writes one before each
+    /// message (`<!-- inkstead:text id=… -->`), which the iPad tiles showed as text (train 5).
     static func lines(_ text: String, count: Int = 3, title: String? = nil) -> [String] {
         var result: [String] = []
         var inCode = false
+        var inComment = false
         var isFirst = true
         for raw in body(text).components(separatedBy: "\n") {
             var line = raw.trimmingCharacters(in: .whitespaces)
+            if !inCode, inComment || line.contains("<!--") {
+                (line, inComment) = withoutComments(line, open: inComment)
+                line = line.trimmingCharacters(in: .whitespaces)
+            }
             if line.hasPrefix("```") || line.hasPrefix("~~~") { inCode.toggle(); isFirst = false; continue }
             if inCode || line.isEmpty { continue }
             let isHeading = line.range(of: #"^#{1,6}\s+"#, options: .regularExpression) != nil
@@ -327,6 +333,28 @@ enum MarkdownPreview {
             if result.count == count { break }
         }
         return result
+    }
+
+    /// The line without its HTML comments, and whether a comment block is still open at its end. `open`: the line
+    /// starts inside a comment that an earlier line began. As in CommonMark, only a comment that starts a line
+    /// runs on to later lines; an unclosed `<!--` inside a line stays text.
+    private static func withoutComments(_ line: String, open: Bool) -> (String, Bool) {
+        var rest = Substring(line)
+        if open {
+            guard let end = rest.range(of: "-->") else { return ("", true) }
+            rest = rest[end.upperBound...]
+        }
+        var kept = ""
+        while let start = rest.range(of: "<!--") {
+            guard let end = rest[start.upperBound...].range(of: "-->") else {
+                let startsLine = !open && kept.isEmpty && rest[..<start.lowerBound].allSatisfy(\.isWhitespace)
+                if startsLine { return ("", true) }
+                break
+            }
+            kept += rest[..<start.lowerBound]
+            rest = rest[end.upperBound...]
+        }
+        return (kept + rest, false)
     }
 
     /// A heading matches the title when they differ only in case and

@@ -34,10 +34,16 @@ final class CrashTests: XCTestCase {
         XCTAssertFalse(CrashPromptRules.answer(current: .ask, send: false, alwaysTicked: true).send)
         XCTAssertEqual(CrashPromptRules.answer(current: .ask, send: true, alwaysTicked: false).setting, .ask)
         XCTAssertEqual(CrashPromptRules.answer(current: .ask, send: true, alwaysTicked: true).setting, .always)
-        // A center that was never started has no backend and asks nothing.
-        center.decide()
-        XCTAssertFalse(center.promptDue)
-        XCTAssertFalse(SafeMode.active)
+        // The test host has its own launch history. An unstarted center
+        // must neither ask nor change the host's current safe mode.
+        let previous = SafeMode.active
+        defer { SafeMode.active = previous }
+        for initial in [false, true] {
+            SafeMode.active = initial
+            center.decide()
+            XCTAssertFalse(center.promptDue)
+            XCTAssertEqual(SafeMode.active, initial)
+        }
     }
 
     func testEndpointsReadBackAsTheCoreStoresThem() {

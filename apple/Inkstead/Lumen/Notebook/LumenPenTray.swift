@@ -29,7 +29,6 @@ struct LumenTrayLayer: View {
     }
 
     @Environment(\.layoutDirection) private var appDirection
-    @Environment(\.inkColors) private var colors
     @State private var cardSize: CGSize = .zero
 
     private var margin: CGFloat { LumenTrayLayout.margin(compact: isCompact) }
@@ -41,14 +40,14 @@ struct LumenTrayLayer: View {
             let shift = clearing(desk, area: area)
             let limit = LumenTrayLayout.rowLimit(desk: desk, inspector: inspector, margin: margin)
             ZStack(alignment: .topLeading) {
-                if tray.isDragging { dropZones(area) }
+                if tray.isDragging { LumenTrayTargets(area: area, compact: isCompact, hotDock: tray.hotDock) }
                 Group {
                     if tray.folded {
-                        LumenTrayMini(model: model) {
+                        LumenTrayMini(model: model, dock: visibleDock, compact: isCompact) {
                             withAnimation(InkMotion.lumen(Tokens.Motion.quick)) { tray.folded = false }
                         }
                     } else {
-                        LumenPenTray(model: model, tray: tray, isCompact: isCompact, area: area, margin: margin)
+                        LumenPenTray(model: model, tray: tray, dock: visibleDock, isCompact: isCompact, area: area, margin: margin)
                             .frame(maxWidth: tray.dock.isVertical ? nil : limit)
                     }
                 }
@@ -58,6 +57,9 @@ struct LumenTrayLayer: View {
                 // Clear of the inspector: a layout offset only, the kept position stays. A jump with Reduce Motion.
                 .offset(x: shift)
                 .transaction(value: shift) { if InkMotion.isReduced { $0.animation = nil } }
+                if let fan = tray.fan {
+                    LumenToolFan(model: model, layout: fan, hover: tray.hover)
+                }
                 if model.showsPenBox, !isCompact, !tray.folded {
                     penCard(area, shift: shift)
                 }
@@ -68,45 +70,19 @@ struct LumenTrayLayer: View {
         // The screen's left and right (UI-06): the positions don't mirror; the tray's own contents do.
         .environment(\.layoutDirection, .leftToRight)
         .inkAnimation(Self.card, value: model.showsPenBox)
-        .sheet(isPresented: Binding(get: { isCompact && tray.dock.isVertical && model.showsPenBox },
+        .onChange(of: tray.dock) { _, _ in Tips.shared.dismiss(.penSettings) }
+        .onChange(of: tray.folded) { _, folded in if folded { model.showsPenBox = false; Tips.shared.dismiss(.penSettings) } }
+        .sheet(isPresented: Binding(get: { isCompact && model.showsPenBox },
                                     set: { if !$0 { model.showsPenBox = false } })) {
-            // The phone's side rail has no pen button sheet of its own: the pen card as the phone's sheet.
-            PenBoxView(model: model)
+            LumenPenCard(model: model, tray: tray, compact: true)
                 .inkThemed()
-                .presentationDetents([.medium, .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                .presentationDetents([.height(500), .large])
+                .presentationBackgroundInteraction(.enabled(upThrough: .height(500)))
         }
     }
 
     /// The pen card's motion: it grows out of the tray in `long` (260 ms), and shrinks back the same way.
     static let card = Tokens.Motion.Named.tween(duration: Tokens.Motion.long, curve: Tokens.Motion.easeOut, exit: Tokens.Motion.easeIn)
-
-    // MARK: Drop zones
-
-    /// The four edges a dragged tray can dock to; the one it would land in now in the tint (board pen.js `zones`).
-    private func dropZones(_ area: CGSize) -> some View {
-        let thick: CGFloat = 6
-        let along = 0.4
-        return ZStack(alignment: .topLeading) {
-            zone(.top, CGRect(x: area.width * (1 - along) / 2, y: margin / 2, width: area.width * along, height: thick))
-            zone(.bottom, CGRect(x: area.width * (1 - along) / 2, y: area.height - margin / 2 - thick, width: area.width * along, height: thick))
-            zone(.left, CGRect(x: margin / 2, y: area.height * (1 - along) / 2, width: thick, height: area.height * along))
-            zone(.right, CGRect(x: area.width - margin / 2 - thick, y: area.height * (1 - along) / 2, width: thick, height: area.height * along))
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .inkAnimation(Tokens.Motion.quick.named, value: tray.hotDock)
-        .transition(.inkFade)
-    }
-
-    private func zone(_ dock: LumenTrayDock, _ rect: CGRect) -> some View {
-        let hot = tray.hotDock == dock
-        return Capsule()
-            .fill(hot ? TrayDockTokens.target(colors) : colors.tintSoft)
-            .frame(width: rect.width, height: rect.height)
-            .scaleEffect(hot ? 1.0 : 0.9)
-            .position(x: rect.midX, y: rect.midY)
-    }
 
     // MARK: The pen card
 
@@ -145,8 +121,14 @@ struct LumenTrayLayer: View {
         // Whole on the page area.
         let clampedX = min(max(x, margin + card.width / 2), max(margin + card.width / 2, area.width - margin - card.width / 2))
         let clampedY = min(max(y, margin + card.height / 2), max(margin + card.height / 2, area.height - margin - card.height / 2))
-        return PenBoxView(model: model, asPanel: true)
-            .frame(maxWidth: tray.dock.isVertical ? 380 : 620)
+        // The scroll view can be shorter than its maximum frame. Keep the visible
+        // card against the tray instead of centering it in the unused space.
+        let alignment: Alignment = visibleDock.isVertical ? .center : (visibleDock == .top ? .top : .bottom)
+        return LumenPenCard(model: model, tray: tray, compact: false)
+            .frame(maxWidth: min(360, area.width - 2 * margin),
+                   maxHeight: max(44, area.height - (visibleDock.isVertical ? 0 : traySize.height + gap) - margin * 2),
+                   alignment: alignment)
+            .shadow(color: .black.opacity(DisplaySettings.shared.eink ? 0 : 0.14), radius: 16, y: 10)
             .environment(\.layoutDirection, appDirection)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { cardSize = $0 }
             .position(x: clampedX, y: clampedY)
@@ -154,18 +136,14 @@ struct LumenTrayLayer: View {
     }
 }
 
-/// The tray itself (board pen.js `tray`): the grip, then the tools and colors, on Liquid Glass (the solid token with
-/// its edge on iOS 18, with Reduce Transparency, Increase Contrast and in e-ink mode), with a shadow except in e-ink.
+/// The grip, tools and colors share one stationary surface above the paper.
 struct LumenPenTray: View {
     @Bindable var model: NotebookEditorModel
     let tray: LumenTrayState
+    let dock: LumenTrayDock
     let isCompact: Bool
     let area: CGSize
     let margin: CGFloat
-
-    @Environment(\.inkEInk) private var eink
-
-    @Environment(\.inkColors) private var colors
 
     private var vertical: Bool { tray.dock.isVertical }
 
@@ -176,13 +154,9 @@ struct LumenPenTray: View {
             LumenTrayGrip(tray: tray, vertical: vertical, isCompact: isCompact, area: area, margin: margin)
             content
         }
-        .padding(vertical ? .vertical : .horizontal, isCompact ? 4 : 8)
+        .padding(vertical ? .vertical : .horizontal, LumenToolRow.endPadding(compact: isCompact, vertical: vertical))
         .clipShape(shape)
-        // Paper stays light in dark mode. Keep the idle tools on their own surface.
-        .background(colors.surfaceRaised, in: shape)
-        .lumenGlass(in: shape, interactive: false)
-        .shadow(color: .black.opacity(eink ? 0 : (tray.isDragging ? 0.28 : 0.12)), radius: tray.isDragging ? 30 : 18,
-                y: tray.isDragging ? 16 : 10)
+        .modifier(LumenWritingSurface(shape: shape))
         .scaleEffect(tray.isDragging ? 1.03 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Pen tray")))
@@ -192,12 +166,8 @@ struct LumenPenTray: View {
     }
 
     @ViewBuilder private var content: some View {
-        if isCompact && !vertical {
-            PhoneToolBar(model: model, lumen: true, fanBelow: tray.dock == .top)
-        } else {
-            ToolTray(model: model, placement: vertical ? (tray.dock == .left ? .left : .right) : .floating, lumen: true)
-                .tipAnchor(InkTip.penSettings.anchorID)
-        }
+        LumenToolRow(model: model, tray: tray, compact: isCompact, dock: dock, area: area)
+            .tipAnchor(InkTip.penSettings.anchorID)
     }
 }
 
@@ -220,7 +190,7 @@ struct LumenTrayGrip: View {
 
     var body: some View {
         let long: CGFloat = 22, thin: CGFloat = 5
-        let size: CGFloat = isCompact ? 22 : 26
+        let size = Tokens.Size.hitTarget
         Capsule()
             .fill(contrast == .increased ? colors.onSurface : TrayDockTokens.grip(colors))
             .frame(width: vertical ? long : thin, height: vertical ? thin : long)
@@ -285,7 +255,6 @@ struct LumenTrayGrip: View {
         guard InkMotion.lumenMode == .full else { return nil }
         let target = LumenTrayLayout.centre(
             of: LumenTraySnap.landing(centre: finger, area: area, tray: tray.traySize), area: area, tray: tray.traySize, margin: margin)
-        let distance = hypot(target.x - from.x, target.y - from.y)
         let spring = Tokens.Motion.springStandard
         let stiffness = pow(2 * .pi / spring.response, 2)
         let damping = 4 * .pi * spring.dampingFraction / spring.response
@@ -304,23 +273,31 @@ struct LumenTrayGrip: View {
     }
 }
 
-/// The folded tray (board pen.js `trayMini`): the active tool alone on glass, at the same dock. A tap brings the tray
+/// The folded tray (board pen.js `trayMini`): the active tool alone, at the same dock. A tap brings the tray
 /// back.
 struct LumenTrayMini: View {
     let model: NotebookEditorModel
+    let dock: LumenTrayDock
+    let compact: Bool
     let action: () -> Void
 
-    @Environment(\.inkEInk) private var eink
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 56
-
     var body: some View {
+        let length: CGFloat = compact ? 58 : 64
+        let shape = RoundedRectangle(cornerRadius: compact ? 28 : 30)
         InkTapArea(action: action) {
-            InkIconView(icon: Self.icon(model.tool), size: 26)
-                .frame(width: side, height: side)
-                .contentShape(Circle())
+            Group {
+                if let glyph = TrayGlyph(Self.icon(model.tool)) {
+                    LumenDockTool(glyph: glyph, ink: InkColor(hex: InkColor.opaque(model.activeStyleValue.color))?.color ?? .black,
+                                  dock: dock, compact: compact, selected: true)
+                } else {
+                    InkIconView(icon: Self.icon(model.tool), size: 26).frame(width: 44, height: 44)
+                }
+            }
+            .frame(width: dock.isVertical ? nil : length, height: dock.isVertical ? length : nil)
+            .contentShape(shape)
         }
-        .lumenGlass(in: Circle())
-        .shadow(color: .black.opacity(eink ? 0 : 0.12), radius: 14, y: 8)
+        .clipShape(shape)
+        .modifier(LumenWritingSurface(shape: shape))
         .accessibilityLabel(Text(verbatim: LumenNotebookStrings.tr("Show the pen tray")))
         .accessibilityIdentifier("lumen.tray.mini")
     }

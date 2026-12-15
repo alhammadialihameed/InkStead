@@ -23,15 +23,9 @@ final class LumenSyncTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTheFlagIsOffByDefaultAndItsOwn() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.sync, "Sync and devices keeps its look until the flag is on")
-        flags.set(.sync, true)
-        XCTAssertTrue(flags.sync)
+    func testSyncUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.sync)
         XCTAssertEqual(LumenArea.sync.key, "lumen.sync")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).sync)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true).sync, "-lumen.all")
     }
 
     /// The Lumen files draw; they do not pair, sign in, revoke or touch keys. A word from this list in them would mean
@@ -70,6 +64,16 @@ final class LumenSyncTests: XCTestCase {
     func testOverlineExcludesThisDevice() {
         XCTAssertTrue(LumenSyncStatusCard.overline(deviceCount: 4).contains(L10n.number(3)))
         XCTAssertEqual(LumenSyncStatusCard.overline(deviceCount: 0), LumenSyncStatusCard.overline(deviceCount: 1))
+    }
+
+    func testDevicesAndActiveMethodsUseTheirOwnIdentity() {
+        XCTAssertEqual(LumenSync.symbol(platform: "ios"), "iphone")
+        XCTAssertEqual(LumenSync.symbol(platform: "ipados"), "ipad")
+        XCTAssertNotEqual(LumenSync.symbol(platform: "android"), LumenSync.symbol(platform: "ipados"))
+        var info = SyncInfo.off
+        XCTAssertTrue(LumenSync.routes(info).isEmpty)
+        info.transports = [.lan, .webDav, .lan]
+        XCTAssertEqual(LumenSync.routes(info), [.lan, .webDav])
     }
 
     func testDevicesTakeTheirPlatformsTile() {

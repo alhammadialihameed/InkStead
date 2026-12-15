@@ -19,6 +19,12 @@ extension Error {
                  .NotFound(let detail), .InvalidArgument(let detail), .SecretsMissing(let detail),
                  .SecretsUnavailable(let detail), .InsecureTransport(let detail):
                 return detail
+            case .PdfPasswordRequired:
+                return L10n.tr("Enter its password to open it. Ask the person who sent it if you don't have it.")
+            case .PdfPasswordIncorrect:
+                return L10n.tr("That password didn't work. Check caps lock and try again.")
+            case .PdfOpenCancelled:
+                return CocoaError(.userCancelled).localizedDescription
             case .ImportUndoUnavailable:
                 return LumenImportStrings.tr("Undo is unavailable. Check that the library is open and unlocked.")
             case .Locked, .WrongPassword, .WeakPassword:

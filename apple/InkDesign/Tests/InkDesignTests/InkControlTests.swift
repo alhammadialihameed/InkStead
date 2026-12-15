@@ -289,6 +289,16 @@ final class InkSearchAndChipTests: XCTestCase {
         }
     }
 
+    func testSoftSearchHasNoRestingOutline() throws {
+        for theme in [Tokens.Theme.light, .dark] {
+            let look = InkSearchLook.of(enabled: true, theme.colors)
+            let image = try Pixels(InkSearchBox(look: look, softFill: true) { Text(verbatim: "") }
+                .frame(width: 240).background(theme.colors.surface), theme: theme)
+            XCTAssertEqual(image.rgba(x: 120, y: 0.5), image.rgba(x: 120, y: image.height / 2))
+            try image.assertNot(x: 120, y: 0.5, is: look.edge, "soft search")
+        }
+    }
+
     func testTheSearchBoxIsSunkenWithItsEdge() throws {
         for theme in Tokens.Theme.allCases {
             for enabled in [true, false] {

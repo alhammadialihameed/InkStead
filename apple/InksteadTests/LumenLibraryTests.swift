@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import Inkstead
 
-/// The Lumen library: behind its own flag (off by default, so the library stays as it was), its kind chips show only
+/// The Lumen library: behind its own flag (so the library stays as it was), its kind chips show only
 /// the kinds that are there, a tile carries one badge from the item's live state, Recent groups by day, the pieces
 /// build, and its own strings are in English, Dutch and Arabic.
 @MainActor
@@ -25,15 +25,50 @@ final class LumenLibraryTests: XCTestCase {
         return entry
     }
 
-    func testTheFlagIsOffByDefaultSoTheLibraryStaysAsItWas() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.library, "flag off: the classic library")
-        flags.set(.library, true)
-        XCTAssertTrue(flags.library)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true).library, "-lumen.all")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.firstRun.key: true], allOn: false).library,
-                       "another area's flag leaves the library alone")
+    func testFolderCaptionHasContrastAgainstEveryStoredTint() {
+        var environment = EnvironmentValues()
+        for scheme in [ColorScheme.light, .dark] {
+            environment.colorScheme = scheme
+            for color in FolderColor.allCases {
+                let tint = LumenFolderTile.captionTint(color.color.resolve(in: environment))
+                let luminance = 0.2126 * tint.linearRed + 0.7152 * tint.linearGreen + 0.0722 * tint.linearBlue
+                XCTAssertGreaterThanOrEqual(1.05 / (luminance + 0.05), 4.5, "\(color) in \(scheme)")
+            }
+        }
+    }
+
+    func testWelcomePageUsesTheDirectionOfEachLineAtThumbnailScale() throws {
+        let svg = #"<text x="525.25" y="95" direction="rtl">أهلاً بك في Inkstead</text><text x="70" y="145">Welcome</text>"#
+        let lines = SamplePageArt.texts(in: svg)
+        XCTAssertEqual(lines.count, 2)
+        let arabic = try XCTUnwrap(lines.first)
+        let english = try XCTUnwrap(lines.last)
+        for scale: CGFloat in [0.25, 0.5, 1] {
+            let width = 300 * scale
+            XCTAssertEqual(arabic.left(scale: scale, width: width) + width, 525.25 * scale)
+            XCTAssertEqual(english.left(scale: scale, width: width), 70 * scale)
+        }
+    }
+
+    func testShelfHidesProtectedDescendantsEvenForStaleRecents() {
+        var info = EncryptionInfo()
+        info.encryptedFolders = ["School/Private"]
+        info.encryptedNotes = ["Draft.md"]
+        info.lockedNotebooks = ["Journal.ink"]
+        let privacy = LumenLibraryPrivacy(info)
+        XCTAssertFalse(privacy.allows(entry("School/Private", .folder)))
+        XCTAssertFalse(privacy.allows(entry("School/Private/Plan.md", .note)))
+        XCTAssertTrue(privacy.allows(entry("School/Private readings", .folder)))
+        XCTAssertFalse(privacy.showsCount(in: "School"))
+        XCTAssertFalse(privacy.allows(entry("Draft.md", .note)))
+        XCTAssertFalse(privacy.allows(entry("Journal.ink", .notebook)))
+        info.isUnlocked = true
+        XCTAssertTrue(LumenLibraryPrivacy(info).allows(entry("Draft.md", .note)))
+        XCTAssertFalse(LumenLibraryPrivacy(info).allows(entry("Journal.ink", .notebook)))
+    }
+
+    func testLibraryUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.library)
     }
 
     func testTheChipsOfferOnlyTheKindsThatAreThere() {

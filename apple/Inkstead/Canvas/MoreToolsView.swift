@@ -6,6 +6,10 @@ import SwiftUI
 /// tools, things to insert and drawing aids, in one popover.
 struct MoreToolsView: View {
     @Bindable var model: NotebookEditorModel
+    var lumen = false
+    /// The phone tray's favorites that did not fit on it (Eraser, Lasso), first under Tools. Pens are under Pens.
+    var trayOverflow: [ToolbarTool] = []
+    var onCustomize: (() -> Void)? = nil
     var onDone: () -> Void = {}
 
     @Environment(\.inkColors) private var colors
@@ -23,14 +27,28 @@ struct MoreToolsView: View {
     private var panel: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
+                if lumen {
+                    InkToggle(isOn: Binding(get: { model.fingerDraws }, set: { value in
+                        if value != model.fingerDraws { model.toggleFingerDrawing() }
+                    })) { Text(canvas: "Draw with finger") }
+                    .accessibilityIdentifier("editor.fingerDrawing")
+                    if let onCustomize {
+                        InkButton(DL.tr("Customize toolbar…"), variant: .quiet, action: onCustomize)
+                    }
+                }
                 section(CanvasL10n.tr("Pens")) {
-                    ForEach([InkTool.calligraphy, .softpaint, .brush, .watercolor, .tape]) { pen in
-                        tile(icon: InkIcon.forTool(pen), title: pen.name, id: "tool.\(pen.rawValue)", selected: model.tool == .pen(pen)) {
+                    ForEach(lumen ? InkTool.notebookPens + [.tape] : [InkTool.calligraphy, .softpaint, .brush, .watercolor, .tape]) { pen in
+                        tile(icon: InkIcon.forTool(pen), title: pen.name, id: "tool.\(pen.rawValue)", pen: pen, selected: model.tool == .pen(pen)) {
                             model.selectTool(.pen(pen))
                         }
                     }
                 }
                 section(CanvasL10n.tr("Tools")) {
+                    ForEach(trayOverflow.filter { $0.editorTool == .eraser || $0.editorTool == .lasso }) { item in
+                        tile(icon: item.icon, title: item.title, id: item.accessibilityID, selected: model.tool == item.editorTool) {
+                            model.pickToolbarTool(item)
+                        }
+                    }
                     tile(icon: .shapes, title: CanvasL10n.tr("Shapes"), id: "tool.shape", selected: model.tool == .shape) {
                         model.selectTool(.shape)
                         model.canvasSheet = .shapes
@@ -123,7 +141,7 @@ struct MoreToolsView: View {
     }
 
     private func tile(
-        icon: InkIcon, title: String, id: String, symbol: String? = nil, selected: Bool = false, action: @escaping () -> Void
+        icon: InkIcon, title: String, id: String, symbol: String? = nil, pen: InkTool? = nil, selected: Bool = false, action: @escaping () -> Void
     ) -> some View {
         InkTapArea {
             action()
@@ -131,7 +149,10 @@ struct MoreToolsView: View {
         } label: {
             VStack(spacing: Tokens.Spacing.s1) {
                 Group {
-                    if let symbol {
+                    if lumen, let glyph = TrayGlyph(icon), symbol == nil {
+                        LumenToolArt(glyph: glyph, ink: InkColor(hex: InkColor.opaque(model.styles[pen ?? model.lastPen]?.color ?? ""))?.color ?? colors.accent)
+                            .frame(width: 18, height: 42).frame(height: 28, alignment: .top).clipped()
+                    } else if let symbol {
                         Image(systemName: symbol).font(.system(size: 20))
                     } else {
                         InkIconView(icon: icon, size: 24)

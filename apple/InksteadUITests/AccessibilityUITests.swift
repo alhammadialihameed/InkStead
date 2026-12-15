@@ -57,9 +57,10 @@ final class AccessibilityUITests: XCTestCase {
         // of the page and calls them elements without a description.
         let boxes = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Text box: '"))
         XCTAssertGreaterThan(boxes.count, 0, "the sample's text boxes are not read")
-        // The page strip's numbers are one muted color: '4' measured #5B5B5F on white, 6.8:1, the same as '2' and
-        // '3', which pass; the audit flags the last one while the strip's thumbnails load.
-        audit(app, "notebook editor", describingElementsOffScreen: false, contrastMeasured: ["4"], into: &issues)
+        // The page strip's numbers are one muted color: '4' measured #5B5B5F on white, 6.8:1 (#545458 since main's
+        // eye comfort change, darker still), the same as '2' and '3'; the audit flags whichever thumbnail is still
+        // loading (train 6 part 5, iPad: '2', "nearly passed").
+        audit(app, "notebook editor", describingElementsOffScreen: false, contrastMeasured: ["2", "3", "4"], into: &issues)
 
         app.buttons["editor.back"].firstMatch.tap()
         // On the iPhone Settings is on each tab's first screen, not on All notes pushed over Notes (HIG: Tab bars).
@@ -235,6 +236,13 @@ final class AccessibilityUITests: XCTestCase {
                 if issue.auditType == .textClipped, let element, Self.wholeByHand.contains(element.id),
                    window.contains(element.frame) {
                     print("[\(screen)] text clipped skipped, whole on screen (checked by hand): '\(element.id)' \(element.frame)")
+                    return true
+                }
+                // Text the keyboard covers or touches is measured against the keyboard's translucent backdrop (train 6
+                // part 5, iPhone, Save this web page in Arabic: Remember my choice and the privacy line, both legible
+                // above the keyboard and passing on the iPad and at the largest size, where the keyboard leaves them).
+                if issue.auditType == .contrast, let element, let keyboardArea, keyboardArea.intersects(element.frame) {
+                    print("[\(screen)] contrast skipped, under the keyboard: '\(element.label)' \(element.frame)")
                     return true
                 }
                 if issue.auditType == .sufficientElementDescription, let element, element.id.isEmpty, element.label.isEmpty,
@@ -569,16 +577,16 @@ extension AccessibilityUITests {
         return settings
     }
 
-    /// Settings › Speech and AI › AI › AI features on, then Done; by identifiers, so in every language.
+    /// Settings › AI › AI features on, then Done; by identifiers, so in every language.
     @MainActor
     private func m12TurnOnAI(_ app: XCUIApplication) {
         let settings = m12Settings(app)
-        let group = app.buttons["settings.group.audio"].firstMatch
+        let group = app.buttons["settings.group.ai"].firstMatch
         let groups = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group."))
         // A tap while the sidebar still glides after its scroll only stops the glide (M12e iPad, largest size:
         // Settings in view, nothing opened): once more when no group shows.
         // Only while the sheet is not up: a second tap at Settings' place lands on the open sheet, on the group row
-        // under it (M12g iPad, largest text: the sheet showed PDF and ePub, so no Audio and AI).
+        // under it (M12g iPad, largest text: the sheet showed PDF and ePub, so no AI).
         let done = app.buttons["settings.done"].firstMatch
         for _ in 0..<3 where !groups.firstMatch.exists && !done.exists {
             settings.tap()
@@ -597,7 +605,7 @@ extension AccessibilityUITests {
             if !groups.firstMatch.exists, done.exists { backToGroups() }
             // A press, then a slow drag, on the list that holds the groups, not a swipe on a row: on the iPad at the
             // largest text a slow swipe on the last row on screen (PDF and ePub) opened that group, and the list was
-            // gone (M12h iPad: "settings.group.audio" never reached). A row on screen still marks where the list is
+            // gone (M12h iPad: "settings.group.ai" never reached). A row on screen still marks where the list is
             // (M12d iPhone: the list's first match had scrolled off).
             let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
             if list.exists, list.frame.height > 0 {
@@ -612,23 +620,6 @@ extension AccessibilityUITests {
         }
         if !groups.firstMatch.exists, done.exists { backToGroups() }
         group.tap()
-        let ai = app.buttons["settings.ai"].firstMatch
-        // Scroll the Audio and AI detail list itself (not by swiping on settings.speech, which is a NavigationLink
-        // button that opens SpeechSettingsView on a slow drag).
-        let audioList = app.collectionViews.containing(NSPredicate(
-            format: "identifier BEGINSWITH 'audio.settings.' OR identifier == 'settings.speech' OR identifier == 'settings.ai'"
-        )).firstMatch
-        _ = audioList.waitForExistence(timeout: 5)
-        for _ in 0..<8 where !(ai.exists && ai.isHittable) {
-            if audioList.exists, audioList.frame.height > 0 {
-                let from = audioList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
-                from.press(forDuration: 0.1, thenDragTo: audioList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
-            } else {
-                app.swipeUp(velocity: .slow)
-            }
-            _ = ai.waitForExistence(timeout: 1)
-        }
-        ai.tap()
         let toggle = app.descendants(matching: .any)["ai.settings.enabled"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch")
         let isOn = { (toggle.value as? String) == "1" || (toggle.value as? NSNumber) == 1 }

@@ -69,6 +69,11 @@ enum StubPDF {
 }
 
 extension StubLibraryBackend: DocumentLibrary {
+    func openPdfWithPassword(path: String, password: String?) throws -> DocumentBackend {
+        guard password != nil else { throw PDFPasswordError.cancelled }
+        return try openDocument(path)
+    }
+
     func openDocument(_ path: String) throws -> DocumentBackend {
         guard let kind = DocumentKind(fileName: path) else { throw StubError.invalid(path) }
         _ = try item(path)

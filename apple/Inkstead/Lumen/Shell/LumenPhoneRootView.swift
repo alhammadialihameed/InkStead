@@ -5,7 +5,7 @@ import SwiftUI
 /// The iPhone shell of the Lumen design (Lumen kit shell.js, board iphone/Overview): a tab bar with Today, Notes and
 /// Search, each place under a large title, and Settings behind the gear in each place's navigation bar. Notes is the
 /// Notes home list with folders and notes pushed over it. Study, Tasks and Voice join as tabs only with `extraPlaces`
-/// on (LumenShellPlaces). Search is the system's search tab, apart at the bar's end on iOS 26. The tab bar is the
+/// on (LumenShellPlaces). In that layout Search opens on the Notes stack. The tab bar is the
 /// system's: the floating Liquid Glass capsule on iOS 26 with its minimize on scroll, the raised surface with Reduce
 /// Transparency, Increase Contrast, in e-ink mode and on iOS 18.
 struct LumenPhoneRootView: View {
@@ -44,13 +44,16 @@ struct LumenPhoneRootView: View {
                 } else {
                     Tab(value: item) {
                         content(item).libraryToast(store)
-                            .onAppear {
-                                // Opening an overflow row can leave the tab binding
-                                // on Notes even while Voice or Tasks is visible.
-                                if item == .voice || item == .tasks, tab != item { tab = item }
-                            }
                     } label: {
-                        Label(item.title, systemImage: item.systemImage)
+                        Label {
+                            Text(verbatim: item.title)
+                        } icon: {
+                            if let icon = LumenShellIcon(rawValue: item.rawValue) {
+                                icon.image(selected: tab == item)
+                            } else {
+                                Image(systemName: item.systemImage)
+                            }
+                        }
                     }
                     .accessibilityIdentifier("lumen.tab.\(item.rawValue)")
                 }
@@ -134,7 +137,15 @@ struct LumenPhoneRootView: View {
             LumenPlaceStack(navigator: notesNavigator) {
                 NotesHomeView()
                     .lumenLargeTitle(item.title)
-                    .toolbar { settingsItem }
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            InkBarButton { show(.search) } label: {
+                                Label(LibrarySection.search.title, systemImage: LibrarySection.search.systemImage)
+                            }
+                            .accessibilityIdentifier("lumen.notes.search")
+                        }
+                        settingsItem
+                    }
             }
         case .search:
             LumenPlaceStack(navigator: searchNavigator) {

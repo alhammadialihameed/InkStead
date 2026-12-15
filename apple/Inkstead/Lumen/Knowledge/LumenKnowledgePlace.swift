@@ -187,15 +187,29 @@ struct LumenKnowledgeGraphTab: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         if let centre = data.centre {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                centrePicker(centre)
-                NoteGraphPanel(path: centre) { node in
-                    if node.kind == .missing { return }
-                    if node.depth == 0 { store.open(path: node.path) } else { data.centre = node.path }
+            GeometryReader { area in
+                let beside = area.size.width >= 740 && !typeSize.isAccessibilitySize
+                HStack(alignment: .top, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !beside { centrePicker(centre, showsOpen: true) }
+                        NoteGraphPanel(path: centre, onOpen: { node in
+                            if node.kind == .missing { return }
+                            if node.depth == 0 || node.kind != .note {
+                                store.openKnowledgeItem(path: node.path)
+                            } else {
+                                data.centre = node.path
+                            }
+                        }, focusControl: beside ? AnyView(centrePicker(centre, showsOpen: false)) : nil)
+                        .id(centre)
+                    }
+                    if beside {
+                        LumenMentionColumn(path: centre).frame(width: 270)
+                    }
                 }
-                .id(centre)
             }
         } else {
             InkEmptyState(systemImage: "point.3.connected.trianglepath.dotted",
@@ -206,7 +220,7 @@ struct LumenKnowledgeGraphTab: View {
     }
 
     /// The centre's name with the notes opened lately to choose from, and Open.
-    private func centrePicker(_ centre: String) -> some View {
+    private func centrePicker(_ centre: String, showsOpen: Bool) -> some View {
         HStack(spacing: Tokens.Spacing.s2) {
             InkMenuButton {
                 ForEach(data.centres) { entry in
@@ -223,14 +237,17 @@ struct LumenKnowledgeGraphTab: View {
                     }
                 }
             }
+            .frame(minHeight: Tokens.Size.hitTarget)
             .accessibilityLabel(Text(verbatim: LumenKnowledgeStrings.tr("Centre of the graph")))
             .accessibilityValue(Text(verbatim: LibraryPath.stem(centre)))
             .accessibilityIdentifier("knowledge.centre")
-            Spacer(minLength: Tokens.Spacing.s2)
-            InkButton(variant: .quiet) { store.open(path: centre) } label: {
-                Label(LumenKnowledgeStrings.tr("Open"), systemImage: "doc.text")
+            if showsOpen {
+                Spacer(minLength: Tokens.Spacing.s2)
+                InkButton(variant: .quiet) { store.openKnowledgeItem(path: centre) } label: {
+                    Label(LumenKnowledgeStrings.tr("Open"), systemImage: "doc.text")
+                }
+                .accessibilityIdentifier("knowledge.centre.open")
             }
-            .accessibilityIdentifier("knowledge.centre.open")
         }
     }
 }
@@ -436,9 +453,10 @@ enum TodayNoteBarText {
 
 // MARK: - iPhone
 
-/// The iPhone's Knowledge list (board `hub`): the Today's note hero, then Explore (Graph, Daily notes) and the
+/// The iPhone's Knowledge list (board `hub`): the Today's note hero, then Explore (Graph, mentions, Daily notes and Tags) and the
 /// database views.
 struct LumenKnowledgeHub: View {
+    @Environment(LibraryStore.self) private var store
     let data: LumenKnowledgeData
 
     @Environment(\.inkColors) private var colors
@@ -461,6 +479,33 @@ struct LumenKnowledgeHub: View {
                 }
                 .accessibilityIdentifier("knowledge.go.graph")
                 NavigationLink {
+                    Group {
+                        if let path = data.centre {
+                            LumenMentionColumn(path: path, showsFocusCard: false).padding(.horizontal, 16)
+                        } else {
+                            LumenKnowledgeGraphTab(data: data)
+                        }
+                    }
+                    .background(colors.surfaceGrouped)
+                    .navigationTitle(Text(verbatim: LumenKnowledgeStrings.tr("Mentions")))
+                    .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    HStack(spacing: 12) {
+                        LumenSettingsTile("link", hue: .purple)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(verbatim: LumenKnowledgeStrings.tr("Linked and unlinked mentions"))
+                            if let path = data.centre {
+                                LumenLibraryRead(load: { try LumenMentions.read($0, path: path) }, showsLoading: false) { result in
+                                    Text(verbatim: LumenKnowledgeStrings.tr("\(L10n.number(result.linked.count)) linked · \(L10n.number(result.unlinked.count)) unlinked"))
+                                        .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                                }
+                                .id(path)
+                            }
+                        }
+                    }
+                }
+                .accessibilityIdentifier("knowledge.go.mentions")
+                NavigationLink {
                     ScrollView { LumenDotCalendar(data: data).padding(Tokens.Spacing.s4) }
                         .background(colors.surfaceGrouped)
                         .navigationTitle(Text(verbatim: LumenKnowledgeTab.daily.title))
@@ -468,6 +513,17 @@ struct LumenKnowledgeHub: View {
                     hubRow(.daily, line: LumenKnowledgeStrings.tr("Calendar of every day"))
                 }
                 .accessibilityIdentifier("knowledge.go.daily")
+                NavigationLink {
+                    TagsScreen()
+                } label: {
+                    HStack(spacing: 12) {
+                        LumenSettingsTile("tag", hue: .orange)
+                        Text("Tags")
+                        Spacer()
+                        Text(verbatim: L10n.number(store.tags.count)).foregroundStyle(colors.onSurfaceMuted)
+                    }
+                }
+                .accessibilityIdentifier("knowledge.go.tags")
             } header: {
                 Text(verbatim: LumenKnowledgeStrings.tr("Explore"))
             }
@@ -484,7 +540,7 @@ struct LumenKnowledgeHub: View {
 
     private func hubRow(_ tab: LumenKnowledgeTab, line: String?) -> some View {
         HStack(spacing: Tokens.Spacing.s3) {
-            LumenPlaceIcon(systemImage: tab.systemImage, fill: tab == .graph ? Tokens.Ink.inkBlue : Tokens.Ink.inkGreen)
+            LumenSettingsTile(tab.systemImage, hue: tab == .graph ? .blue : .green)
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: tab.title).font(.body).foregroundStyle(colors.onSurface)
                 if let line {

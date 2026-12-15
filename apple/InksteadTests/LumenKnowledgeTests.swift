@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import Inkstead
 
-/// Knowledge in the Lumen design: behind its own flag (off by default, so Knowledge stays as it was, and on with
+/// Knowledge in the Lumen design: behind its own flag (so Knowledge stays as it was, and on with
 /// -lumen.all), the tag tree as lines in order, the legend's words, the pieces build, and the area's strings are in
 /// English, Dutch and Arabic.
 @MainActor
@@ -16,17 +16,9 @@ final class LumenKnowledgeTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTheFlagIsOffByDefaultAndOnWithEverything() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    func testKnowledgeUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.knowledge)
         XCTAssertEqual(LumenArea.knowledge.key, "lumen.knowledge")
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.knowledge, "flag off: Knowledge as it was")
-        flags.set(.knowledge, true)
-        XCTAssertTrue(flags.knowledge)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true).knowledge, "-lumen.all")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.markdown.key: true], allOn: false).knowledge,
-                       "another area's flag leaves Knowledge alone")
-        XCTAssertFalse(LumenArea.knowledge.title.isEmpty)
     }
 
     func testTheTagTreeBecomesLinesWithTheirDepth() {

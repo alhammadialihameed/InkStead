@@ -17,6 +17,9 @@ struct LumenSettingsSidebar: View {
 
     @Environment(\.inkColors) private var colors
 
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+    @State private var ai = AIState()
+
     var body: some View {
         List {
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -25,10 +28,10 @@ struct LumenSettingsSidebar: View {
                         // The cards are the raised surface on the grouped canvas (board `.list`), also in the
                         // sidebar column, whose own row fill is the system's gray.
                         ForEach(groups) { group in
-                            row(group).listRowBackground(colors.surfaceRaised)
-                            if group == .audio {
+                            if group == .study {
                                 aiRow.listRowBackground(colors.surfaceRaised)
                             }
+                            row(group).listRowBackground(colors.surfaceRaised)
                         }
                     }
                 }
@@ -42,13 +45,19 @@ struct LumenSettingsSidebar: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(Tokens.Spacing.s3)
         .accessibilityIdentifier("lumen.settings.list")
+        .readsAIState(libraryAI(store?.backend), into: $ai)
     }
 
     @ViewBuilder private var aiRow: some View {
+        let engine = libraryAI(store?.backend)?.engineConfig(nil)
+        let state = ai.enabled && !ai.managedOff ? DL.tr("On") : DL.tr("Off")
+        let detail = ai.enabled && !ai.managedOff && engine?.engine != .off
+            ? [state, engine?.engine.title].compactMap { $0 }.joined(separator: " · ") : state
         let label = LumenSettingsRowLabel(title: Text(ai: "AI"), symbol: "sparkles", hue: .purple,
-                                          isSelected: aiSelected, inset: selection != nil)
+                                          isSelected: aiSelected, inset: selection != nil, detail: Text(verbatim: detail))
         if selection == nil {
             NavigationLink(value: SettingsRoute.page(.ai)) { label }
+                .listRowInsets(Self.phoneRowInsets)
                 .accessibilityIdentifier("settings.group.ai")
         } else {
             InkTapArea(inList: true) {
@@ -59,6 +68,10 @@ struct LumenSettingsSidebar: View {
             .accessibilityIdentifier("settings.group.ai")
         }
     }
+
+    /// A phone's row: the 44 pt label with 4 pt above and below, the board's 52 pt row (kit `.row`); the list's own
+    /// insets made it 74 pt.
+    static let phoneRowInsets = EdgeInsets(top: 4, leading: Tokens.Spacing.s4, bottom: 4, trailing: Tokens.Spacing.s4)
 
     @ViewBuilder private func row(_ group: SettingsGroup) -> some View {
         if let selection {
@@ -75,6 +88,7 @@ struct LumenSettingsSidebar: View {
             NavigationLink(value: SettingsRoute.group(group)) {
                 LumenSettingsGroupLabel(group: group, isSelected: false, inset: false)
             }
+            .listRowInsets(Self.phoneRowInsets)
             .accessibilityIdentifier(group.identifier)
         }
     }
@@ -106,6 +120,7 @@ struct LumenSettingsSidebar: View {
 /// 1.2:1 (design review of #1115).
 struct SettingsSidebarSearch: ViewModifier {
     let lumen: Bool
+    var contrast = LumenControlContrast()
     @Binding var query: String
 
     @Environment(\.inkColors) private var colors
@@ -122,7 +137,7 @@ struct SettingsSidebarSearch: ViewModifier {
                             .foregroundStyle(colors.onSurface)
                             .accessibilityAddTraits(.isHeader)
                         InkSearchField(Text("Search settings"), text: $query, cancelLabel: Text("Cancel"),
-                                       fieldIdentifier: "settings.search.field")
+                                       fieldIdentifier: "settings.search.field", softFill: !contrast.needsEdge)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Tokens.Spacing.s4)
@@ -130,7 +145,7 @@ struct SettingsSidebarSearch: ViewModifier {
                     .padding(.bottom, Tokens.Spacing.s2)
                 }
         } else {
-            content.searchable(text: $query, placement: .sidebar, prompt: Text("Search settings"))
+            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search settings"))
         }
     }
 }
@@ -152,9 +167,29 @@ private struct LumenSettingsGroupLabel: View {
     let isSelected: Bool
     let inset: Bool
 
+    @Environment(LibraryStore.self) private var store: LibraryStore?
+
+    /// The boards show a value only where it is the group's state at a glance: Sync (and AI, passed by its own row).
+    /// The other groups' current settings stay on their pages.
+    private var detail: Text? {
+        switch group {
+        case .sync: store.map { Text(verbatim: $0.syncInfo.health.title) }
+        default: nil
+        }
+    }
+
+
     var body: some View {
         LumenSettingsRowLabel(title: Text(verbatim: group.lumenTitle), symbol: group.lumenTile.symbol, hue: group.lumenTile.hue,
-                              isSelected: isSelected, inset: inset)
+                              isSelected: isSelected, inset: inset, detail: detail)
+    }
+}
+
+/// Layout rules for Lumen Settings rows at accessibility text sizes: moving the tile above
+/// the title gives long group names like "Appearance" the full row width.
+enum LumenSettingsRowLayout {
+    static func stacksTile(_ typeSize: DynamicTypeSize) -> Bool {
+        typeSize.isAccessibilitySize
     }
 }
 
@@ -168,31 +203,78 @@ struct LumenSettingsRowLabel: View {
     let isSelected: Bool
     /// The row pads itself (iPad, where it draws its own selection edge to edge); a phone's row has the list's insets.
     let inset: Bool
+    var detail: Text? = nil
+    var contrast = LumenControlContrast()
 
     @Environment(\.inkColors) private var colors
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 48
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Tokens.Radius.m, style: .continuous)
-        HStack(spacing: Tokens.Spacing.s3) {
-            LumenSettingsTile(symbol, hue: hue)
-            title
-                .font(.body.weight(isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
-                .lineLimit(wrappingAtLargeSizes: 2)
-            Spacer(minLength: 0)
-            // The iPad's rows end in a chevron, as on the board; a phone's NavigationLink draws its own.
-            if inset {
-                Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .accessibilityHidden(true)
+        let stacked = LumenSettingsRowLayout.stacksTile(typeSize)
+        Group {
+            if stacked {
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        LumenSettingsTile(symbol, hue: hue)
+                        Spacer(minLength: 0)
+                        if inset {
+                            Image(systemName: "chevron.forward")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(colors.onSurfaceMuted)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        title
+                            .font(.body.weight(isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
+                            .lineLimit(wrappingAtLargeSizes: 2)
+                            .minimumScaleFactor(0.8)
+                            .allowsTightening(true)
+                        if let detail {
+                            detail.font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                                .lineLimit(wrappingAtLargeSizes: 2)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                }
+                .padding(.vertical, Tokens.Spacing.s2)
+            } else {
+                HStack(spacing: Tokens.Spacing.s3) {
+                    LumenSettingsTile(symbol, hue: hue)
+                    VStack(alignment: .leading, spacing: 2) {
+                        title
+                            .font(.body.weight(isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? colors.accent : colors.onSurface)
+                            .lineLimit(wrappingAtLargeSizes: 2)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                    .padding(.vertical, inset ? 6 : 0)
+                    Spacer(minLength: 0)
+                    // The board's `.row-value`: the group's state at the trailing edge, before the chevron.
+                    if let detail {
+                        detail.font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+                            .lineLimit(1)
+                            .layoutPriority(-1)
+                    }
+                    // The iPad's rows end in a chevron, as on the board; a phone's NavigationLink draws its own.
+                    if inset {
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(colors.onSurfaceMuted)
+                            .accessibilityHidden(true)
+                    }
+                }
             }
         }
         .padding(.horizontal, inset ? Tokens.Spacing.s3 : 0)
         // A phone's row takes the list's own height and padding (52 pt with the tile); an iPad's pads itself.
-        .frame(maxWidth: .infinity, minHeight: inset ? rowHeight : nil, alignment: .leading)
-        .inkSelected(isSelected, in: shape, selectedFill: colors.tintSoft)
+        .frame(maxWidth: .infinity, minHeight: inset ? rowHeight : 44, alignment: .leading)
+        .inkSelected(isSelected, in: shape, selectedFill: colors.tintSoft, edgeWidth: contrast.edgeWidth)
         .contentShape(shape)
         .inkAnimation(Tokens.Motion.quick.named, value: isSelected)
     }
@@ -243,7 +325,7 @@ struct LumenThemeCard: View {
     var body: some View {
         let theme = settings.theme
         let segment = LumenThemeSegment(theme)
-        VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: Tokens.Spacing.s3) {
                 ForEach(LumenThemeSegment.allCases) { choice in
                     LumenThemePreview(segment: choice, isOn: choice == segment)
@@ -255,6 +337,7 @@ struct LumenThemeCard: View {
                 InkMotion.themeSwitch { settings.setTheme(next.theme(paper: theme == .paper)) }
             }), segments: LumenThemeSegment.allCases.map { InkSegment($0, $0.title) })
             .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
             .accessibilityIdentifier("settings.theme.segments")
             HStack(alignment: .firstTextBaseline, spacing: Tokens.Spacing.s2) {
                 Text(verbatim: state(segment))
@@ -408,8 +491,8 @@ struct LumenLockAfterRow: View {
 // MARK: - Developer
 
 #if DEBUG
-/// Settings › Developer (Debug builds only, never in Release): the Lumen flags, one switch per area, including the
-/// places outside the first release (`extraPlaces`), so a tester's build reaches every place.
+/// Settings › Developer (Debug builds only, never in Release): the Lumen flags, one switch per area, including
+/// `extraPlaces`, so a tester's build can toggle every area and place.
 struct LumenDeveloperPage: View {
     var body: some View {
         List { LumenDeveloperSection() }

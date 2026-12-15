@@ -2,6 +2,12 @@
 
 import SwiftUI
 
+public extension EnvironmentValues {
+    /// Opt in only when the control has another visible cue for selection.
+    @Entry var inkSoftControlEdges = false
+    @Entry var inkSoftSearchFields = false
+}
+
 // The one selected look for every selectable control: the accent-container fill and a 1.5 pt accent edge. The fill on
 // its own is 1.15 to 1.57:1 against the surfaces, too little to tell an on button from an off one (WCAG 1.4.11 asks
 // 3:1 of a state); the edge is 6.0:1 (light) and 9.2:1 (dark). Ali, 2026-11-28: "many buttons and switches are hard
@@ -31,7 +37,7 @@ public struct InkSelectedLook<S: InsettableShape>: ViewModifier {
         content
             .background(shape.fill(isSelected ? selectedFill ?? ToolButtonTokens.selectedFill(colors) : unselectedFill))
             .overlay {
-                if isSelected {
+                if isSelected && edgeWidth > 0 {
                     shape.strokeBorder(ToolButtonTokens.selectedEdge(colors), lineWidth: edgeWidth)
                 }
             }
@@ -39,8 +45,8 @@ public struct InkSelectedLook<S: InsettableShape>: ViewModifier {
 }
 
 public extension View {
-    /// The selected look: accent-container fill with a 1.5 pt accent edge in `shape` while `isSelected`, else
-    /// `unselectedFill`. Use this rather than an accent-container fill alone.
+    /// The default edge distinguishes selectable controls. A navigation row with a separate
+    /// selection cue can opt out with zero width when contrast settings allow it.
     func inkSelected<S: InsettableShape>(_ isSelected: Bool, in shape: S, unselectedFill: Color = .clear,
                                          selectedFill: Color? = nil, edgeWidth: CGFloat = 1.5) -> some View {
         modifier(InkSelectedLook(isSelected, in: shape, unselectedFill: unselectedFill, selectedFill: selectedFill,

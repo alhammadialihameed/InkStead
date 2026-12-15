@@ -59,10 +59,14 @@ final class LargeTextRTLUITests: XCTestCase {
     /// of a system navigation bar (frames in `system`), counts like a slider: the system sets its
     /// height and its hit area.
     private func targets(_ query: XCUIElementQuery, system: [CGRect] = []) -> [Target] {
-        query.allElementsBoundByIndex.compactMap { control in
-            guard control.exists, control.isHittable else { return nil }
+        let screen = XCUIApplication().windows.firstMatch.frame
+        return query.allElementsBoundByIndex.compactMap { control in
+            guard control.exists else { return nil }
+            // Off screen first: below the fold of a scrolling sheet a control has no activation point, and asking
+            // isHittable then fails the test instead of answering no (train 6 part 8, iPhone: Pen box Save at AX5).
             let frame = control.frame
-            guard frame.width > 0, frame.height > 0 else { return nil }
+            guard frame.width > 0, frame.height > 0, screen.isEmpty || screen.intersects(frame) else { return nil }
+            guard control.isHittable else { return nil }
             let segment = system.contains { abs($0.minX - frame.minX) < 1 && abs($0.minY - frame.minY) < 1
                 && abs($0.width - frame.width) < 1 && abs($0.height - frame.height) < 1 }
             return Target(id: control.identifier.isEmpty ? control.label : control.identifier, frame: frame,

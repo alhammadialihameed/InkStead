@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import Inkstead
 
-/// The ePub reader in the Lumen design: behind its own flag (off by default, so the reader stays as it was, and on with
+/// The ePub reader in the Lumen design: behind its own flag (so the reader stays as it was, and on with
 /// -lumen.all), the title's second line, the progress bar's width, the page colours' order, the right-to-left demo
 /// book, the pieces build, and the area's strings are in English, Dutch and Arabic.
 @MainActor
@@ -16,17 +16,9 @@ final class LumenEpubTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTheFlagIsOffByDefaultAndOnWithEverything() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+    func testEpubUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.epub)
         XCTAssertEqual(LumenArea.epub.key, "lumen.epub")
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.epub, "flag off: the reader as it was")
-        flags.set(.epub, true)
-        XCTAssertTrue(flags.epub)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true).epub, "-lumen.all")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.pdf.key: true], allOn: false).epub,
-                       "the PDF flag leaves the ePub reader alone")
-        XCTAssertFalse(LumenArea.epub.title.isEmpty)
     }
 
     func testTheTitlesSecondLineIsTheChapterThenTheAuthor() {

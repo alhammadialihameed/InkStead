@@ -81,3 +81,20 @@ struct LumenReadKey: Equatable {
         self.activity = activity
     }
 }
+
+extension LibraryStore {
+    /// Recheck the source at the tap, since a note may have been locked since the list was drawn.
+    @MainActor func openKnowledgeItem(path: String, line: Int? = nil) {
+        let access = LumenAccess(self)
+        guard !access.locked, let backend else { return }
+        Task {
+            let item = await Task.detached(priority: .userInitiated) { try? backend.item(path) }.value
+            guard access == LumenAccess(self) else { return }
+            guard let item, !item.locked, !item.titleHidden, !item.encrypted else {
+                show(L10n.tr("This item is no longer in the library"))
+                return
+            }
+            open(item, line: line)
+        }
+    }
+}

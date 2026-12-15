@@ -63,7 +63,10 @@ final class StudyModel {
         !decks.contains { $0.parent == deck.deck }
     }
 
-    var shelf: [DeckEntry] { overview.decks.filter { Self.isLeaf($0, in: overview.decks) } }
+    var shelf: [DeckEntry] {
+        let parents = Set(overview.decks.compactMap(\.parent))
+        return overview.decks.filter { !parents.contains($0.deck) }
+    }
 
     /// About how long today's cards take, from the time per card so far.
     var minutes: Int {
@@ -77,7 +80,7 @@ final class StudyModel {
 
     /// The New flashcard sheet's model (#185): the shelf decks' files first, each under its deck's name, then the
     /// deck files of `Flashcards/` (F8); on `initialDeck` when one was just made.
-    func newCardModel(initialDeck: String? = nil) -> NewCardModel? {
+    func newCardModel(initialDeck: String? = nil, deckEntries: [LibraryEntry]? = nil) -> NewCardModel? {
         guard let study = library.study else { return nil }
         var files: [String] = []
         var names: [String: String] = [:]
@@ -86,14 +89,14 @@ final class StudyModel {
             files.append(path)
             names[path] = deck.name
         }
-        let entries = (try? library.listFolder("Flashcards", sort: SortSpec())) ?? []
+        let entries = deckEntries ?? (try? library.listFolder("Flashcards", sort: SortSpec())) ?? []
         files += entries.map(\.path).filter { $0.hasSuffix(".md") && !files.contains($0) }
         return NewCardModel(maker: .of(study), deckFiles: files, names: names, initialDeck: initialDeck)
     }
 
     /// Creates `Flashcards/<name>.md` with the deck tag and returns its path. It holds no card yet: New flashcard
     /// opens on it.
-    func newDeck(named name: String) throws -> String {
+    nonisolated static func newDeck(named name: String, in library: LibraryBackend) throws -> String {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { throw StubError.invalid("name") }
         if (try? library.item("Flashcards")) == nil {
@@ -142,6 +145,8 @@ struct StudyScreen: View {
     @State private var showsTimer = false
     /// The width of the decks tab's content.
     @State private var width: CGFloat = 0
+    @State private var lumenCardsService: AIService?
+    @State private var preparingCard = false
 
     enum Tab: Hashable { case decks, statistics }
 
@@ -264,48 +269,101 @@ struct StudyScreen: View {
     }
 
     /// The AI service while cards from a note can be made: AI on and its card switch on.
-    private var cardsService: AIService? {
-        guard let service = libraryAI(store.backend) else { return nil }
+    private var cardsService: AIService? { Self.enabledCardsService(store.backend) }
+
+    nonisolated private static func enabledCardsService(_ backend: LibraryBackend?) -> AIService? {
+        guard let service = libraryAI(backend) else { return nil }
         let state = service.aiState
         return state.enabled && (state.features[.generateCards] ?? true) ? service : nil
     }
 
     /// "Make cards from a note" (LRN-16): the decks as New flashcard lists them.
     private func openCardsFromNote(_ service: AIService, _ model: StudyModel) {
-        let cards = model.newCardModel()
-        let decks = (cards?.decks ?? []).map { (file: $0, name: cards?.name(of: $0) ?? $0) }
-        cardsFromNote = CardsFromNoteModel(service: service, library: model.library, decks: decks)
-    }
-
-    private func makeCards() {
-        guard let model else { return }
-        let notebook = (try? model.library.recent(limit: 50))?.first { $0.kind == .notebook }
-            ?? (try? model.library.quickSwitch("", limit: 200))?.first { $0.kind == .notebook }
-        if let notebook {
-            CardLasso.pending = notebook.path
-            store.open(path: notebook.path)
-        } else {
-            naming = true
+        withDeckFiles(model) { entries in
+            let cards = model.newCardModel(deckEntries: entries)
+            let decks = (cards?.decks ?? []).map { (file: $0, name: cards?.name(of: $0) ?? $0) }
+            cardsFromNote = CardsFromNoteModel(service: service, library: model.library, decks: decks)
         }
     }
 
-    /// + in the title bar, or a deck just made: the sheet that was swiped away with a card on it, else a new one.
+    private func withDeckFiles(_ model: StudyModel, show: @escaping ([LibraryEntry]?) -> Void) {
+        guard lumen else { show(nil); return }
+        guard !preparingCard else { return }
+        preparingCard = true
+        let access = LumenAccess(store), library = model.library
+        Task {
+            defer { preparingCard = false }
+            let entries = await Task.detached {
+                (try? library.listFolder("Flashcards", sort: SortSpec())) ?? []
+            }.value
+            guard !access.locked, access == LumenAccess(store) else { return }
+            show(entries)
+        }
+    }
+
+    nonisolated private static func firstNotebook(in library: LibraryBackend) -> LibraryEntry? {
+        (try? library.recent(limit: 50))?.first { $0.kind == .notebook }
+            ?? (try? library.quickSwitch("", limit: 200))?.first { $0.kind == .notebook }
+    }
+
+    private func makeCards() {
+        guard let library = model?.library else { return }
+        guard lumen else {
+            if let notebook = Self.firstNotebook(in: library) {
+                CardLasso.pending = notebook.path
+                store.open(path: notebook.path)
+            } else {
+                naming = true
+            }
+            return
+        }
+        let access = LumenAccess(store)
+        guard !access.locked else { return }
+        Task {
+            let notebook = await Task.detached { Self.firstNotebook(in: library) }.value
+            guard access == LumenAccess(store) else { return }
+            if let notebook {
+                CardLasso.pending = notebook.path
+                store.open(notebook)
+            } else {
+                naming = true
+            }
+        }
+    }
+
+    /// + in the title bar, or a deck just made: the sheet that was swiped away, else a new one.
     private func openNewCard(deck: String? = nil) {
         guard let model else { return }
-        let card = NewCardModel.reopen(initialDeck: deck) { model.newCardModel(initialDeck: deck) }
-        shownCard = card
-        newCard = card
+        withDeckFiles(model) { entries in
+            let card = NewCardModel.reopen(initialDeck: deck) { model.newCardModel(initialDeck: deck, deckEntries: entries) }
+            shownCard = card
+            newCard = card
+        }
     }
 
     private func createDeck() {
         guard let model else { return }
-        do {
-            let path = try model.newDeck(named: newName)
-            newName = ""
-            // New deck › Create opens the card form on it (flow 6, card-simple-genetics), once the dialog has gone.
-            Task { @MainActor in openNewCard(deck: path) }
-        } catch {
-            model.errorMessage = error.localizedDescription
+        guard lumen else {
+            do {
+                let path = try StudyModel.newDeck(named: newName, in: model.library)
+                newName = ""
+                Task { @MainActor in openNewCard(deck: path) }
+            } catch {
+                model.errorMessage = error.localizedDescription
+            }
+            return
+        }
+        let library = model.library, name = newName, access = LumenAccess(store)
+        guard !access.locked else { return }
+        Task {
+            do {
+                let path = try await Task.detached { try StudyModel.newDeck(named: name, in: library) }.value
+                guard access == LumenAccess(store) else { return }
+                newName = ""
+                openNewCard(deck: path)
+            } catch {
+                if access == LumenAccess(store) { model.errorMessage = error.localizedDescription }
+            }
         }
     }
 
@@ -364,7 +422,29 @@ struct StudyScreen: View {
 
     @ViewBuilder
     private func decks(_ model: StudyModel) -> some View {
-        if model.loaded && model.overview.decks.isEmpty {
+        if lumen, model.loaded, model.overview.decks.isEmpty {
+            ScrollView {
+                VStack(spacing: 14) {
+                    LumenShellIcon.study.sidebarImage.resizable().scaledToFit()
+                        .frame(width: 44, height: 44)
+                        .foregroundStyle(colors.accent)
+                        .accessibilityHidden(true)
+                    Text(s: "No flashcards yet").font(.title2.bold())
+                    Text(s: "Write cards in any note tagged #flashcards, as Question::Answer, or lasso handwriting and choose Make flashcard.")
+                        .foregroundStyle(colors.onSurfaceMuted)
+                    InkButton(Text(s: "New deck")) { naming = true }
+                }
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .frame(maxWidth: 560)
+                .background { LumenGlow() }
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .lumenCard(radius: 28, padding: 0)
+                .padding(16)
+                .frame(maxWidth: .infinity)
+            }
+            .background(sizeClass == .compact ? colors.surfaceGrouped : colors.surface)
+        } else if model.loaded && model.overview.decks.isEmpty {
             ContentUnavailableView {
                 SLabel("No flashcards yet", systemImage: "rectangle.on.rectangle")
             } description: {
@@ -382,7 +462,15 @@ struct StudyScreen: View {
                     .frame(maxWidth: .infinity)
                     .onGeometryChange(for: CGFloat.self) { min($0.size.width, 1100) - 2 * Tokens.Spacing.s6 } action: { width = $0 }
             }
-            .background(colors.surfaceSunken)
+            .background(sizeClass == .compact ? colors.surfaceGrouped : colors.surface)
+            .task(id: LumenReadKey(store)) {
+                let key = LumenReadKey(store)
+                lumenCardsService = nil
+                guard !key.access.locked, let backend = store.backend else { return }
+                let service = await Task.detached { Self.enabledCardsService(backend) }.value
+                guard !Task.isCancelled, key == LumenReadKey(store) else { return }
+                lumenCardsService = service
+            }
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s8) {
@@ -575,15 +663,22 @@ struct StudyScreen: View {
         let top = model.overview.decks.filter { $0.depth == 0 }
         let cards = top.reduce(0) { $0 + $1.total }
         return VStack(alignment: .leading, spacing: 2) {
+            if sizeClass == .compact {
+                Text(verbatim: LumenTodayNoteHero.longDate(DayString.today))
+                    .textCase(.uppercase).font(.footnote.weight(.semibold))
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
             Text(s: "Study")
                 .font(.largeTitle.bold())
                 .foregroundStyle(colors.onSurface)
                 .accessibilityAddTraits(.isHeader)
-            Text(verbatim: LumenStudyStrings.tr("\(top.count) decks · \(cards) cards"))
-                .font(.subheadline)
-                .foregroundStyle(colors.onSurfaceMuted)
+            if sizeClass != .compact {
+                Text(verbatim: LumenStudyStrings.tr("\(top.count) decks · \(cards) cards"))
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
         }
-        .padding(.bottom, Tokens.Spacing.s2)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func lumenHome(_ model: StudyModel) -> some View {
@@ -591,6 +686,7 @@ struct StudyScreen: View {
         let top = model.overview.decks.filter { $0.depth == 0 }
         return VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
             LumenStudyHero(
+                wide: wide, deck: top.count == 1 ? top.first?.name : nil,
                 waiting: model.overview.waiting, minutes: model.minutes,
                 new: top.reduce(0) { $0 + $1.new }, learning: top.reduce(0) { $0 + $1.learning }, due: top.reduce(0) { $0 + $1.due },
                 nextLine: model.overview.nextDueMs.map { SL.tr("The next card comes back \(SL.when(ms: $0)).") },
@@ -605,38 +701,23 @@ struct StudyScreen: View {
                 .disabled(model.overview.waiting == 0)
                 .accessibilityIdentifier("study.start")
                 if top.contains(where: { $0.total > 0 }) {
-                    InkButton(variant: .secondary) {
+                    InkTapArea {
                         session = StudySessionRequest(deck: "", title: SL.tr("Practice"), practice: true)
                     } label: {
-                        SLabel("Practice", systemImage: "arrow.clockwise")
+                        Text(s: "Practice")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(colors.onSurface)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                            .background(colors.surfaceSunken, in: Capsule())
+                            .opacity(model.canPractice ? 1 : 0.55)
                     }
                     .disabled(!model.canPractice)
                     .accessibilityIdentifier("study.practice")
                 }
             }
-            let stats = Group {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                    HeatmapCard(counts: Array(model.stats.heatmap.suffix(91)), title: SL.tr("Last 3 months"), columns: 13, lumen: true)
-                    InkTapArea { withInkAnimation(Tokens.Motion.crossfade) { tab = .statistics } } label: {
-                        HStack(spacing: Tokens.Spacing.s1) {
-                            Text(s: "Statistics")
-                            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).accessibilityHidden(true)
-                        }
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(colors.accent)
-                            .frame(minHeight: Tokens.Size.hitTarget)
-                    }
-                    .accessibilityIdentifier("study.statistics")
-                }
-                LumenStudyForecast(counts: model.stats.forecast)
-            }
-            if wide {
-                HStack(alignment: .top, spacing: Tokens.Spacing.s4) { stats }
-            } else {
-                VStack(alignment: .leading, spacing: Tokens.Spacing.s4) { stats }
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: wide ? 200 : 150), spacing: Tokens.Spacing.s3)], spacing: Tokens.Spacing.s3) {
-                if let service = cardsService {
+            let shortcuts = Group {
+                if let service = lumenCardsService {
                     LumenStudyTool(systemImage: "sparkles", hue: .purple, title: Text(s: "Make cards from a note"),
                                    detail: Text(s: "Drafts you go through first"), id: "study.cardsFromNote") {
                         openCardsFromNote(service, model)
@@ -656,6 +737,55 @@ struct StudyScreen: View {
                                detail: Text(verbatim: LumenStudyStrings.tr("Focus, then a break")), id: "study.timer") {
                     showsTimer = true
                 }
+            }
+            let statistics =
+                InkTapArea { withInkAnimation(Tokens.Motion.crossfade) { tab = .statistics } } label: {
+                    HStack(spacing: Tokens.Spacing.s1) {
+                        Text(s: "Statistics")
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).accessibilityHidden(true)
+                    }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(colors.accent)
+                        .frame(minHeight: Tokens.Size.hitTarget)
+                }
+                .accessibilityIdentifier("study.statistics")
+            let counts = Array(model.stats.heatmap.suffix(91))
+            if wide {
+                HStack(alignment: .top, spacing: 12) { shortcuts }
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: 16) {
+                    HStack(spacing: 20) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(s: "Last 3 months").font(.headline)
+                            Text(verbatim: LumenStudyStrings.tr("\(counts.filter { $0 > 0 }.count) study days"))
+                                .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                                .accessibilityIdentifier("study.heatmap.days")
+                            statistics
+                        }
+                        Heatmap(counts: counts, rows: 7, edged: true)
+                            .frame(maxWidth: .infinity).frame(height: 126)
+                    }
+                    .lumenCard(radius: 22, padding: 16)
+                    LumenStudyForecast(counts: model.stats.forecast).frame(width: width * 0.37)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s: "Last 3 months").font(.subheadline.weight(.semibold))
+                            Text(verbatim: LumenStudyStrings.tr("\(counts.filter { $0 > 0 }.count) study days"))
+                                .font(.footnote).foregroundStyle(colors.onSurfaceMuted)
+                                .accessibilityIdentifier("study.heatmap.days")
+                        }
+                        Spacer(minLength: 4)
+                        statistics
+                    }
+                    Heatmap(counts: counts, rows: 7, edged: true)
+                        .modifier(HeatmapSize(lumen: true, columns: 13))
+                }
+                .lumenCard(radius: 22, padding: 16)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) { shortcuts }
+                LumenStudyForecast(counts: model.stats.forecast)
             }
             lumenDecks(model)
         }
@@ -678,7 +808,7 @@ struct StudyScreen: View {
                 }
                 .accessibilityIdentifier("study.newDeck")
             }
-            VStack(spacing: 0) {
+            LazyVStack(spacing: 0) {
                 ForEach(Array(model.shelf.enumerated()), id: \.element.id) { index, deck in
                     if index > 0 { Rectangle().fill(colors.outline).frame(height: 1).padding(.leading, 52) }
                     InkTapArea {

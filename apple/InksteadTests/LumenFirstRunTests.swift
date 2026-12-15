@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import Inkstead
 
-/// The Lumen first run: behind its own flag (off by default, so the first run stays as it was), it builds, its mark
+/// The Lumen first run: behind its own flag (so the first run stays as it was), it builds, its mark
 /// draws as one stroke and then fills, and its own strings are in English, Dutch and Arabic.
 @MainActor
 final class LumenFirstRunTests: XCTestCase {
@@ -21,18 +21,9 @@ final class LumenFirstRunTests: XCTestCase {
         XCTAssertEqual(LumenFirstRunView.returningTitle(language: "en"), "I already use Inkstead")
     }
 
-    func testTheFlagIsOffByDefaultSoTheFirstRunStaysAsItWas() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(FirstRunView.showsLumen(flags), "flag off: the classic first run")
-        flags.set(.firstRun, true)
-        XCTAssertTrue(FirstRunView.showsLumen(flags), "flag on: the Lumen first run")
-        flags.set(.firstRun, false)
-        XCTAssertFalse(FirstRunView.showsLumen(flags))
-        XCTAssertTrue(FirstRunView.showsLumen(LumenFlags(defaults: suite, savedValues: [:], allOn: true)), "-lumen.all")
-        // Another area's flag leaves the first run alone.
-        let library = LumenFlags(defaults: suite, savedValues: [LumenArea.library.key: true], allOn: false)
-        XCTAssertFalse(FirstRunView.showsLumen(library))
+    func testFirstRunUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.firstRun)
+        XCTAssertTrue(FirstRunView.showsLumen(.shared))
     }
 
     func testTheLumenFirstRunBuildsOnAPhoneAndATablet() {

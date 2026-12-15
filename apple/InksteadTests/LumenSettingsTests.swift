@@ -4,10 +4,37 @@ import SwiftUI
 import XCTest
 @testable import Inkstead
 
-/// Lumen Settings (`LumenFlags.settings`): off by default, every group on the list once, the Lumen rows saving the same
+/// Lumen Settings (`LumenFlags.settings`): every group on the list once, the Lumen rows saving the same
 /// settings under the same keys as the classic rows, and the lock cover still covering everything with the flag on.
 @MainActor
 final class LumenSettingsTests: XCTestCase {
+    func testIconCatalogAndPreviewsMatchTheSystemNames() throws {
+        let icons = try XCTUnwrap(Bundle.main.infoDictionary?["CFBundleIcons"] as? [String: Any])
+        let alternates = try XCTUnwrap(icons["CFBundleAlternateIcons"] as? [String: Any])
+        XCTAssertEqual(Set(alternates.keys), Set(LumenAppIcon.allCases.compactMap(\.alternateName)))
+        XCTAssertNil(LumenAppIcon.arch.alternateName)
+        for icon in LumenAppIcon.allCases {
+            XCTAssertNotNil(UIImage(named: icon.preview))
+            XCTAssertFalse(icon.title.isEmpty)
+        }
+    }
+
+    func testFailedIconChangeKeepsSelectionAndDefaultUsesNil() async {
+        let selection = LumenIconSelection(current: "PaperArch")
+        await selection.choose(.paper) { _ in XCTFail("Already selected") }
+        await selection.choose(.light) { name in
+            XCTAssertEqual(name, "LightOn")
+            XCTAssertEqual(selection.current, "PaperArch")
+            throw CocoaError(.userCancelled)
+        }
+        XCTAssertEqual(selection.current, "PaperArch")
+        XCTAssertTrue(selection.failed)
+        XCTAssertFalse(selection.busy)
+        await selection.choose(.arch) { name in XCTAssertNil(name) }
+        XCTAssertFalse(selection.failed)
+        XCTAssertNil(selection.current)
+    }
+
     private var suites: [String] = []
 
     // The test host can retain the language used for the last review screenshot.
@@ -41,16 +68,9 @@ final class LumenSettingsTests: XCTestCase {
 
     // MARK: The flag
 
-    func testTheSettingsFlagIsOffByDefaultAndKeptOnThisDevice() {
-        let (suite, _) = freshSuite()
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: [])
-        XCTAssertFalse(flags.settings)
+    func testSettingsUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.settings)
         XCTAssertEqual(LumenArea.settings.key, "lumen.settings")
-        XCTAssertEqual(LumenFlags.argument(for: .settings), "-lumen.settings")
-        flags.set(.settings, true)
-        XCTAssertTrue(LumenFlags(defaults: suite, allOn: false, launched: []).settings)
-        // The Developer section's switch for the places outside the first release is there too, as Extra places.
-        XCTAssertTrue(LumenArea.allCases.contains(.extraPlaces))
         XCTAssertEqual(LumenArea.extraPlaces.title, expected("Extra places", nl: "Extra plekken", ar: "أماكن إضافية"))
         XCTAssertEqual(LumenSettingsStrings.tr("App lock"), expected("App lock", nl: "App-vergrendeling", ar: "قفل التطبيق"))
     }
@@ -60,6 +80,9 @@ final class LumenSettingsTests: XCTestCase {
     func testTheLumenListHoldsEveryGroupOnceInTheClassicOrder() {
         let listed = LumenSettingsRoot.sections.flatMap { $0 }
         XCTAssertEqual(listed, SettingsGroup.allCases)
+        XCTAssertEqual(LumenSettingsRoot.sections[2].last, .audio)
+        XCTAssertEqual(LumenSettingsRoot.sections[3], [.study])
+        XCTAssertEqual(SettingsGroup.study.lumenTile.symbol, "rectangle.stack")
         XCTAssertTrue(LumenSettingsRoot.sections.allSatisfy { !$0.isEmpty })
         for group in SettingsGroup.allCases {
             XCTAssertFalse(group.lumenTile.symbol.isEmpty, "\(group) has no tile")
@@ -161,9 +184,6 @@ final class LumenSettingsTests: XCTestCase {
     /// page, not one point of red shows through.
     func testLumenLockCoverAndShieldAreOpaque() throws {
         let flags = LumenFlags.shared
-        let wasOn = flags.saved.contains(.settings)
-        flags.set(.settings, true)
-        defer { flags.set(.settings, wasOn) }
         XCTAssertTrue(flags.settings)
 
         let controller = AppLockController(defaults: freshSuite().0)
@@ -186,6 +206,13 @@ final class LumenSettingsTests: XCTestCase {
             let image = try XCTUnwrap(renderer.cgImage, name)
             XCTAssertEqual(Self.redPixels(in: image), 0, "red shows through the \(name)")
         }
+    }
+
+    func testSettingsRowStacksTileAtAccessibilitySizes() {
+        XCTAssertFalse(LumenSettingsRowLayout.stacksTile(.large))
+        XCTAssertFalse(LumenSettingsRowLayout.stacksTile(.xxxLarge))
+        XCTAssertTrue(LumenSettingsRowLayout.stacksTile(.accessibility1))
+        XCTAssertTrue(LumenSettingsRowLayout.stacksTile(.accessibility5))
     }
 
     /// Pure red pixels in `image`.

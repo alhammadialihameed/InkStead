@@ -337,7 +337,7 @@ enum ChecklistEditing {
     }
 }
 
-/// Merges handwriting block references (MD-18) into the parsed blocks.
+/// Merges handwriting block references (MD-18) and safe live tables into the parsed blocks.
 enum RichBlockMerge {
     static func merge(_ blocks: [MarkdownBlock], inkBlocks: [InkBlockReference]) -> [MarkdownBlock] {
         guard !inkBlocks.isEmpty else { return blocks }
@@ -348,6 +348,20 @@ enum RichBlockMerge {
             result.append(MarkdownBlock(
                 start: ref.start, end: ref.end, contentStart: ref.start, contentEnd: ref.end,
                 kind: .inkBlock, info: ref.svgPath, title: "", fold: 0, color: nil, depth: 1, columns: []
+            ))
+        }
+        return result.sorted { $0.start < $1.start }
+    }
+
+    static func merge(_ blocks: [MarkdownBlock], tables: [MarkdownTable]) -> [MarkdownBlock] {
+        let safe = tables.filter(\.safeToDraw)
+        guard !safe.isEmpty else { return blocks }
+        var result = blocks
+        for table in safe {
+            if blocks.contains(where: { $0.start < table.end && table.start < $0.end }) { continue }
+            result.append(MarkdownBlock(
+                start: table.start, end: table.end, contentStart: table.start, contentEnd: table.end,
+                kind: .table, info: "", title: "", fold: 0, color: nil, depth: 1, columns: [], table: table
             ))
         }
         return result.sorted { $0.start < $1.start }

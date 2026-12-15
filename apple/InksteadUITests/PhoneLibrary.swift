@@ -22,10 +22,20 @@ enum PhoneTabs {
         let bar = app.tabBars.firstMatch
         // Scrolled down, the bar folds to the current tab alone (iOS 26, value "Collapsed"; M12e: All notes scrolled
         // after Back, no Study tab): its one button unfolds it.
+        let place = "lumen.tab." + names[index].lowercased()
+        let lumen = bar.buttons[place].firstMatch
+        if lumen.exists { return lumen }
+        // Native tabs can expose just their localized label when the icon is drawn.
+        let labels = [names[index], ["اليوم", "الملاحظات", "الدراسة", "المهام", "الصوت"][index],
+                      ["Vandaag", "Notities", "Leren", "Taken", "Spraak"][index]]
+        let labeled = bar.buttons.matching(NSPredicate(format: "label IN %@", labels)).firstMatch
+        if labeled.exists { return labeled }
         let shown = bar.exists ? bar.buttons.count : 0
-        if shown > 0, shown < symbols.count {
+        if shown == 1 {
             bar.buttons.firstMatch.tap()
-            _ = bar.buttons.element(boundBy: symbols.count - 1).waitForExistence(timeout: 2)
+            _ = bar.buttons.element(boundBy: 1).waitForExistence(timeout: 2)
+            if lumen.exists { return lumen }
+            if labeled.exists { return labeled }
         }
         let scope = bar.exists ? bar.buttons : app.buttons
         let symbol = symbols[index]
@@ -36,6 +46,7 @@ enum PhoneTabs {
         let withImage = scope.containing(NSPredicate(format: "identifier BEGINSWITH %@", symbol))
         for _ in 0..<10 {
             if byIdentifier.exists { return byIdentifier }
+            if labeled.exists { return labeled }
             let candidates = withImage.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 0 }
             if let tab = candidates.min(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) { return tab }
             _ = byIdentifier.waitForExistence(timeout: 1)
