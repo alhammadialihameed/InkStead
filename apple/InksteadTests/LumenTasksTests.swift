@@ -10,6 +10,12 @@ import InksteadCore
 /// the Lumen views reach no task, reminder or file-writing API; the rows and the quick add call the model as before.
 @MainActor
 final class LumenTasksTests: XCTestCase {
+    func testOpenSummaryCountsSourcesSeparatelyFromTasks() {
+        XCTAssertEqual(TasksModel.openSummary(count: 0, sources: 0), KL.tr("\(0) open"))
+        XCTAssertEqual(TasksModel.openSummary(count: 2, sources: 1), KL.tr("\(2) open, from one source"))
+        XCTAssertEqual(TasksModel.openSummary(count: 2, sources: 2), KL.tr("\(2) open, from \(2) notes and files"))
+    }
+
     func testTasksUsesLumenByDefault() {
         XCTAssertTrue(LumenFlags.shared.tasks)
         XCTAssertEqual(LumenArea.tasks.key, "lumen.tasks")

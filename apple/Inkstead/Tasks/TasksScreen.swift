@@ -125,6 +125,12 @@ final class TasksModel {
     /// The notes and files the open tasks come from.
     var sourceCount: Int { Set(openAll.map(\.path)).count }
 
+    static func openSummary(count: Int, sources: Int) -> String {
+        if sources == 0 { return KL.tr("\(count) open") }
+        if sources == 1 { return KL.tr("\(count) open, from one source") }
+        return KL.tr("\(count) open, from \(sources) notes and files")
+    }
+
     var isFiltered: Bool { !filters.isEmpty }
 
     /// Days that have open tasks, for the dots of the picker's month.
@@ -619,9 +625,9 @@ struct TasksScreen: View {
         if model.isFiltered { return KL.tr("\(model.openCount) of \(model.openAll.count) open, filtered") }
         if model.list != nil {
             let open = model.visible.filter { !$0.done }
-            return KL.tr("\(open.count) open, from \(Set(open.map(\.path)).count) notes and files")
+            return TasksModel.openSummary(count: open.count, sources: Set(open.map(\.path)).count)
         }
-        return KL.tr("\(model.openAll.count) open, from \(model.sourceCount) notes and files")
+        return TasksModel.openSummary(count: model.openAll.count, sources: model.sourceCount)
     }
 }
 

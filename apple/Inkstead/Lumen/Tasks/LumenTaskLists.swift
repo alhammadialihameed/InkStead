@@ -73,7 +73,7 @@ struct LumenTaskLists: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                 VStack(alignment: .leading, spacing: 3) {
-                    let summary = Text(verbatim: KL.tr("\(model.openAll.count) open, from \(model.sourceCount) notes and files"))
+                    let summary = Text(verbatim: TasksModel.openSummary(count: model.openAll.count, sources: model.sourceCount))
                         .font(.footnote.weight(.medium)).foregroundStyle(colors.onSurfaceMuted)
                     if sizeClass == .compact { summary.textCase(.uppercase) }
                     Text(k: "Tasks").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
