@@ -83,6 +83,7 @@
     var open = nav.getAttribute('data-open') === 'true';
     nav.setAttribute('data-open', open ? 'false' : 'true');
     toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+    if (!open && e.detail === 0) nav.querySelector('a').focus();
   });
 
   // 3. Safely carry ?ref= across links to /waitlist/ (no cookies, validated param)
@@ -152,6 +153,16 @@
 
   const menu = document.getElementById('ik-nav-links');
   const menuButton = document.querySelector('[data-nav-toggle]');
+  // Keep platform selection beside the star count on narrow phones.
+  const themeSwitch = document.querySelector('.ik-theme-switch');
+  const narrow = matchMedia('(max-width: 540px)');
+  function placeThemeSwitch() {
+    if (narrow.matches) menu.append(themeSwitch);
+    else menuButton.before(themeSwitch);
+  }
+  placeThemeSwitch();
+  narrow.addEventListener('change', placeThemeSwitch);
+
   function closeMenu() {
     menu.dataset.open = 'false';
     menuButton.setAttribute('aria-expanded', 'false');
@@ -256,7 +267,7 @@
         entry.target.classList.add('ik-arrive');
       }
     });
-    document.querySelectorAll('.desk, .pair-art, .systems, .ik-fanbox').forEach(el => observer.observe(el));
+    document.querySelectorAll('.desk, .pair-art, .systems, .ik-fanbox, .topics').forEach(el => observer.observe(el));
   }
 })();
 

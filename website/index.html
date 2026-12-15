@@ -4,16 +4,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Inkstead — Your notes, by pen, in plain files</title>
-<meta name="description" content="Inkstead is a cross-platform notes app with a Rust core for handwriting, Markdown, PDFs, and EPUBs in one plain-file library.">
+<title>Inkstead — Handwriting &amp; Markdown Notes for iPad and Android</title>
+<meta name="description" content="Take handwritten notes, edit Markdown and annotate PDFs and EPUBs in one local library. Try Inkstead’s pen demo and join the iPad, iPhone and Android alpha waitlist.">
+<meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://inkstead.org/">
-<meta property="og:title" content="Inkstead — Your notes, by pen, in plain files">
-<meta property="og:description" content="Inkstead is a cross-platform notes app with a Rust core for handwriting, Markdown, PDFs, and EPUBs in one plain-file library.">
+<meta property="og:site_name" content="Inkstead">
+<meta property="og:title" content="Inkstead — Handwriting and Markdown in one library">
+<meta property="og:description" content="Write by hand, link Markdown notes and annotate PDFs and EPUBs on iPad, iPhone and Android. Try the interactive notebook.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://inkstead.org/">
 <meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A handwritten welcome page in the Inkstead notebook">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A handwritten welcome page in the Inkstead notebook">
 <link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
-<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215f">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215g">
 <script>
 (function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
@@ -34,8 +41,8 @@
       <a href="#compare">Compare</a>
       <a href="#specs">Status</a>
       <a href="#get" class="wait">Join waitlist</a>
-      <span class="ik-stars" title="Private repository · 15 December 2026">GitHub <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="stars"><path d="m12 1 3.35 7.1 7.65.94-5.67 5.38L18.9 22 12 18.2 5.1 22l1.57-7.58L1 9.04l7.65-.94Z"/></svg> 0 <small>Private</small></span>
     </div>
+    <span class="ik-stars" title="Private repository · 15 December 2026" role="img" aria-label="Private GitHub repository, 0 stars">GitHub <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 1 3.35 7.1 7.65.94-5.67 5.38L18.9 22 12 18.2 5.1 22l1.57-7.58L1 9.04l7.65-.94Z"/></svg> 0 <small>Private</small></span>
     <div class="ik-nav-right">
       <span class="ik-plat-switch" role="radiogroup" aria-label="Platform">
   <button type="button" role="radio" aria-checked="true" data-platform-pick="apple" aria-label="Apple (iPadOS and iOS)">iOS</button>
@@ -69,8 +76,8 @@
     <div class="ik-wrap" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:14px">
 
       <h1 class="ik-h1 ik-rise" style="animation-delay:60ms">Inkstead</h1>
-      <p class="ik-rise" style="margin:0;font-size:clamp(21px,2.6vw,32px);font-weight:600;letter-spacing:-0.015em;animation-delay:120ms">Your notes, by pen, in plain files.</p>
-      <div class="ik-rise" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center;margin-top:8px;animation-delay:180ms">
+      <p class="ik-rise hero-line">Handwritten notes and Markdown in plain files.</p>
+      <div class="ik-rise hero-actions">
         <a class="ik-btn ik-btn-primary" href="#get">Join the alpha waitlist</a>
         <a class="ik-btn ik-btn-outline" href="#notebook">Try the pen</a>
       </div>
@@ -81,7 +88,7 @@
       <div class="ik-tablet-bezel ik-tab3d">
         <div class="ik-tablet-screen">
           <img data-hero data-shot="apple" src="/assets-v20261215/screenshots/ipad-notebook.webp" width="1800" height="1251" fetchpriority="high" alt="Handwritten thermodynamics notes on iPad">
-          <img data-hero data-shot="android" src="/assets-v20261215/screenshots/markdown-info-tablet.webp" width="1600" height="1000" alt="Markdown thesis outline with note details on Android">
+          <img data-hero data-shot="android" src="/assets-v20261215/screenshots/markdown-info-tablet.webp" width="1600" height="1000" loading="lazy" alt="Markdown thesis outline with note details on Android">
         </div>
       </div>
       <p class="ik-shot-caption">
@@ -104,7 +111,7 @@
       <div class="ik-float-card" aria-hidden="true">THE<br>OVERSTORY<br>EPUB</div>
       <div class="ik-tablet-bezel">
         <div class="demo-screen">
-          <iframe src="/demo.html" title="Lecture 14 — Thermodynamics. Interactive notebook" id="lecture"></iframe>
+          <iframe loading="lazy" src="/demo.html" title="Lecture 14 — Thermodynamics. Interactive notebook" id="lecture"></iframe>
         </div>
       </div>
     </div>
@@ -353,7 +360,7 @@
   <section id="screens" class="ik-sec ik-sec-surface" style="text-align:center">
     <div class="ik-wrap" style="display:flex;flex-direction:column;align-items:center;gap:24px">
       <h2 class="ik-h2" id="library">Inside the app.</h2>
-      <p class="ik-lead" style="max-width:56ch">Explore the development build with sample notes. Use the iOS and Android switch above to change platforms.</p>
+      <p class="ik-lead" style="max-width:56ch">Explore the Inkstead note-taking app for iPad, iPhone and Android. Switch platforms to see each native interface.</p>
       <div data-shot="apple" class="ik-seg" role="group" aria-label="Choose Apple screenshot">
         <button type="button" data-pick-group="apple-shot" data-pick-value="pen" aria-pressed="true">Pen settings (iPad)</button>
         <button type="button" data-pick-group="apple-shot" data-pick-value="notes" aria-pressed="false">Notebook (iPad)</button>
@@ -681,6 +688,33 @@
   <a href="/privacy/">Privacy</a>
   <a href="/terms/">Terms</a>
 </footer>
-<script src="/assets-v20261215/app.js?v=20261215f" defer></script>
+<script src="/assets-v20261215/app.js?v=20261215g" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://inkstead.org/#website",
+      "url": "https://inkstead.org/",
+      "name": "Inkstead",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://inkstead.org/#app",
+      "name": "Inkstead",
+      "url": "https://inkstead.org/",
+      "applicationCategory": "ProductivityApplication",
+      "operatingSystem": ["iPadOS", "iOS", "Android"],
+      "description": "A local-first note-taking app in development for handwriting, Markdown, PDF and EPUB annotation.",
+      "featureList": ["Handwritten notes", "Markdown editing", "PDF annotation", "EPUB annotation", "Spaced repetition flashcards"],
+      "image": "https://inkstead.org/assets-v20261215/mark.svg",
+      "screenshot": "https://inkstead.org/assets-v20261215/screenshots/ipad-notebook.webp",
+      "mainEntityOfPage": "https://inkstead.org/"
+    }
+  ]
+}
+</script>
 </body>
 </html>
