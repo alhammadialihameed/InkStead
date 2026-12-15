@@ -91,6 +91,8 @@ extension NotebookEditorModel {
     /// flash or toast. After the switch, a page that can't be read says so (T1).
     func refreshLiveMath(pageChanged: Bool, fromSwitch: Bool = false) {
         if pageChanged {
+            liveMathTask?.cancel()
+            reviewedMathLine = nil
             hiddenAnswers = []
             liveMathCorrections = [:]
             rawLiveMath = LiveMathReading()
@@ -105,6 +107,7 @@ extension NotebookEditorModel {
     /// After an edit: read the page about a second after the pen lifts. With live math off, look once for a sum
     /// waiting for its answer, for the one-time tip.
     func scheduleLiveMath() {
+        reviewedMathLine = nil
         guard hasInkTools else { return }
         guard liveMathMode != .off else {
             checkForLiveMathTip()
@@ -141,6 +144,7 @@ extension NotebookEditorModel {
         guard let page, let tools = inkToolsPage else { return }
         let box = UncheckedSendable((page, tools))
         let settings = InkMathSettings.current
+        let review = LumenFlags.shared.math && !isReadOnly
         let mode = liveMathMode
         liveMathTask = Task { @MainActor [weak self] in
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
@@ -150,7 +154,13 @@ extension NotebookEditorModel {
                 var couldRead = true
                 var text: String?
                 do { text = try box.value.0.recognizePage() } catch { couldRead = false }
-                return (try? box.value.1.liveMath(settings: settings), couldRead, text)
+                var reading = try? box.value.1.liveMath(settings: settings)
+                if review, let text, text.contains("=") || text.contains("＝"),
+                   let source = box.value.0 as? RecognizedWordsBackend, let lines = reading?.lines {
+                    let markers = LiveMathReview.markers(source.recognizedWords(), excluding: lines)
+                    reading?.lines.append(contentsOf: markers)
+                }
+                return (reading, couldRead, text)
             }.value
             guard let self, !Task.isCancelled, self.page === box.value.0 else { return }
             if fromSwitch, let notice = LiveMathNotice.afterSwitch(to: mode, couldRead: couldRead) {
@@ -237,6 +247,14 @@ extension NotebookEditorModel {
                 self?.correctLiveMathValue(symbol: symbol, to: value, reopeningLine: line.line)
             }
         )
+        if LumenFlags.shared.math, !isReadOnly, line.name == nil, line.uses.isEmpty,
+           line.status == "syntax" || line.showsAnswer {
+            card.review = { [weak self] in
+                guard let self, !self.isReadOnly, self.liveMath.lines.contains(line) else { return }
+                self.closeLiveMathCard()
+                self.reviewedMathLine = line
+            }
+        }
         if LumenFlags.shared.math, !isReadOnly, !line.isError, !line.bbox.isEmpty {
             if !UserDefaults.standard.bool(forKey: "lumen.math.hintDismissed") {
                 UserDefaults.standard.set(true, forKey: "lumen.math.hintDismissed")

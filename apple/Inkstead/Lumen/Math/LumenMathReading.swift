@@ -118,3 +118,52 @@ struct LumenMathCard: View {
         .frame(maxHeight: max(120, availableHeight))
     }
 }
+
+struct LiveMathReviewSheet: View {
+    let line: LiveMathLine
+    @State private var expression: String
+    @State private var answer: String?
+    @Environment(\.dismiss) private var dismiss
+
+    init(line: LiveMathLine) {
+        self.line = line
+        _expression = State(initialValue: line.text)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(verbatim: LumenMathText.isolated(line.text))
+                    Text(verbatim: LumenMathStrings.tr("Check the order and operators. Enter the full expression without the equals sign."))
+                    InkTextField(Text(math: "Formula"), text: $expression, leftToRight: true)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .accessibilityIdentifier("livemath.review.field")
+                        .onChange(of: expression) { answer = nil }
+                } header: {
+                    Text(math: "Read as")
+                }
+                Section {
+                    InkButton(variant: .primary) {
+                        let result = LiveMathReview.evaluate(expression)?.text
+                        answer = result ?? MathL10n.tr("This line can't be read yet")
+                        UIAccessibility.post(notification: .announcement, argument: answer)
+                    } label: {
+                        Text(math: "Evaluate").frame(maxWidth: .infinity)
+                    }
+                    .accessibilityIdentifier("livemath.review.evaluate")
+                    if let answer {
+                        Text(verbatim: LumenMathText.isolated(answer))
+                            .accessibilityIdentifier("livemath.review.result")
+                    }
+                    InkButton(variant: .secondary, action: { dismiss() }) {
+                        Text(math: answer == nil ? "Cancel" : "Done").frame(maxWidth: .infinity)
+                    }
+                    .accessibilityIdentifier("livemath.review.dismiss")
+                }
+            }
+            .navigationTitle(LumenMathStrings.tr("Review expression"))
+        }
+    }
+}

@@ -400,8 +400,15 @@ struct NotebookEditorView: View {
 
     private var liveEditor: some View {
         notebookPanels
+        .sheet(item: $model.reviewedMathLine) { line in
+            LiveMathReviewSheet(line: line)
+        }
+        .onChange(of: model.isReadOnly) { if model.isReadOnly { model.reviewedMathLine = nil } }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { model.saveNow() }
+            if phase != .active {
+                model.reviewedMathLine = nil
+                model.saveNow()
+            }
         }
         .onDisappear {
             guard !isWarmUp else { return }
