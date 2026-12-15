@@ -5,11 +5,13 @@ package org.inkstead.app.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -91,7 +93,7 @@ class PdfPasswordFlowTest {
             compose.onAllNodes(item or recent).fetchSemanticsNodes().isNotEmpty()
         }
         val visible = if (compose.onAllNodes(recent).fetchSemanticsNodes().isNotEmpty()) recent else item
-        compose.onNode(visible).performClick()
+        compose.onNode(visible).performScrollTo().assertIsDisplayed().performClick()
     }
 
     private fun expectPrompt() {
