@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.whiteboard
 
+import org.inkstead.app.editor.SurfaceTouches
 import org.inkstead.app.editor.assertAccessibleTray
 import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
@@ -184,7 +185,7 @@ class LumenWhiteboardScreenTest {
             compose.onNodeWithTag("more").performClick()
             compose.onNodeWithTag("whiteboard.$action").performScrollTo()
         }
-        compose.onNodeWithTag("whiteboard.$action").performClick()
+        compose.onNodeWithTag("whiteboard.$action").assertIsDisplayed().performClick()
     }
 
     @Test fun syncedDottedBoardAcceptsInkAndShowsItsThumbnail() {
@@ -318,7 +319,15 @@ class LumenWhiteboardScreenTest {
         compose.onNodeWithTag("whiteboard.zoom").assertIsDisplayed()
         if (compose.activity.resources.configuration.screenWidthDp >= 600) compose.onNodeWithTag("minimap").assertIsDisplayed()
         else compose.onNodeWithTag("minimap").assertDoesNotExist()
-        compose.onNodeWithTag("whiteboard.fit").assertExists()
+        val surface = SurfaceTouches(compose)
+        boardAction("fit")
+        compose.waitForIdle()
+        val fitted = surface.transform()
+        compose.onNodeWithTag("whiteboard.zoomIn").assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { surface.transform().scale > fitted.scale }
+        boardAction("fit")
+        compose.waitUntil(5_000) { surface.transform() == fitted }
+        compose.onNodeWithTag("whiteboard.zoom").assertIsDisplayed()
         compose.onNodeWithTag("lumen.tray").assertExists()
     }
 
