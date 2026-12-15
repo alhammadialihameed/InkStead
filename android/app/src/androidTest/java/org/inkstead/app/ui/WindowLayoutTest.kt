@@ -63,7 +63,18 @@ class WindowLayoutTest {
     }
 
     private fun back(tag: String) {
-        compose.onNodeWithTag(tag).performClick()
+        if (compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag(tag).performClick()
+        } else {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            repeat(2) {
+                if (compose.onAllNodesWithTag("markdownEditor").fetchSemanticsNodes().isNotEmpty()) {
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    compose.waitForIdle()
+                }
+            }
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("markdownEditor").fetchSemanticsNodes().isEmpty() }
+        }
         waitForTag("newButton")
     }
 

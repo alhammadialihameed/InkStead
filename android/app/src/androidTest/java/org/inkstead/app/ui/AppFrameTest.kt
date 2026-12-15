@@ -67,6 +67,22 @@ class AppFrameTest {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
 
+    /** Framed tablet notes omit noteBack and leave through the system Back key. */
+    private fun leaveNote() {
+        if (compose.onAllNodesWithTag("noteBack").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("noteBack").performClick()
+        } else {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            repeat(2) {
+                if (compose.onAllNodesWithTag("markdownEditor").fetchSemanticsNodes().isNotEmpty()) {
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    compose.waitForIdle()
+                }
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("markdownEditor").fetchSemanticsNodes().isEmpty() }
+    }
+
     private fun create(kind: String, name: String? = null) {
         compose.onNodeWithTag("newButton").performClick()
         compose.onNodeWithTag("new-$kind").performClick()
@@ -335,7 +351,7 @@ class AppFrameTest {
 
         create("Note")
         waitForTag("markdownEditor")
-        compose.onNodeWithTag("noteBack").performClick()
+        leaveNote()
         // Recent sits above All notes, with Show all.
         waitForTag("recentShowAll")
         compose.onNodeWithTag("recentShowAll").performClick()
@@ -378,7 +394,7 @@ class AppFrameTest {
         create("Note")
         waitForTag("markdownEditor")
         compose.onNodeWithTag("noteText").assertTextContains("# Untitled", substring = true)
-        compose.onNodeWithTag("noteBack").performClick()
+        leaveNote()
         // A note's tile is named by its file stem.
         waitForTag("item-Untitled")
     }
@@ -414,7 +430,7 @@ class AppFrameTest {
         create("Note", "Plants")
         waitForTag("noteText")
         compose.onNodeWithTag("noteText").performTextInput("Photosynthesis needs light. ")
-        compose.onNodeWithTag("noteBack").performClick()
+        leaveNote()
 
         // Search is in the top bar while the sidebar is a drawer.
         compose.onNodeWithTag("topSearch").performClick()

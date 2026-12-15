@@ -600,7 +600,7 @@ class ExportLockTest {
         assertTrue("nothing may be gone", File(folder, "files").list().orEmpty().isNotEmpty())
         later()
         compose.onNodeWithTag("item-Term").performClick()
-        compose.waitForTag("noteBack")
+        compose.waitForTag("markdownEditor")
         assertFalse(exists("waitingExport"))
         // A rotation doesn't ask again. Coming back does.
         scenario.recreate()
