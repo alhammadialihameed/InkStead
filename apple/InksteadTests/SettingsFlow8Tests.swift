@@ -287,6 +287,19 @@ final class SettingsFlow8Tests: XCTestCase {
 
     // MARK: Toolbar order for VoiceOver
 
+    func testToolbarReorderSurvivesReopeningSettings() {
+        let defaults = freshDefaults()
+        let display = DisplaySettings(defaults: defaults)
+        let setup = display.toolbar
+        let moved = ToolbarOrder.move(setup.tools, "pencil", by: -1, keepLast: ["more"])
+        display.setToolbar(ToolbarSetup(tools: moved, placement: setup.placement))
+        let restored = DisplaySettings(defaults: defaults).toolbar
+        XCTAssertEqual(restored.tools, moved)
+        XCTAssertNotEqual(restored.tools, setup.tools)
+        XCTAssertEqual(restored.tools.last, "more")
+        XCTAssertEqual(restored.placement, setup.placement)
+    }
+
     func testMoveUpAndDownKeepMoreToolsLast() {
         let tools = ["ballpoint", "pencil", "eraser", "more"]
         XCTAssertEqual(ToolbarOrder.move(tools, "pencil", by: -1, keepLast: ["more"]), ["pencil", "ballpoint", "eraser", "more"])

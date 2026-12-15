@@ -17,6 +17,10 @@ struct ToolbarCustomizeView: View {
     private var display: DisplaySettings { DisplaySettings.shared }
     private var choices: ToolbarChoices { DisplaySettings.toolbarChoices }
 
+    private var editableTools: [String] {
+        display.toolbar.tools.filter { !choices.required.contains($0) }
+    }
+
     private var offBar: [ToolbarTool] {
         choices.available.filter { !display.toolbar.tools.contains($0) }.map(ToolbarTool.init)
     }
@@ -53,24 +57,36 @@ struct ToolbarCustomizeView: View {
             }
             }
             Section {
-                ForEach(display.toolbar.tools, id: \.self) { id in
+                let setup = display.toolbar
+                let editable = editableTools
+                ForEach(editable, id: \.self) { id in
                     let item = ToolbarTool(id: id)
                     row(item)
-                        .deleteDisabled(choices.required.contains(id))
+                        .deleteDisabled(editable.count == 1)
                         // Flow 8 (set-toolbar): the order without dragging, for VoiceOver.
                         .accessibilityAction(named: Text(verbatim: L10n.tr("Move up"))) { move(id, by: -1) }
                         .accessibilityAction(named: Text(verbatim: L10n.tr("Move down"))) { move(id, by: 1) }
                         .accessibilityIdentifier("toolbar.on.\(id)")
                 }
                 .onMove { from, to in
-                    var tools = display.toolbar.tools
+                    guard display.toolbar == setup,
+                          from.allSatisfy(editable.indices.contains), (0...editable.count).contains(to) else { return }
+                    var tools = editable
                     tools.move(fromOffsets: from, toOffset: to)
-                    display.setToolbar(ToolbarSetup(tools: tools, placement: display.toolbar.placement))
+                    display.setToolbar(ToolbarSetup(tools: tools + choices.required, placement: setup.placement))
                 }
                 .onDelete { offsets in
-                    var tools = display.toolbar.tools
+                    guard display.toolbar == setup, offsets.allSatisfy(editable.indices.contains),
+                          offsets.count < editable.count else { return }
+                    var tools = editable
                     tools.remove(atOffsets: offsets)
-                    display.setToolbar(ToolbarSetup(tools: tools, placement: display.toolbar.placement))
+                    display.setToolbar(ToolbarSetup(tools: tools + choices.required, placement: setup.placement))
+                }
+                // A fixed row cannot become either the source or a drop
+                // destination of a List reorder, even with a legacy order.
+                ForEach(choices.required, id: \.self) { id in
+                    row(ToolbarTool(id: id))
+                        .accessibilityIdentifier("toolbar.on.\(id)")
                 }
             } header: {
                 SettingsSectionHeader(Text(display: "On the toolbar"), scope: .thisDevice)
@@ -81,10 +97,7 @@ struct ToolbarCustomizeView: View {
                 Section {
                     ForEach(offBar) { item in
                         InkTapArea(inList: true) {
-                            var tools = display.toolbar.tools
-                            // New tools go before More tools, which stays last.
-                            let at = tools.firstIndex(of: ToolbarTool.more.id) ?? tools.endIndex
-                            tools.insert(item.id, at: at)
+                            let tools = editableTools + [item.id] + choices.required
                             display.setToolbar(ToolbarSetup(tools: tools, placement: display.toolbar.placement))
                             editMode = .inactive
                             Task { @MainActor in editMode = .active }
@@ -133,7 +146,7 @@ struct ToolbarCustomizeView: View {
     }
 
     private func move(_ id: String, by step: Int) {
-        let tools = ToolbarOrder.move(display.toolbar.tools, id, by: step, keepLast: choices.required)
+        let tools = ToolbarOrder.move(editableTools, id, by: step) + choices.required
         guard tools != display.toolbar.tools else { return }
         display.setToolbar(ToolbarSetup(tools: tools, placement: display.toolbar.placement))
     }

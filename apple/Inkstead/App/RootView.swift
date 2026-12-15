@@ -91,6 +91,7 @@ struct RootView: View {
             set: { if !$0 { CrashCenter.shared.closePrompt() } }
         )) {
             CrashPromptView()
+                .inkThemed()
         }
         // UI-15: the first run, once, in the main window. Over the library, which
         // is already usable underneath.
