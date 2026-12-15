@@ -256,6 +256,10 @@ extension LibraryStore {
             pairingRequest = nil
             return
         }
+        if isReadingSyncStatus {
+            syncStatusIsStale = true
+            return
+        }
         Task { await updateSyncStatus() }
     }
 
@@ -264,13 +268,23 @@ extension LibraryStore {
         guard let backend else {
             syncInfo = .off
             pairingRequest = nil
+            let waiting = syncStatusWaiters
+            syncStatusWaiters.removeAll()
+            for waiter in waiting { waiter.resume() }
             return
         }
         if isReadingSyncStatus {
+            // Callers such as iCloud startup need the next published status.
+            // A notification alone can return immediately in refreshSyncStatus.
             syncStatusIsStale = true
+            await withCheckedContinuation { syncStatusWaiters.append($0) }
             return
         }
         isReadingSyncStatus = true
+        // Resume only the callers queued before this read. Incoming events
+        // may trigger another pass without delaying these callers again.
+        let waiting = syncStatusWaiters
+        syncStatusWaiters.removeAll()
         let box = UncheckedSendable(backend)
         let (info, request) = await Self.onCoreQueue {
             let backend = box.value
@@ -291,6 +305,7 @@ extension LibraryStore {
             if request != pairingRequest { pairingRequest = request }
             if !info.isEnabled, handoff != nil { handoff = nil }
         }
+        for waiter in waiting { waiter.resume() }
         if syncStatusIsStale {
             syncStatusIsStale = false
             await updateSyncStatus()
@@ -357,6 +372,8 @@ extension LibraryStore {
             Perf.measure("resumeSync") { box.value.resumeSync() }
         }
         folderWatcher?.scheduleRescan(after: 0)
+        // The container or protected storage may have been unavailable at launch.
+        scheduleICloudRestart()
         beginFirstConnect()
         refreshSyncStatus()
         refreshHandoff()
@@ -461,6 +478,7 @@ extension LibraryStore {
     /// forgotten with it: "Continue where you left off" goes away.
     func disableSync() {
         guard let backend else { return }
+        stopICloudDownloads()
         handoff = nil
         handoffGeneration += 1
         let box = UncheckedSendable(backend)
@@ -473,9 +491,13 @@ extension LibraryStore {
                     return UncheckedSendable(error)
                 }
             }
-            if let failure { errorMessage = failure.value.userMessage }
+            guard self.backend === backend else { return }
+            if let failure {
+                errorMessage = failure.value.userMessage
+                scheduleICloudRestart()
+            }
             await updateSyncStatus()
-            handoff = nil
+            if self.backend === backend { handoff = nil }
         }
     }
 

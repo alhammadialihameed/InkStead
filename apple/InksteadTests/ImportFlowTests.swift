@@ -6,6 +6,11 @@ import XCTest
 /// Flow 1: the empty library's checklist and the import sheet's search,
 /// progress and report.
 final class ImportFlowTests: XCTestCase {
+    override func setUp() {
+        super.setUp()
+        TestLanguage.pinEnglish(for: self)
+    }
+
     func testGetStartedCountsTheDoneSteps() {
         let fresh = GetStarted(imported: false, wrote: false, syncOn: false)
         XCTAssertEqual(fresh.doneCount, 1, "the library's place is always chosen")

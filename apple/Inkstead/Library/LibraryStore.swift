@@ -223,6 +223,9 @@ final class LibraryStore {
     @ObservationIgnored var isReadingSyncStatus = false
     /// Another status event came in while a read was on its way.
     @ObservationIgnored var syncStatusIsStale = false
+    @ObservationIgnored var syncStatusWaiters: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored var iCloudGeneration = 0
+    @ObservationIgnored var iCloudRestart: Task<Void, Never>?
     /// Counts handoff reads, so an older answer never overwrites a newer one.
     @ObservationIgnored var handoffGeneration = 0
     /// Until then an "Offline" from the core shows as Connecting (item C4).

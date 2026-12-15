@@ -344,6 +344,41 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     // MARK: Audio player
 
     @MainActor
+    func testTabletPlayerLeavesSearchAvailableThroughRotation() throws {
+        try XCTSkipUnless(isPad, "The bottom search field belongs to the tablet detail column.")
+        continueAfterFailure = false
+        let app = openPlayer(["-lumen.all", "-audio.noticeShown", "YES", "-audio.keepPlaying", "YES", "-ui.theme", "dark"], language: "nl")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let options = element(app, "audio.options")
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
+        let keep = element(app, "audio.keepPlaying")
+        XCTAssertTrue(keep.waitForExistence(timeout: 5) && keep.isHittable)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.4)).tap()
+        element(app, "editor.back").tap()
+        let field = element(app, "library.search")
+        let play = element(app, "audio.libraryPlayer.play")
+        let close = element(app, "audio.libraryPlayer.close")
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        func assertSeparate() {
+            XCTAssertTrue(field.isHittable && play.isHittable && close.isHittable)
+            XCTAssertLessThanOrEqual(field.frame.maxY, play.frame.minY)
+            XCTAssertLessThanOrEqual(field.frame.maxY, close.frame.minY)
+        }
+        assertSeparate()
+        field.tap()
+        field.typeText("Book")
+        XCTAssertTrue((field.value as? String)?.contains("Book") == true)
+        assertSeparate()
+        XCUIDevice.shared.orientation = .portrait
+        assertSeparate()
+        close.tap()
+        XCTAssertTrue(play.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(field.isHittable)
+    }
+
+    @MainActor
     func testThePlayerAtTheLargestTextSize() {
         let app = openPlayer(Self.largest)
         let player = element(app, "audio.player")

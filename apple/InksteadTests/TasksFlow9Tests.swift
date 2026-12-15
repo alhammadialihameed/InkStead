@@ -187,6 +187,7 @@ final class TasksFlow9Tests: XCTestCase {
     }
 
     func testMissedRemindersAreOneRowPerOpenTask() {
+        TestLanguage.pinEnglish(for: self)
         func r(_ id: String, _ task: String, _ ms: Int64) -> ReminderEntry {
             ReminderEntry(id: id, taskID: task, title: task, body: "", path: "a.md", line: 0, fireAtMs: ms)
         }
@@ -197,6 +198,7 @@ final class TasksFlow9Tests: XCTestCase {
     }
 
     func testNotificationBodySaysWhereAndWhen() throws {
+        TestLanguage.pinEnglish(for: self)
         let task = TaskEntry(id: "t", path: "School/The pendulum.md", source: .markdown, line: 19, pageID: nil,
                              text: "Repeat", done: false, due: "2026-10-25", scheduled: nil, start: nil, doneDate: nil,
                              recurrence: nil, reminder: "2026-10-25 16:00", priority: 0, tags: [], projects: [], contexts: [])

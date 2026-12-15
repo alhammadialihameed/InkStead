@@ -9,6 +9,7 @@ struct NotesHomeView: View {
     @Environment(LibraryNavigator.self) private var navigator
     @Environment(\.inkColors) private var colors
     @State private var folders: [LibraryEntry] = []
+    @State private var loadedKey: LumenReadKey?
     /// Lumen: how many notes All notes lists, for the count beside its row.
     @State private var allNotesCount: Int?
     @State private var pinnedCount: Int?
@@ -165,21 +166,33 @@ struct NotesHomeView: View {
                 }
             }
         }
-        .task(id: store.revision) {
-            guard let backend = store.backend else { return }
+        .task(id: LumenReadKey(store)) {
+            let key = LumenReadKey(store)
+            // TabView restarts this task on every return to Notes. Reuse
+            // completed reads only for the same unlocked library revision.
+            if lumen, key == loadedKey { return }
+            if loadedKey?.access != key.access {
+                folders = []
+                pinnedCount = nil
+                allNotesCount = nil
+            }
+            // A cancelled refresh may already have published new folders.
+            loadedKey = nil
+            guard !key.access.locked, let backend = store.backend else { return }
             let entries = await Task.detached(priority: .utility) {
-                ((try? backend.listFolder("", sort: SortSpec())) ?? []).filter { $0.kind == .folder }
+                try? backend.listFolder("", sort: SortSpec()).filter { $0.kind == .folder }
             }.value
-            guard !Task.isCancelled else { return }
-            folders = entries
+            guard !Task.isCancelled, key == LumenReadKey(store) else { return }
+            folders = entries ?? []
             // Lumen: All notes' count, as the sidebar counts it (bounded, off the main thread).
             if lumen {
                 let counts = await Task.detached(priority: .utility) {
                     (AllNotes.count(backend), try? backend.pinnedItems().count)
                 }.value
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, key == LumenReadKey(store) else { return }
                 allNotesCount = counts.0
                 pinnedCount = flags.shell ? counts.1.flatMap { $0 > 0 ? $0 : nil } : nil
+                if entries != nil, counts.1 != nil { loadedKey = key }
             }
         }
         .sheet(isPresented: $showsSyncDetails, onDismiss: {

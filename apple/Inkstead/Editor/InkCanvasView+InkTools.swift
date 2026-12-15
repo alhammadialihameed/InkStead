@@ -449,6 +449,7 @@ struct LiveMathCard: View {
     var done: () -> Void = {}
     /// Opens the formula sheet to type a line that can't be read.
     var typeInstead: () -> Void = {}
+    var review: (() -> Void)? = nil
     var readFormula: (() -> Void)? = nil
     /// Where this answer is among the page's answers (0-based) and how many there are; nil for one answer alone.
     var position: (index: Int, count: Int)? = nil
@@ -467,6 +468,12 @@ struct LiveMathCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if let review {
+                InkButton(variant: .secondary, action: review) {
+                    Text(verbatim: LumenMathStrings.tr("Review expression")).frame(maxWidth: .infinity)
+                }
+                .accessibilityIdentifier("livemath.review")
+            }
             if line.isError {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: line.status == "loop" ? "arrow.triangle.2.circlepath" : "questionmark.circle")

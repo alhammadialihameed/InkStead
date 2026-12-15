@@ -64,6 +64,7 @@ final class EditorExtrasTests: XCTestCase {
     }
 
     func testThePressureCardsAreInSettingsSearch() {
+        TestLanguage.pinEnglish(for: self)
         XCTAssertTrue(SettingsSearch.index.contains { $0.title == L10n.tr("Pressure curve") })
         XCTAssertTrue(SettingsSearch.results("pressure curve").contains { $0.title == L10n.tr("Pressure curve") })
     }

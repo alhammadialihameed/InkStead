@@ -166,6 +166,7 @@ final class SettingsFlow8Tests: XCTestCase {
     }
 
     func testLockAfterRowsAreTheFourChoicesOfTheDesign() {
+        TestLanguage.pinEnglish(for: self)
         XCTAssertEqual(AppLockAfter.allCases.map(\.rawValue), [0, 1, 5, 15])
         XCTAssertEqual(AppLockSettingsText.after(.oneMinute), "After 1 minute")
         XCTAssertEqual(AppLockSettingsText.after(.fifteenMinutes), "After 15 minutes")
@@ -174,6 +175,7 @@ final class SettingsFlow8Tests: XCTestCase {
     // MARK: Settings search
 
     func testSearchFindsTheNewRowsWithTheirGroup() {
+        TestLanguage.pinEnglish(for: self)
         let lock = SettingsSearch.hits("lock after")
         XCTAssertEqual(lock.first?.entry.title, "Lock after")
         XCTAssertEqual(lock.first?.entry.place, "Privacy")
@@ -201,6 +203,7 @@ final class SettingsFlow8Tests: XCTestCase {
     }
 
     func testSearchFindsTheRenamedRows() {
+        TestLanguage.pinEnglish(for: self)
         let phone = SettingsSearch.entries(isPad: false)
         XCTAssertTrue(SettingsSearch.hits("welcome", in: phone).contains { $0.entry.title == "Show the welcome again" })
         XCTAssertTrue(SettingsSearch.hits("books", in: phone).contains { $0.entry.title == "Theme for new books" })
@@ -286,6 +289,19 @@ final class SettingsFlow8Tests: XCTestCase {
     }
 
     // MARK: Toolbar order for VoiceOver
+
+    func testToolbarReorderSurvivesReopeningSettings() {
+        let defaults = freshDefaults()
+        let display = DisplaySettings(defaults: defaults)
+        let setup = display.toolbar
+        let moved = ToolbarOrder.move(setup.tools, "pencil", by: -1, keepLast: ["more"])
+        display.setToolbar(ToolbarSetup(tools: moved, placement: setup.placement))
+        let restored = DisplaySettings(defaults: defaults).toolbar
+        XCTAssertEqual(restored.tools, moved)
+        XCTAssertNotEqual(restored.tools, setup.tools)
+        XCTAssertEqual(restored.tools.last, "more")
+        XCTAssertEqual(restored.placement, setup.placement)
+    }
 
     func testMoveUpAndDownKeepMoreToolsLast() {
         let tools = ["ballpoint", "pencil", "eraser", "more"]

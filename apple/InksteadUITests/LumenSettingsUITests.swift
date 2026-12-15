@@ -17,6 +17,98 @@ final class LumenSettingsUITests: XCTestCase {
     }
 
     @MainActor
+    private func phone() throws -> XCUIApplication {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "These routes use the iPhone tab bar and settings sheet.")
+        let app = XCUIApplication()
+        app.launchArguments += UITestLaunch.fresh(keepCrashes: true).filter { $0 != "-library.reset" && $0 != "-perf.noWarmEditor" } + ["-ui.startup", "library"]
+        app.launchArguments += ["-lumen.settings", "-lumen.shell", "-lumen.today", "-lumen.notebook"]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        if app.buttons["editor.back"].firstMatch.exists { app.buttons["editor.back"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 20))
+        return app
+    }
+
+    @MainActor
+    func testPhoneTabReturnKeepsNotesPosition() throws {
+        let app = try phone()
+        func tab(_ name: String) -> XCUIElement {
+            app.tabBars.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "lumen.tab." + name.lowercased(), name)).firstMatch
+        }
+        let notes = tab("Notes")
+        let today = tab("Today")
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
+        let marker = app.descendants(matching: .any)["notes.trash"].firstMatch
+        XCTAssertTrue(marker.waitForExistence(timeout: 5))
+        for pass in 0..<4 {
+            let start = ProcessInfo.processInfo.systemUptime
+            list.swipeUp()
+            // Reveal the minimized bar without returning the list to its top.
+            if !today.exists || !today.isHittable {
+                let origin = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+                origin.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: 105)), withVelocity: .slow, thenHoldForDuration: 0.3)
+                if !today.exists || !today.isHittable { list.swipeDown() }
+            }
+            XCTAssertTrue(today.wait(for: \.isHittable, toEqual: true, timeout: 3))
+            let y = marker.frame.midY
+            let scrolled = ProcessInfo.processInfo.systemUptime
+            today.tap()
+            if !today.wait(for: \.isSelected, toEqual: true, timeout: 1), today.isHittable { today.tap() }
+            XCTAssertTrue(today.wait(for: \.isSelected, toEqual: true, timeout: 3))
+            notes.tap()
+            if !notes.wait(for: \.isSelected, toEqual: true, timeout: 1), notes.isHittable { notes.tap() }
+            XCTAssertTrue(notes.wait(for: \.isSelected, toEqual: true, timeout: 3))
+            XCTAssertEqual(marker.frame.midY, y, accuracy: 3)
+            print("Phone route \(pass): scroll \(scrolled - start), round trip \(ProcessInfo.processInfo.systemUptime - scrolled)")
+            list.swipeDown()
+        }
+    }
+
+    @MainActor
+    func testPhoneNotesScrollHitches() throws {
+        let app = try phone()
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 10))
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric], options: options) {
+            list.swipeUp()
+            list.swipeDown()
+        }
+    }
+
+    @MainActor
+    func testPhoneSettingsCanCloseAfterStudySyncAndExport() throws {
+        let app = try phone()
+        for (group, row) in [("study", "settings.studyReminder"), ("sync", "settings.done"), ("backup", "backup.export")] {
+            openGroup(app, "settings.group." + group)
+            let control = app.descendants(matching: .any)[row].firstMatch
+            if group == "backup" { app.swipeUp() }
+            XCTAssertTrue(control.waitForExistence(timeout: 5))
+            app.swipeUp()
+            let done = app.buttons["settings.done"].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
+            done.tap()
+            XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 5))
+        }
+    }
+
+    @MainActor
+    func testPhoneMoreToolsCannotMoveAbovePens() throws {
+        let app = try phone()
+        openGroup(app, "settings.group.toolbar")
+        let more = app.descendants(matching: .any)["toolbar.on.more"].firstMatch
+        let pen = app.descendants(matching: .any)["toolbar.on.pencil"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        XCTAssertTrue(pen.exists)
+        more.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5))
+            .press(forDuration: 0.6, thenDragTo: pen.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)))
+        XCTAssertGreaterThan(more.frame.minY, pen.frame.maxY)
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
+    @MainActor
     func testAppearanceShowsTheThemeCard() {
         let app = launch()
         openGroup(app, "settings.group.appearance")

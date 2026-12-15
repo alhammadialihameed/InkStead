@@ -92,6 +92,7 @@ final class NotebookPictureTests: XCTestCase {
     }
 
     func testTheToastSaysTheTextIsBeingRecognized() {
+        TestLanguage.pinEnglish(for: self)
         let job = ScanPictureOCR.Job(notebookPath: "Lab.ink", srcs: ["assets/a.jpg", "assets/b.jpg", "assets/c.jpg"], languages: ["en-US"])
         XCTAssertEqual(ScanResult.withReading("3 pages added to Lab", job: job), "3 pages added to Lab. Recognizing text on 3 pages…")
         XCTAssertEqual(ScanResult.withReading("3 pages added to Lab", job: nil), "3 pages added to Lab")

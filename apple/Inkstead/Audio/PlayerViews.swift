@@ -17,7 +17,11 @@ struct AudioGlassSurface<S: InsettableShape>: ViewModifier {
     @Environment(\.inkColors) private var colors
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    private var solid: Bool { reduceTransparency || DisplaySettings.shared.eink }
+    var overPaper = false
+
+    private var solid: Bool {
+        reduceTransparency || DisplaySettings.shared.eink || (overPaper && LumenFlags.shared.notebook)
+    }
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -73,7 +77,7 @@ struct AudioPlayerBar: View {
                 }
                 .padding(.vertical, 6)
                 .padding(.horizontal, 6)
-                .modifier(AudioGlassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
+                .modifier(AudioGlassSurface(shape: RoundedRectangle(cornerRadius: 22, style: .continuous), overPaper: true))
             } else {
                 HStack(spacing: 4) {
                     controls
@@ -86,7 +90,7 @@ struct AudioPlayerBar: View {
                 .padding(.leading, 6)
                 .padding(.trailing, 6)
                 .frame(minHeight: 56)
-                .modifier(AudioGlassSurface(shape: Capsule()))
+                .modifier(AudioGlassSurface(shape: Capsule(), overPaper: true))
             }
         }
         .shadow(color: .black.opacity(0.10), radius: 12, y: 8)
@@ -369,6 +373,14 @@ struct PlaybackOptions: View {
                         }
                     }
             }
+        } else if LumenFlags.shared.notebook {
+            // A translucent popover can put muted labels over white paper in dark mode.
+            ViewThatFits(in: .vertical) {
+                options.fixedSize(horizontal: false, vertical: true)
+                ScrollView { options }
+            }
+            .frame(width: 460)
+            .presentationBackground(colors.surfaceRaised)
         } else {
             options.frame(width: 380)
         }

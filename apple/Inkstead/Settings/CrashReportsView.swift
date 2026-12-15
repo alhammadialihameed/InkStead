@@ -17,7 +17,7 @@ struct CrashPromptView: View {
     @State private var reports: [CrashSummary] = []
     @Environment(\.inkColors) private var colors
 
-    private var center: CrashCenter { CrashCenter.shared }
+    var center: CrashCenter = .shared
 
     var body: some View {
         NavigationStack {
