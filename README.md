@@ -10,6 +10,7 @@
   <a href="https://inkstead.org/docs/">Documentation</a> ·
   <a href="#platform-status">Platforms</a> ·
   <a href="#build-from-source">Build from source</a> ·
+  <a href="#community">Discord</a> ·
   <a href="#support-inkstead">Donate</a>
 </p>
 
@@ -73,6 +74,14 @@ Start with the [build guide](CONTRIBUTING.md). The [architecture overview](ARCHI
 Read the [server setup guide](sync-server/README.md), [server recovery instructions](sync-server/OPERATIONS.md#recovery) and [guide to opening an encrypted backup](docs/formats/backup-encryption.md#opening-a-backup-without-inkstead).
 
 </details>
+
+## Community
+
+Show us a notebook in `#showcase`, ask a question in `#help` or suggest an improvement in `#feedback`. Use sample notes and keep personal information out of screenshots.
+
+<p align="center">
+  <a href="https://discord.gg/ZsU7WfUAjm"><img src=".github/assets/discord.svg" width="246" alt="Join Inkstead on Discord"></a>
+</p>
 
 ## Support Inkstead
 
