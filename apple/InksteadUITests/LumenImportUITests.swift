@@ -124,7 +124,7 @@ final class LumenImportUITests: XCTestCase {
     @MainActor
     func testLockDismissesPendingPDFChoice() throws {
         let app = XCUIApplication()
-        app.launchArguments = UITestLaunch.fresh() + [
+        app.launchArguments = UITestLaunch.fresh(keepCrashes: true) + [
             "-lumen.importer", "-import.localPDF",
             "-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":false}""#,
             "-applock.fakeAuth", "YES", "-applock.skipAutomaticPrompt"
