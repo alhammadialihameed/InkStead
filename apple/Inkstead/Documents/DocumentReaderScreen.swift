@@ -273,7 +273,7 @@ struct PDFReaderScreen: View {
                 InkTextField(
                     Text("Password"), text: $password,
                     error: wrongPassword ? Text("That password didn't work. Check caps lock and try again.") : nil,
-                    kind: .password, leftToRight: true, focus: $passwordFocused
+                    separateError: true, kind: .password, leftToRight: true, focus: $passwordFocused
                 )
                 .privacySensitive()
                 .onSubmit { unlock() }
