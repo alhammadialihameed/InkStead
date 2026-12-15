@@ -64,6 +64,7 @@ class PdfPasswordFlowTest {
 
     private fun startReaderApp(locked: () -> Boolean = { false }) {
         val settings = AppSettings.inMemory()
+        val window = compose.activity.window
         for (area in LumenArea.entries) {
             assertTrue("Expected Lumen by default for $area", settings.lumen.isOn(area))
         }
@@ -73,7 +74,10 @@ class PdfPasswordFlowTest {
                 LocalInkRepository provides library.repository,
                 LocalAppLocked provides locked(),
             ) {
-                InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+                InksteadTheme {
+                    SystemBarIcons(window)
+                    AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) }
+                }
             }
         }
     }
