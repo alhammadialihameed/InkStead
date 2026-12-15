@@ -42,4 +42,14 @@ class LumenMathTest {
             }
         }
     }
+
+    @Test
+    fun inkMathSheetDoesNotAutoPopKeyboardOverActions() {
+        val math = File("src/main/java/org/inkstead/app/lumen/math/LumenMathSheet.kt").readText()
+        assertTrue(math.contains("LocalSoftwareKeyboardController.current"))
+        assertTrue(math.contains("if (handwriting != null)"))
+        assertTrue(math.contains("keyboard?.hide()"))
+        val sheet = File("src/main/java/org/inkstead/app/lumen/reader/ReaderSheet.kt").readText()
+        assertTrue(sheet.contains(".imePadding()"))
+    }
 }

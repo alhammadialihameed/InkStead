@@ -208,6 +208,62 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         assertTrue(tiles[4].x == tiles[0].x && tiles[4].y > tiles[2].y && tiles[2].y > tiles[0].y)
     }
 
+    @Test fun summaryTilesNeverOverlapAtDoubleText() = tilesStayApart(2f)
+    @Test fun summaryTilesNeverOverlap() = tilesStayApart(null)
+
+    /** Every summary tile stays inside the list, apart from the others, and its count never covers its icon. */
+    private fun tilesStayApart(scale: Float?) {
+        show(true, scale = scale)
+        compose.waitForTag("taskTileToday")
+        // The phone overview shows them as a grid; wider panes as rows above the list.
+        val paneTag = if (has("taskTileGrid")) "taskOverview" else "taskList"
+        if (paneTag == "taskList") compose.onNodeWithTag("taskList").performScrollToNode(hasTestTag("taskTileRow"))
+        val pane = compose.onNodeWithTag(paneTag).fetchSemanticsNode().boundsInRoot
+        val names = listOf("Today", "Upcoming", "Flagged", "All", "Done")
+        val tiles = names.map { name ->
+            val tile = compose.onNodeWithTag("taskTile$name").fetchSemanticsNode().boundsInRoot
+            assertTrue("$name inside the list", tile.left >= pane.left - 1f && tile.right <= pane.right + 1f)
+            val icon = compose.onNodeWithTag("taskTileIcon$name", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val count = compose.onNodeWithTag("taskTileCount$name", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue("$name count over its icon", !icon.overlaps(count))
+            assertTrue("$name count inside its tile", count.left >= tile.left - 1f && count.right <= tile.right + 1f)
+            // At normal text the phone's count sits beside the icon, so the tile is as low as the board's (one line).
+            if (scale == null && paneTag == "taskOverview") {
+                assertTrue("$name count beside its icon", count.top < icon.bottom && count.left > icon.right)
+                val density = compose.onNodeWithTag("taskTile$name").fetchSemanticsNode().layoutInfo.density.density
+                assertTrue("$name tile ${tile.height / density} dp high", tile.height / density <= 104f)
+            }
+            tile
+        }
+        for (i in tiles.indices) for (j in i + 1 until tiles.size) {
+            assertTrue("${names[i]} overlaps ${names[j]}", !tiles[i].overlaps(tiles[j]))
+        }
+    }
+
+    /** Beside the list only when the pane keeps the list its room; otherwise a page with Back, at any orientation. */
+    @Test fun inspectorPlacementFollowsThePaneWidth() {
+        runBlocking { library.repository.know { todoAdd("todo.txt", "Read chapter due:${LocalDate.now()}") } }
+        show(true)
+        openAll()
+        compose.onNodeWithTag("taskList").performScrollToNode(hasText("Read chapter", substring = true))
+        compose.onNodeWithText("Read chapter", substring = true, useUnmergedTree = true).performScrollTo().performClick()
+        compose.waitForTag("taskInspector")
+        val node = compose.onNodeWithTag("tasksScreen").fetchSemanticsNode()
+        val density = node.layoutInfo.density
+        val paneDp = node.size.width / density.density
+        val beside = paneDp >= 360f + 480f * density.fontScale
+        val pane = node.boundsInRoot
+        val inspector = compose.onNodeWithTag("taskInspector").fetchSemanticsNode().boundsInRoot
+        if (beside) {
+            val list = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+            assertTrue(list.right <= inspector.left || inspector.right <= list.left)
+        } else {
+            assertTrue("full page", inspector.width >= pane.width - 1f)
+            compose.onNodeWithTag("taskInspectorClose").assertIsDisplayed().performClick()
+            compose.waitForNoTag("taskInspector")
+        }
+    }
+
     @Test fun markdownStepsFollowRenamesAndKeepNestedLines() {
         val repo = library.repository
         val note = repo.library.createNote("", "Lab")
@@ -262,8 +318,9 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
                 }
             }
         }
-        compose.waitForText(text(R.string.kb_action_failed))
-        compose.onNodeWithTag("tasksSubtitle").assertTextContains(text(R.string.kb_action_failed))
+        // The eyebrow shows it in upper case, as the board's `m-over`.
+        compose.waitForTag("retryTasks")
+        compose.onNodeWithTag("tasksSubtitle").assertTextContains(text(R.string.kb_action_failed), ignoreCase = true)
         compose.onNodeWithTag("retryTasks").assertIsDisplayed()
         compose.onNodeWithTag("taskTileAll").assertDoesNotExist()
         compose.onNodeWithTag("taskShortcutReminders").assertDoesNotExist()
@@ -498,11 +555,19 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
             compose.waitForNoTag("taskInspector")
             compose.waitForTag("taskList")
         } else if (compose.onAllNodesWithTag("taskInspectorClose").fetchSemanticsNodes().isNotEmpty()) {
-            val list = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+            val pane = compose.onNodeWithTag("tasksScreen").fetchSemanticsNode().boundsInRoot
             val inspector = compose.onNodeWithTag("taskInspector").fetchSemanticsNode().boundsInRoot
-            assertTrue(list.right <= inspector.left || inspector.right <= list.left)
-            compose.onNodeWithTag("taskTileToday").performScrollTo().performClick()
-            compose.waitForNoTag("taskInspector")
+            if (inspector.width >= pane.width - 1f) {
+                // A pane too narrow for list and inspector side by side (tablet portrait) shows the task as a page.
+                compose.onNodeWithTag("taskInspectorClose").performClick()
+                compose.waitForNoTag("taskInspector")
+                compose.waitForTag("taskList")
+            } else {
+                val list = compose.onNodeWithTag("taskList").fetchSemanticsNode().boundsInRoot
+                assertTrue(list.right <= inspector.left || inspector.right <= list.left)
+                compose.onNodeWithTag("taskTileToday").performScrollTo().performClick()
+                compose.waitForNoTag("taskInspector")
+            }
         }
     }
 }

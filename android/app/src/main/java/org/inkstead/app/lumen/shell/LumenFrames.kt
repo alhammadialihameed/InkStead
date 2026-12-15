@@ -201,7 +201,9 @@ fun LumenPhoneFrame(
     repository: InkRepository,
 ) {
     val ink = LocalInkColors.current
-    val tabs = LumenShell.phoneTabs(extraPlaces)
+    // One list per setting: a new list on every tab change made the page lambdas new as well, so the page
+    // being left (the whole Notes home) composed again during the switch.
+    val tabs = remember(extraPlaces) { LumenShell.phoneTabs(extraPlaces) }
     var chosen by rememberSaveable { mutableStateOf(LumenShell.startTab(settings.phoneTab, tabs)) }
     // Notes when the extra places were turned off while one of them was open.
     val selected = LumenShell.phoneSelection(chosen, place, tabs)
@@ -279,6 +281,7 @@ fun LumenPhoneFrame(
                     onSearch = if (selected == LumenTab.Search) null else ({ onPlace(Place.Search) }),
                     onSettings = if (notes && !overflow) null else onOpenSettings,
                     overflow = overflow,
+                    showActions = LumenShell.showsPhoneBarActions(barPlace, settings.lumen.extrasEnabled),
                     deckSettings = if (selected == LumenTab.Study) studyBar.deckSettings else null,
                     todayActions = if (selected == LumenTab.Today) todayBar.actions else null,
                 ) {
@@ -421,7 +424,7 @@ fun LumenTabletFrame(
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         org.inkstead.app.audio.LibraryMiniPlayer(Modifier.padding(horizontal = 12.dp).widthIn(max = 520.dp).fillMaxWidth())
                     }
-                    if (expanded) newButton(false)
+                    if (expanded && LumenShell.showsNewButton(place)) newButton(false)
                 }
             },
             snackbarHost = { SnackbarHost(snackbar) },

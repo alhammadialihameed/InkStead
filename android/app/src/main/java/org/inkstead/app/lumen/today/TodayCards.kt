@@ -47,6 +47,7 @@ import org.inkstead.inkdesign.newFill
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import org.inkstead.app.study.StudyBridge
+import org.inkstead.app.ui.LocalNewAsFab
 import org.inkstead.app.ui.sync.hasCamera
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
@@ -88,8 +89,9 @@ internal fun StudyCard(overview: Workload, onOpen: (() -> Unit)?) {
             val buttonText = measurer.measure(label, MaterialTheme.typography.labelLarge, softWrap = false)
             val density = LocalDensity.current
             val buttonWidth = with(density) { buttonText.size.width.toDp() } + 24.dp
-            // Leave room for the icon, both gaps and a readable text column at the current font scale.
-            val stacked = onOpen != null && maxWidth < 44.dp + 28.dp + buttonWidth + 112.dp * density.fontScale
+            // On phones with a FAB, Start sits under the text at the start edge so the trailing-edge FAB never covers it (LTR or RTL).
+            val fab = LocalNewAsFab.current
+            val stacked = onOpen != null && (fab || maxWidth < 44.dp + 28.dp + buttonWidth + 112.dp * density.fontScale)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(44.dp).background(ink.newFill, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                     Icon(painterResource(R.drawable.ic_lumen_nav_style), null, tint = ink.onAccentContainer)
@@ -102,7 +104,7 @@ internal fun StudyCard(overview: Workload, onOpen: (() -> Unit)?) {
                         if (overview.streak > 0) pluralStringResource(R.plurals.study_streak_of, overview.streak, overview.streak) else null,
                     )
                     if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
-                    if (stacked) start()
+                    if (stacked) Box(Modifier.padding(top = 10.dp)) { start() }
                 }
                 if (!stacked) start()
             }

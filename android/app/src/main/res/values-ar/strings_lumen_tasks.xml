@@ -32,4 +32,12 @@
     <string name="lumen_tasks_due">الاستحقاق</string>
     <string name="lumen_tasks_never">أبدًا</string>
     <string name="lumen_tasks_open_note">فتح الملاحظة</string>
+    <plurals name="lumen_tasks_open_from_sources">
+        <item quantity="zero">%1$d مفتوحة، من %2$d ملاحظات وملفات</item>
+        <item quantity="one">%1$d مفتوحة، من %2$d ملاحظة أو ملف</item>
+        <item quantity="two">%1$d مفتوحة، من %2$d ملاحظة أو ملف</item>
+        <item quantity="few">%1$d مفتوحة، من %2$d ملاحظات وملفات</item>
+        <item quantity="many">%1$d مفتوحة، من %2$d ملاحظة وملفًا</item>
+        <item quantity="other">%1$d مفتوحة، من %2$d ملاحظة وملف</item>
+    </plurals>
 </resources>

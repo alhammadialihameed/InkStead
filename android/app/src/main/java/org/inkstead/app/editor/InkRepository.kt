@@ -161,6 +161,23 @@ class InkRepository(
     var indexProgress by mutableStateOf<IndexStatus?>(null)
         private set
 
+    /**
+     * Bumped when the core's index is ready again after a read found it still filling. Reads of
+     * links, mentions, tags and databases key on it, because a finished reindex alone does not
+     * change [revision] (the core builds an index on first use without telling the app).
+     */
+    var indexRevision by mutableIntStateOf(0)
+        private set
+
+    /** True while a read waits in [awaitIndex] for the core to finish its index. */
+    var indexWaiting by mutableStateOf(false)
+        private set
+
+    private var indexWait: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    /** A wait for the index failed: stop waiting, so a broken index cannot make screens read again and again. */
+    private var indexBroken = false
+
     /** The sync status, kept current by the core's observer (SYN-12). */
     var syncStatus by mutableStateOf(SyncStatus.Off)
         private set
@@ -361,20 +378,64 @@ class InkRepository(
                 kotlinx.coroutines.delay(INDEX_POLL_MS)
             }
         }
-        val status = runCatching {
-            io {
-                if (firstTime) {
-                    purgeTrash(TRASH_RETENTION_DAYS)
-                    indexDir()?.let { attachIndex(it) }
+        // Index reads made meanwhile wait for this reindex instead of starting their own (awaitIndex).
+        val own = if (indexWait == null) kotlinx.coroutines.CompletableDeferred<Unit>().also {
+            indexWait = it
+            indexWaiting = true
+        } else null
+        val status = try {
+            runCatching {
+                io {
+                    if (firstTime) {
+                        purgeTrash(TRASH_RETENTION_DAYS)
+                        indexDir()?.let { attachIndex(it) }
+                    }
+                    reindex()
                 }
-                reindex()
+            }.getOrNull()
+        } finally {
+            if (own != null) {
+                indexWait = null
+                indexWaiting = false
+                own.complete(Unit)
             }
-        }.getOrNull()
+        }
         watch.cancel()
         indexProgress = null
         indexStatus = status
+        if (status?.ready == true) indexBroken = false
         changed()
         refreshSync()
+    }
+
+    /**
+     * True when the core is still filling its index, so links, tags and database rows read now
+     * may be incomplete. Ask before the read: a fill that ends during the read still left it partial.
+     */
+    suspend fun indexFilling(): Boolean {
+        if (indexBroken) return false
+        return runCatching { withContext(Dispatchers.IO) { library.indexStatus() } }.getOrNull()?.ready == false
+    }
+
+    /**
+     * Waits until the core's index is complete, then bumps [indexRevision] so index reads run again.
+     * The core runs one reindex at a time, so this reindex first waits for the one filling the index
+     * and then only checks the folder; it returns the core's own "ready" status. Main thread only.
+     */
+    suspend fun awaitIndex() {
+        indexWait?.let { it.await(); return }
+        val wait = kotlinx.coroutines.CompletableDeferred<Unit>()
+        indexWait = wait
+        indexWaiting = true
+        try {
+            val status = withContext(NonCancellable + Dispatchers.IO) { runCatching { library.reindex() }.getOrNull() }
+            if (status?.ready == true) indexStatus = status else indexBroken = true
+        } finally {
+            indexWait = null
+            indexWaiting = false
+            indexRevision++
+            wait.complete(Unit)
+        }
     }
 
     /** The index of the default library stays where M2 put it; other libraries get their own. */
@@ -782,6 +843,7 @@ class InkRepository(
             attach(handle)
         }
         listings.clear()
+        indexBroken = false
         librarySwitches++
         prepare(firstTime = true)
     }

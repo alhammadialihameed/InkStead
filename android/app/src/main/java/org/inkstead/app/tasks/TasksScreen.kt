@@ -117,6 +117,7 @@ import org.inkstead.app.knowledge.isolate
 import org.inkstead.app.knowledge.know
 import org.inkstead.app.lumen.library.LumenLibraryLook
 import org.inkstead.app.lumen.tasks.LumenQuickAdd
+import org.inkstead.app.lumen.tasks.openFromSources
 import org.inkstead.app.lumen.tasks.LumenTaskGroupRow
 import org.inkstead.app.lumen.tasks.LumenTaskRow
 import org.inkstead.app.lumen.tasks.LumenTaskSort
@@ -144,7 +145,6 @@ import org.inkstead.app.ui.LocalNewAsFab
 import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
 import org.inkstead.app.ui.Place
-import org.inkstead.app.ui.WidthClass
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
 import org.inkstead.inkdesign.InkFilterChip
@@ -592,10 +592,14 @@ private fun TasksContent(
     val standalone = phone && !org.inkstead.app.lumen.shell.LocalLumenShell.current && !LocalNewAsFab.current
     BoxWithConstraints(modifier.fillMaxSize().background(if (lumen) ink.surfaceGrouped else ink.surface)
         .then(if (standalone) Modifier.statusBarsPadding() else Modifier).testTag("tasksScreen")) {
-        val split = lumen && WidthClass.of(maxWidth).hasSidePanels
-        val inset = if (split && inspected != null) minOf(360.dp, maxWidth * 0.45f) else 0.dp
+        // Tablet-Tasks-Portrait: the inspector sits beside the list only when the list keeps its own
+        // room next to it. Decided by this pane's width, not the orientation, so split screen and
+        // large text get the full-page inspector with Back as well.
+        val split = lumen && maxWidth >= INSPECTOR_WIDTH + LIST_MIN_WIDTH * LocalDensity.current.fontScale
+        val inset = if (split && inspected != null) INSPECTOR_WIDTH else 0.dp
         // Keep the entire quick-add row reachable at every scroll position and text scale.
-        val showFab = LocalNewAsFab.current && file == null && (!phone || overview)
+        // The phone board has no FAB on Tasks: tasks are added in the list's quick-add row.
+        val showFab = LocalNewAsFab.current && file == null && !phone
         val reserveFab = lumen && showFab
         val body = Modifier.fillMaxSize().padding(end = inset, bottom = if (reserveFab) FabClearance else 0.dp)
         if (overview) {
@@ -609,11 +613,11 @@ private fun TasksContent(
                     val subtitle = when {
                         loadFailed -> stringResource(R.string.kb_action_failed)
                         counts == null -> stringResource(R.string.round7_reading)
-                        else -> stringResource(R.string.kb_open_from_sources, counts.open, counts.sources)
+                        else -> openFromSources(counts.open, counts.sources)
                     }
                     LumenTasksHead(subtitle) {
                         KbIconButton(R.drawable.ic_search, stringResource(R.string.search), tag = "tasksSearch") { KnowledgeNav.go(Place.Search) }
-                        if (!showFab && !org.inkstead.app.ui.LocalNewInRail.current) {
+                        if (!showFab && !phone && !org.inkstead.app.ui.LocalNewInRail.current) {
                             KbIconButton(R.drawable.ic_plus, stringResource(R.string.kb_new_task), tag = "newTask") { adding = true }
                         }
                     }
@@ -648,7 +652,7 @@ private fun TasksContent(
                             loadFailed -> stringResource(R.string.kb_action_failed)
                             counts == null -> stringResource(R.string.round7_reading)
                             LocalDensity.current.fontScale > 1.4f -> null
-                            else -> stringResource(R.string.kb_open_from_sources, counts.open, counts.sources)
+                            else -> openFromSources(counts.open, counts.sources)
                         }
                         TaskListBar(subtitle, back, { KnowledgeNav.go(Place.Search) }) {
                             if (view != null) ViewOptions({ renaming = true }, ::deleteView)
@@ -816,7 +820,7 @@ private fun TasksHead(
     val subtitle = when {
         failed -> stringResource(R.string.kb_action_failed)
         reading -> stringResource(R.string.round7_reading)
-        lumen -> stringResource(R.string.kb_open_from_sources, open, sourceCount)
+        lumen -> openFromSources(open, sourceCount)
         view != null -> stringResource(R.string.kb_saved_view_open, open)
         filtered -> stringResource(R.string.kb_open_filtered, open)
         else -> stringResource(R.string.kb_open_from_sources, open, sourceCount)
@@ -1630,3 +1634,9 @@ internal fun taskHeaderCounts(shown: List<TaskItem>?): TaskHeaderCounts? {
     val open = shown?.filterNot { it.done } ?: return null
     return TaskHeaderCounts(open.size, open.distinctBy { it.path }.size)
 }
+
+/** The side inspector's width on wide panes (Tablet-Tasks board). */
+private val INSPECTOR_WIDTH = 360.dp
+
+/** The narrowest list kept beside the inspector at 100 % text; it grows with the font scale. */
+private val LIST_MIN_WIDTH = 480.dp

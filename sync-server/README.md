@@ -60,9 +60,9 @@ Without TLS, apps only accept the server on a private address and show a warning
 **Updating:** `docker compose pull && docker compose up -d`. The database is migrated at startup, after an automatic
 copy to `/data/backup/`.
 
-**Backups:** `docker compose exec inkstead-sync /inkstead-sync admin backup /data/backup` writes a consistent copy
-of the database and a list of blob files. Everything in it is encrypted, so you can store it anywhere. Losing the
-server loses no notes: every device has the whole library and uploads it again to a new server.
+**Backups:** `admin backup DIR` writes SQLite and a filename inventory only. It omits blob contents and
+unfinished uploads. Follow the [offline backup and recovery runbook](OPERATIONS.md) for a complete copy.
+Protect database metadata and backups even when client payloads are encrypted.
 
 ### Without Docker
 

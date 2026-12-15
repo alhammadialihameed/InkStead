@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -119,7 +120,7 @@ private fun KnowledgeContent(repository: InkRepository, open: (String, Int?) -> 
     val phone = currentWidthClass().isCompact
     val status = LocalEncryption.current?.model?.status ?: EncryptionStatus.NONE
     val section = if (wide && choice == Section.Mentions) Section.Graph else choice ?: if (phone) null else Section.Graph
-    val bases = if (section == null || section == Section.Bases) repository.overview { baseSources() } else null
+    val bases = if (section == null || section == Section.Bases) repository.overview(index = true) { baseSources() } else null
     val notes = if (section == Section.Graph || section == Section.Mentions) {
         val recent = repository.overview(repository.recentRevision, status) { recent(100).filter { it.visibleNote(status) } } ?: return
         if (recent.isFailure) {
@@ -279,12 +280,12 @@ private fun Explore(repository: InkRepository, focus: String?, choose: (Section)
         recent(100).firstOrNull { it.visibleNote(status) }?.path
     }?.getOrNull()
     val counts = path?.let { target ->
-        repository.overview(target, status) {
+        repository.overview(target, status, index = true) {
             val refs = visibleSources(backlinks(target), unlinkedMentions(target), status) { item(it) }
             refs.linked.size to refs.unlinked.size
         }?.getOrNull()
     }
-    val tags = repository.overview { tags().take(3).joinToString(" ") { isolate("#" + it.tag) } }?.getOrNull()
+    val tags = repository.overview(index = true) { tags().take(3).joinToString(" ") { isolate("#" + it.tag) } }?.getOrNull()
     Column(Modifier.clip(RoundedCornerShape(20.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         ExploreRow(R.drawable.ic_lumen_knowledge_hub, stringResource(R.string.graph), "knowledgeGraph", LumenTileHue.Blue,
             path?.let { stringResource(R.string.lk_around, isolate(LibraryPaths.stem(it))) }) { choose(Section.Graph) }
@@ -397,11 +398,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.databaseRows(
         return
     }
     if (bases.hasSkipped) item { KbNotice(stringResource(R.string.lk_skipped, bases.locked, bases.unreadable)) }
-    if (bases.sources.isEmpty()) item { KbNotice(stringResource(R.string.lk_no_bases)) }
+    if (bases.sources.isEmpty()) item {
+        KbNotice(stringResource(if (repository.indexWaiting) R.string.lk_indexing else R.string.lk_no_bases))
+    }
     val rows = bases.sources.flatMap { base -> base.views.map { base to it } }
     items(rows.size, key = { "view-${rows[it].first.source}-${rows[it].second}" }) { index ->
         val (base, view) = rows[index]
-        val count by produceState<Int?>(null, repository, repository.revision, base.source, view) {
+        val count by produceState<Int?>(null, repository, repository.revision, repository.indexRevision, base.source, view) {
             // The core returns a page, not a total. Do not report a truncated page as a count.
             value = runCatching { repository.know { baseQuery(base.source, view, 0, 200) } }.getOrNull()
                 ?.takeIf { it.unsupported == null && it.rows.size < 200 }?.rows?.size
@@ -479,55 +482,58 @@ private fun DailyCalendar(repository: InkRepository, open: (String) -> Unit) {
         runCatching { repository.know { dailyNoteDates(month.toString()) }.map { LocalDate.parse(it.take(10)) }.toSet() }
             .onSuccess { dates = it; failed = false }.onFailure { failed = true }
     }
-    LazyColumn(Modifier.widthIn(max = 560.dp).testTag("dayList"), contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Column(Modifier.fillMaxWidth().lumenCard().padding(vertical = 12.dp)) {
-                Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = LocalInkColors.current.onSurface)
-                    KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { select(selectedDay.minusMonths(1)) }
-                    KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { select(selectedDay.plusMonths(1)) }
-                }
-                if (failed) KbNotice(stringResource(R.string.kb_action_failed), warning = true)
-                val first = WeekFields.of(locale).firstDayOfWeek
-                val ink = LocalInkColors.current
-                val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
-                val numbers = java.text.NumberFormat.getIntegerInstance(locale)
-                val hasNote = stringResource(R.string.lk_has_note)
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val calendarWidth = maxOf(maxWidth, 336.dp, 236.dp * LocalDensity.current.fontScale)
-                    Column(Modifier.horizontalScroll(rememberScrollState()).width(calendarWidth).testTag("knowledgeMonth")) {
-                        Row {
-                            repeat(7) { i ->
-                                Text(first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, locale).uppercase(locale),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = ink.onSurfaceMuted)
-                            }
+    val calendarCard: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().lumenCard().padding(vertical = 12.dp)) {
+            Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)), Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = LocalInkColors.current.onSurface)
+                KbIconButton(R.drawable.ic_chevron_left, stringResource(R.string.kb_previous_month)) { select(selectedDay.minusMonths(1)) }
+                KbIconButton(R.drawable.ic_chevron_right, stringResource(R.string.kb_next_month)) { select(selectedDay.plusMonths(1)) }
+            }
+            if (failed) KbNotice(stringResource(R.string.kb_action_failed), warning = true)
+            val first = WeekFields.of(locale).firstDayOfWeek
+            val ink = LocalInkColors.current
+            val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
+            val numbers = java.text.NumberFormat.getIntegerInstance(locale)
+            val hasNote = stringResource(R.string.lk_has_note)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val calendarWidth = maxOf(maxWidth, 336.dp, 236.dp * LocalDensity.current.fontScale)
+                Column(Modifier.horizontalScroll(rememberScrollState()).width(calendarWidth).testTag("knowledgeMonth")) {
+                    Row {
+                        repeat(7) { i ->
+                            Text(first.plus(i.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, locale).uppercase(locale),
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = ink.onSurfaceMuted)
                         }
-                        TaskDates.monthGrid(month, first).forEach { week ->
-                            Row {
-                                week.forEach { date ->
-                                    if (date == null) Spacer(Modifier.weight(1f)) else {
-                                        val today = date == LocalDate.now()
-                                        val marked = date in dates
-                                        val description = date.format(format) + if (marked) ", $hasNote" else ""
+                    }
+                    TaskDates.monthGrid(month, first).forEach { week ->
+                        Row {
+                            week.forEach { date ->
+                                if (date == null) Spacer(Modifier.weight(1f)) else {
+                                    val today = date == LocalDate.now()
+                                    val marked = date in dates
+                                    val chosen = date == selectedDay
+                                    val description = date.format(format) + if (marked) ", $hasNote" else ""
+                                    Box(
+                                        Modifier.weight(1f).heightIn(min = 48.dp)
+                                            .clickable(role = Role.Button) { select(date) }
+                                            .semantics { contentDescription = description; selected = chosen }
+                                            .testTag("day-$date"),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        val foreground = when {
+                                            chosen -> ink.onAccentFill
+                                            today -> ink.accent
+                                            else -> ink.onSurface
+                                        }
                                         Column(
-                                            Modifier.weight(1f).heightIn(min = 48.dp)
-                                                .then(if (date == selectedDay) Modifier.background(ink.accentFill, CircleShape) else Modifier)
-                                                .clickable(role = Role.Button) { select(date) }
-                                                .semantics { contentDescription = description; selected = date == selectedDay }
-                                                .testTag("day-$date"),
+                                            Modifier.size(44.dp)
+                                                .then(if (chosen) Modifier.background(ink.accentFill, CircleShape) else Modifier),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center,
                                         ) {
-                                            val foreground = when {
-                                                date == selectedDay -> ink.onAccentFill
-                                                today -> ink.accent
-                                                else -> ink.onSurface
-                                            }
                                             Text(numbers.format(date.dayOfMonth), color = foreground, fontWeight = FontWeight.SemiBold)
-                                            Box(Modifier.size(5.dp).background(if (!marked) Color.Transparent else if (date == selectedDay) ink.onAccentFill else ink.accent, CircleShape))
+                                            Box(Modifier.size(5.dp).background(if (!marked) Color.Transparent else if (chosen) ink.onAccentFill else ink.accent, CircleShape))
                                         }
                                     }
                                 }
@@ -535,14 +541,33 @@ private fun DailyCalendar(repository: InkRepository, open: (String) -> Unit) {
                         }
                     }
                 }
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(5.dp).background(ink.accent, CircleShape))
-                    Text(stringResource(R.string.lk_day_key), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
-                }
+            }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(5.dp).background(ink.accent, CircleShape))
+                Text(stringResource(R.string.lk_day_key), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             }
         }
-        item { DayCard(repository, selectedDay, open, ::select) }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (org.inkstead.app.lumen.knowledge.splitDaily(maxWidth.value)) {
+            Row(
+                Modifier.fillMaxSize().padding(16.dp).testTag("dayList"),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { calendarCard() }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { DayCard(repository, selectedDay, open, ::select) }
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxWidth().testTag("dayList"),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item { calendarCard() }
+                item { DayCard(repository, selectedDay, open, ::select) }
+            }
+        }
     }
 }
 
@@ -562,7 +587,7 @@ private fun Mentions(
     val status = LocalEncryption.current?.model?.status ?: EncryptionStatus.NONE
     val context = LocalContext.current
     val folder = remember(context) { KnowledgeSettings.forApp(context) }[KnowledgeSettings.DAILY_FOLDER]
-    val loaded = repository.overview(path, status) {
+    val loaded = repository.overview(path, status, index = true) {
         val sources = mutableMapOf<String, LibraryItem>()
         val visible = visibleSources(backlinks(path), unlinkedMentions(path), status) { name ->
             item(name).also { sources[name] = it }
@@ -598,7 +623,12 @@ private fun Mentions(
         loaded?.getOrNull().orEmpty().forEach { (title, refs) ->
             item(key = title) { DatabaseHeading(stringResource(title) + " · " + java.text.NumberFormat.getIntegerInstance(
                 LocalConfiguration.current.locales[0]).format(refs.size)) }
-            if (refs.isEmpty()) item { KbNotice(stringResource(if (title == R.string.backlinks) R.string.empty_backlinks else R.string.unlinked_mentions_empty)) }
+            // While the core still fills its index an empty list says nothing yet.
+            if (refs.isEmpty()) item { KbNotice(stringResource(when {
+                repository.indexWaiting -> R.string.lk_indexing
+                title == R.string.backlinks -> R.string.empty_backlinks
+                else -> R.string.unlinked_mentions_empty
+            })) }
             items(refs.size, key = { "$title-${refs[it].link.sourcePath}-${refs[it].link.line}-$it" }) { index ->
                 val (ref, source) = refs[index]
                 val kind = when (source.kind) {

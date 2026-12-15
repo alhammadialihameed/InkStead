@@ -20,4 +20,5 @@
     <string name="lumen_pdf_info_saved">محفوظ في</string>
     <string name="lumen_pdf_paper">قالب لصفحاتك</string>
     <string name="lumen_pdf_margin_hint">مساحة للملاحظات بجانب الصفحة</string>
+    <string name="lumen_pdf_bound_page">مرتبطة بصفحة PDF رقم %1$s</string>
 </resources>

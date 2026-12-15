@@ -11,4 +11,10 @@
     <string name="lumen_today_empty_text">Vandaag vult zich terwijl je schrijft, taken toevoegt en plant. Je dagelijkse notitie is één tik verwijderd.</string>
     <string name="lumen_today_empty_start">Begin de notitie van vandaag</string>
     <string name="lumen_today_latest">Laatste opname</string>
+    <string name="lumen_today_dismiss">Sluit</string>
+    <string name="lumen_today_percent_read">%1$d%% gelezen</string>
+    <string name="lumen_today_add_calendar">Voeg toe aan calendar.txt</string>
+    <string name="lumen_today_calendar_entry">Item</string>
+    <string name="lumen_today_calendar_hint">10:00-11:00 Tandarts @kliniek</string>
+    <string name="lumen_today_from_calendar">Uit je agenda · alleen lezen</string>
 </resources>

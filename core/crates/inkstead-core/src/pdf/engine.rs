@@ -43,7 +43,7 @@ pub(crate) const FIELD_TEXT: i32 = 6;
 /// `FPDF_FORMFLAG_READONLY`.
 const FIELD_READONLY: i32 = 1;
 
-/// Permission bits of `FPDF_GetDocPermissions` (PDF 32000-1, table 22).
+/// Permission bits of `FPDF_GetDocUserPermissions` (PDF 32000-1, table 22).
 const PERM_MODIFY: u64 = 1 << 3;
 const PERM_COPY: u64 = 1 << 4;
 const PERM_ANNOTATE: u64 = 1 << 5;
@@ -398,10 +398,8 @@ impl RawDoc {
         if doc.is_null() {
             let code = unsafe { g.b.FPDF_GetLastError() } as u64;
             return Err(match code {
-                ERR_PASSWORD => Error::InvalidArgument(format!(
-                    "{} is protected with a password",
-                    path.display()
-                )),
+                ERR_PASSWORD if password.is_some() => Error::PdfPasswordIncorrect,
+                ERR_PASSWORD => Error::PdfPasswordRequired,
                 2 => Error::NotFound(path.display().to_string()),
                 _ => Error::Format {
                     path: path.to_owned(),
@@ -482,7 +480,8 @@ impl RawDoc {
         // SAFETY: valid document handle.
         let (perm, revision) = unsafe {
             (
-                g.b.FPDF_GetDocPermissions(self.doc) as u64,
+                // Shared readers must never inherit an owner session's extra rights.
+                g.b.FPDF_GetDocUserPermissions(self.doc) as u64,
                 g.b.FPDF_GetSecurityHandlerRevision(self.doc),
             )
         };

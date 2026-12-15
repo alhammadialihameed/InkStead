@@ -43,7 +43,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import org.inkstead.inkdesign.InkTextField
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,8 +83,8 @@ import org.inkstead.app.R
 import org.inkstead.app.lumen.library.overview
 import org.inkstead.app.library.DailyPreview
 import org.inkstead.app.design.InkAlertDialog
-import org.inkstead.app.design.InkDropdownMenu
 import org.inkstead.app.design.InkTokens.Spacing
+import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.LumenRoll
 import org.inkstead.app.design.inkToastHold
@@ -103,6 +102,9 @@ import org.inkstead.app.knowledge.know
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
 import org.inkstead.app.library.LibraryPaths
+import org.inkstead.app.library.ReadingPlace
+import org.inkstead.app.looks.LooksPalette
+import org.inkstead.app.looks.inkIsDark
 import org.inkstead.app.lumen.shell.lumenLargeTitle
 import org.inkstead.app.planner.CalendarEvents
 import org.inkstead.app.planner.PlannerEvent
@@ -115,6 +117,7 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.LocalNewAsFab
 import org.inkstead.app.ui.NewFab
 import org.inkstead.app.ui.NewFabItem
+import org.inkstead.app.ui.isLockedNotebook
 import org.inkstead.app.ui.isolate
 import org.inkstead.app.ui.sync.relativeTime
 import org.inkstead.inkdesign.InkButton
@@ -123,7 +126,6 @@ import org.inkstead.inkdesign.InkEmptyState
 import org.inkstead.inkdesign.InkIconButton
 import org.inkstead.inkdesign.LumenCanvas
 import org.inkstead.inkdesign.lumenCard
-import org.inkstead.app.lumen.shell.LocalHomeQuickOpen
 import org.inkstead.inkdesign.lumenHeroLight
 import org.inkstead.app.lumen.shell.lumenOverline
 import org.inkstead.inkdesign.LumenToastStack
@@ -202,8 +204,10 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     var systemEvents by remember(day) { mutableStateOf<List<PlannerEvent>>(emptyList()) }
     var calendarPermissionTick by remember { mutableIntStateOf(0) }
     var revision by remember { mutableIntStateOf(0) }
-    var menu by remember { mutableStateOf(false) }
     var monthOpen by remember { mutableStateOf(false) }
+    var addCalendarOpen by remember { mutableStateOf(false) }
+    var dismissedHero by rememberSaveable { mutableStateOf<String?>(null) }
+    val dark = inkIsDark()
     val calendarPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         calendarPermissionTick++
     }
@@ -212,6 +216,19 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
     val recentRead = repository.overview(repository.recentRevision, recentRetry) {
         val access = shelfAccess()
         recent(RECENT_LOOKED_AT).filter(access::visible)
+    }
+    val foldersRead = repository.overview(repository.revision) {
+        val access = shelfAccess()
+        runCatching {
+            listFolder(LibraryPaths.ROOT, org.inkstead.app.library.SortOrder.Default)
+                .filter { it.kind == ItemKind.Folder && access.visible(it) }
+        }.getOrDefault(emptyList())
+    }
+    val folderColors = remember(foldersRead, dark) {
+        foldersRead?.getOrNull().orEmpty().mapNotNull { folder ->
+            val tint = LooksPalette.color(folder.color, dark) ?: return@mapNotNull null
+            folder.name.lowercase(Locale.ROOT) to tint
+        }.toMap()
     }
     val weekMarkedRead = repository.overview(week, calendar, revision) {
         val kb = KnowledgeBridge.library(this)
@@ -422,18 +439,13 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     .padding(start = side, end = side, top = if (LocalTodayBar.current != null) 0.dp else Spacing.s4, bottom = if (fab) FabClearance else Spacing.s6),
             ) {
                 val weekStrip: @Composable () -> Unit = {
-                    WeekRow(week, day, marked, locale) { selected = it.toString() }
+                    WeekRow(week, day, today, marked, locale) { selected = it.toString() }
                 }
                 TodayTitle(
                     week = if (wide) weekStrip else null,
                     over = over,
                     current = day == today,
                     onGoToDate = { monthOpen = true },
-                    menu = menu,
-                    onMenu = { menu = it },
-                    showSystemCalendar = showSystemCalendar,
-                    onToggleSystemCalendar = { toggleSystemCalendar(!showSystemCalendar) },
-                    onOpenCalendarTxt = { onOpenPath(settings[KnowledgeSettings.CALENDAR_PATH], null) },
                 )
                 if (!wide) weekStrip()
                 if (day == today && loaded && study == null && recording == null && preview?.canCreate == true && preview.agenda.isEmpty() &&
@@ -459,8 +471,14 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                     if (recentRead?.isSuccess != true) {
                         TodayReadStatus(R.string.lumen_today_continue, recentRead == null, "Recent") { recentRetry++ }
                     }
-                    hero?.let { item ->
-                        HeroCard(repository, item, live = TodayLumenModel.live(repository.syncStatus), onOpen = { onOpenPath(item.path, null) })
+                    TodayLumenModel.shownHero(hero, dismissedHero)?.let { item ->
+                        HeroCard(
+                            repository = repository,
+                            item = item,
+                            live = TodayLumenModel.live(repository.syncStatus),
+                            onOpen = { onOpenPath(item.path, null) },
+                            onDismiss = { dismissedHero = item.path },
+                        )
                     }
                     val note: @Composable ColumnScope.() -> Unit = {
                         if (summary?.isSuccess != true) {
@@ -478,14 +496,22 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                         } else if (study != null) StudyCard(study, onOpenStudy)
                         if (taskRead?.isSuccess != true) {
                             TodayReadStatus(R.string.lumen_today_tasks, taskRead == null, "Tasks") { taskRetry++ }
-                        } else TasksSection(tasks, struck, today, locale, onTick = ::tick, onOpen = { onOpenPath(it.path, it.line) })
+                        } else TasksSection(tasks, struck, today, locale, folderColors, onTick = ::tick, onOpen = { onOpenPath(it.path, it.line) })
                     }
                     val plan: @Composable ColumnScope.() -> Unit = {
                         if (agendaRead?.isSuccess != true) {
                             TodayReadStatus(R.string.lumen_today_agenda, agendaRead == null, "Agenda") { agendaRetry++ }
                         }
                         if (agendaRead?.isSuccess == true || systemEvents.isNotEmpty()) {
-                            AgendaSection(agenda, systemEvents, day, zone, clock.toLocalTime().takeIf { day == today }) {
+                            AgendaSection(
+                                agenda = agenda,
+                                events = systemEvents,
+                                day = day,
+                                zone = zone,
+                                now = clock.toLocalTime().takeIf { day == today },
+                                folderColors = folderColors,
+                                onAddToCalendar = { addCalendarOpen = true },
+                            ) {
                                 onOpenPath(it.path, it.line)
                             }
                         }
@@ -529,8 +555,8 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
             repository = repository,
             today = day,
             locale = locale,
-            // The phone's bar has these in its More menu. Without that bar the week strip has only the calendar button.
-            options = if (LocalTodayBar.current != null) null else ({
+            // Board Phone-Today and Tablet-Today have only the calendar button (no overflow menu); options live here.
+            options = {
                 CalendarOptions(
                     showSystemCalendar = showSystemCalendar,
                     onToggleSystemCalendar = { toggleSystemCalendar(!showSystemCalendar) },
@@ -539,12 +565,29 @@ fun TodayLumen(repository: InkRepository, onOpenPath: (String, Int?) -> Unit, mo
                         onOpenPath(calendar, null)
                     },
                 )
-            }),
+            },
             onDismiss = { monthOpen = false },
         ) { day ->
             monthOpen = false
             selected = day.toString()
         }
+    }
+
+    if (addCalendarOpen) {
+        AddCalendarEntryDialog(
+            onDismiss = { addCalendarOpen = false },
+            onAdd = { entry ->
+                addCalendarOpen = false
+                scope.launch {
+                    runCatching { repository.know { calendarAdd(calendar, day.toString(), entry) } }
+                        .onSuccess {
+                            repository.changed()
+                            revision++
+                        }
+                        .onFailure { toasts.show(failed) }
+                }
+            },
+        )
     }
 }
 
@@ -555,24 +598,23 @@ internal class TodayBar {
 
 internal val LocalTodayBar = staticCompositionLocalOf<TodayBar?> { null }
 
-/** The places' large title: the date as the over-line, "Today" under it, and the place's two actions. */
+/** The places' large title: the date as the over-line, "Today" under it, and the calendar action. */
 @Composable
 private fun TodayTitle(
     week: (@Composable () -> Unit)?,
     over: String,
     current: Boolean,
     onGoToDate: () -> Unit,
-    menu: Boolean,
-    onMenu: (Boolean) -> Unit,
-    showSystemCalendar: Boolean,
-    onToggleSystemCalendar: () -> Unit,
-    onOpenCalendarTxt: () -> Unit,
 ) {
     val ink = LocalInkColors.current
     val bar = LocalTodayBar.current
-    val quickOpen = LocalHomeQuickOpen.current
     val buttons: @Composable () -> Unit = {
-        TodayActions(onGoToDate, menu, onMenu, showSystemCalendar, onToggleSystemCalendar, onOpenCalendarTxt, quickOpen)
+        InkIconButton(
+            painterResource(R.drawable.ic_kb_calendar),
+            stringResource(R.string.lumen_today_go_to_date),
+            onGoToDate,
+            modifier = Modifier.testTag("todayGoToDate"),
+        )
     }
     if (bar != null) {
         val latest by rememberUpdatedState(buttons)
@@ -592,91 +634,88 @@ private fun TodayTitle(
             // Align with the title baseline even when an Arabic line is taller.
             // Tablet keeps only the calendar button beside the week strip; calendar options live in its dialog.
             val baseline: (Measured) -> Int = { it.measuredHeight * 3 / 4 }
-            Row(Modifier.alignBy(baseline)) {
-                InkIconButton(
-                    painterResource(R.drawable.ic_kb_calendar),
-                    stringResource(R.string.lumen_today_go_to_date),
-                    onGoToDate,
-                    modifier = Modifier.testTag("todayGoToDate"),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TodayActions(
-    onGoToDate: () -> Unit,
-    menu: Boolean,
-    onMenu: (Boolean) -> Unit,
-    showSystemCalendar: Boolean,
-    onToggleSystemCalendar: () -> Unit,
-    onOpenCalendarTxt: () -> Unit,
-    quickOpen: (() -> Unit)?,
-) {
-    InkIconButton(
-        painterResource(R.drawable.ic_kb_calendar),
-        stringResource(R.string.lumen_today_go_to_date),
-        onGoToDate,
-        modifier = Modifier.testTag("todayGoToDate"),
-    )
-    Box {
-        InkIconButton(painterResource(R.drawable.ic_more), stringResource(R.string.more), { onMenu(true) }, modifier = Modifier.testTag("todayMenu"))
-        InkDropdownMenu(expanded = menu, onDismissRequest = { onMenu(false) }) {
-            if (quickOpen != null) DropdownMenuItem(
-                text = { Text(stringResource(R.string.quick_open)) },
-                onClick = { onMenu(false); quickOpen() },
-                modifier = Modifier.testTag("quickOpen"),
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.kb_today_show_calendar)) },
-                trailingIcon = { if (showSystemCalendar) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
-                onClick = {
-                    onMenu(false)
-                    onToggleSystemCalendar()
-                },
-                modifier = Modifier.testTag("todayShowCalendar"),
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.kb_open_calendar_txt)) },
-                onClick = {
-                    onMenu(false)
-                    onOpenCalendarTxt()
-                },
-                modifier = Modifier.testTag("todayOpenCalendar"),
-            )
+            Row(Modifier.alignBy(baseline)) { buttons() }
         }
     }
 }
 
 /** The one hero card of Today: the item to continue, in the Lumen glow. */
 @Composable
-private fun HeroCard(repository: InkRepository, item: LibraryItem, live: Boolean, onOpen: () -> Unit) {
+private fun HeroCard(
+    repository: InkRepository,
+    item: LibraryItem,
+    live: Boolean,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val ink = LocalInkColors.current
     val now = remember(item.path) { System.currentTimeMillis() }
+    val supportsPosition = !isLockedNotebook(item) &&
+        (item.kind == ItemKind.Notebook || item.path.endsWith(".pdf", true) || item.path.endsWith(".epub", true))
+    val positionRead = if (supportsPosition) {
+        repository.overview(item.path, repository.recentRevision) { readingPosition(item.path) }
+    } else null
+    val place: ReadingPlace? = positionRead?.getOrNull()
     val progress = readingLabel(repository, item)
+    val percent = TodayLumenModel.percentRead(place)
     val folder = item.parent.takeIf { it.isNotEmpty() }?.let { LibraryPaths.fileName(it) }
     val edited = stringResource(R.string.lumen_today_edited, relativeTime(item.modifiedMs, now))
+    val title = TodayLumenModel.displayTitle(item)
     Column(Modifier.fillMaxWidth().lumenReveal().testTag("todayLumenHero")
         .lumenCard(radius = 28.dp).lumenHeroLight(live).padding(horizontal = 22.dp, vertical = 20.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val separate = maxWidth >= 520.dp * LocalDensity.current.fontScale && progress != null
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(painterResource(kindIcon(item)), null, tint = ink.onSurfaceMuted, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.lumen_today_continue).uppercase(LocalConfiguration.current.locales[0]),
                             style = lumenOverline(), color = ink.onSurfaceMuted)
                     }
-                    Text(item.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                         color = ink.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                     Text(listOfNotNull(folder?.let(::isolate), progress.takeUnless { separate }, edited).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    InkButton(stringResource(R.string.doc_continue), onOpen, icon = painterResource(kindIcon(item)),
-                        modifier = Modifier.padding(top = 14.dp).testTag("todayLumenContinue"))
+                    Row(
+                        modifier = Modifier.padding(top = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        InkButton(stringResource(R.string.doc_continue), onOpen, icon = painterResource(kindIcon(item)),
+                            modifier = Modifier.testTag("todayLumenContinue"))
+                        if (percent != null) {
+                            Text(
+                                stringResource(R.string.lumen_today_percent_read, percent),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ink.onSurfaceMuted,
+                                modifier = Modifier.testTag("todayHeroPercent"),
+                            )
+                        }
+                    }
                 }
-                if (separate && progress != null) Text(progress, Modifier.width(144.dp).testTag("todayPosition"),
-                    style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = ink.onSurface)
+                if (separate && progress != null) {
+                    val pageNum = place?.pageNumber
+                    val total = place?.total
+                    if (pageNum != null && total != null) {
+                        Row(
+                            Modifier.width(120.dp).align(Alignment.CenterVertically).testTag("todayPosition"),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text(pageNum.toString(), style = MaterialTheme.typography.displaySmall, color = ink.onSurface)
+                            Text(" / $total", style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted, modifier = Modifier.padding(bottom = 6.dp))
+                        }
+                    } else {
+                        Text(progress, Modifier.width(144.dp).align(Alignment.CenterVertically).testTag("todayPosition"),
+                            style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, color = ink.onSurface)
+                    }
+                }
+                InkIconButton(
+                    painterResource(R.drawable.ic_close),
+                    stringResource(R.string.lumen_today_dismiss),
+                    onDismiss,
+                    modifier = Modifier.testTag("todayHeroDismiss"),
+                )
             }
         }
     }
@@ -707,10 +746,12 @@ private fun TasksSection(
     struck: Set<String>,
     today: LocalDate,
     locale: Locale,
+    folderColors: Map<String, Color>,
     onTick: (TaskItem) -> Unit,
     onOpen: (TaskItem) -> Unit,
 ) {
     val ink = LocalInkColors.current
+    val mono = LocalEink.current
     SectionTitle(stringResource(R.string.lumen_today_tasks), TodayLumenModel.openCount(tasks, struck))
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         if (tasks.isEmpty()) {
@@ -726,6 +767,9 @@ private fun TasksSection(
             val done = task.done || task.id in struck
             val due = TaskGroups.dateOf(task)
             val overdue = due?.isBefore(today) == true && !done
+            val cleanText = TodayLumenModel.taskTitle(task)
+            val subtitle = TodayLumenModel.taskSubtitle(task)
+            val dotColor = if (!mono) resolveFolderColor(TodayLumenModel.taskFolderKey(task), folderColors) else null
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
@@ -737,7 +781,7 @@ private fun TasksSection(
                     .testTag("todayTask:${task.id}"),
             ) {
                 Box(Modifier.size(48.dp).toggleable(value = done, enabled = !done, role = Role.Checkbox,
-                    onValueChange = { onTick(task) }).semantics { contentDescription = task.text },
+                    onValueChange = { onTick(task) }).semantics { contentDescription = cleanText },
                     contentAlignment = Alignment.Center) {
                     val edge = if (overdue) ink.danger else ink.onSurfaceMuted
                     Box(Modifier.size(28.dp).then(if (done) Modifier.background(ink.accent, CircleShape)
@@ -753,27 +797,67 @@ private fun TasksSection(
                         .padding(vertical = Spacing.s1),
                 ) {
                     Text(
-                        task.text,
+                        cleanText,
                         style = MaterialTheme.typography.bodyLarge,
                         color = ink.onSurface,
                         modifier = Modifier.lumenStrike(done, ink.onSurfaceMuted),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s2)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         if (overdue && due != null) {
                             Text(due.format(dayFormat), style = MaterialTheme.typography.bodyMedium, color = ink.danger)
                         }
-                        Text(
-                            isolate(LibraryPaths.stem(task.path)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ink.onSurfaceMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        if (dotColor != null) {
+                            Box(Modifier.size(8.dp).background(dotColor, CircleShape))
+                        }
+                        if (subtitle.isNotEmpty()) {
+                            Text(
+                                isolate(subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ink.onSurfaceMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (task.recurrence != null) {
+                            Icon(painterResource(R.drawable.ic_kb_repeat), null, Modifier.size(14.dp), tint = ink.onSurfaceMuted)
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun AddCalendarEntryDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    InkAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.lumen_today_add_calendar)) },
+        text = {
+            InkTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = stringResource(R.string.lumen_today_calendar_entry),
+                placeholder = stringResource(R.string.lumen_today_calendar_hint),
+                modifier = Modifier.fillMaxWidth().testTag("todayCalendarInput"),
+            )
+        },
+        confirmButton = {
+            InkButton(
+                stringResource(R.string.kb_add_entry),
+                onClick = { if (text.isNotBlank()) onAdd(text.trim()) },
+                enabled = text.isNotBlank(),
+                modifier = Modifier.testTag("todayCalendarConfirm"),
+            )
+        },
+        dismissButton = {
+            InkButton(stringResource(R.string.cancel), onDismiss, style = InkButtonStyle.Quiet)
+        },
+    )
 }
 
 /** Go to a date: a month of daily notes; a day selects its week. */
@@ -866,8 +950,11 @@ private fun CalendarOptions(showSystemCalendar: Boolean, onToggleSystemCalendar:
 }
 
 /** "Friday 11 December" in the reader's language. */
-private fun overLine(date: LocalDate, locale: Locale): String =
-    date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale))
+private fun overLine(date: LocalDate, locale: Locale): String = date.format(overLineFormat(locale))
+
+/** "Sunday 13 December" in the locale's own order; building it asks ICU for a pattern, so the week keeps one. */
+private fun overLineFormat(locale: Locale): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)
 
 private fun kindIcon(item: LibraryItem): Int = when {
     item.kind == ItemKind.Notebook -> R.drawable.ic_notebook
@@ -895,7 +982,7 @@ internal fun dailySuffix(body: String, line: String): String {
 }
 
 @Composable
-private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, locale: Locale, pick: (LocalDate) -> Unit) {
+private fun WeekRow(week: List<LocalDate>, day: LocalDate, today: LocalDate, marked: Set<String>, locale: Locale, pick: (LocalDate) -> Unit) {
     val ink = LocalInkColors.current
     val shape = RoundedCornerShape(Spacing.s4)
     BoxWithConstraints(Modifier.fillMaxWidth().testTag("todayWeek")) {
@@ -903,12 +990,20 @@ private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, 
         val dayStyle = if (LocalDensity.current.fontScale > 1.15f || locale.language == "ar") {
             java.time.format.TextStyle.NARROW
         } else java.time.format.TextStyle.SHORT
+        val format = remember(locale) { overLineFormat(locale) }
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             week.forEach { date ->
                 val chosen = date == day
+                val isToday = date == today
                 val hasEntry = date.toString() in marked
-                val description = overLine(date, locale) + if (hasEntry) ", " + stringResource(R.string.daily_marked) else ""
-                val color = if (chosen) ink.onAccent else ink.onSurface
+                val description = date.format(format) + if (hasEntry) ", " + stringResource(R.string.daily_marked) else ""
+                val dayColor = if (chosen) ink.onAccent else ink.onSurfaceMuted
+                val numColor = when {
+                    chosen -> ink.onAccent
+                    isToday -> ink.accent
+                    else -> ink.onSurface
+                }
+                val dotColor = if (chosen) ink.onAccent else ink.outlineStrong
                 Column(
                     Modifier.width(width).heightIn(min = 58.dp)
                         .selectable(chosen, role = Role.RadioButton) { pick(date) }
@@ -919,11 +1014,17 @@ private fun WeekRow(week: List<LocalDate>, day: LocalDate, marked: Set<String>, 
                         .semantics(mergeDescendants = true) { contentDescription = description }
                         .testTag("week-$date"),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
                     Text(date.dayOfWeek.getDisplayName(dayStyle, locale),
-                        style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(String.format(locale, "%d", date.dayOfMonth), style = MaterialTheme.typography.titleMedium, color = color)
-                    Box(Modifier.size(5.dp).background(if (hasEntry) color else Color.Transparent, CircleShape))
+                        style = MaterialTheme.typography.labelSmall, color = dayColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        String.format(locale, "%d", date.dayOfMonth),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = numColor,
+                    )
+                    Box(Modifier.size(4.dp).background(if (hasEntry) dotColor else Color.Transparent, CircleShape))
                 }
             }
         }

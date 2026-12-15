@@ -316,4 +316,52 @@ class LumenNotebookTest {
         assertEquals(Size(411f - 68f - 24f - 12f, 700f - 24f), LumenTrayLayout.cardRoom(true, phone, Size(68f, 520f), 12f, 12f))
         assertEquals(Size(411f - 24f, 700f - 68f - 24f - 12f), LumenTrayLayout.cardRoom(false, phone, Size(387f, 68f), 12f, 12f))
     }
+
+    @Test
+    fun compactPhoneTrayFitsAllToolsSwatchesWheelFingerAndFold() {
+        assertTrue(phoneTrayTotalWidth(379.dp) <= 379.dp)
+        assertTrue(phoneTrayTotalWidth(328.dp) <= 328.dp)
+    }
+
+    @Test
+    fun phoneTrayKeepsFingerAndFoldAt48DpAndFitsWithoutScrolling() {
+        listOf(328.dp, 336.dp, 379.dp, 388.dp).forEach { room ->
+            val m = trayRowMetrics(compact = true, availableWidth = room)
+            assertEquals(48.dp, m.actionWidth)
+            assertEquals(48.dp, m.foldWidth)
+            val fixed = 22.dp + m.sepWidth + m.actionWidth + m.foldWidth + m.endPadding
+            val fit = fitTrayMiddle(room - fixed, m, toolCount = 4, swatchCount = 3)
+            assertEquals("$room: the row fits without scrolling", null, fit.viewport)
+            assertTrue("$room: tools stay at least 29 dp wide", fit.toolWidth.value >= TRAY_MIN_TOOL_WIDTH)
+            assertTrue("$room: the swatch ring fits its slot", fit.swatchDiameter + 6.dp <= fit.swatchWidth)
+        }
+        // A standard phone keeps the board's slots unchanged.
+        val m = trayRowMetrics(compact = true, availableWidth = 388.dp)
+        val fit = fitTrayMiddle(388.dp - (22.dp + m.sepWidth + 96.dp + m.endPadding), m, 4, 3)
+        assertEquals(m.toolWidth, fit.toolWidth)
+        assertEquals(m.swatchWidth, fit.swatchWidth)
+    }
+
+    @Test
+    fun aSplitScreenTrayScrollsAndStopsOnASlotEdge() {
+        val m = trayRowMetrics(compact = true, availableWidth = 250.dp)
+        val fit = fitTrayMiddle(150.dp, m, toolCount = 4, swatchCount = 3)
+        val viewport = requireNotNull(fit.viewport)
+        assertTrue(viewport <= 150.dp)
+        val tool = fit.toolWidth.value
+        val swatch = fit.swatchWidth.value
+        val edges = (1..4).map { it * tool } + (1..3).map { 4 * tool + m.sepWidth.value + it * swatch }
+        assertTrue("viewport $viewport ends on a slot edge", edges.any { kotlin.math.abs(it - viewport.value) < 0.01f })
+    }
+
+    @Test
+    fun lumenPenOptionsWrapColorsAndFavouriteChipsWithoutClipping() {
+        val controls = java.io.File("src/main/java/org/inkstead/app/lumen/notebook/LumenPenControls.kt").readText()
+            .substringAfter("internal fun LumenPenControls(").substringBefore("private fun PenChoices(")
+        assertTrue(controls.contains("FlowRow("))
+        assertFalse(controls.contains("horizontalScroll"))
+        val penBox = java.io.File("src/main/java/org/inkstead/app/editor/PenBox.kt").readText()
+        assertTrue(penBox.contains("PresetRow(state, actions, localizeDefaults, wrap = true)"))
+        assertTrue(penBox.contains("testTag(\"presetFlow\")"))
+    }
 }

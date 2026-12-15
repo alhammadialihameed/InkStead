@@ -2,6 +2,8 @@
 
 package org.inkstead.app.markdown
 
+import org.inkstead.app.lumen.markdown.liveHeadingGutter
+import org.inkstead.app.lumen.markdown.liveTaskBoxes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -161,6 +163,13 @@ internal fun LiveBlocksField(
     tables: LiveTables? = null,
     onTableSource: (MdTable) -> Unit = {},
     noteFocus: NoteFocus? = null,
+    taskBoxes: List<org.inkstead.app.lumen.markdown.LiveTaskBox> = emptyList(),
+    taskColors: org.inkstead.app.lumen.markdown.LiveTaskColors? = null,
+    taskAction: (org.inkstead.app.lumen.markdown.LiveTaskBox) -> String = { it.label },
+    onToggleTask: (Int) -> Unit = {},
+    headings: List<org.inkstead.app.lumen.markdown.LiveHeading> = emptyList(),
+    gutterColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+    gutterMeasurer: androidx.compose.ui.text.TextMeasurer? = null,
     placeholder: @Composable () -> Unit = {},
     properties: (@Composable (onEdit: () -> Unit) -> Unit)? = null,
 ) {
@@ -234,6 +243,12 @@ internal fun LiveBlocksField(
                         if (styled.length >= seg.end) styled.subSequence(seg.start, seg.end) else AnnotatedString(text.substring(seg.start, seg.end))
                     }
                     val inline = remember(formulas, seg.start, seg.end) { formulas.within(seg.start, seg.end) }
+                    val gutter = remember(headings, seg.start, seg.end) {
+                        headings.filter { it.start >= seg.start && it.start < seg.end }.map { it.copy(start = it.start - seg.start) }
+                    }
+                    val boxes = remember(taskBoxes, seg.start, seg.end) {
+                        taskBoxes.filter { it.start >= seg.start && it.start + 3 <= seg.end }.map { it.copy(start = it.start - seg.start) }
+                    }
                     key(n) {
                         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
                         BasicTextField(
@@ -246,7 +261,13 @@ internal fun LiveBlocksField(
                             decorationBox = { inner ->
                                 val cursor = liveCursor?.takeIf { it in seg.start..seg.end }?.minus(seg.start)
                                 Box(Modifier.liveCursorBlock(local.text, cursor, inline, org.inkstead.app.design.LocalInkColors.current.outlineStrong, env.dark) { layout }
-                                    .inlineFormulas(inline) { layout }) {
+                                    .inlineFormulas(inline) { layout }
+                                    .then(if (taskColors == null) Modifier else Modifier.liveTaskBoxes(
+                                        boxes, local.text.length, inline, taskColors, taskAction, { layout },
+                                    ) { onToggleTask(it + seg.start) })
+                                    .then(if (gutterMeasurer == null) Modifier else Modifier.liveHeadingGutter(
+                                        gutter, local.text.length, inline, gutterColor, gutterMeasurer,
+                                    ) { layout })) {
                                     if (text.isEmpty()) placeholder()
                                     inner()
                                 }

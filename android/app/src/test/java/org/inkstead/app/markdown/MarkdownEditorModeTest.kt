@@ -13,9 +13,40 @@ import org.junit.Test
 
 /** #184: which editor a note opens in, the edits of the Simple bar, and the hidden marks. */
 class MarkdownEditorModeTest {
-    private fun store(): MarkdownEditorModeStore {
+    private fun store(lumen: Boolean = false): MarkdownEditorModeStore {
         val map = HashMap<String, String>()
-        return MarkdownEditorModeStore({ map[it] }) { key, value -> if (value == null) map.remove(key) else map[key] = value }
+        return MarkdownEditorModeStore({ map[it] }, { key, value -> if (value == null) map.remove(key) else map[key] = value }, { lumen })
+    }
+
+    @Test
+    fun withLumenOnAFreshDeviceOpensNotesInAdvanced() {
+        val s = store(lumen = true)
+        assertEquals(EditorMode.Advanced, s.deviceDefault)
+        assertEquals(EditorMode.Advanced, s.openMode("a.md"))
+    }
+
+    @Test
+    fun withLumenOnAChosenSimpleStaysSimple() {
+        val s = store(lumen = true)
+        s.choose(EditorMode.Simple, "a.md", forEveryNote = false)
+        assertEquals(EditorMode.Simple, s.openMode("a.md"))
+        assertEquals(EditorMode.Advanced, s.openMode("b.md"))
+        s.choose(EditorMode.Simple, "b.md", forEveryNote = true)
+        assertEquals(EditorMode.Simple, s.deviceDefault)
+        assertEquals(EditorMode.Simple, s.openMode("c.md"))
+        s.restoreDefault()
+        assertEquals(EditorMode.Advanced, s.deviceDefault)
+    }
+
+    @Test
+    fun appSettingsFollowLumenMarkdownForTheDefault() {
+        val settings = AppSettings(null)
+        settings.lumen.set(org.inkstead.app.lumen.LumenArea.Markdown, false)
+        assertEquals(EditorMode.Simple, settings.editorModes.openMode("Notes/a.md"))
+        settings.lumen.set(org.inkstead.app.lumen.LumenArea.Markdown, true)
+        assertEquals(EditorMode.Advanced, settings.editorModes.openMode("Notes/a.md"))
+        settings.editorModes.choose(EditorMode.Simple, "Notes/a.md", forEveryNote = true)
+        assertEquals(EditorMode.Simple, settings.editorModes.openMode("Notes/a.md"))
     }
 
     @Test
@@ -54,6 +85,7 @@ class MarkdownEditorModeTest {
     @Test
     fun appSettingsKeepsTheChoices() {
         val settings = AppSettings(null)
+        settings.lumen.set(org.inkstead.app.lumen.LumenArea.Markdown, false)
         settings.editorModes.choose(EditorMode.Advanced, "Notes/a.md", forEveryNote = false)
         assertEquals(EditorMode.Advanced, settings.editorModes.openMode("Notes/a.md"))
         assertEquals(EditorMode.Simple, settings.editorModes.openMode("Notes/b.md"))

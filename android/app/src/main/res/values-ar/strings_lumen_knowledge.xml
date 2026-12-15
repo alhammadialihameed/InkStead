@@ -17,4 +17,5 @@
     <string name="lk_filters_depth">عوامل التصفية · العمق %1$d</string>
     <string name="lk_views">طرق عرض قواعد البيانات</string>
     <string name="lk_day_key">أيام لها ملاحظة يومية</string>
+    <string name="lk_indexing">جارٍ فهرسة المكتبة…</string>
 </resources>

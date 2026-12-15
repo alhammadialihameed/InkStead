@@ -17,4 +17,5 @@
     <string name="lk_filters_depth">Filters · depth %1$d</string>
     <string name="lk_views">Database views</string>
     <string name="lk_day_key">Days with a daily note</string>
+    <string name="lk_indexing">Indexing the library…</string>
 </resources>
