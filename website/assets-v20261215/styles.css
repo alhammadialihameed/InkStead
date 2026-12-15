@@ -1086,7 +1086,14 @@ html { scroll-padding-top: 84px; }
   margin: 8px 0 0;
   animation-delay: 240ms;
 }
-.promises a { font-size: 14px; color: var(--ik-body); text-decoration: none; }
+.promises > * { font-size: 14px; color: var(--ik-body); text-decoration: none; }
+.promises .origin { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+@media (max-width: 620px) {
+  .promises .origin { flex-basis: 100%; }
+}
+@media (max-width: 366px) {
+  .promises { margin-inline: -12px; display: grid; grid-template-columns: auto auto; align-items: center; }
+}
 .promises a:hover { text-decoration: underline; }
 .promises a::before {
   content: "";
@@ -1118,7 +1125,7 @@ html { scroll-padding-top: 84px; }
   .ik-brand span { display: none; }
   .ik-nav-inner { min-height: 54px; }
   .promises { gap: 6px 12px; }
-  .promises a { font-size: 12px; }
+  .promises > * { font-size: 12px; }
 }
 
 .extras, .topics, .pairing { display: grid; gap: clamp(24px, 4vw, 68px); }
@@ -1415,7 +1422,7 @@ html { scroll-padding-top: 84px; }
   .hero-actions { width: 100%; gap: 10px; }
   .hero-actions .ik-btn { padding-inline: 14px; font-size: 14px; }
   .promises { gap: 6px 12px; }
-  .promises a { font-size: 12px; }
+  .promises > * { font-size: 12px; }
   .promises a::before { display: none; }
   #screens .ik-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
   #screens .ik-seg button { padding: 8px 6px; font-size: 13px; }

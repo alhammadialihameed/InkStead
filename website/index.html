@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image:alt" content="A handwritten welcome page in the Inkstead notebook">
 <link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
-<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215g">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215h">
 <script>
 (function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
@@ -81,7 +81,15 @@
         <a class="ik-btn ik-btn-primary" href="#get">Join the alpha waitlist</a>
         <a class="ik-btn ik-btn-outline" href="#notebook">Try the pen</a>
       </div>
-      <p class="ik-rise promises"><a href="#license">Open source at release</a><a href="#specs">Cross-platform</a><a href="#speed">Rust core</a></p>
+      <p class="ik-rise promises">
+        <a href="#license">Open source at release</a>
+        <a href="#specs">Cross-platform</a>
+        <a href="#speed">Rust core</a>
+        <span class="origin">
+          <svg width="21" height="14" aria-hidden="true"><use href="#eu-flag"/></svg>
+          Made in Europe
+        </span>
+      </p>
     </div>
 
     <div class="ik-stage">
@@ -685,7 +693,7 @@
   <span style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 16px">
     © 2026 Inkstead
     <bdi style="display:inline-flex;align-items:center;gap:8px;color:var(--ik-ink)">
-      <svg width="21" height="14" viewBox="0 0 24 16" aria-hidden="true">
+      <svg id="eu-flag" width="21" height="14" viewBox="0 0 24 16" aria-hidden="true">
         <rect width="24" height="16" rx="1.5" fill="#003399"/>
         <g fill="#ffcc00">
           <path id="eu-star" d="M0-1 .225-.31 .951-.309 .364.118 .588.809 0 .382-.588.809-.364.118-.951-.309-.225-.31Z" transform="translate(12 2.67)"/>
