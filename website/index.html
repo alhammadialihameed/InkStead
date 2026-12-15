@@ -682,11 +682,35 @@
   </section>
 </main>
 <footer class="endbar">
-  <span>© 2026 Inkstead</span>
-  <a href="#top">Back to top</a>
-  <a href="mailto:support@inkstead.org">Support</a>
-  <a href="/privacy/">Privacy</a>
-  <a href="/terms/">Terms</a>
+  <span style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 16px">
+    © 2026 Inkstead
+    <bdi style="display:inline-flex;align-items:center;gap:8px;color:var(--ik-ink)">
+      <svg width="21" height="14" viewBox="0 0 24 16" aria-hidden="true">
+        <rect width="24" height="16" rx="1.5" fill="#003399"/>
+        <g fill="#ffcc00">
+          <path id="eu-star" d="M0-1 .225-.31 .951-.309 .364.118 .588.809 0 .382-.588.809-.364.118-.951-.309-.225-.31Z" transform="translate(12 2.67)"/>
+          <use href="#eu-star" x="2.67" y=".71"/>
+          <use href="#eu-star" x="4.62" y="2.67"/>
+          <use href="#eu-star" x="5.33" y="5.33"/>
+          <use href="#eu-star" x="4.62" y="8"/>
+          <use href="#eu-star" x="2.67" y="9.95"/>
+          <use href="#eu-star" y="10.66"/>
+          <use href="#eu-star" x="-2.67" y="9.95"/>
+          <use href="#eu-star" x="-4.62" y="8"/>
+          <use href="#eu-star" x="-5.33" y="5.33"/>
+          <use href="#eu-star" x="-4.62" y="2.67"/>
+          <use href="#eu-star" x="-2.67" y=".71"/>
+        </g>
+      </svg>
+      Made in Europe, Belgium
+    </bdi>
+  </span>
+  <nav aria-label="Footer" style="display:flex;justify-content:center;flex-wrap:wrap;gap:4px clamp(12px,3vw,24px)">
+    <a href="#top">Back to top</a>
+    <a href="mailto:support@inkstead.org">Support</a>
+    <a href="/privacy/">Privacy</a>
+    <a href="/terms/">Terms</a>
+  </nav>
 </footer>
 <script src="/assets-v20261215/app.js?v=20261215g" defer></script>
 <script type="application/ld+json">
