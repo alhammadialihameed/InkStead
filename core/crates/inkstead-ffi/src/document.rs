@@ -196,6 +196,22 @@ impl InkLibrary {
         }))
     }
 
+    /// Retry a protected PDF in memory. Pass null to cancel, or an exact
+    /// password (including whitespace) to attempt opening the original.
+    pub fn open_pdf_with_password(
+        &self,
+        path: String,
+        password: Option<String>,
+    ) -> Result<Arc<InkDocument>, InksteadError> {
+        let inner = self
+            .inner
+            .open_pdf_with_password(&path, password.as_deref())?;
+        Ok(Arc::new(InkDocument {
+            lib: Arc::clone(&self.inner),
+            inner,
+        }))
+    }
+
     /// Saves a web page as a PDF from its HTML (DOC-12, the route without
     /// a web view print), with its source in `Title.pdf.md`.
     pub fn import_web_page(
@@ -840,5 +856,28 @@ impl InkLibrary {
 
     pub fn set_web_pictures(&self, on: bool) -> Result<(), InksteadError> {
         Ok(self.inner.set_web_pictures(on)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pdf_challenges_are_distinct_from_library_unlock_errors() {
+        assert!(matches!(
+            InksteadError::from(core::Error::PdfPasswordRequired),
+            InksteadError::PdfPasswordRequired
+        ));
+        assert!(matches!(
+            InksteadError::from(core::Error::PdfPasswordIncorrect),
+            InksteadError::PdfPasswordIncorrect
+        ));
+        let dir = tempfile::tempdir().unwrap();
+        let lib = crate::open_library(dir.path().to_string_lossy().into_owned()).unwrap();
+        assert!(matches!(
+            lib.open_pdf_with_password("missing.pdf".into(), None),
+            Err(InksteadError::PdfOpenCancelled)
+        ));
     }
 }

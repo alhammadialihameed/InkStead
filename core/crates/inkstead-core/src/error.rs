@@ -6,6 +6,13 @@ use std::path::PathBuf;
 /// Errors returned by the core.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("this PDF requires a password")]
+    PdfPasswordRequired,
+    #[error("incorrect PDF password")]
+    PdfPasswordIncorrect,
+    #[error("PDF opening cancelled")]
+    PdfOpenCancelled,
+
     #[error("unlock the library and make all its files available before undoing an import")]
     ImportUndoUnavailable,
 
