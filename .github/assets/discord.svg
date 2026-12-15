@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="246" height="48" viewBox="0 0 246 48">
+  <title>Join Inkstead on Discord</title>
+  <rect width="246" height="48" rx="24" fill="#4c50cc"/>
+  <g fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 14h14a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-9l-7 5v-6a4 4 0 0 1-2-3V18a4 4 0 0 1 4-4Z"/>
+    <path d="M23 21h12m-12 5h7"/>
+  </g>
+  <text x="140" y="30" text-anchor="middle" fill="white" font-family="Arial,sans-serif" font-size="15" font-weight="bold">Join Inkstead on Discord</text>
+</svg>
