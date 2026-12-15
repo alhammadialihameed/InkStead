@@ -58,6 +58,7 @@
     <div class="ik-subbar-links">
       <a href="#highlights">Highlights</a>
       <a href="#formats">Formats</a>
+      <a href="#compare">Compare</a>
       <a href="#specs">Tech specs</a>
 
       <a class="ik-btn ik-btn-primary ik-btn-sm" href="#get">Join waitlist</a>
@@ -80,7 +81,7 @@
         <a class="ik-btn ik-btn-primary" href="#get">Join the alpha waitlist</a>
         <a class="ik-btn ik-btn-outline" href="#notebook">Try the pen</a>
       </div>
-      <p class="ik-rise" style="margin:0;font-size:14px;color:var(--ik-muted);animation-delay:240ms">Built natively for iPad, iPhone and Android.</p>
+      <p class="ik-rise" style="margin:0;font-size:14px;color:var(--ik-muted);animation-delay:240ms">Free and open source at release. Native apps for iPad, iPhone and Android, built on Rust.</p>
     </div>
 
     <div class="ik-stage">
@@ -344,9 +345,42 @@
 
   <section id="compare" class="ik-sec" aria-labelledby="compare-title">
     <div class="ik-wrap">
-      <h2 class="ik-h2" id="compare-title">Three ways to take notes.</h2>
-      <p class="ik-lead">Compare the Inkstead alpha with Obsidian and Joplin. Follow each app name for its guide.</p>
+      <h2 class="ik-h2" id="compare-title">How note apps compare.</h2>
+      <p class="ik-lead">See how each app handles the same task. Follow the links for details from each team.</p>
       <div class="ik-grid-3">
+        <article class="ik-card">
+          <h3>Under the hood</h3>
+          <dl>
+            <dt><a href="/docs/platforms/">Inkstead</a></dt>
+            <dd>One Rust core handles ink, files and sync. SwiftUI on Apple and Kotlin with Compose on Android provide native controls.</dd>
+            <dt><a href="https://www.goodnotes.com/blog/behind-the-scenes-cross-platform">Goodnotes</a></dt>
+            <dd>Its engineering team describes compiling Swift to WebAssembly to share logic across platforms.</dd>
+            <dt><a href="https://joplinapp.org/help/dev/spec/architecture/">Joplin</a></dt>
+            <dd>React Native on mobile and Electron on desktop share a JavaScript backend.</dd>
+          </dl>
+        </article>
+        <article class="ik-card">
+          <h3>Study a lecture</h3>
+          <dl>
+            <dt><a href="/features/#study">Inkstead</a></dt>
+            <dd>Replay audio, draft flashcards from a note and review them with spaced repetition.</dd>
+            <dt><a href="https://blog.notability.com/post/whats-new-in-notability">Notability</a></dt>
+            <dd>Turn recordings into transcripts and summaries, then ask questions about the material.</dd>
+            <dt><a href="https://www.goodnotes.com/blog/goodnotes-vs-notability">Goodnotes</a></dt>
+            <dd>Record a session alongside handwritten notes and revisit the audio as you study.</dd>
+          </dl>
+        </article>
+        <article class="ik-card">
+          <h3>Plan a page</h3>
+          <dl>
+            <dt><a href="/features/#whiteboard">Inkstead</a></dt>
+            <dd>Sketch a diagram on a whiteboard and connect ideas with shapes and sticky notes.</dd>
+            <dt><a href="https://starnote.ai/">StarNote</a></dt>
+            <dd>Start with a daily planner template and expand the writing space when you need more room.</dd>
+            <dt><a href="https://www.getnoteful.com/">Noteful</a></dt>
+            <dd>Mix paper templates in a notebook and keep annotations on separate layers.</dd>
+          </dl>
+        </article>
         <article class="ik-card">
           <h3>Where notes live</h3>
           <dl>
@@ -387,6 +421,7 @@
   <section id="specs" class="ik-sec">
     <div class="ik-wrap" style="display:flex;flex-direction:column;gap:32px">
       <h2 class="ik-h2">Tech specs</h2>
+      <p class="ik-lead">The apps will be free and open source. The repository is private during development. Dedicated Mac, Windows and Linux apps are planned after version 1.0.</p>
       <div class="ik-grid-3" style="border-top:1px solid var(--ik-outline)">
         <div style="padding:20px 12px 24px 0;border-bottom:1px solid var(--ik-outline)"><h3 style="margin:0 0 6px;font-size:14px;color:var(--ik-muted)">1.0 Platforms</h3><p style="margin:0">iPadOS 18+ and iOS 18+ (plus Apple silicon Macs as Designed for iPad), and Android 10+ tablets, phones, BOOX e-ink, older Huawei HarmonyOS 2&ndash;4, and ChromeOS. HarmonyOS NEXT is currently paused.</p></div>
         <div style="padding:20px 12px 24px 0;border-bottom:1px solid var(--ik-outline)"><h3 style="margin:0 0 6px;font-size:14px;color:var(--ik-muted)">Architecture</h3><p style="margin:0">Shared Rust core (<code>inkstead-core</code>) via UniFFI with native SwiftUI + Metal on Apple and native Jetpack Compose + front-buffer ink on Android.</p></div>
