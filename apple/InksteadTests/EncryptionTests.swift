@@ -146,6 +146,14 @@ final class EncryptionTests: XCTestCase {
         XCTAssertNil(store.errorMessage)
         try library.unlockEncryption(password: "correct horse battery staple")
         XCTAssertEqual(try library.openNote(encrypted.path).text(), last)
+        // A delayed callback from the first session must not overwrite the latest edit.
+        try? original.setText("Obsolete edit from an earlier session")
+        XCTAssertThrowsError(try original.save(), "The previous session still accepts a save")
+        let reopened = try CoreLibraryBackend(
+            path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
+        )
+        try reopened.unlockEncryption(password: "correct horse battery staple")
+        XCTAssertEqual(try reopened.openNote(encrypted.path).text(), last)
     }
     #endif
 }
