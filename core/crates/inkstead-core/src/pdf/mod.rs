@@ -166,9 +166,18 @@ impl PdfFile {
 
     #[cfg(feature = "pdfium")]
     pub(crate) fn open(path: &Path) -> Result<PdfFile> {
+        Self::open_with_password(path, None)
+    }
+
+    #[cfg(feature = "pdfium")]
+    pub(crate) fn open_with_password(path: &Path, password: Option<&str>) -> Result<PdfFile> {
+        // PDFium accepts a NUL-terminated string. Never truncate a credential.
+        if password.is_some_and(|s| s.contains('\0')) {
+            return Err(crate::Error::PdfPasswordIncorrect);
+        }
         let engine = engine::Engine::get()?;
         let g = engine.lock();
-        let doc = engine::RawDoc::open(&g, path, None)?;
+        let doc = engine::RawDoc::open(&g, path, password)?;
         let count = doc.page_count(&g);
         let perms = doc.permissions(&g);
         Ok(PdfFile {
