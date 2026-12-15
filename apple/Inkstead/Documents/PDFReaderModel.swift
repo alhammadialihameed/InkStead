@@ -228,6 +228,7 @@ final class PDFReaderModel {
     /// Goes up when an inserted page's ink changed by undo or redo.
     private(set) var insertedInkRevision = 0
     private(set) var annotationRevision = 0
+    private var highlightRevision = 0
     private var inkHistory: [Int] = []
     private var redoHistory: [Int] = []
     private(set) var canUndo = false
@@ -294,6 +295,7 @@ final class PDFReaderModel {
 
     /// Reads outline, highlights, margins and form fields off the main thread.
     func load() {
+        let initialRevision = highlightRevision
         let backend = backend
         let pageCount = pageCount
         let margins = self.marginTable
@@ -319,7 +321,8 @@ final class PDFReaderModel {
                 self.outline = outline.isEmpty ? self.pdfKitOutline() : outline
                 self.ownOutline = own
                 self.readingOrder = order
-                self.setHighlights(highlights)
+                // Loading outlines and forms can finish after the first edit.
+                if self.highlightRevision == initialRevision { self.setHighlights(highlights) }
                 self.fieldsByPage.merge(fields) { _, new in new }
                 self.hasForm = self.fieldsByPage.values.contains { !$0.isEmpty }
                 if !widths.isEmpty { self.display?.reloadLayout() }
@@ -346,6 +349,7 @@ final class PDFReaderModel {
     }
 
     private func setHighlights(_ list: [DocHighlight]) {
+        highlightRevision += 1
         annotationRevision += 1
         highlights = list.sorted { ($0.page ?? 0, $0.bounds.minY, $0.bounds.minX) < ($1.page ?? 0, $1.bounds.minY, $1.bounds.minX) }
         highlightsByPage = Dictionary(grouping: highlights.filter { $0.page != nil }) { $0.page ?? 0 }

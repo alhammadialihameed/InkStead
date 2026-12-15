@@ -707,13 +707,16 @@ final class PDFReaderContainer: UIView, PDFReaderDisplay, PDFPageOverlayViewProv
 
     func pdfView(_ pdfView: PDFView, willDisplayOverlayView overlayView: UIView, for page: PDFPage) {
         guard let overlay = overlayView as? PDFPageOverlayView else { return }
+        // PDFKit can reuse the same view after willEndDisplaying removed it.
+        overlays[ObjectIdentifier(page)] = overlay
         overlay.zoomChanged(pdfView.scaleFactor)
         overlay.reload()
     }
 
     func pdfView(_ pdfView: PDFView, willEndDisplayingOverlayView overlayView: UIView, for page: PDFPage) {
         // Pages far off screen let go of their layers (DOC-14).
-        overlays[ObjectIdentifier(page)] = nil
+        let id = ObjectIdentifier(page)
+        if overlays[id] === overlayView { overlays[id] = nil }
     }
 }
 
