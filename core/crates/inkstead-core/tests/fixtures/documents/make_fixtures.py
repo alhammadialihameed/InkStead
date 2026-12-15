@@ -72,6 +72,15 @@ def locked_pdf():
     c.save()
 
 
+def protected_pdf():
+    """A synthetic user password, distinct from owner-only restrictions."""
+    enc = pdfencrypt.StandardEncryption(" test reader ", ownerPassword="test owner", strength=128)
+    c = canvas.Canvas("protected.pdf", pagesize=A4, encrypt=enc, invariant=1)
+    c.drawString(72, H - 72, "Protected fixture content")
+    c.showPage()
+    c.save()
+
+
 def arabic_pdf():
     """Right-to-left text, unshaped. Like real PDF producers, the glyphs are
     placed in visual order (right to left), so the text reads back in
@@ -132,5 +141,6 @@ if __name__ == "__main__":
     text_pdf()
     form_pdf()
     locked_pdf()
+    protected_pdf()
     arabic_pdf()
     epub()

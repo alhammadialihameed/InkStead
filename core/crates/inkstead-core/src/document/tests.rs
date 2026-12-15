@@ -495,6 +495,22 @@ fn fills_in_forms() {
     );
 }
 
+#[cfg(feature = "pdfium")]
+#[test]
+fn shared_readers_do_not_inherit_owner_permissions() {
+    if !engine() {
+        return;
+    }
+    let (_dir, lib) = library_with(&["locked.pdf"]);
+    let owner = lib
+        .open_pdf_with_password("locked.pdf", Some("owner"))
+        .unwrap();
+    let reader = lib.open_document("locked.pdf").unwrap();
+    assert!(Arc::ptr_eq(&owner, &reader));
+    assert!(!reader.can_copy());
+    assert!(reader.page_text(0).unwrap().is_empty());
+}
+
 #[test]
 fn respects_copy_restrictions() {
     if !engine() {
@@ -1746,4 +1762,92 @@ fn recent_reading_positions() {
         assert_eq!(pos.page, Some(1));
         assert!((pos.fraction.unwrap() - 2. / 3.).abs() < 0.001);
     }
+}
+
+#[cfg(feature = "pdfium")]
+#[test]
+fn protected_pdf_retries_preserve_the_original_and_annotations() {
+    if !engine() {
+        return;
+    }
+    let name = "protected.pdf";
+    let (dir, lib) = library_with(&[name]);
+    let original = std::fs::read(fixture(name)).unwrap();
+    let attempt = |value| lib.open_pdf_with_password(name, value);
+    let credential = " test reader ";
+    let denied = || {
+        assert!(matches!(
+            lib.open_document(name),
+            Err(Error::PdfPasswordRequired)
+        ));
+        for value in ["", "wrong", "test reader", " test reader \0suffix"] {
+            assert!(matches!(
+                attempt(Some(value)),
+                Err(Error::PdfPasswordIncorrect)
+            ));
+        }
+        assert!(matches!(attempt(None), Err(Error::PdfOpenCancelled)));
+        assert_eq!(std::fs::read(dir.path().join(name)).unwrap(), original);
+    };
+    denied();
+    assert!(!dir.path().join("protected.pdf.md").exists());
+    let doc = attempt(Some(credential)).unwrap();
+    assert_eq!(doc.page_count(), 1);
+    assert!(doc.render_page(0, 0.5).unwrap().starts_with(b"\x89PNG"));
+    let dest = dir.path().join("copy.pdf");
+    assert!(matches!(
+        doc.export_pdf(&dest, false),
+        Err(Error::PdfPasswordRequired)
+    ));
+    assert!(!dest.exists());
+    let id = doc.add_bookmark(Some(0), None, "Keep this").unwrap();
+    doc.add_highlight(
+        AnnKind::Highlight,
+        Some(0),
+        &[DocRect {
+            x: 70.0,
+            y: 60.0,
+            width: 140.0,
+            height: 16.0,
+        }],
+        None,
+        String::new(),
+        "#FFD60080",
+        "Keep this note".into(),
+    )
+    .unwrap();
+    let (_, ink_page) = doc.ink_page(0).unwrap();
+    doc.save().unwrap();
+    let md = md_of(dir.path(), name);
+    assert!(!md.contains(credential.trim()));
+    denied();
+    assert!(Arc::ptr_eq(&doc, &attempt(Some(credential)).unwrap()));
+    drop(doc);
+    denied();
+    assert_eq!(md_of(dir.path(), name), md);
+    let reopened = attempt(Some(credential)).unwrap();
+    assert_eq!(reopened.bookmarks()[0].id, id);
+    assert_eq!(reopened.highlights()[0].note, "Keep this note");
+    assert_eq!(reopened.ink_page(0).unwrap().1, ink_page);
+    assert_eq!(std::fs::read(dir.path().join(name)).unwrap(), original);
+}
+
+#[cfg(feature = "pdfium")]
+#[test]
+fn damaged_pdf_is_not_a_password_challenge() {
+    if !engine() {
+        return;
+    }
+    let (dir, lib) = library_with(&["text.pdf"]);
+    let path = dir.path().join("text.pdf");
+    std::fs::write(&path, b"%PDF-1.7\ntruncated").unwrap();
+    assert!(matches!(
+        lib.open_document("text.pdf"),
+        Err(Error::Format { .. })
+    ));
+    assert!(matches!(
+        lib.open_pdf_with_password("text.pdf", Some("retry")),
+        Err(Error::Format { .. })
+    ));
+    assert_eq!(std::fs::read(path).unwrap(), b"%PDF-1.7\ntruncated");
 }

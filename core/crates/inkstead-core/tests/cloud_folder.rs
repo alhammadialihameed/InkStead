@@ -530,3 +530,40 @@ fn a_read_before_rescan_still_separates_concurrent_lines() {
     assert!(text.lines().any(|line| line == "from A"), "{text:?}");
     assert!(text.lines().any(|line| line == "from B"), "{text:?}");
 }
+
+#[test]
+fn offline_edits_survive_restart_reconnection_and_replayed_logs() {
+    let (fa, fb) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    {
+        let a = open(fa.path(), da.path(), A, 0);
+        a.create_note("", "Plan").unwrap();
+        let note = a.open_note("Plan.md").unwrap();
+        note.set_text("shared");
+        note.save().unwrap();
+        provider(fa.path(), fb.path(), &|_| true);
+    }
+    let replicas = [(fa.path(), da.path(), A), (fb.path(), db.path(), B)];
+    for ((root, data, device), (offset, edit)) in
+        replicas.into_iter().zip([(0, "first "), (6, " last")])
+    {
+        let lib = open(root, data, device, 0);
+        let note = lib.open_note("Plan.md").unwrap();
+        assert_eq!(note.text(), "shared");
+        note.replace(offset, 0, edit).unwrap();
+        note.save().unwrap();
+    }
+    for _ in 0..2 {
+        provider(fa.path(), fb.path(), &|path| path.contains(A));
+        provider(fb.path(), fa.path(), &|path| path.contains(B));
+        for (root, data, device) in replicas {
+            let lib = open(root, data, device, 0);
+            lib.rescan().unwrap();
+            assert_eq!(
+                lib.open_note("Plan.md").unwrap().text(),
+                "first shared last"
+            );
+            assert_eq!(names(&lib), ["Plan"]);
+        }
+    }
+}

@@ -127,12 +127,22 @@ pub enum InksteadError {
     InsecureTransport { detail: String },
     #[error("{detail}")]
     ImportUndoUnavailable { detail: String },
+    #[error("this PDF requires a password")]
+    PdfPasswordRequired,
+    #[error("incorrect PDF password")]
+    PdfPasswordIncorrect,
+    #[error("PDF opening cancelled")]
+    PdfOpenCancelled,
 }
 
 impl From<core::Error> for InksteadError {
     fn from(e: core::Error) -> Self {
         let detail = e.to_string();
         match e {
+            core::Error::PdfPasswordRequired => Self::PdfPasswordRequired,
+            core::Error::PdfPasswordIncorrect => Self::PdfPasswordIncorrect,
+            core::Error::PdfOpenCancelled => Self::PdfOpenCancelled,
+
             core::Error::Io { .. } => InksteadError::Io { detail },
             core::Error::Json { .. }
             | core::Error::Format { .. }
