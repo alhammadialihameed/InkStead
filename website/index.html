@@ -13,7 +13,7 @@
 <meta property="og:url" content="https://inkstead.org/">
 <meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
 <link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
-<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215e">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215f">
 <script>
 (function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
@@ -74,7 +74,7 @@
         <a class="ik-btn ik-btn-primary" href="#get">Join the alpha waitlist</a>
         <a class="ik-btn ik-btn-outline" href="#notebook">Try the pen</a>
       </div>
-      <p class="ik-rise promises"><a href="#license">Open source at release</a><a href="#specs">Cross-platform</a><a href="#compare">Rust core</a></p>
+      <p class="ik-rise promises"><a href="#license">Open source at release</a><a href="#specs">Cross-platform</a><a href="#speed">Rust core</a></p>
     </div>
 
     <div class="ik-stage">
@@ -566,6 +566,61 @@
     </div>
   </section>
 
+  <section id="speed" class="ik-sec ik-sec-surface" aria-labelledby="speed-title">
+    <div class="ik-wrap-wide">
+      <h2 class="ik-h2" id="speed-title">Long strokes. <em>Less work.</em></h2>
+      <p class="ik-lead">Inkstead’s Rust core can update just the newest part of a pen stroke. See how much time that saves compared with rebuilding the entire outline.</p>
+      <div class="ik-seg" role="group" aria-label="Position in the same pen stroke" hidden>
+        <button type="button" data-length="early" aria-pressed="false">200 points</button>
+        <button type="button" data-length="late" aria-pressed="true">2,000 points</button>
+      </div>
+      <div class="ink-tests">
+        <article class="ink-test" data-early="0.75 6.334" data-late="0.75 58.959">
+          <h3>Ballpoint</h3>
+          <svg viewBox="0 0 276 68" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true">
+            <path pathLength="1" d="M9 46Q56 15 42 38T65 34Q84 7 73 35T98 33Q130 7 107 37T142 33Q160 20 154 34T199 25Q245 10 227 32T265 28"/>
+          </svg>
+          <strong aria-hidden="true" data-result="78.6×">78.6×</strong>
+          <p><span class="sr-only">78.6×</span> faster outline updates</p>
+          <dl>
+            <div><dt>New points</dt><dd style="--bar:1.310px">0.75 µs</dd></div>
+            <div><dt>Full stroke</dt><dd style="--bar:102.979px">58.959 µs</dd></div>
+          </dl>
+        </article>
+        <article class="ink-test" data-early="1.041 8.167" data-late="1 77.292">
+          <h3>Fountain pen</h3>
+          <svg viewBox="0 0 276 68" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="4" aria-hidden="true">
+            <path pathLength="1" d="M9 44C59-15 80 20 42 47S29 14 69 36S124 61 148 24S108 4 126 36S178 49 207 27Q241 5 228 29T265 24"/>
+          </svg>
+          <strong aria-hidden="true" data-result="77.3×">77.3×</strong>
+          <p><span class="sr-only">77.3×</span> faster outline updates</p>
+          <dl>
+            <div><dt>New points</dt><dd style="--bar:1.747px">1 µs</dd></div>
+            <div><dt>Full stroke</dt><dd style="--bar:135.000px">77.292 µs</dd></div>
+          </dl>
+        </article>
+        <article class="ink-test" data-early="0.667 6.334" data-late="0.667 59.667">
+          <h3>Highlighter</h3>
+          <svg viewBox="0 0 276 68" fill="none" stroke="#ffe171" stroke-linecap="round" stroke-width="17" aria-hidden="true">
+            <path pathLength="1" d="M12 41Q77 23 140 30T261 24"/>
+          </svg>
+          <strong aria-hidden="true" data-result="89.5×">89.5×</strong>
+          <p><span class="sr-only">89.5×</span> faster outline updates</p>
+          <dl>
+            <div><dt>New points</dt><dd style="--bar:1.165px">0.667 µs</dd></div>
+            <div><dt>Full stroke</dt><dd style="--bar:104.216px">59.667 µs</dd></div>
+          </dl>
+        </article>
+      </div>
+      <p class="speed-note">Median computation time per pen event in microseconds (µs). Lower is better. Both methods run in Inkstead’s Rust core. This test excludes display latency and other apps.</p>
+      <details>
+        <summary>How we measured</summary>
+        <p>On December 15, 2026, we ran the <code>wet_ink</code> release test on an Apple M5 Pro with macOS 27.2.1. We replayed the same synthetic 2,000-point stroke with changing pressure and tilt, feeding two new points and two predicted points per event.</p>
+        <p>For each event we took the median of seven incremental runs or five full rebuilds. We then took the median across events near 200 points (150–249) or 2,000 points (1,900–1,999). Speedup is full rebuild time divided by incremental update time.</p>
+      </details>
+    </div>
+  </section>
+
   <section id="specs" class="ik-sec">
     <div class="ik-wrap" style="display:flex;flex-direction:column;gap:32px">
       <h2 class="ik-h2">Cross-platform, by design.</h2>
@@ -626,6 +681,6 @@
   <a href="/privacy/">Privacy</a>
   <a href="/terms/">Terms</a>
 </footer>
-<script src="/assets-v20261215/app.js?v=20261215d" defer></script>
+<script src="/assets-v20261215/app.js?v=20261215f" defer></script>
 </body>
 </html>

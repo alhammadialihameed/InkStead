@@ -219,7 +219,7 @@
 // Keep the pointer offset independent of the gradients' slow idle transforms.
 (function () {
   const fine = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
-  const cards = '.ik-bento > .ik-card, .answers, .pair-art';
+  const cards = '.ik-bento > .ik-card, .answers, .pair-art, .ink-test';
   const surfaces = document.querySelectorAll('.ik-hero, #get, #switch, ' + cards);
   let active;
 
@@ -281,5 +281,77 @@
     route.setAttribute('d', 'M0 ' + y + 'C90 ' + y + ' 90 144 180 144');
     if (reduced.matches || !motion.beginElement) return;
     motion.beginElement();
+  });
+})();
+
+// Keep measured values readable without scripts, including during the count-up.
+(function () {
+  const section = document.getElementById('speed');
+  if (!section) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const cards = Array.from(section.querySelectorAll('.ink-test'));
+  const controls = section.querySelector('.ik-seg');
+  const frames = new Map();
+
+  function stop(card) {
+    cancelAnimationFrame(frames.get(card));
+    frames.delete(card);
+    card.classList.remove('running');
+    const number = card.querySelector('strong');
+    number.textContent = number.dataset.result;
+  }
+
+  function play(card, lag) {
+    stop(card);
+    if (reduced.matches || document.hidden) return;
+    const number = card.querySelector('strong');
+    const result = parseFloat(number.dataset.result);
+    card.style.setProperty('--lag', lag + 'ms');
+    const start = performance.now() + lag;
+    // Flush the old animation before replaying a different stroke length.
+    void card.offsetWidth;
+    card.classList.add('running');
+    function tick(now) {
+      const t = Math.max(0, Math.min(1, (now - start) / 850));
+      number.textContent = (result * (1 - (1 - t) ** 3)).toFixed(1) + '×';
+      if (t < 1) frames.set(card, requestAnimationFrame(tick));
+      else frames.delete(card);
+    }
+    tick(performance.now());
+  }
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      entries.filter(entry => entry.isIntersecting).forEach((entry, index) => {
+        observer.unobserve(entry.target);
+        play(entry.target, index * 65);
+      });
+    }, { threshold: .18 });
+    cards.forEach(card => observer.observe(card));
+  }
+
+  controls.hidden = false;
+  controls.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    controls.querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', String(el === button)));
+    const times = cards.map(card => card.dataset[button.dataset.length].split(' ').map(Number));
+    const max = Math.max(...times.flat());
+    cards.forEach((card, index) => {
+      const [incremental, full] = times[index];
+      const ratio = (full / incremental).toFixed(1) + '×';
+      card.querySelector('strong').dataset.result = ratio;
+      card.querySelector('.sr-only').textContent = ratio;
+      card.querySelectorAll('dd').forEach((bar, i) => {
+        const value = times[index][i];
+        bar.textContent = value + ' µs';
+        bar.style.setProperty('--bar', 135 * value / max + 'px');
+      });
+      play(card, index * 65);
+    });
+  });
+  reduced.addEventListener('change', () => cards.forEach(stop));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cards.forEach(stop);
   });
 })();
