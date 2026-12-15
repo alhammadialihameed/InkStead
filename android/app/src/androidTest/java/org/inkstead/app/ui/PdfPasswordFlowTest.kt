@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -63,6 +64,7 @@ class PdfPasswordFlowTest {
 
     private fun startReaderApp(locked: () -> Boolean = { false }) {
         val settings = AppSettings.inMemory()
+        val window = compose.activity.window
         for (area in LumenArea.entries) {
             assertTrue("Expected Lumen by default for $area", settings.lumen.isOn(area))
         }
@@ -72,7 +74,10 @@ class PdfPasswordFlowTest {
                 LocalInkRepository provides library.repository,
                 LocalAppLocked provides locked(),
             ) {
-                InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+                InksteadTheme {
+                    SystemBarIcons(window)
+                    AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) }
+                }
             }
         }
     }
@@ -80,8 +85,13 @@ class PdfPasswordFlowTest {
     private fun openItem(name: String) {
         compose.openAllNotes()
         val item = hasTagStarting("item-$name")
-        compose.waitOrSay("library item $name") { compose.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(item).performClick()
+        // In compact height the recent strip can fill the viewport before the grid composes.
+        val recent = hasTestTag("recent-$name.pdf")
+        compose.waitOrSay("library item $name") {
+            compose.onAllNodes(item or recent).fetchSemanticsNodes().isNotEmpty()
+        }
+        val visible = if (compose.onAllNodes(recent).fetchSemanticsNodes().isNotEmpty()) recent else item
+        compose.onNode(visible).performClick()
     }
 
     private fun expectPrompt() {
