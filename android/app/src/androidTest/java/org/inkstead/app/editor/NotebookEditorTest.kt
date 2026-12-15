@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -17,6 +19,7 @@ import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCore
+import org.inkstead.app.ui.TestWindow
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -86,12 +89,26 @@ class NotebookEditorTest {
         compose.onNodeWithTag("templateConfirm").performClick()
         compose.runOnUiThread {
             assertEquals(2, controller.state.pages.size)
+            assertEquals(1, controller.state.currentIndex)
             assertEquals("grid", controller.state.currentPage.template)
         }
-        compose.onNodeWithTag("togglePanel").performClick()
+        // Lumen places Pages in More on compact widths and directly in the top bar on wide widths.
+        if (TestWindow.compact) {
+            compose.onNodeWithTag("togglePanel").assertDoesNotExist()
+            compose.onNodeWithTag("more").performClick()
+            compose.onNodeWithTag("morePagesPanel").assertIsDisplayed().performClick()
+        } else {
+            compose.onNodeWithTag("togglePanel").assertIsDisplayed().performClick()
+        }
         compose.onNodeWithTag("pagesPanel").assertIsDisplayed()
+        compose.onNodeWithTag("pageThumb-0").assertIsDisplayed().assertIsNotSelected()
+        compose.onNodeWithTag("pageThumb-1").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithTag("panelAddPage").assertIsDisplayed()
         compose.onNodeWithTag("pageThumb-0").performClick()
+        compose.waitForIdle()
         compose.runOnUiThread { assertEquals(0, controller.state.currentIndex) }
+        compose.onNodeWithTag("pageThumb-0").assertIsSelected()
+        compose.onNodeWithTag("pageThumb-1").assertIsNotSelected()
     }
 
     @Test
