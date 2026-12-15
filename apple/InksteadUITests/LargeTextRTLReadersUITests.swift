@@ -379,14 +379,7 @@ final class LargeTextRTLReadersUITests: XCTestCase {
     private func openAsk(_ arguments: [String] = [], language: String = "en") throws -> XCUIApplication {
         let app = launch(arguments, language: language)
         openSettings(app)
-        let group = app.buttons["settings.group.audio"].firstMatch
-        reveal(group, in: app)
-        guard group.exists else { throw XCTSkip("no Audio and AI in Settings") }
-        group.tap()
-        let ai = app.buttons["settings.ai"].firstMatch
-        reveal(ai, in: app)
-        guard ai.exists else { throw XCTSkip("no AI row in Audio and AI") }
-        ai.tap()
+        LibraryTestSteps.openAISettings(app)
         let server = element(app, "ai.engine.own-server")
         guard server.waitForExistence(timeout: 5), server.isEnabled else { throw XCTSkip("no own-server engine to choose") }
         server.tap()

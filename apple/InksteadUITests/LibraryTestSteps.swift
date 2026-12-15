@@ -65,22 +65,17 @@ enum LibraryTestSteps {
         return app.buttons.matching(NSPredicate(format: "identifier == 'ToggleSidebar' OR label IN %@", labels)).firstMatch
     }
 
-    /// Settings › Audio and AI › AI: waits for the Audio and AI list, scrolls that list itself until the AI row can be
-    /// tapped, and taps it. A swipe that starts on the Speech row opens Speech instead on a slow drag (the flaky
-    /// "Failed to tap settings.ai" in MarkdownViewsUITests), so the drag starts on the list's own lower part.
+    /// Lumen presents AI beside Audio. Scroll only the groups list in a split view.
     @MainActor
     static func openAISettings(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let ai = app.buttons["settings.ai"].firstMatch
-        let list = app.collectionViews.containing(NSPredicate(
-            format: "identifier BEGINSWITH 'audio.settings.' OR identifier == 'settings.speech' OR identifier == 'settings.ai'"
-        )).firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 10), "the Audio and AI page did not open", file: file, line: line)
+        let ai = app.buttons["settings.group.ai"].firstMatch
+        let list = app.collectionViews["lumen.settings.list"].firstMatch
         for _ in 0..<8 {
             if ai.waitForExistence(timeout: 1), ai.isHittable { break }
-            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-            from.press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+            guard list.exists else { break }
+            list.swipeUp()
         }
-        XCTAssertTrue(ai.waitForExistence(timeout: 5) && ai.isHittable, "no AI row in Audio and AI", file: file, line: line)
+        XCTAssertTrue(ai.waitForExistence(timeout: 5) && ai.isHittable, "no AI row in Settings", file: file, line: line)
         ai.tap()
     }
 

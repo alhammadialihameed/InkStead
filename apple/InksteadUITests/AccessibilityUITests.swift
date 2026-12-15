@@ -577,16 +577,16 @@ extension AccessibilityUITests {
         return settings
     }
 
-    /// Settings › Speech and AI › AI › AI features on, then Done; by identifiers, so in every language.
+    /// Settings › AI › AI features on, then Done; by identifiers, so in every language.
     @MainActor
     private func m12TurnOnAI(_ app: XCUIApplication) {
         let settings = m12Settings(app)
-        let group = app.buttons["settings.group.audio"].firstMatch
+        let group = app.buttons["settings.group.ai"].firstMatch
         let groups = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group."))
         // A tap while the sidebar still glides after its scroll only stops the glide (M12e iPad, largest size:
         // Settings in view, nothing opened): once more when no group shows.
         // Only while the sheet is not up: a second tap at Settings' place lands on the open sheet, on the group row
-        // under it (M12g iPad, largest text: the sheet showed PDF and ePub, so no Audio and AI).
+        // under it (M12g iPad, largest text: the sheet showed PDF and ePub, so no AI).
         let done = app.buttons["settings.done"].firstMatch
         for _ in 0..<3 where !groups.firstMatch.exists && !done.exists {
             settings.tap()
@@ -605,7 +605,7 @@ extension AccessibilityUITests {
             if !groups.firstMatch.exists, done.exists { backToGroups() }
             // A press, then a slow drag, on the list that holds the groups, not a swipe on a row: on the iPad at the
             // largest text a slow swipe on the last row on screen (PDF and ePub) opened that group, and the list was
-            // gone (M12h iPad: "settings.group.audio" never reached). A row on screen still marks where the list is
+            // gone (M12h iPad: "settings.group.ai" never reached). A row on screen still marks where the list is
             // (M12d iPhone: the list's first match had scrolled off).
             let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
             if list.exists, list.frame.height > 0 {
@@ -620,23 +620,6 @@ extension AccessibilityUITests {
         }
         if !groups.firstMatch.exists, done.exists { backToGroups() }
         group.tap()
-        let ai = app.buttons["settings.ai"].firstMatch
-        // Scroll the Audio and AI detail list itself (not by swiping on settings.speech, which is a NavigationLink
-        // button that opens SpeechSettingsView on a slow drag).
-        let audioList = app.collectionViews.containing(NSPredicate(
-            format: "identifier BEGINSWITH 'audio.settings.' OR identifier == 'settings.speech' OR identifier == 'settings.ai'"
-        )).firstMatch
-        _ = audioList.waitForExistence(timeout: 5)
-        for _ in 0..<8 where !(ai.exists && ai.isHittable) {
-            if audioList.exists, audioList.frame.height > 0 {
-                let from = audioList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
-                from.press(forDuration: 0.1, thenDragTo: audioList.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
-            } else {
-                app.swipeUp(velocity: .slow)
-            }
-            _ = ai.waitForExistence(timeout: 1)
-        }
-        ai.tap()
         let toggle = app.descendants(matching: .any)["ai.settings.enabled"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch")
         let isOn = { (toggle.value as? String) == "1" || (toggle.value as? NSNumber) == 1 }

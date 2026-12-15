@@ -39,19 +39,12 @@ final class MarkdownViewsUITests: XCTestCase {
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "Close did not close the views")
     }
 
-    /// Settings › Speech and AI › AI › AI features on, then Done.
+    /// Settings › AI › AI features on, then Done.
     @MainActor
     private func turnOnAI(_ app: XCUIApplication) {
         let settings = app.buttons["settings.open"].firstMatch
         if !settings.waitForExistence(timeout: 10) { LibraryTestSteps.showSidebar(app) }
         settings.tap()
-        let group = app.buttons["settings.group.audio"].firstMatch
-        for _ in 0..<6 where !(group.exists && group.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
-            _ = group.waitForExistence(timeout: 1)
-        }
-        group.tap()
         LibraryTestSteps.openAISettings(app)
         let toggle = app.descendants(matching: .any)["ai.settings.enabled"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch")
