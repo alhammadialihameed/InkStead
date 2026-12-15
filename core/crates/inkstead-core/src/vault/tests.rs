@@ -374,6 +374,120 @@ fn total_write_failure_keeps_only_ciphertext_until_replay_succeeds() {
     assert!(matches!(note.save(), Err(Error::Locked)));
 }
 
+fn failed_log_save() -> (Device, String, std::path::PathBuf) {
+    use std::sync::atomic::Ordering;
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let note = d.lib.open_note("Private/Diary.md.age").unwrap();
+    note.insert(0, "Retry once ").unwrap();
+    d.lib
+        .log()
+        .fail_sealed_append
+        .store(true, Ordering::Relaxed);
+    assert!(d.lib.lock_encryption().is_err());
+    d.lib
+        .log()
+        .fail_sealed_append
+        .store(false, Ordering::Relaxed);
+    let dir = d.lib.data_dir().unwrap().join("note-recovery");
+    let file = std::fs::read_dir(dir)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    (d, note.doc_id(), file)
+}
+
+#[test]
+fn damaged_recovery_stays_intact_and_locked() {
+    let (d, doc, file) = failed_log_save();
+    let original = std::fs::read(&file).unwrap();
+    let mut damaged = original.clone();
+    damaged[0] ^= 1;
+    std::fs::write(&file, &damaged).unwrap();
+    let before = d.lib.log().sealed_records(&doc).unwrap();
+    for _ in 0..2 {
+        let error = d.lib.unlock_encryption(PASSWORD).unwrap_err();
+        assert!(
+            matches!(error, Error::Format { message, .. } if message.contains("recovery record"))
+        );
+        assert!(!d.lib.encryption_unlocked());
+        assert!(matches!(
+            d.lib.open_note("Private/Diary.md.age"),
+            Err(Error::Locked)
+        ));
+        assert_eq!(std::fs::read(&file).unwrap(), damaged);
+        assert_eq!(d.lib.log().sealed_records(&doc).unwrap(), before);
+    }
+    std::fs::write(&file, original).unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(
+        d.lib
+            .open_note("Private/Diary.md.age")
+            .unwrap()
+            .text()
+            .starts_with("Retry once ")
+    );
+}
+
+#[test]
+fn restart_between_recovery_append_and_removal_applies_the_edit_once() {
+    let (d, doc, file) = failed_log_save();
+    let sealed = std::fs::read(&file).unwrap();
+    d.lib.log().append_sealed(&doc, &sealed).unwrap();
+    drop(d.lib);
+    let lib = open(d._dir.path(), d._data.path());
+    lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!file.exists());
+    assert_eq!(
+        lib.log()
+            .sealed_records(&doc)
+            .unwrap()
+            .iter()
+            .filter(|bytes| **bytes == sealed)
+            .count(),
+        1
+    );
+    assert_eq!(
+        lib.open_note("Private/Diary.md.age").unwrap().text(),
+        format!("Retry once # Diary\n\n{SECRET}\n")
+    );
+}
+
+#[test]
+fn a_note_cannot_open_until_recovery_finishes_writing_the_file() {
+    let (d, _, _) = failed_log_save();
+    let path = "Private/Diary.md.age";
+    let file = d.root().join(path);
+    let original = std::fs::read(&file).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    std::thread::scope(|scope| {
+        let guard = d.lib.lock_tree();
+        let unlock = scope.spawn(|| d.lib.unlock_encryption(PASSWORD));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !d.lib.log().vault().is_unlocked() {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(!d.lib.encryption_unlocked());
+        assert!(matches!(d.lib.open_note(path), Err(Error::Locked)));
+        drop(guard);
+        assert!(unlock.join().unwrap().is_err());
+    });
+    assert!(!d.lib.log().vault().is_unlocked());
+    assert!(matches!(d.lib.open_note(path), Err(Error::Locked)));
+    std::fs::remove_dir(&file).unwrap();
+    std::fs::write(&file, original).unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        d.lib.open_note(path).unwrap().text(),
+        format!("Retry once # Diary\n\n{SECRET}\n")
+    );
+}
+
 #[test]
 fn auto_lock_follows_the_setting() {
     let d = with_note();

@@ -265,7 +265,7 @@ impl Library {
         let locked = self.locked_notebook_paths(false);
         Ok(EncryptionStatus {
             set_up: setting.is_some(),
-            unlocked: self.log().vault().is_unlocked(),
+            unlocked: self.encryption_unlocked(),
             has_recovery_code: setting.as_ref().is_some_and(|s| s.recovery.is_some()),
             auto_lock_minutes: setting
                 .as_ref()
@@ -355,23 +355,18 @@ impl Library {
                 .store(false, std::sync::atomic::Ordering::Release);
             return Err(error);
         }
-        let result = self.replay_note_recovery(&mut recovery);
+        // A fresh handle must not race recovery or reconciliation. Hold the
+        // transition through write_dirty, including its failure path.
+        let result = self
+            .replay_note_recovery(&mut recovery)
+            .and_then(|_| self.after_unlock());
         if result.is_err() {
-            vault.lock();
+            self.lock_with_recovery(recovery)?;
+            return result;
         }
         self.locking_notes
             .store(false, std::sync::atomic::Ordering::Release);
-        if let Err(error) = result {
-            drop(recovery);
-            self.notify_encryption();
-            return Err(error);
-        }
         drop(recovery);
-        if let Err(error) = self.after_unlock() {
-            // A failed materialization is still a failed unlock.
-            self.lock_encryption()?;
-            return Err(error);
-        }
         self.notify_encryption();
         Ok(())
     }
@@ -404,7 +399,10 @@ impl Library {
         let dir = self.note_recovery_dir();
         let replay = |doc: &str, bytes: &[u8]| -> Result<()> {
             // Authenticate both the record and its destination before indexing it.
-            self.log().vault().open_update(doc, bytes)?;
+            self.log().vault().open_update(doc, bytes).map_err(|_| Error::Format {
+                path: dir.clone(),
+                message: "Damaged encrypted note recovery record. Keep it and restore a valid copy before unlocking.".into(),
+            })?;
             // Reconcile against the pre-replay log. Otherwise an edit already
             // present in both the file and log can be imported a second time.
             if let Some(id) = doc
@@ -415,7 +413,14 @@ impl Library {
                 let report = self.check_content(&id, path, ItemKind::Note)?;
                 self.after_reconcile(&report);
             }
-            self.log().append_sealed(doc, bytes)?;
+            if !self
+                .log()
+                .sealed_records(doc)?
+                .iter()
+                .any(|existing| existing == bytes)
+            {
+                self.log().append_sealed(doc, bytes)?;
+            }
             self.log().vault().mark_pending(doc);
             Ok(())
         };
@@ -569,7 +574,13 @@ impl Library {
     /// Locks the encrypted notes: open ones are saved and closed, and the
     /// keys are dropped.
     pub fn lock_encryption(&self) -> Result<()> {
-        let mut recovery = self.lock_recovery.lock().unwrap_or_else(|e| e.into_inner());
+        self.lock_with_recovery(self.lock_recovery.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    fn lock_with_recovery(
+        &self,
+        mut recovery: std::sync::MutexGuard<'_, Vec<(String, Vec<u8>)>>,
+    ) -> Result<()> {
         let vault = self.log().vault();
         if !vault.is_unlocked() {
             return self.persist_note_recovery(&mut recovery);
@@ -664,7 +675,10 @@ impl Library {
 
     /// Whether the encrypted notes are unlocked on this device now.
     pub fn encryption_unlocked(&self) -> bool {
-        self.log().vault().is_unlocked()
+        !self
+            .locking_notes
+            .load(std::sync::atomic::Ordering::Acquire)
+            && self.log().vault().is_unlocked()
     }
 
     /// Whether `path` is sealed: an encrypted note, inside an encrypted
