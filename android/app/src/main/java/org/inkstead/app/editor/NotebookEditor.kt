@@ -2058,6 +2058,13 @@ fun NotebookEditorScreen(
                                 }
                             }
                             if (showsLumenTray && penBoxOpen && !lumenTray.folded) penBox(false)
+                            // Side-by-side controls leave the 160 dp minimap beside the bottom tray.
+                            // The tray layer clamps only when the centred row would cover the map.
+                            val trayEndInset = inspectorInset + if (
+                                showBoardActions && !stackBoardControls && !trayCompact &&
+                                lumenTray.dock == LumenTrayDock.Bottom && cv?.state?.prefs?.showMinimap == true &&
+                                (!noStrokes || hasObjects)
+                            ) 160.dp + Spacing.s3 else 0.dp
                             if (showsLumenTray) LumenTrayLayer(
                                 state = lumenTray,
                                 modifier = if (showBoardActions) Modifier.padding(bottom = boardInset) else Modifier,
@@ -2078,8 +2085,8 @@ fun NotebookEditorScreen(
                                         shadow = shadow,
                                     )
                                 },
-                                leftInset = if (rtl) inspectorInset else 0.dp,
-                                rightInset = if (rtl) 0.dp else inspectorInset,
+                                leftInset = if (rtl) trayEndInset else 0.dp,
+                                rightInset = if (rtl) 0.dp else trayEndInset,
                             )
                         }
                         if (lumen && !bare) {

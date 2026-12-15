@@ -76,7 +76,7 @@ class LumenWhiteboardScreenTest {
         settings.updateOnboardingCompleted(true)
     }
 
-    private fun open(cleanInstall: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false) {
+    private fun open(cleanInstall: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false, landscape: Boolean = false) {
         val repo = notes.repository
         val id = if (board) {
             var created: String? = null
@@ -142,9 +142,41 @@ class LumenWhiteboardScreenTest {
                 LocalConfiguration provides config,
                 LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                InksteadTheme(darkTheme = dark) { NotebookEditorScreen(controller, onBack = {}) }
+                InksteadTheme(darkTheme = dark) {
+                    if (landscape) {
+                        androidx.compose.foundation.layout.BoxWithConstraints {
+                            val scale = minOf(constraints.maxWidth / 915f, constraints.maxHeight / 411f)
+                            CompositionLocalProvider(LocalDensity provides Density(scale)) {
+                                NotebookEditorScreen(controller, onBack = {}, modifier = Modifier.size(915.dp, 411.dp))
+                            }
+                        }
+                    } else NotebookEditorScreen(controller, onBack = {})
+                }
             }
         }
+    }
+
+    @Test fun landscapeMapClearsPenAndSelection() = checkLandscapeMap("en")
+    @Test fun landscapeMapClearsPenAndSelectionRtl() = checkLandscapeMap("ar")
+
+    private fun checkLandscapeMap(language: String) {
+        open(true, language = language, landscape = true)
+        fun bounds(tag: String) = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+        fun checkMap() {
+            val map = bounds("minimap")
+            org.junit.Assert.assertFalse(map.overlaps(bounds("whiteboard.actions")))
+            org.junit.Assert.assertFalse(map.overlaps(bounds("whiteboard.zoom")))
+        }
+        compose.onNodeWithTag("whiteboard.pen").performClick().assertIsSelected()
+        checkMap()
+        org.junit.Assert.assertFalse(bounds("minimap").overlaps(bounds("lumen.tray")))
+        compose.onNodeWithTag("whiteboard.select").performClick().assertIsSelected()
+        compose.onNodeWithTag("lumen.tray").assertDoesNotExist()
+        checkMap()
+        compose.onNodeWithTag("whiteboard.minimap").performClick()
+        compose.onNodeWithTag("minimap").assertDoesNotExist()
+        compose.onNodeWithTag("whiteboard.minimap").performClick()
+        checkMap()
     }
 
     private fun boardAction(action: String) {
