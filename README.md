@@ -1,40 +1,53 @@
 # Inkstead
 
-An open source notes app for pen tablets. Handwriting, Markdown, PDF and EPUB live in one library made of plain files, and everything syncs live between iPad, Android and Huawei tablets.
+Write by hand, link Markdown notes and annotate PDFs in one local folder. Inkstead is an open source notebook for iPad, iPhone and Android phones and tablets.
 
-Inkstead is in early development: the app shells and the shared core are being built (milestone M0 in the [roadmap](ROADMAP.md)). There is no usable build yet.
+[Website](https://inkstead.org/) · [Documentation](https://inkstead.org/docs/) · [Platform status](#platform-status) · [Build from source](CONTRIBUTING.md) · [Self-host sync](sync-server/README.md)
 
-## What it will do
+**0.1.0 pre-release** · Development is active on Apple and Android. Version 1.0 has no confirmed release date.
 
-- Handwriting with low latency, layers, shape recognition, rulers and a lasso, in the spirit of Goodnotes and Notability.
-- Markdown notes with wikilinks, backlinks, tags and templates. An existing Obsidian vault opens as is.
-- Read, highlight and annotate PDF and EPUB files with the pen.
-- Audio recordings tied to your ink, voice notes and on-device transcription.
-- Flashcards with spaced repetition, quizzes and a study timer.
-- Sync across iPad, Android and HarmonyOS for free through your own Google Drive, OneDrive or Dropbox, or live through the hosted Inkstead Sync service or a server you run yourself.
-- Open formats in an ordinary folder. Your notes stay readable without Inkstead.
-- Import from Goodnotes, Notability, Obsidian, Evernote and OneNote (sections and notebook packages, handwriting included).
+## Inside Inkstead
 
-Every feature is free. The only paid product is the hosted sync service, for people who don't want to use their own cloud or run a server.
+**iPad and iPhone** · Write on ruled paper with the pen tools, then find a notebook in the library.
 
-## Platforms
+<p>
+  <img src=".github/assets/ipad-notebook.webp" width="72%" alt="iPad notebook with the first law of thermodynamics circled in red and the pen palette open">
+  <img src=".github/assets/iphone-library.webp" width="23%" alt="iPhone library with search, recent notes, pinned notes and tags">
+</p>
 
-| Platform | Stack |
-|---|---|
-| iPadOS and iOS | Swift, SwiftUI |
-| Android | Kotlin, Jetpack Compose |
-| HarmonyOS NEXT | ArkTS, ArkUI |
-| Shared core | Rust |
+**Android tablet and phone** · Track a thesis chapter by chapter and follow links to related notes.
 
-The UI and the ink engine are native on each platform. Storage, Markdown, search, sync and the file formats are shared in the Rust core.
+<p>
+  <img src=".github/assets/markdown-tasks-tablet.webp" width="74%" alt="Android tablet showing a Markdown chapter table and checklist beside the library">
+  <img src=".github/assets/markdown-phone.webp" width="21%" alt="Android phone showing the same thesis outline with properties, links and a chapter table">
+</p>
 
-## Docs
+These screenshots use sample notes from pre-release builds. The interface may change before 1.0.
 
-- [Architecture](ARCHITECTURE.md)
-- [Roadmap](ROADMAP.md)
-- [Feature spec](docs/spec/00-overview.md)
-- [Decisions](docs/spec/decisions.md)
-- [Contributing](CONTRIBUTING.md)
+## What you can do today
+
+- **Write and draw.** Sketch on a whiteboard or a notebook page. Highlight a passage, move strokes with the lasso and organize drawings in layers.
+- **Connect notes.** Use Markdown links, backlinks and tags to navigate between ideas. Search across the library.
+- **Read and study.** Mark up PDFs, read EPUB books, record audio alongside handwriting and review flashcards with spaced repetition.
+- **Keep your files.** Markdown notes stay in `.md` files. Handwritten notebooks use `.ink` folders. PDF annotations live in a separate `.pdf.ink` folder, leaving the original PDF intact.
+- **Sync on your own terms.** Work offline or run the [sync server](sync-server/README.md) for end-to-end encrypted sync. See the [operations guide](sync-server/OPERATIONS.md) for deployment and recovery.
+
+## Platform status
+
+| Platform | Status |
+| --- | --- |
+| iPadOS and iOS | Active development. Apple Silicon Macs use the iPad app through Designed for iPad. |
+| Android phones and tablets | Active development. The app has no Google Play services dependency. BOOX, ChromeOS and Huawei devices running HarmonyOS 2–4 are Android targets pending hardware verification. |
+| HarmonyOS NEXT | Paused. The separate native implementation remains in the repository. |
+| Native desktop apps | Planned after 1.0 under milestone M11. |
+
+**Before 1.0** we are checking compact layouts and device compatibility. Store signing, real-world iCloud testing and beta feedback are still open. See the [release checklist](docs/release/ready-for-1.0.md) and [roadmap](ROADMAP.md).
+
+## Development
+
+The SwiftUI and Jetpack Compose apps share a Rust core through UniFFI. The core handles file formats, ink geometry, Markdown, search and sync.
+
+Start with the [build and contribution guide](CONTRIBUTING.md). The [architecture](ARCHITECTURE.md) explains how the apps fit together. The [product specification](docs/spec/00-overview.md) covers design goals, including work still in progress.
 
 ## License
 
