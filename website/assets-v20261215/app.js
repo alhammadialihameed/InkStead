@@ -256,6 +256,30 @@
         entry.target.classList.add('ik-arrive');
       }
     });
-    document.querySelectorAll('.desk, .pair-art, .systems').forEach(el => observer.observe(el));
+    document.querySelectorAll('.desk, .pair-art, .systems, .ik-fanbox').forEach(el => observer.observe(el));
   }
+})();
+
+// The six equal rows share the route's 288-unit coordinate space.
+(function () {
+  const sources = document.querySelector('.sources');
+  if (!sources) return;
+  const route = document.getElementById('route');
+  const sheet = document.querySelector('.traveller');
+  const motion = sheet.querySelector('animateMotion');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  function stop() {
+    sheet.classList.remove('moving');
+  }
+  motion.addEventListener('beginEvent', () => sheet.classList.add('moving'));
+  motion.addEventListener('endEvent', stop);
+  reduced.addEventListener('change', stop);
+  sources.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    const y = 24 + 48 * Number(button.dataset.pickValue);
+    route.setAttribute('d', 'M0 ' + y + 'C90 ' + y + ' 90 144 180 144');
+    if (reduced.matches || !motion.beginElement) return;
+    motion.beginElement();
+  });
 })();

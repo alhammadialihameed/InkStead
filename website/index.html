@@ -13,7 +13,7 @@
 <meta property="og:url" content="https://inkstead.org/">
 <meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
 <link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
-<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215c">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215d">
 <script>
 (function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
@@ -224,38 +224,53 @@
     <div class="ik-wrap" style="display:flex;flex-direction:column;align-items:center;gap:18px">
       <h2 class="ik-h2">One library.<br>Every kind of page.</h2>
       <p class="ik-lead" style="max-width:52ch">Handwriting, PDFs, EPUBs and Markdown sit side by side in an ordinary folder, and you can write on all of them.</p>
-      <div class="ik-fanbox">
-        <div class="ik-fan-item ik-fan0">
-          <div class="ik-sheet-preview">
-            <span style="font-family:var(--ik-font-mono);font-size:12px;color:#4b5b5d">Welcome.ink/page-01.inkj</span>
-            <strong style="font-family:var(--ik-font-read);font-size:17px">Handwriting</strong>
-            <span style="font-size:12px;line-height:1.55;color:#2c3a3c">Open vector ink format with pressure, tilt, layers, and shape recognition.</span>
-          </div>
-          <strong style="font-size:15px">Handwriting</strong>
-        </div>
-        <div class="ik-fan-item ik-fan1">
-          <div class="ik-sheet-preview">
-            <span style="font-family:var(--ik-font-mono);font-size:12px;color:#4b5b5d">Paper.pdf + .pdf.ink/</span>
-            <strong style="font-family:var(--ik-font-read);font-size:17px">2. Method</strong>
-            <span style="font-size:12px;line-height:1.55;color:#2c3a3c">Highlight and write on PDFs while keeping the original document untouched.</span>
-          </div>
-          <strong style="font-size:15px">PDF</strong>
-        </div>
-        <div class="ik-fan-item ik-fan2">
-          <div class="ik-sheet-preview" style="background:#fbf7ee">
-            <span style="font-family:var(--ik-font-mono);font-size:12px;color:#5b5344">Book.epub</span>
-            <strong style="font-family:var(--ik-font-read);font-size:17px">Chapter 1</strong>
-            <span style="font-family:var(--ik-font-read);font-size:12px;line-height:1.6;color:#28231a">Reflowable reading with margin notes, highlights, and low-glare Paper theme.</span>
-          </div>
-          <strong style="font-size:15px">EPUB</strong>
-        </div>
-        <div class="ik-fan-item ik-fan3">
-          <div class="ik-sheet-preview">
-            <span style="font-family:var(--ik-font-mono);font-size:12px;color:#4b5b5d">Thesis outline.md</span>
-            <span style="font-family:var(--ik-font-mono);font-size:11px;line-height:1.65;color:#152022"># Thesis outline<br>## Chapters<br>- [x] Drift check<br>- [ ] Book trap</span>
-          </div>
-          <strong style="font-size:15px">Markdown</strong>
-        </div>
+      <div class="ik-fanbox" role="group" aria-label="Explore a file format">
+        <button type="button" class="ik-fan-item" data-pick-group="paper" data-pick-value="ink" aria-pressed="true">
+          <span class="ik-sheet-preview ruled" aria-hidden="true">
+            <b>Lecture 14</b>
+            <svg viewBox="0 0 170 150" fill="none" stroke="#1b4dcc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 29q12-19 14-7T10 31L29 8Q16 36 30 27M35 14q-7 32 13 6l4-9M60 19h12m-13 6h12M80 14c19-9 10 23 0 17s10-24 13-10m-9 8 9 6m5-12h11m5-9 1 17 10-13 2 13 10-18"/>
+              <path d="M17 57v71h132M27 67q12 37 108 44M29 79q31 33 104 39M60 90l7 7-10 2"/>
+              <path stroke="#d34236" d="M91 46C34 48-5 40 4 22S97-4 137 8s18 33-61 36M103 80q31-26 48-12m-50 13 4-10m-4 10 13-1"/>
+            </svg>
+            <small>Lecture.ink</small>
+          </span>
+          Handwriting
+        </button>
+        <button type="button" class="ik-fan-item" data-pick-group="paper" data-pick-value="pdf" aria-pressed="false">
+          <span class="ik-sheet-preview report" aria-hidden="true">
+            <b>2. Method</b>
+            <span>We heated the gas at <mark>constant volume</mark> and measured the pressure.</span>
+            <svg viewBox="0 0 160 60" fill="none" stroke="currentColor">
+              <path d="M6 4v50h146M9 49l138-42" stroke="#275bde" stroke-width="2"/>
+              <path d="M20 43h1m17-2h1m20-12h1m25-3h1m22-9h1m21-4h1" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+            <small>Paper.pdf</small>
+          </span>
+          PDF
+        </button>
+        <button type="button" class="ik-fan-item" data-pick-group="paper" data-pick-value="epub" aria-pressed="false">
+          <span class="ik-sheet-preview book" aria-hidden="true">
+            <b>Chapter I</b>
+            <span>The tide had turned. Out beyond the harbour, a line of light crossed the water.</span>
+            <small>Book.epub</small>
+          </span>
+          EPUB
+        </button>
+        <button type="button" class="ik-fan-item" data-pick-group="paper" data-pick-value="md" aria-pressed="false">
+          <span class="ik-sheet-preview draft" aria-hidden="true">
+            <b># Thesis</b>
+            <code>## Outline<br><br>- [x] Data<br>- [ ] Figures<br>- [ ] Results<br><br><em>[[Lecture 14]]</em></code>
+            <small>Thesis.md</small>
+          </span>
+          Markdown
+        </button>
+      </div>
+      <div class="paper-notes" aria-live="polite">
+        <p data-panel-group="paper" data-panel-value="ink">Ink pages keep every stroke, including pressure, tilt and layers.</p>
+        <p data-panel-group="paper" data-panel-value="pdf" hidden>Highlights and ink stay beside the PDF in a separate folder. The original stays intact.</p>
+        <p data-panel-group="paper" data-panel-value="epub" hidden>Adjust the type size and keep your notes beside the text as it reflows.</p>
+        <p data-panel-group="paper" data-panel-value="md" hidden>Open your Markdown files in any text editor, complete with tasks and links.</p>
       </div>
     </div>
   </section>
@@ -266,6 +281,7 @@
       <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:16px">
         <h2 class="ik-h2">Move in without starting over.</h2>
         <p>Choose your current app or file type to see what carries over.</p>
+        <div class="import-map">
         <div class="sources" role="group" aria-label="Import from">
           <button type="button" data-pick-group="sw-app" data-pick-value="0" aria-pressed="true">Goodnotes</button>
           <button type="button" data-pick-group="sw-app" data-pick-value="1" aria-pressed="false">Notability</button>
@@ -273,6 +289,18 @@
           <button type="button" data-pick-group="sw-app" data-pick-value="3" aria-pressed="false">Evernote</button>
           <button type="button" data-pick-group="sw-app" data-pick-value="4" aria-pressed="false">OneNote</button>
           <button type="button" data-pick-group="sw-app" data-pick-value="5" aria-pressed="false">PDF &amp; .zip</button>
+        </div>
+          <svg class="import-path" viewBox="0 0 180 288" preserveAspectRatio="none" aria-hidden="true" fill="none">
+            <path id="route" d="M0 24C90 24 90 144 180 144" stroke="#a9c5ff" stroke-width="2.5" stroke-dasharray="5 6" vector-effect="non-scaling-stroke"/>
+            <g class="traveller">
+              <path fill="white" stroke="#2155ce" stroke-width="2" d="M-12-16H4L12-8V16H-12Z"/>
+              <path stroke="#2155ce" stroke-width="2" d="M4-16v8h8M-6-2H6M-6 4H6M-6 10H2"/>
+              <animateMotion begin="indefinite" dur=".78s" fill="remove" calcMode="spline" keyTimes="0;1" keyPoints="0;1" keySplines=".3 0 .2 1">
+                <mpath href="#route"/>
+              </animateMotion>
+            </g>
+          </svg>
+          <img width="74" height="74" src="/assets-v20261215/mark.svg?v=20261215b" alt="Inkstead">
         </div>
       </div>
       <div class="transfer" aria-live="polite">
@@ -574,6 +602,6 @@
   <a href="/privacy/">Privacy</a>
   <a href="/terms/">Terms</a>
 </footer>
-<script src="/assets-v20261215/app.js?v=20261215c" defer></script>
+<script src="/assets-v20261215/app.js?v=20261215d" defer></script>
 </body>
 </html>
