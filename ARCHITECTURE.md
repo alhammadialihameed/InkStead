@@ -1,115 +1,99 @@
 # Architecture
 
-Inkstead stores handwriting, Markdown, PDFs and EPUB books in one local folder. Apple and Android are the active clients. HarmonyOS NEXT is paused and appears here for reference.
+Inkstead has two active native clients and one shared Rust core. The core owns the library, document formats and editing rules. The clients capture input, draw the interface and provide access to platform services.
 
-## Principles
-
-1. **Native interfaces.** SwiftUI on iPhone and iPad and Jetpack Compose on Android handle controls, input capture and rendering.
-2. **Shared behavior.** The Rust core interprets touch input, computes stroke geometry and manages files, search, study and sync. UniFFI connects it to Swift and Kotlin.
-3. **Local files.** Only the core writes the library. Apps keep indexes and caches in private storage.
-4. **Offline use.** Writing and reading work offline. Remote model use is optional. Device credentials belong in the [platform secret store](docs/adr/0002-device-secrets-in-the-system-keystore.md).
+[Input and rendering](#input-and-rendering) · [File layout](#file-layout) · [Sync and backup](#sync-and-backup) · [Testing](#testing)
 
 ## Overview
 
-```
-┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
-│  iPadOS / iOS    │  │  Android         │  │  NEXT (paused)   │
-│  Swift, SwiftUI  │  │  Kotlin, Compose │  │  ArkTS, ArkUI    │
-│  UITouch/Pencil  │  │  MotionEvent     │  │  Pen Kit         │
-│  Metal renderer  │  │  front buffer    │  │  XComponent      │
-│  PDFKit          │  │  pdfium          │  │  PDF Kit         │
-└────────┬─────────┘  └────────┬─────────┘  └────────┬─────────┘
-         │ UniFFI (Swift)      │ UniFFI (Kotlin)     │ N-API (ohos-rs)
-         └─────────────┬───────┴─────────────┬───────┘
-                       ▼                     ▼
-        ┌─────────────────────────────────────────────┐
-        │  inkstead-core (Rust)                       │
-        │  library · markdown · links and backlinks   │
-        │  search index (SQLite FTS5) · ink format    │
-        │  live sync (CRDT, yrs) · WebDAV backup      │
-        │  flashcards · templates · todo.txt          │
-        │  calendar.txt · version history             │
-        │  whisper.cpp · OCR adapters                 │
-        └─────────────────────────────────────────────┘
+```text
+iPhone and iPad                         Android phones and tablets
+SwiftUI and UIKit                       Jetpack Compose and Android views
+       │ Swift bindings                       │ Kotlin bindings
+       └──────────────────┬───────────────────┘
+                          │ UniFFI
+                    inkstead-ffi
+                          │
+                    inkstead-core
+                     ├─ Local files and document formats
+                     ├─ Touch interpretation and stroke geometry
+                     ├─ Markdown, search and study
+                     └─ Sync client and backup
 ```
 
-### Why Rust for the core
+Lumen is the default interface on iOS and iPadOS 18+ and Android 10+ (API 29). Android runs without Google Play services. BOOX, ChromeOS and Huawei devices running HarmonyOS 2–4 are Android targets pending hardware verification.
 
-- The active clients use UniFFI. The paused HarmonyOS NEXT client uses N-API.
-- The libraries we need already exist: comrak (CommonMark and GFM), SQLite, WebDAV, EPUB parsing, yrs.
-- Shared tests cover behavior used by both active clients.
+The separate HarmonyOS NEXT client and its Rust bridge are paused. The [roadmap](ROADMAP.md#platform-status) distinguishes the intended Designed for iPad route on Apple Silicon from the native desktop apps planned after 1.0.
 
-## Per platform
+## Input and rendering
 
-| Area | iPad and iPhone | Android | HarmonyOS NEXT (paused) |
-|---|---|---|---|
-| Language and UI | Swift, SwiftUI (UIKit where needed) | Kotlin, Jetpack Compose | ArkTS, ArkUI |
-| Pen input | Apple Pencil: pressure, tilt, hover, squeeze, double tap | MotionEvent with pressure and tilt, prediction via androidx.input | Pen Kit, touch events with pressure |
-| Ink rendering | Custom Metal renderer (PencilKit only as a latency reference) | Front-buffer rendering via androidx.graphics | XComponent with native rendering |
-| PDF | PDFKit | pdfium through the core | PDF Kit |
-| Audio | AVAudioEngine + whisper.cpp | AudioRecord + whisper.cpp | AudioCapturer + whisper.cpp |
-| Storage | Files app, iCloud Drive | Storage Access Framework | File picker and app sandbox |
+1. The native view reports touch samples, including input type, position, time and available pressure or tilt data.
+2. The [touch arbiter](core/crates/inkstead-core/src/touch.rs) interprets the sequence as drawing, scrolling, zooming or another action. [ADR 0001](docs/adr/0001-touch-meaning-decided-in-core.md) explains why these decisions are shared.
+3. The platform renders feedback while the core computes stroke geometry and writes completed edits to the document.
 
-Stroke geometry is computed in the core. Each platform captures input and renders natively, but the points (position, pressure, tilt, time) go to the core in one format, so a page written on an iPad looks exactly the same on Android.
+| Responsibility | iPhone and iPad | Android |
+| --- | --- | --- |
+| Input | UIKit touch events and Apple Pencil on supported iPads | MotionEvent for touch and stylus input |
+| Ink | Metal renderer | AndroidX front-buffer renderer with a fallback drawing path |
+| PDF | PDFKit for display. Tile rendering can use PDFium through the core with a PDFKit fallback. | PDFium through the core |
+| File access | Files and document providers | Storage Access Framework |
+| Device secrets | Keychain with device-only protection | Android Keystore and app storage excluded from backup |
+
+The Apple and Android apps register a platform implementation of [SecretStore](core/crates/inkstead-core/src/secrets.rs). A temporarily unavailable store can be retried. Missing keys for an existing library require recovery. Silently replacing them could make encrypted data inaccessible. See [ADR 0002](docs/adr/0002-device-secrets-in-the-system-keystore.md).
 
 ## File layout
 
-```
+Only the core writes the library. This example shows an unencrypted library with one notebook and two annotated documents.
+
+```text
 MyLibrary/
-├── .inkstead/              library settings, per-device CRDT log (crdt/)
-├── Courses/
-│   ├── Biology.md          Markdown note
-│   ├── Biology.ink/        handwritten notebook
-│   │   ├── book.json       page order, templates, layers
-│   │   ├── p-<ULID>.inkj   strokes and objects for one page (open JSON format)
-│   │   ├── p-<ULID>.svg    preview, readable without Inkstead
-│   │   ├── assets/         images and stickers
-│   │   ├── audio/          recordings with timestamps
-│   │   └── cover.webp      cover
-│   ├── Chapter3.pdf
-│   ├── Chapter3.pdf.ink/   pen strokes on the PDF, one .inkj per PDF page
-│   └── Chapter3.pdf.md     highlights and notes as readable Markdown
-├── Books/
-│   ├── Novel.epub
-│   └── Novel.epub.md
-├── Flashcards/Biology.md   cards in Markdown
-├── todo.txt
-└── calendar.txt
+├── .inkstead/
+│   ├── library.json
+│   └── crdt/<device-id>/
+├── Biology.md
+├── Biology.ink/
+│   ├── book.json
+│   ├── p-<ULID>.inkj
+│   ├── p-<ULID>.svg
+│   ├── assets/
+│   └── audio/
+├── Chapter3.pdf
+├── Chapter3.pdf.ink/
+├── Chapter3.pdf.md
+├── Novel.epub
+└── Novel.epub.md
 ```
 
-The search index and caches (SQLite) live in the app's private storage, never in the library. That keeps databases out of cloud folders.
-
-- **Markdown:** CommonMark and GFM (GFM wins on conflicts), Obsidian-style wikilinks, KaTeX, Mermaid, Pandoc columns. An existing Obsidian vault works without changes.
-- **Ink (`.inkj`):** an open, versioned JSON format, one file per page. Spec in [docs/formats/ink-format.md](docs/formats/ink-format.md).
-- **Annotations** on PDF and EPUB are stored as Markdown next to the file ([annotation format](docs/formats/annotation-format.md)). The original file is never modified unless you export.
+- **Markdown.** The core parses Markdown with comrak and indexes text with SQLite FTS5. Search indexes and caches stay in app-private storage.
+- **Notebooks.** `book.json` records page order. Each [ink page](docs/formats/ink-format.md) has a JSON file and an SVG preview. The [library manifest](docs/formats/library-format.md) records the cover selection. Custom cover images live in the notebook's assets.
+- **Annotations.** PDF ink lives in a separate notebook. PDF and EPUB highlights and notes use [Markdown sidecar files](docs/formats/annotation-format.md). The source documents stay intact.
+- **Study data.** The hidden library folder also holds [review history](docs/formats/study-format.md). Include it when backing up the library.
 
 ## Sync and backup
 
-The [sync client](docs/formats/sync-client.md) uses yrs in the shared core to merge offline edits. The regular files remain readable outside the app.
+Reading and writing work offline. The [sync client](docs/formats/sync-client.md) uses yrs to merge concurrent changes. Each device writes its own log under `.inkstead/crdt/`.
 
-- **Self-hosting.** The [Rust server](sync-server/README.md) relays encrypted data. See [operations](sync-server/OPERATIONS.md) for deployment and recovery.
-- **Direct sync.** Devices can exchange changes over a [local network](docs/formats/lan-sync.md).
-- **Cloud storage.** The [cloud sync format](docs/formats/cloud-sync.md) describes how clients exchange encrypted changes through storage providers. Real-account iCloud validation is still open.
-- **Backup.** The core supports [encrypted archives](docs/formats/backup-encryption.md) and [WebDAV backups](docs/formats/webdav-backup.md).
+| Option | How it works |
+| --- | --- |
+| [Self-hosted server](sync-server/README.md) | The Rust server relays end-to-end encrypted changes. The client and server share the [protocol definitions](proto/sync.proto). |
+| [Local network](docs/formats/lan-sync.md) | Devices exchange changes directly on the same network. |
+| [Cloud storage](docs/formats/cloud-sync.md) | Clients exchange encrypted changes through storage providers. Real-account iCloud validation remains open. |
+
+Sync propagates edits and deletions. Keep independent backups for recovery. See [encrypted archives](docs/formats/backup-encryption.md), [WebDAV backups](docs/formats/webdav-backup.md) and [server recovery](sync-server/OPERATIONS.md#recovery).
 
 ## Repository layout
 
-```
-inkstead/
-├── core/          Rust core (cargo workspace)
-├── sync-server/   inkstead-sync (Rust, Docker)
-├── apple/         Xcode project, iPadOS and iOS
-├── android/       Gradle project
-├── harmony/       HarmonyOS NEXT project (paused)
-├── design/        design tokens (JSON) and HTML prototypes per flow
-├── docs/          specs: ink format, library, sync, feature spec
-├── ROADMAP.md
-├── ARCHITECTURE.md
-└── README.md
-```
+| Path | Responsibility |
+| --- | --- |
+| [core](core/) | Rust workspace with the [shared core](core/crates/inkstead-core/) and [UniFFI bridge](core/crates/inkstead-ffi/) |
+| [apple](apple/) and [android](android/) | Native apps, platform integrations and UI tests |
+| [proto](proto/) and [sync-server](sync-server/) | Shared wire format and independently deployed server |
+| [design](design/) and [tools](tools/) | Design tokens, generators and checks |
+| [docs](docs/) | Format references, decisions, specifications and release criteria |
+| `harmony/` and `core/crates/inkstead-ohos/` | Paused HarmonyOS NEXT implementation |
 
 ## Testing
 
-- Core: unit tests plus fixture files (huge Markdown, real Obsidian vaults, corrupted files).
-- Apps: UI tests for the main flows, and pen latency measured on real tablets.
-- [GitHub workflows](.github/workflows/README.md) run manually. See the [contribution guide](CONTRIBUTING.md) for local checks.
+Core tests cover shared behavior and recorded touch sequences. Native tests exercise the platform integrations. Physical pen latency, simultaneous editing across devices and real-account checks remain part of [release validation](ROADMAP.md#before-release).
+
+See the [contribution guide](CONTRIBUTING.md) for local checks and the [workflow index](.github/workflows/README.md) for manual GitHub workflows. Report security issues through the [private reporting process](SECURITY.md).
