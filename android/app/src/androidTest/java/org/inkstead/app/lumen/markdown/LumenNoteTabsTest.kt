@@ -250,8 +250,14 @@ class LumenNoteTabsTest {
             val properties = compose.onNodeWithTag("lumenProperties").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val panel = compose.onNodeWithTag("infoPanel").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             android.util.Log.i("LumenTabLayout", "pane=$pane editor=$editor properties=$properties info=$panel")
-            assertTrue("Editor $editor and properties $properties beside Info $panel",
-                !panel.isEmpty && editor.right <= panel.left && properties.right <= panel.left &&
+            val rtl = compose.activity.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+            val beside = if (rtl) {
+                panel.right <= editor.left && panel.right <= properties.left
+            } else {
+                editor.right <= panel.left && properties.right <= panel.left
+            }
+            assertTrue("Editor $editor and properties $properties beside Info $panel, rtl=$rtl",
+                !panel.isEmpty && beside &&
                     properties.top < panel.bottom && properties.bottom > panel.top,
             )
         }
