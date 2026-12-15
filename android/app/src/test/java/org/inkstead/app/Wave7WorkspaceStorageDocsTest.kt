@@ -22,7 +22,6 @@ import org.inkstead.app.reader.ExcerptCollection
 import org.inkstead.app.reader.ExcerptEntry
 import org.inkstead.app.reader.ExportChoice
 import org.inkstead.app.reader.ExportType
-import org.inkstead.app.reader.PdfPasswordDetector
 import org.inkstead.app.reader.PdfPasswordVault
 import org.inkstead.app.reader.ShareReceivePlanner
 import org.inkstead.app.sync.DeviceSecretStore
@@ -310,18 +309,6 @@ class Wave7WorkspaceStorageDocsTest {
         vault.remove(pdfPath)
         assertNull(vault.get(pdfPath))
         assertFalse(vault.hasSaved(pdfPath))
-
-        // Detector recognizes error text and /Encrypt trailer.
-        assertTrue(PdfPasswordDetector.isPasswordError("PDFium: password required"))
-        assertFalse(PdfPasswordDetector.isPasswordError("file not found"))
-
-        val tmpPdf = Files.createTempFile("enc", ".pdf").toFile()
-        try {
-            tmpPdf.writeText("%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Encrypt 2 0 R >>\n%%EOF")
-            assertTrue(PdfPasswordDetector.hasEncryptDictionary(tmpPdf))
-        } finally {
-            tmpPdf.delete()
-        }
     }
 
     // ------------------------------------------------------------------ 9. Look up & 11. Web page

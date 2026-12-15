@@ -20,6 +20,8 @@ import org.inkstead.app.document.TextRun
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.InkPageHandle
 import org.inkstead.app.library.LibraryItem
+import org.inkstead.app.reader.PdfOpenException
+import org.inkstead.core.InksteadException
 import org.inkstead.core.InkDocument
 import org.inkstead.core.DocHit as FfiDocHit
 import org.inkstead.core.DocKind as FfiDocKind
@@ -47,7 +49,22 @@ object NativeDocuments : DocumentSupport {
         (library as? NativeLibrary)?.lib ?: throw IllegalArgumentException("Documents need a library opened by the native core")
 
     override fun openDocument(library: InkLibraryHandle, path: String): DocumentHandle =
-        NativeDocument(path, ffi(library).openDocument(path))
+        open(path) { ffi(library).openDocument(path) }
+
+    override fun openPdfWithPassword(library: InkLibraryHandle, path: String, password: String?): DocumentHandle =
+        open(path) { ffi(library).openPdfWithPassword(path, password) }
+
+    private inline fun open(path: String, read: () -> InkDocument): DocumentHandle = try {
+        NativeDocument(path, read())
+    } catch (_: InksteadException.PdfPasswordRequired) {
+        throw PdfOpenException.Required()
+    } catch (_: InksteadException.PdfPasswordIncorrect) {
+        throw PdfOpenException.Incorrect()
+    } catch (_: InksteadException.PdfOpenCancelled) {
+        throw PdfOpenException.Cancelled()
+    } catch (_: InksteadException.Locked) {
+        throw PdfOpenException.Locked()
+    }
 
     override fun saveWebNote(library: InkLibraryHandle, url: String, parent: String): org.inkstead.app.document.WebNoteResult =
         ffi(library).saveWebNote(url, parent).app()

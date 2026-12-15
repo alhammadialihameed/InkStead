@@ -3,11 +3,19 @@
 package org.inkstead.app.reader
 
 import android.content.Context
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +32,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.io.File
-import java.io.RandomAccessFile
 import java.security.MessageDigest
 import org.inkstead.app.R
 import org.inkstead.app.design.InkTokens.Spacing
@@ -37,7 +44,6 @@ import org.inkstead.app.sync.SealedFiles
 import org.inkstead.app.sync.SecretRead
 import org.inkstead.inkdesign.InkButton
 import org.inkstead.inkdesign.InkButtonStyle
-import org.inkstead.inkdesign.InkCheckboxRow
 import org.inkstead.inkdesign.InkPasswordField
 
 /**
@@ -86,52 +92,25 @@ class PdfPasswordVault(private val store: DeviceSecretStore) {
     }
 }
 
-/** Detects whether a PDF open failure or file header indicates password protection. */
-object PdfPasswordDetector {
-    fun isPasswordError(message: String?): Boolean {
-        val text = message.orEmpty().lowercase()
-        return "password" in text || "encrypted" in text || "security handler" in text
-    }
-
-    /**
-     * Checks the tail (and head) of a PDF file for an `/Encrypt` dictionary entry without loading
-     * large PDFs into memory.
-     */
-    fun hasEncryptDictionary(file: File?): Boolean {
-        if (file == null || !file.isFile || file.length() < 8L) return false
-        return runCatching {
-            RandomAccessFile(file, "r").use { raf ->
-                val len = raf.length()
-                val tailSize = minOf(len, 65_536L).toInt()
-                raf.seek(len - tailSize)
-                val tail = ByteArray(tailSize)
-                raf.readFully(tail)
-                val tailStr = String(tail, Charsets.ISO_8859_1)
-                if ("/Encrypt" in tailStr) return@use true
-                val headSize = minOf(len, 16_384L).toInt()
-                raf.seek(0L)
-                val head = ByteArray(headSize)
-                raf.readFully(head)
-                "/Encrypt" in String(head, Charsets.ISO_8859_1)
-            }
-        }.getOrDefault(false)
-    }
-}
-
-/**
- * Full-screen password prompt for a password-protected PDF (Flow 4: "Remember on this device").
- * Uses exclusively Ink* design system controls.
- */
+/** Passwords live only in this prompt and the current native open call. */
 @Composable
 internal fun PdfPasswordPrompt(
     path: String,
     wrongPassword: Boolean,
-    onUnlock: (password: String, rememberOnDevice: Boolean) -> Unit,
+    onUnlock: (password: String) -> Unit,
     onCancel: () -> Unit,
 ) {
     val ink = LocalInkColors.current
     var password by remember { mutableStateOf("") }
-    var rememberOnDevice by remember { mutableStateOf(false) }
+
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(focus) { focus.requestFocus() }
+    fun submit() {
+        val entered = password
+        if (entered.isEmpty()) return
+        password = ""
+        onUnlock(entered)
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -139,7 +118,8 @@ internal fun PdfPasswordPrompt(
         modifier = Modifier
             .widthIn(max = 420.dp)
             .fillMaxWidth()
-            .padding(Spacing.s6)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
             .testTag("pdfPasswordPrompt"),
     ) {
         Text(
@@ -160,13 +140,11 @@ internal fun PdfPasswordPrompt(
             showLabel = stringResource(R.string.pdf_password_show),
             hideLabel = stringResource(R.string.pdf_password_hide),
             error = if (wrongPassword) stringResource(R.string.pdf_password_wrong) else null,
-            modifier = Modifier.fillMaxWidth().testTag("pdfPasswordField"),
-        )
-        InkCheckboxRow(
-            label = stringResource(R.string.pdf_password_remember),
-            checked = rememberOnDevice,
-            onCheckedChange = { rememberOnDevice = it },
-            modifier = Modifier.fillMaxWidth().testTag("pdfPasswordRemember"),
+            keyboardActions = KeyboardActions(onDone = { submit() }),
+            fieldModifier = Modifier.focusRequester(focus).testTag("pdfPasswordField"),
+            modifier = Modifier.semantics {
+                if (wrongPassword) liveRegion = LiveRegionMode.Polite
+            },
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.End),
@@ -180,11 +158,7 @@ internal fun PdfPasswordPrompt(
             )
             InkButton(
                 stringResource(R.string.open),
-                onClick = {
-                    val entered = password
-                    password = ""
-                    onUnlock(entered, rememberOnDevice)
-                },
+                onClick = ::submit,
                 enabled = password.isNotEmpty(),
                 modifier = Modifier.testTag("pdfPasswordOpen"),
             )
