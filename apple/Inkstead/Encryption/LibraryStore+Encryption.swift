@@ -125,12 +125,27 @@ extension LibraryStore {
     /// or goes; the core decides whether the auto-lock time has passed.
     func lockEncryptionIfIdle(inBackground: Bool) {
         guard let backend, encryption.isUnlocked else { return }
-        _ = try? backend.lockEncryptionIfIdle(inBackground: inBackground)
+        do {
+            if try backend.lockEncryptionIfIdle(inBackground: inBackground) { refreshEncryption() }
+        } catch {
+            // The core can still drop the keys after a save fails.
+            refreshEncryption()
+            errorMessage = EncryptionFailure(error).message
+        }
     }
 
     func lockEncryptionNow() {
-        try? backend?.lockEncryption()
-        Announcer.say(AL.tr("Encrypted notes locked"), important: true)
+        guard let backend else { return }
+        do {
+            try backend.lockEncryption()
+            refreshEncryption()
+            if encryption.isSetUp && !encryption.isUnlocked {
+                Announcer.say(AL.tr("Encrypted notes locked"), important: true)
+            }
+        } catch {
+            refreshEncryption()
+            errorMessage = EncryptionFailure(error).message
+        }
     }
 
     /// "Encrypt…" in the item menu.

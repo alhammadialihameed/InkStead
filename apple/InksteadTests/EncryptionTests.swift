@@ -100,6 +100,7 @@ final class EncryptionTests: XCTestCase {
     }
 
     #if canImport(InksteadCore)
+    @MainActor
     func testCoreEncryptsAndRefusesWhileLocked() throws {
         // scrypt runs at the real work factor: a few seconds each in a debug build.
         let root = FileManager.default.temporaryDirectory.appending(path: "enc-\(UUID().uuidString)")
@@ -117,7 +118,15 @@ final class EncryptionTests: XCTestCase {
         XCTAssertEqual(encrypted.path, "Diary.md.age")
         XCTAssertEqual(encrypted.name, "Diary")
         XCTAssertTrue(encrypted.encrypted)
-        try library.lockEncryption()
+        let store = LibraryStore(backend: library)
+        store.refreshEncryption()
+        let original = try library.openNote(encrypted.path)
+        let draft = "Last edit before locking"
+        try original.setText(draft)
+        // Lock before the editor's debounce timer fires.
+        store.lockEncryptionNow()
+        XCTAssertFalse(store.encryption.isUnlocked)
+        XCTAssertNil(store.errorMessage)
         XCTAssertThrowsError(try library.openNote(encrypted.path)) {
             XCTAssertEqual(EncryptionFailure($0), .locked)
         }
@@ -125,7 +134,18 @@ final class EncryptionTests: XCTestCase {
             XCTAssertEqual(EncryptionFailure($0), .wrongPassword)
         }
         try library.unlockEncryption(password: "correct horse battery staple")
-        _ = try library.openNote(encrypted.path)
+        store.refreshEncryption()
+        let fresh = try library.openNote(encrypted.path)
+        XCTAssertFalse(original === fresh)
+        XCTAssertEqual(fresh.text(), draft)
+        try library.setEncryptionAutoLock(minutes: 0)
+        let last = "Last edit before backgrounding"
+        try fresh.setText(last)
+        store.lockEncryptionIfIdle(inBackground: true)
+        XCTAssertFalse(store.encryption.isUnlocked)
+        XCTAssertNil(store.errorMessage)
+        try library.unlockEncryption(password: "correct horse battery staple")
+        XCTAssertEqual(try library.openNote(encrypted.path).text(), last)
     }
     #endif
 }
