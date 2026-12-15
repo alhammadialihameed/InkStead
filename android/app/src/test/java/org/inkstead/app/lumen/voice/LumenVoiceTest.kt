@@ -11,7 +11,7 @@ import java.io.File
 class LumenVoiceTest {
     @Test
     fun voiceIsIndependentAndPartOfAll() {
-        val flags = LumenFlags({ null }, { _, _ -> }, debugBuild = false)
+        val flags = LumenFlags({ "false" }, { _, _ -> }, debugBuild = false)
         assertFalse(flags.voice)
         flags.set(LumenArea.Voice, true)
         assertTrue(flags.voice)

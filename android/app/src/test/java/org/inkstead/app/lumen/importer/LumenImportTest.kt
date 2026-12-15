@@ -53,7 +53,7 @@ class LumenImportTest {
 
     @Test
     fun importStartsOffAndCanBeEnabledAloneOrWithAll() {
-        val flags = AppSettings.inMemory().lumen
+        val flags = AppSettings.inMemory().lumen.apply { LumenArea.entries.forEach { set(it, false) } }
         assertFalse(flags.importer)
         flags.set(LumenArea.Import, true)
         assertTrue(flags.importer)

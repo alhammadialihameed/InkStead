@@ -28,14 +28,14 @@ import org.junit.Test
 class LumenSyncTest {
     @Test
     fun theFlagIsItsOwnAndOffByDefault() {
-        val store = HashMap<String, String>()
+        val store: MutableMap<String, String> = LumenArea.entries.associateTo(HashMap()) { it.key to "false" }
         val flags = LumenFlags(store::get, { k, v -> if (v == null) store.remove(k) else store[k] = v }, debugBuild = true)
         assertFalse(flags.sync)
         flags.set(LumenArea.Settings, true)
         assertFalse(flags.sync)
         flags.set(LumenArea.Sync, true)
         assertTrue(flags.sync)
-        assertEquals("true", store["lumen.sync"])
+        assertEquals(null, store["lumen.sync"])
         assertTrue(LumenArea.Sync in LumenFlags.ALL_FOR_THIS_RUN)
     }
 

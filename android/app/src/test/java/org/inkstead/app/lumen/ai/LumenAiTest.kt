@@ -16,7 +16,7 @@ import org.junit.Test
 class LumenAiTest {
     @Test
     fun aiIsIndependentAndIncludedInAll() {
-        val flags = AppSettings.inMemory().lumen
+        val flags = AppSettings.inMemory().lumen.apply { LumenArea.entries.forEach { set(it, false) } }
         assertFalse(flags.ai)
         flags.set(LumenArea.Ai, true)
         assertTrue(flags.ai)

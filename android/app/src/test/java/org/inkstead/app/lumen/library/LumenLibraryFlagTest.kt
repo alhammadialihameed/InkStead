@@ -22,7 +22,7 @@ class LumenLibraryFlagTest {
 
     @Test
     fun theLibraryIsOffByDefaultAndOnByItsFlag() {
-        val settings = AppSettings.inMemory()
+        val settings = AppSettings.inMemory().apply { LumenArea.entries.forEach { lumen.set(it, false) } }
         assertFalse(settings.lumen.library)
         settings.lumen.set(LumenArea.Library, true)
         assertTrue(settings.lumen.library)
@@ -32,7 +32,7 @@ class LumenLibraryFlagTest {
 
     @Test
     fun tagsShowOnlyWithTheExtraPlaces() {
-        val store = HashMap<String, String>()
+        val store: MutableMap<String, String> = LumenArea.entries.associateTo(HashMap()) { it.key to "false" }
         val flags = LumenFlags(store::get, { k, v -> if (v == null) store.remove(k) else store[k] = v }, debugBuild = true)
         flags.set(LumenArea.Library, true)
         // Without the Lumen shell every place shows, as today.

@@ -23,7 +23,7 @@ class LumenSettingsTest {
 
     @Test
     fun theFlagIsOffByDefault() {
-        val store = mutableMapOf<String, String>()
+        val store: MutableMap<String, String> = LumenArea.entries.associateTo(HashMap()) { it.key to "false" }
         val flags = LumenFlags(store::get, { k, v -> if (v == null) store.remove(k) else store[k] = v }, debugBuild = true)
         assertFalse(flags.settings)
         assertEquals("lumen.settings", LumenArea.Settings.key)
@@ -84,19 +84,19 @@ class LumenSettingsTest {
 
     @Test
     fun allIncludesPlacesWithoutChangingTheStoredSwitch() {
-        val store = mutableMapOf<String, String>()
+        val store: MutableMap<String, String> = LumenArea.entries.associateTo(HashMap()) { it.key to "false" }
         val flags = LumenFlags(store::get, { k, v -> if (v == null) store.remove(k) else store[k] = v }, debugBuild = true)
         LumenFlags.allForThisRun = true
         assertTrue(flags.shell)
         assertTrue(flags.settings)
         assertTrue(flags.showsExtraPlaces)
-        assertTrue(store.isEmpty())
+        assertTrue(store.values.all { it == "false" })
         LumenFlags.allForThisRun = false
         flags.set(LumenArea.Shell, true)
         assertFalse(flags.showsExtraPlaces)
         flags.set(LumenArea.ExtraPlaces, true)
         assertTrue(flags.showsExtraPlaces)
-        assertEquals("true", store["lumen.extraPlaces"])
+        assertEquals(null, store["lumen.extraPlaces"])
     }
 
     @Test

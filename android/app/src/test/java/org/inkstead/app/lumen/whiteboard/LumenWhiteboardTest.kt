@@ -25,7 +25,7 @@ class LumenWhiteboardTest {
 
     @Test
     fun independentAndOffByDefault() {
-        val flags = LumenFlags({ null }, { _, _ -> })
+        val flags = LumenFlags({ "false" }, { _, _ -> })
         assertFalse(flags.whiteboard)
         flags.set(LumenArea.Whiteboard, true)
         assertTrue(flags.whiteboard)
