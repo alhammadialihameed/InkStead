@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.scan
 
+import org.junit.Assert.assertTrue
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -27,13 +29,11 @@ import java.io.File
 import java.util.Locale
 import org.inkstead.app.R
 import org.inkstead.app.design.InksteadTheme
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.scan.ScanFilter
 import org.inkstead.app.scan.ScanFlow
 import org.inkstead.app.scan.ScanOrigin
 import org.inkstead.app.scan.ScanPage
 import org.inkstead.app.scan.ScanReviewScreen
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -73,10 +73,10 @@ class LumenScanScreenTest {
         return ScanPage(id, file.path, 900, 1200)
     }
 
-    private fun open(enabled: Boolean, language: String = "en", dark: Boolean = false) {
+    private fun open(cleanInstall: Boolean, language: String = "en", dark: Boolean = false) {
         flow.add(listOf(sample(1, "The pendulum"), sample(2, "Results")))
         flow.selected = 0
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Scan, enabled) }
+        val settings = lumenTestSettings(cleanInstall)
         val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val resources = context.createConfigurationContext(config).resources
         compose.setContent {
@@ -98,11 +98,11 @@ class LumenScanScreenTest {
     }
 
     @Test
-    fun offKeepsTheClassicStrip() {
+    fun upgradedScanScreenUsesLumen() {
         open(false)
         compose.onNodeWithTag("scanStrip").assertIsDisplayed()
-        compose.onNodeWithTag("scanFilter-Colour").assertDoesNotExist()
-        compose.onNodeWithTag("lumen.scan.actions").assertDoesNotExist()
+        compose.onNodeWithTag("scanFilter-Colour").assertExists()
+        compose.onNodeWithTag("lumen.scan.actions").assertExists()
     }
 
     @Test

@@ -10,7 +10,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.StrokeInput
@@ -66,7 +66,7 @@ class LiveMathProbeTest {
         val repository = InkRepository(CoreBridge.core, File(root, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
         val id = repository.createNotebook("Probe").id
         compose.runOnUiThread { controller = repository.openEditor(id) }
-        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
 
         // Strokes one after another in time, as a hand writes them (LiveMathTest restarts every stroke at 0 ms).

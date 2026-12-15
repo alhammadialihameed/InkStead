@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.study
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.material3.SnackbarHostState
@@ -17,10 +18,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.study.StudyScreen
 import org.inkstead.app.study.study
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
 import org.junit.Rule
@@ -41,7 +40,7 @@ class LumenStudyScreenTest {
         dir.deleteRecursively()
     }
 
-    private fun show(lumen: Boolean) {
+    private fun show(cleanInstall: Boolean) {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(CoreBridge.core, File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
         val library = repository.library
@@ -62,7 +61,7 @@ class LumenStudyScreenTest {
         cards.take(3).forEachIndexed { index, card ->
             study.rate(card.id, 3, 18_000, now - (2 - index) * 86_400_000L)
         }
-        val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Study, lumen) }
+        val settings = lumenTestSettings(cleanInstall)
         val snackbar = SnackbarHostState()
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
@@ -85,10 +84,10 @@ class LumenStudyScreenTest {
     }
 
     @Test
-    fun flagOffKeepsTheOriginalOverview() {
+    fun upgradedStudyScreenUsesLumen() {
         show(false)
+        compose.onNodeWithTag("lumenStudy").assertIsDisplayed()
+        compose.onNodeWithTag("studyStatistics").performScrollTo().performClick()
         compose.onNodeWithTag("studyTabs").assertIsDisplayed()
-        compose.onNodeWithTag("studyMoreActions").assertExists()
-        compose.onNodeWithTag("lumenStudy").assertDoesNotExist()
     }
 }

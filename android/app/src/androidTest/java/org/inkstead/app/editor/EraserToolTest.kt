@@ -2,7 +2,6 @@
 
 package org.inkstead.app.editor
 
-import org.junit.Assume.assumeTrue
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -16,7 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.EraserMode
@@ -55,7 +54,7 @@ class EraserToolTest {
         compose.runOnUiThread {
             controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
         }
-        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
     }
 
@@ -72,8 +71,8 @@ class EraserToolTest {
 
     @Test
     fun tappingTheActiveEraserTogglesTheMode() {
-        // The tray's eraser says its mode; a phone picks tools from the fan (A6).
-        assumeTrue("the floating tray", !compose.hasPhoneToolbar())
+        // The Lumen eraser announces the current mode.
+        compose.onNodeWithTag("lumen.tray").assertExists()
         val eraser = compose.onNodeWithTag("tool-Eraser")
         eraser.performClick()
         compose.waitForIdle()

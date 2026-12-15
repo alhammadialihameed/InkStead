@@ -22,7 +22,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.ink.StubCore
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LibraryScreen
 import org.inkstead.app.ui.LocalAppSettings
@@ -113,10 +112,7 @@ class LumenTitleCollapseFrameTest {
     fun theLibraryStaysAtItsTitleWhenRecentAndTheCardArriveLate() {
         val repository = InkRepository(StubCore(), "lumen-title-collapse", null, { null }, { Handler(Looper.getMainLooper()).post(it) })
         val notes = (1..30).map { repository.library.createNote("", "Note $it") }
-        val settings = AppSettings.inMemory().also {
-            it.lumen.set(LumenArea.Shell, true)
-            it.lumen.set(LumenArea.Library, true)
-        }
+        val settings = AppSettings.inMemory()
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 InksteadTheme { LibraryScreen(repository, settings, "", SnackbarHostState(), onOpen = {}, onFolder = {}) }

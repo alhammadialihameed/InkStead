@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.ai
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
@@ -41,8 +42,6 @@ import org.inkstead.app.ai.Passage
 import org.inkstead.app.ai.SourceKind
 import org.inkstead.app.design.InkTokens.Spacing
 import org.inkstead.app.design.InksteadTheme
-import org.inkstead.app.lumen.LumenArea
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.inkdesign.LumenCanvas
 import org.junit.Assert.assertEquals
@@ -60,7 +59,7 @@ class LumenAiSheetTest {
     private lateinit var sourceLabel: String
     private lateinit var madeLabel: String
 
-    private fun show(enabled: Boolean) {
+    private fun show(cleanInstall: Boolean) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val arabic = review == "ar"
         val config = Configuration(context.resources.configuration).apply {
@@ -80,7 +79,7 @@ class LumenAiSheetTest {
             engine = EngineInfo("local", "Local", "", "", false, 1024),
         )
         val entry = AskEntry(question, outcome = outcome, running = false)
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Ai, enabled) }
+        val settings = lumenTestSettings(cleanInstall)
         compose.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
@@ -101,9 +100,9 @@ class LumenAiSheetTest {
     }
 
     @Test
-    fun classicSheet() {
+    fun upgradedAiSheetUsesLumen() {
         show(false)
-        compose.onNodeWithTag("lumenAiOutput").assertDoesNotExist()
+        compose.onNodeWithTag("lumenAiOutput").assertExists()
         compose.onNodeWithContentDescription(sourceLabel).performScrollTo().performClick()
         compose.runOnIdle { assertEquals("lab", opened?.id) }
     }

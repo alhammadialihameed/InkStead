@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.share
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import android.os.SystemClock
 import android.text.format.Formatter
@@ -32,7 +33,6 @@ import org.inkstead.app.editor.NotebookExportOptions
 import org.inkstead.app.editor.NotebookExportPages
 import org.inkstead.app.exchange.WaitingExports
 import org.inkstead.app.library.ItemKind
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.reader.ExportSheet
 import org.inkstead.app.reader.ExportType
 import org.inkstead.app.reader.PdfExportOptions
@@ -50,8 +50,8 @@ import org.junit.runner.RunWith
 class LumenShareSheetTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun show(lumen: Boolean, content: @Composable () -> Unit) {
-        val settings = AppSettings.inMemory().apply { this.lumen.set(LumenArea.Share, lumen) }
+    private fun show(cleanInstall: Boolean, content: @Composable () -> Unit) {
+        val settings = lumenTestSettings(cleanInstall)
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 InksteadTheme(content = content)
@@ -70,7 +70,7 @@ class LumenShareSheetTest {
             setLocale(if (arabic) Locale.forLanguageTag("ar") else Locale.ENGLISH)
         }
         val resources = context.createConfigurationContext(config).resources
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Share, true) }
+        val settings = AppSettings.inMemory()
         compose.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
@@ -121,10 +121,10 @@ class LumenShareSheetTest {
     private fun node(tag: String) = compose.onNodeWithTag(tag)
 
     @Test
-    fun classicNotebookKeepsItsSegmentedPicker() {
+    fun upgradedShareSheetUsesLumen() {
         show(false) { ExportPdfDialog(CanvasState(), onDismiss = {}) {} }
-        node("nbExportFormat").assertExists()
-        node("lumenExport").assertDoesNotExist()
+        node("exportFormat0").assertIsSelected()
+        node("lumenExport").assertExists()
     }
 
     @Test

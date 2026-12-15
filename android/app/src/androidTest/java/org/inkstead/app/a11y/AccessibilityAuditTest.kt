@@ -22,7 +22,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.InkSurfaceView
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.encryption.AppLockScreen
@@ -60,12 +60,12 @@ class AccessibilityAuditTest {
      */
     private fun tablet() {
         org.junit.Assume.assumeTrue("the sidebar layout needs an expanded window ($TestWindow)", TestWindow.layout == AppLayout.Sidebar)
-        compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(AppLayout.Sidebar) { version } } }
     }
 
     /** The app as this window shows it: the sidebar or the bottom bar. */
     private fun frame() {
-        compose.setContent { InksteadTheme { AppFrame(TestWindow.layout) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(TestWindow.layout) { version } } }
         waitForTag("newButton")
     }
 
@@ -172,7 +172,7 @@ class AccessibilityAuditTest {
 
     @Test
     fun lockScreen() {
-        compose.setContent { InksteadTheme { AppLockScreen(onUnlock = {}) } }
+        compose.setContent { LumenTestTheme { AppLockScreen(onUnlock = {}) } }
         waitForTag("appLockScreen")
         assertClean(audit("app lock", atLeast = 1))
     }
@@ -183,7 +183,7 @@ class AccessibilityAuditTest {
             val base = androidx.compose.ui.platform.LocalDensity.current
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, fontScale = 2f),
-            ) { InksteadTheme { AppFrame(TestWindow.layout) { version } } }
+            ) { LumenTestTheme { AppFrame(TestWindow.layout) { version } } }
         }
         val problems = mutableListOf<String>()
         // The bottom bar opens on the Notes home (#255); its All notes row shows the library.
@@ -234,7 +234,7 @@ class AccessibilityAuditTest {
         compose.runOnUiThread { controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { root.post(it) }) }
         compose.setContent {
             root = LocalView.current
-            InksteadTheme { NotebookEditorScreen(controller, onBack = {}) }
+            LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) }
         }
         waitForTag("notebookEditor")
         val page = compose.runOnUiThread { root.rootView.inkSurface() }!!

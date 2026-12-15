@@ -48,7 +48,7 @@ import org.inkstead.app.R
 import org.inkstead.app.canvas.CanvasBridge
 import org.inkstead.app.canvas.CanvasController
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.CanvasScreenState
 import org.inkstead.app.editor.CanvasTitleActions
 import org.inkstead.app.editor.InkRepository
@@ -163,7 +163,7 @@ class CapturePhotoTest {
             LocalActivityResultRegistryOwner provides registry,
         ) {
             val camera = rememberActivityPhotoCapture()
-            CompositionLocalProvider(LocalActivityPhotoCapture provides camera) { InksteadTheme { content() } }
+            CompositionLocalProvider(LocalActivityPhotoCapture provides camera) { LumenTestTheme { content() } }
         }
     }
 
@@ -191,7 +191,7 @@ class CapturePhotoTest {
         onOpenInApp: (LibraryItem) -> Unit = { error("Unexpected library navigation") },
     ) {
         CompositionLocalProvider(LocalContext provides isolatedStorage(LocalContext.current)) {
-            InksteadTheme {
+            LumenTestTheme {
                 Box {
                     Box(Modifier.width(360.dp)) {
                         QuickCaptureScreen(
@@ -386,7 +386,7 @@ class CapturePhotoTest {
 
         compose.setContent {
             CompositionLocalProvider(LocalContext provides isolatedStorage(LocalContext.current)) {
-                InksteadTheme { CaptureNotebook(repo, notebook.id, locked.value, onClose = {}) }
+                LumenTestTheme { CaptureNotebook(repo, notebook.id, locked.value, onClose = {}) }
             }
         }
 
@@ -414,7 +414,7 @@ class CapturePhotoTest {
         val locked = mutableStateOf(false)
 
         compose.setContent {
-            InksteadTheme {
+            LumenTestTheme {
                 Box {
                     Box(Modifier.width(360.dp)) { CaptureNotebook(repo, notebook.id, locked.value, onClose = {}) }
                 }
@@ -827,7 +827,7 @@ class CapturePhotoTest {
         val entered = AtomicInteger()
         val release = CompletableDeferred<Unit>()
         compose.setContent {
-            InksteadTheme {
+            LumenTestTheme {
                 WaitingPhotosLines(listOf(photo), onTryAgain = {
                     entered.incrementAndGet()
                     release.await()
@@ -856,7 +856,7 @@ class CapturePhotoTest {
         val repo = repository()
         val photo = keptPhoto(repo, repo.library.createNotebook("Covered").id)
         compose.setContent {
-            InksteadTheme {
+            LumenTestTheme {
                 LockCover(covered.value, onRetry = {}) {
                     WaitingPhotosLines(listOf(photo), onTryAgain = {}, onRemove = { error("the photo was not removed") })
                 }

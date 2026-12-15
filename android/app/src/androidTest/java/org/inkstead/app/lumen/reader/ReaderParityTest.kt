@@ -21,7 +21,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.library.ItemKind
 import org.inkstead.app.library.LibraryItem
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.markdown.EditorMode
 import org.inkstead.app.markdown.MarkdownEditorScreen
@@ -85,7 +84,6 @@ class ReaderParityTest {
     @Test fun pdfArabic() = pdf(ReadingShot.Arabic)
 
     private fun pdf(shot: ReadingShot) {
-        settings.lumen.set(LumenArea.Pdf, true)
         val name = "Ch. 3 — Kinetic theory.pdf"
         val file = library.root.resolve("Physics 201/$name")
         file.parentFile!!.mkdirs()
@@ -175,7 +173,6 @@ class ReaderParityTest {
     @Test fun markdownArabic() = markdown(ReadingShot.Arabic)
 
     private fun markdown(shot: ReadingShot) {
-        settings.lumen.set(LumenArea.Markdown, true)
         settings.editorModes.deviceDefault = EditorMode.Advanced
         val path = "Thesis/Thesis outline.md"
         library.root.resolve("Thesis").mkdirs()

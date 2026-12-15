@@ -73,7 +73,7 @@ class DailyDesignTest {
     }
 
     private fun shots(area: LumenArea, ready: String, check: (ReadingShot) -> Unit = {}) {
-        val settings = AppSettings.inMemory().also { it.lumen.set(area, true) }
+        val settings = AppSettings.inMemory()
         var mode by mutableStateOf(ReadingShot.Light)
         compose.setContent {
             val tablet = TestWindow.layout == AppLayout.Sidebar

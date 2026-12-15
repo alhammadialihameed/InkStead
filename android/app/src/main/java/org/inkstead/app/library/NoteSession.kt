@@ -2,6 +2,7 @@
 
 package org.inkstead.app.library
 
+import java.util.concurrent.atomic.AtomicLong
 import org.inkstead.app.ink.SaveScheduler
 
 /**
@@ -20,11 +21,18 @@ class NoteSession(
 ) {
     init {
         // The text read next already holds everything other devices sent so far.
-        runCatching { note.takeRemoteEdits() }
+        note.takeRemoteEdits()
     }
 
     var text: String = note.text()
         private set
+
+    val retiredByLock: Boolean get() = note.retiredByLock()
+
+    fun clearAfterLock() {
+        onSaved = {}
+        text = ""
+    }
 
     val path: String get() = note.path()
 
@@ -38,15 +46,24 @@ class NoteSession(
     @Volatile
     var onSaved: () -> Unit = {}
 
-    /** True after an edit until the next save has run. */
-    @Volatile
-    var dirty: Boolean = false
-        private set
+    // A scheduled save belongs to the handle even if the core moves it before the timer fires.
+    private val saveKey = note.path()
+    private val editVersion = AtomicLong(0L)
+    private val savedVersion = AtomicLong(0L)
+
+    /** True after an edit until a save covering that edit has succeeded. */
+    val dirty: Boolean get() = savedVersion.get() < editVersion.get()
 
     /** Applies the text field's new text. Returns false when nothing changed. */
     fun edit(newText: String): Boolean {
         val change = MarkdownEditing.diff(text, newText) ?: return false
-        note.replace(change.start, change.len, change.inserted)
+        try {
+            note.replace(change.start, change.len, change.inserted)
+        } catch (e: Exception) {
+            if (!retiredByLock) throw e
+            clearAfterLock()
+            return false
+        }
         text = newText
         scheduleSave()
         return true
@@ -92,8 +109,16 @@ class NoteSession(
      * Takes in a change the core made to the open note itself (AUD-23: a view copied to its end, one undo step in the
      * note). Returns false when the text is the same.
      */
-    fun takeCoreEdit(): Boolean {
-        runCatching { note.takeRemoteEdits() }
+    fun takeCoreEdit(): Boolean = try {
+        note.takeRemoteEdits()
+        readCoreText()
+    } catch (e: Exception) {
+        if (!retiredByLock) onSaveFailed(e)
+        false
+    }
+
+    /** The caller already consumed remote edits and handles a failed read. */
+    internal fun readCoreText(): Boolean {
         val actual = note.text()
         if (actual == text) return false
         text = actual
@@ -115,32 +140,48 @@ class NoteSession(
     }
 
     private fun scheduleSave() {
-        dirty = true
-        saver.schedule(note.path(), saveDelayMs) { saveNow() }
+        editVersion.incrementAndGet()
+        saver.schedule(saveKey, saveDelayMs) { saveNow() }
     }
 
     /** Takes the note's text again after the core changed it (a restored version, ORG-12). */
     fun reload(): String {
         text = note.text()
-        dirty = false
+        savedVersion.set(editVersion.get())
         return text
     }
 
+    /** Keep delayed saves out of the interval between moving the file and rebasing its open core handle. */
+    @Synchronized
+    internal fun <T> relocate(from: String, operation: () -> T): T {
+        check(!retiredByLock && path == from)
+        if (dirty) saveNow()
+        check(!dirty && !retiredByLock)
+        return operation()
+    }
+
     /** Saves on the calling thread. */
+    @Synchronized
     fun saveNow() {
+        if (retiredByLock) return
+        val version = editVersion.get()
         try {
             note.save()
-            dirty = false
-            saver.saved(note.path(), true)
+            savedVersion.updateAndGet { maxOf(it, version) }
+            saver.saved(saveKey, true)
             onSaved()
         } catch (e: Exception) {
-            saver.saved(note.path(), false)
+            if (retiredByLock) return
+            saver.saved(saveKey, false)
             onSaveFailed(e)
         }
     }
 
-    /** Runs the pending save now (on the save thread), as when the app goes to the background. */
-    fun flush() = saver.flush()
+    /** Runs the pending save now (on the save thread), retrying if a previous save failed. */
+    fun flush() {
+        if (dirty) saver.schedule(saveKey, 0) { saveNow() }
+        saver.flush()
+    }
 
     companion object {
         const val SAVE_DELAY_MS = 1000L

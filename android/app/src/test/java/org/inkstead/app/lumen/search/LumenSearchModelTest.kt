@@ -101,7 +101,7 @@ class LumenSearchModelTest {
 
     @Test
     fun theLumenSearchIsOffUntilItsFlagIsOn() {
-        val settings = AppSettings.inMemory()
+        val settings = AppSettings.inMemory().apply { LumenArea.entries.forEach { lumen.set(it, false) } }
         assertFalse(settings.lumen.search)
         settings.lumen.set(LumenArea.Search, true)
         assertTrue(settings.lumen.search)

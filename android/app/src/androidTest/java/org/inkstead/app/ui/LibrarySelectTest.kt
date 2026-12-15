@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -41,7 +41,7 @@ class LibrarySelectTest {
     @Before
     fun tablet() {
         assumeTrue("the sidebar layout needs an expanded window ($TestWindow)", TestWindow.layout == AppLayout.Sidebar)
-        compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(AppLayout.Sidebar) { version } } }
         waitForTag("library")
         // All notes lists notes only (flow 1), so the folders to pick are made in a folder of their own.
         newFolder("Class", backTo = null)

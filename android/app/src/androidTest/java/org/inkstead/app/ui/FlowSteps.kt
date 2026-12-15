@@ -9,9 +9,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -20,7 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.editor.LocalInkRepository
 import java.io.File
@@ -49,7 +46,7 @@ internal fun text(id: Int): String = InstrumentationRegistry.getInstrumentation(
 /** The whole app on [library], laid out as this window lays it out. */
 internal fun ComposeContentTestRule.startApp(library: FlowLibrary) = setContent {
     CompositionLocalProvider(LocalInkRepository provides library.repository) {
-        InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+        LumenTestTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
     }
 }
 
@@ -104,13 +101,13 @@ internal fun ComposeTestRule.openAllNotes() {
 
 /** One of the main places ([label], as the bar and the rail name it): the rail beside the sidebar, a tab on a phone. */
 internal fun ComposeTestRule.openPlace(rail: String, label: String) {
-    waitUntil(10_000) {
+    waitOrSay(label, 10_000) {
         onAllNodesWithTag("rail-$rail").fetchSemanticsNodes().isNotEmpty() ||
             onAllNodesWithTag("bottomBar").fetchSemanticsNodes().isNotEmpty()
     }
     if (onAllNodesWithTag("rail-$rail").fetchSemanticsNodes().isNotEmpty()) {
         onNodeWithTag("rail-$rail").performClick()
     } else {
-        onNode(hasText(label) and hasAnyAncestor(hasTestTag("bottomBar"))).performClick()
+        onNodeWithTag("tab-$rail").performClick()
     }
 }

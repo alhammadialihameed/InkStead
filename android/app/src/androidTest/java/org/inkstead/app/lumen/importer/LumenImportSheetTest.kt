@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.importer
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
@@ -34,8 +35,6 @@ import kotlinx.coroutines.cancel
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.lumen.LumenArea
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.ImportFlow
 import org.inkstead.app.ui.ImportSheet
 import org.inkstead.app.ui.LocalAppSettings
@@ -64,7 +63,7 @@ class LumenImportSheetTest {
         dir.deleteRecursively()
     }
 
-    private fun show(enabled: Boolean) {
+    private fun show(cleanInstall: Boolean) {
         val arabic = review == "ar"
         val config = Configuration(context.resources.configuration).apply {
             setLocale(if (arabic) Locale.forLanguageTag("ar") else Locale.ENGLISH)
@@ -72,7 +71,7 @@ class LumenImportSheetTest {
         val localized = context.createConfigurationContext(config)
         val handler = Handler(Looper.getMainLooper())
         repository = InkRepository(CoreBridge.core, File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Import, enabled) }
+        val settings = lumenTestSettings(cleanInstall)
         flow = ImportFlow(localized, repository, scope, SnackbarHostState()).apply { start("") }
         compose.setContent {
             // The localized context is no activity: the permission launcher keeps the activity's registry.
@@ -98,13 +97,14 @@ class LumenImportSheetTest {
     }
 
     @Test
-    fun flagOffKeepsTheOriginalSearchAndSource() {
+    fun upgradedImportSheetUsesLumen() {
         show(false)
-        node("lumenImport").assertDoesNotExist()
+        node("lumenImport").assertExists()
+        node("importAll").performScrollTo().performClick()
         node("importSearch").performTextReplacement("Noteful")
         node("importApp-Noteful").performScrollTo().performClick()
         node("importChoose").assertExists()
-        node("importDestination").assertDoesNotExist()
+        node("importDestination").assertExists()
         node("importStart").assertIsNotEnabled()
     }
 

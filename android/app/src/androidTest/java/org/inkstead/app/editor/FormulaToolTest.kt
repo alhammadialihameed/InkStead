@@ -17,7 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CanvasPrefsStore
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.CanvasSelection
 import org.inkstead.app.ink.EditorController
@@ -71,7 +71,7 @@ class FormulaToolTest {
         compose.runOnUiThread {
             controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
         }
-        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
     }
 
@@ -85,7 +85,7 @@ class FormulaToolTest {
     fun insertAsFormulaPlacesAnObject() {
         assumeTrue("no M5 math in this build", SearchMathBridge.math != null)
         open()
-        compose.onNodeWithTag("tool-More").performClick()
+        compose.moreToolsButton().performClick()
         compose.onNodeWithTag("moreInsert-formula").performScrollTo().performClick()
         compose.onNodeWithTag("mathSheet").assertExists()
         compose.onNodeWithTag("mathFormula").performTextInput("2x+1=5")

@@ -81,4 +81,5 @@
     <string name="enc_biometric_use">استخدام البصمة أو الوجه</string>
     <string name="enc_biometric_prompt_title">فتح قفل الملاحظات المشفرة</string>
     <string name="enc_biometric_invalidated">لم يعد بإمكان بصمتك أو وجهك فتح ملاحظاتك المشفرة. أدخل كلمة المرور.</string>
+    <string name="enc_lock_save_failed">قد لا تكون بعض التغييرات محفوظة. أبقِ Inkstead مفتوحًا ووفّر مساحة تخزين ثم افتح القفل لإعادة المحاولة.</string>
 </resources>

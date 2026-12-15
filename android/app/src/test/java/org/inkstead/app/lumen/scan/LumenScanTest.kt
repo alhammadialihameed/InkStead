@@ -13,7 +13,7 @@ import org.junit.Test
 class LumenScanTest {
     @Test
     fun independentAndOffByDefault() {
-        val flags = LumenFlags({ null }, { _, _ -> })
+        val flags = LumenFlags({ "false" }, { _, _ -> })
         assertFalse(flags.scan)
         flags.set(LumenArea.Scan, true)
         assertTrue(flags.scan)

@@ -16,7 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -39,7 +39,7 @@ class NotesHomeTest {
 
     @Before
     fun phone() {
-        compose.setContent { InksteadTheme { AppFrame(AppLayout.BottomBar) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(AppLayout.BottomBar) { version } } }
         waitForTag("notesHome")
     }
 
@@ -77,8 +77,8 @@ class NotesHomeTest {
         waitForTag("notesHome")
 
         compose.onNodeWithTag("homeSearch").performClick()
-        waitForTag("placeBack")
-        compose.onNodeWithTag("placeBack").performClick()
+        waitForTag("searchBack")
+        compose.onNodeWithTag("searchBack").performClick()
         waitForTag("notesHome")
     }
 

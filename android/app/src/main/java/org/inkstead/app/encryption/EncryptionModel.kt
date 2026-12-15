@@ -108,6 +108,7 @@ class EncryptionModel(
     private val locksInBuild: Boolean = false,
     /** The library item at a path in the library that's open now, or null when it can't be read. */
     private val itemAt: (suspend (String) -> LibraryItem?)? = null,
+    private val encryptionRevision: () -> Int = { 0 },
 ) {
     /** M9: the system's check, set by the screen that can show it. Without one, nothing locked opens. */
     var systemCheck: SystemCheck? = null
@@ -163,8 +164,17 @@ class EncryptionModel(
 
     fun takeOpen(): LibraryItem? = openRequest.also { openRequest = null }
 
+    private var readSequence = 0L
+    private var appliedSequence = 0L
+    private var statusRevision by mutableIntStateOf(-1)
+
+    /** A successful read must cover the exact notification the editor is handling. */
+    fun unlockedAt(revision: Int): Boolean = statusRevision == revision && status.unlocked
+
     /** Reads the status again; notices a lock that happened elsewhere (the core's observer). */
     suspend fun refresh() {
+        val observed = encryptionRevision()
+        val sequence = ++readSequence
         val s = service() ?: return
         val l = locks()
         val next = runCatching {
@@ -173,7 +183,10 @@ class EncryptionModel(
                 if (l == null) status else status.copy(lockedNotebooks = l.lockedPaths(), showLockedTitles = l.showsTitles())
             }
         }.getOrNull() ?: return
+        if (observed != encryptionRevision() || sequence < appliedSequence) return
+        appliedSequence = sequence
         apply(next)
+        statusRevision = observed
         revision++
     }
 
@@ -199,6 +212,7 @@ class EncryptionModel(
         val wasUnlocked = status.unlocked
         status = next
         if (wasUnlocked && !next.unlocked) lockCount++
+        if (next.unlocked) lockSaveFailed = false
     }
 
     // The item menu and opening notes.
@@ -546,9 +560,29 @@ class EncryptionModel(
         go(PendingAction.NewRecoveryCode)
     }
 
+    var lockSaveFailed by mutableStateOf(false)
+        private set
+
     suspend fun lockNow() {
-        runCatching { call { lock() } }
-        refresh()
+        performLock { lock(); true }
+    }
+
+    private suspend fun performLock(block: EncryptionService.() -> Boolean) {
+        val service = service() ?: return
+        val locked = try {
+            withContext(io) { service.block() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Core drops keys even when persistence fails. Cover the editor
+            // immediately, including when reading the status also fails.
+            appliedSequence = ++readSequence
+            statusRevision = -1
+            apply(status.copy(unlocked = false))
+            lockSaveFailed = true
+            true
+        }
+        if (locked || status.lockedNotebooks.isNotEmpty()) refresh()
     }
 
     /** "Show titles of locked notebooks" (synced). Lists reload, as their names change. */
@@ -574,10 +608,7 @@ class EncryptionModel(
      * (true). A lock closes open encrypted notes through [lockCount].
      */
     suspend fun lockIfIdle(inBackground: Boolean) {
-        val s = service() ?: return
-        val locked = runCatching { withContext(io) { s.lockIfIdle(inBackground) } }.getOrDefault(false)
-        // M9: a locked notebook can lock again on its own while the library stays unlocked.
-        if (locked || status.lockedNotebooks.isNotEmpty()) refresh()
+        performLock { lockIfIdle(inBackground) }
     }
 
     // Unlock with fingerprint or face. The vault shows the prompt, so these run on the main thread.

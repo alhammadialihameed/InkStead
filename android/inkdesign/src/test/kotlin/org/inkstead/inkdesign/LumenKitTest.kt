@@ -2,6 +2,7 @@
 
 package org.inkstead.inkdesign
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -18,6 +19,14 @@ import java.io.File
 
 /** The Lumen kit of InkDesign: its motion core, surfaces, glow, selection pill, toast stack and predictive back. */
 class LumenKitTest {
+    @Test
+    fun onlyStandardLightUsesNeutralTabletPenScrim() {
+        assertEquals(Color(0x52000000), LumenTones.tabletPenScrim(InkTokens.light))
+        for (ink in listOf(InkTokens.dark, InkTokens.paper, InkTokens.eink, InkTokens.light.withMoreContrast())) {
+            assertEquals(ink.scrim, LumenTones.tabletPenScrim(ink))
+        }
+    }
+
     @Test
     fun einkWinsOverReduceMotion() {
         assertEquals(LumenMotionMode.Full, lumenMotionMode(reduced = false, eink = false))

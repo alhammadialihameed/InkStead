@@ -2,10 +2,8 @@
 
 package org.inkstead.app.editor
 
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.longClick
 import android.graphics.Bitmap
 import android.os.Build
 import android.view.MotionEvent
@@ -16,7 +14,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCanvas
@@ -32,7 +30,7 @@ import org.junit.runner.RunWith
 
 /**
  * The pen on the page (docs/spec/tools/pen.md): a pointer the system takes back leaves no stroke
- * (T4), the side button held and the eraser end erase (T5), the phone tray shows the drawn pens
+ * (T4), the side button held and the eraser end erase (T5), the Lumen tray shows the drawn pens
  * (T8), and the pen writes nothing on the grey around the page. Synthetic stylus events go
  * through the ink surface.
  */
@@ -55,7 +53,7 @@ class PenToolTest {
         compose.runOnUiThread {
             controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
         }
-        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
     }
 
@@ -124,14 +122,16 @@ class PenToolTest {
     fun aPhoneTrayShowsTheDrawnPens() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeTrue("the phone tray", context.resources.configuration.screenWidthDp < 600)
-        // Phones dock the tools and fan the pens out (A6, aPhoneFansOutTheTools); this is the floating tray's look.
-        assumeTrue("the floating tray", !compose.hasPhoneToolbar())
-        val density = compose.activity.resources.displayMetrics.density
+        compose.onNodeWithTag("lumen.tray").assertExists()
         val pictures = ArrayList<Bitmap>()
         for (tool in listOf("Ballpoint", "Fountain", "Pencil", "Highlighter")) {
+            compose.tapTool(tool)
             val node = compose.onNodeWithTag("tool-$tool")
-            // The design's drawn object, 34 dp wide, not a 48 dp icon button.
-            assertEquals("$tool is not the drawn pen", 34f * density, node.fetchSemanticsNode().size.width.toFloat(), 1.5f)
+            val size = node.fetchSemanticsNode().size
+            val density = compose.activity.resources.displayMetrics.density
+            assertEquals("$tool slot width", 48f * density, size.width.toFloat(), 1.5f)
+            assertEquals("$tool slot height", 68f * density, size.height.toFloat(), 1.5f)
+            node.assertIsSelected()
             val picture = node.captureToImage().asAndroidBitmap()
             assertTrue("$tool draws nothing", hasInk(picture))
             assertFalse("$tool looks like another tool", pictures.any { it.sameAs(picture) })
@@ -145,17 +145,14 @@ class PenToolTest {
         return false
     }
 
-    /** A6 (Ali 2026-11-26): a phone docks the tools; holding the pen fans them out, and a tap on one picks it. */
     @Test
-    fun aPhoneFansOutTheTools() {
-        assumeTrue("the docked phone toolbar", compose.hasPhoneToolbar())
-        compose.onNodeWithTag("phonePen").performTouchInput { longClick() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("penFan").fetchSemanticsNodes().isNotEmpty() }
+    fun theTraySelectsHighlighterAndExposesTheOtherPens() {
+        compose.onNodeWithTag("lumen.tray").assertExists()
         for (tool in listOf("Ballpoint", "Fountain", "Highlighter", "Eraser", "Lasso")) {
-            compose.onNodeWithTag("fan-$tool").assertExists()
+            compose.tapTool(tool)
+            compose.runOnIdle { assertEquals(tool, controller.state.tool.name) }
         }
-        compose.onNodeWithTag("fan-Highlighter").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("penFan").fetchSemanticsNodes().isEmpty() }
+        compose.tapTool("Highlighter")
         var tool: org.inkstead.app.ink.EditorTool? = null
         compose.runOnUiThread { tool = controller.state.tool }
         assertEquals(org.inkstead.app.ink.EditorTool.Highlighter, tool)

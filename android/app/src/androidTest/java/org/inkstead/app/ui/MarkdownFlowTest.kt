@@ -3,25 +3,29 @@
 package org.inkstead.app.ui
 
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Phase 4, flow 3 (Markdown) on the phone frame: a new note opens in Simple (decision 10A), Note info has a Links tab,
- * and More renames the note (with the links toast) and moves it to the trash (with Undo in the library).
- * On the stub core, so every test starts with an empty library.
+ * Phase 4, flow 3 (Markdown) on the phone frame: a new note opens in Advanced by default under Lumen and can switch to
+ * Simple from More, Note info has a Links tab, and More renames the note (with the links toast) and moves it to the
+ * trash (with Undo in the library). On the stub core, so every test starts with an empty library.
  */
 @RunWith(AndroidJUnit4::class)
 class MarkdownFlowTest {
@@ -33,7 +37,7 @@ class MarkdownFlowTest {
 
     @Before
     fun phone() {
-        compose.setContent { InksteadTheme { AppFrame(AppLayout.BottomBar) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(AppLayout.BottomBar) { version } } }
         waitForTag("notesHome")
     }
 
@@ -58,10 +62,31 @@ class MarkdownFlowTest {
     }
 
     @Test
-    fun aNewNoteOpensInSimple() {
+    fun aNewNoteOpensInAdvanced() {
         newNote("Waves")
-        waitForTag("simpleBold")
+        waitForTag("formattingBar")
+        compose.onNodeWithTag("viewMode").assertExists()
+        compose.onNodeWithTag("simpleBold").assertDoesNotExist()
         // More names the editor and offers the other one.
+        compose.onNodeWithTag("noteMore").performClick()
+        waitForTag("editorMode")
+        compose.onNodeWithText("Editor: Advanced").assertExists()
+    }
+
+    @Test
+    fun explicitSimpleChoiceShowsTheSimpleBar() {
+        newNote("Waves")
+        waitForTag("formattingBar")
+        compose.onNodeWithTag("noteMore").performClick()
+        waitForTag("editorMode")
+        compose.onNodeWithTag("editorMode").performScrollTo().performClick()
+        waitForTag("editorModeSheet")
+        compose.onNode(hasText("Simple") and hasAnyAncestor(hasTestTag("editorModeCards"))).performScrollTo().performClick()
+        compose.onNodeWithTag("editorModeDone").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("editorModeSheet").fetchSemanticsNodes().isEmpty() }
+        waitForTag("simpleBold")
+        compose.onNodeWithTag("formattingBar").assertDoesNotExist()
+        compose.onNodeWithTag("viewMode").assertDoesNotExist()
         compose.onNodeWithTag("noteMore").performClick()
         waitForTag("editorMode")
         compose.onNodeWithText("Editor: Simple").assertExists()
@@ -82,7 +107,7 @@ class MarkdownFlowTest {
         newNote("Waves")
         compose.onNodeWithTag("noteMore").performClick()
         waitForTag("noteRename")
-        compose.onNodeWithTag("noteRename").performClick()
+        compose.onNodeWithTag("noteRename").performScrollTo().performClick()
         waitForTag("nameField")
         compose.onNodeWithTag("nameField").performTextReplacement("Tides")
         compose.onNodeWithTag("nameConfirm").performClick()
@@ -97,7 +122,7 @@ class MarkdownFlowTest {
         newNote("Waves")
         compose.onNodeWithTag("noteMore").performClick()
         waitForTag("noteTrash")
-        compose.onNodeWithTag("noteTrash").performClick()
+        compose.onNodeWithTag("noteTrash").performScrollTo().performClick()
         waitForText("moved to Trash")
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("markdownEditor").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Undo").performClick()

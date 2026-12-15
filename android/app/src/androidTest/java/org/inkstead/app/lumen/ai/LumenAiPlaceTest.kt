@@ -15,7 +15,6 @@ import org.inkstead.app.ai.*
 import org.inkstead.app.design.LocalAppLocked
 import org.inkstead.app.design.InWindowTextScale
 import org.inkstead.app.design.LocalTextScale
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.ui.*
 import org.junit.After
@@ -47,7 +46,7 @@ class LumenAiPlaceTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() 
         service.setEngineConfig(null, EngineConfig(EngineKind.Local))
         service.setFeatureSwitch(AiSwitch.Summaries, true)
         service.setFeatureSwitch(AiSwitch.Ask, true)
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Ai, true) }
+        val settings = AppSettings.inMemory()
         val locked = mutableStateOf(false)
         val unavailable = mutableStateOf(false)
         compose.setContent {

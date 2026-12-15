@@ -15,7 +15,6 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.encryption.EncryptionBridge
 import org.inkstead.app.knowledge.DailyNoteHeader
 import org.inkstead.app.knowledge.knowledge
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
@@ -68,7 +67,7 @@ class DayPreviewTest {
         encryption.setUp("correct horse battery staple", recoveryCode = false)
         encryption.encrypt(next.path)
         encryption.lock()
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Knowledge, true) }
+        val settings = AppSettings.inMemory()
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 InksteadTheme {

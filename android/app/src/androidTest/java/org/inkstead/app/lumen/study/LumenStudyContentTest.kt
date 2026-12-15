@@ -19,7 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.study.DeckInfo
 import org.inkstead.app.study.StudyHome
 import org.inkstead.app.study.StudyOverviewInfo
@@ -63,7 +63,7 @@ class LumenStudyContentTest : org.inkstead.app.lumen.knowledge.OrganiseOrientati
             CompositionLocalProvider(
                 LocalContext provides localized, LocalResources provides localized.resources, LocalLayoutDirection provides direction,
             ) {
-                InksteadTheme(darkTheme = dark) {
+                LumenTestTheme(darkTheme = dark) {
                     LumenStudy(
                         home, showStreak = true, onStart = { action = "start" }, onPractice = { action = "practice" },
                         onDeck = { action = it.deck }, onSettings = {}, onStatistics = {}, onTimer = {},

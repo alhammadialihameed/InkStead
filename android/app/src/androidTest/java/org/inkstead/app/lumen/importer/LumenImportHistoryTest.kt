@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.importer
 
+import org.inkstead.app.lumen.lumenTestSettings
 import org.inkstead.app.lumen.share.reviewShot
 import org.inkstead.app.lumen.share.exchangeReview
 import android.content.res.Configuration
@@ -33,8 +34,6 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.SortOrder
-import org.inkstead.app.lumen.LumenArea
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.ImportFlow
 import org.inkstead.app.ui.ImportSheet
 import org.inkstead.app.ui.LocalAppSettings
@@ -69,13 +68,13 @@ class LumenImportHistoryTest {
         dir.deleteRecursively()
     }
 
-    private fun show(variant: String, enabled: Boolean = true): ImportFlow {
+    private fun show(variant: String, cleanInstall: Boolean = true): ImportFlow {
         val arabic = variant == "ar"
         val config = Configuration(context.resources.configuration).apply {
             setLocale(if (arabic) Locale.forLanguageTag("ar") else Locale.ENGLISH)
         }
         val localized = context.createConfigurationContext(config)
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Import, enabled) }
+        val settings = lumenTestSettings(cleanInstall)
         val flow = ImportFlow(localized, repository, scope, SnackbarHostState()).apply { start("") }
         compose.setContent {
             // The localized context is no activity: the permission launcher keeps the activity's registry.
@@ -125,10 +124,11 @@ class LumenImportHistoryTest {
         }
     }
 
-    @Test fun flagOffHidesHistory() {
-        show("light", enabled = false)
-        node("importSearch").assertExists()
-        node("importHistory").assertDoesNotExist()
+    @Test fun upgradedImportHistoryUsesLumen() {
+        show("light", cleanInstall = false)
+        node("importAll").assertExists()
+        node("importSearch").assertDoesNotExist()
+        node("importHistory").assertExists()
     }
 
     @Test fun emptyLibraryHasNoRuns() {

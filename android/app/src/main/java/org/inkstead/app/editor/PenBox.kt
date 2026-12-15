@@ -147,8 +147,9 @@ fun PenBox(
     val ink = LocalInkColors.current
     if (lumen && !inPanel && actions.fingerDrawing != null) {
         org.inkstead.app.lumen.notebook.CanvasSheet(
-            stringResource(if (state.tool == EditorTool.Eraser) state.tool.label else state.lastPen.label),
+            stringResource(org.inkstead.app.lumen.notebook.lumenPenSheetTitle(state.tool, state.lastPen)),
             "lumen.penCard", actions.onClose,
+            tabletScrim = org.inkstead.inkdesign.LumenTones.tabletPenScrim(ink),
         ) {
             Column(Modifier.fillMaxWidth().testTag("penBox"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (state.tool == EditorTool.Eraser) {

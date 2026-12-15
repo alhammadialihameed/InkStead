@@ -11,7 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.encryption.CoverableAndroidView
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -88,7 +88,7 @@ class LockCoverAccessibilityTest {
     fun aCoveredPageIsOutOfTheAccessibilityTree() {
         var covered by mutableStateOf(false)
         compose.setContent {
-            InksteadTheme {
+            LumenTestTheme {
                 LockCover(covered = covered, onRetry = {}) {
                     androidx.compose.foundation.layout.Column {
                         CoverableAndroidView(factory = { ctx -> TextView(ctx).apply { text = secret; isFocusable = true } })

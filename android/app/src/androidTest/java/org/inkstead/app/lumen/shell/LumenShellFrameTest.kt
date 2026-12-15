@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.shell
 
+import org.inkstead.app.lumen.lumenTestSettings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,7 +24,6 @@ import org.inkstead.app.library.SortOrder
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
@@ -33,8 +33,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Lumen shell (LumenArea.Shell): with the flag on the phone has Today, Notes and Search and Back from Search
- * returns to Notes; the tablet's drawer opens Today; with the flag off the frame is the one before. The phone layout is
+ * The Lumen shell (LumenArea.Shell): the reduced navigation has Today, Notes and Search and Back from Search
+ * returns to Notes; the tablet's drawer opens Today; upgrades restore all five tabs. The phone layout is
  * composed at any window width, so this runs on the tablet emulator too.
  */
 @RunWith(AndroidJUnit4::class)
@@ -47,11 +47,9 @@ class LumenShellFrameTest {
 
     @After fun cleanUp() = fixture.delete()
 
-    private fun frame(layout: AppLayout, shell: Boolean, extraPlaces: Boolean = false, also: List<LumenArea> = emptyList()) {
-        val settings = AppSettings.inMemory()
-        settings.lumen.set(LumenArea.Shell, shell)
-        settings.lumen.set(LumenArea.ExtraPlaces, extraPlaces)
-        also.forEach { settings.lumen.set(it, true) }
+    private fun frame(layout: AppLayout, cleanInstall: Boolean, extraPlaces: Boolean = false) {
+        val settings = lumenTestSettings(cleanInstall)
+        if (cleanInstall && !extraPlaces) settings.lumen.set(LumenArea.ExtraPlaces, false)
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalInkRepository provides fixture.repository) {
                 InksteadTheme { AppFrame(layout) { version } }
@@ -67,7 +65,7 @@ class LumenShellFrameTest {
 
     @Test
     fun thePhoneHasTodayNotesAndSearch() {
-        frame(AppLayout.BottomBar, shell = true)
+        frame(AppLayout.BottomBar, cleanInstall = true)
         waitForTag("notesHome")
         listOf("tab-Today", "tab-Notes", "tab-Search").forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
         compose.onNodeWithTag("tab-Notes").assertIsSelected()
@@ -77,7 +75,7 @@ class LumenShellFrameTest {
 
     @Test
     fun onlyCompactLumenTasksReplacesTheTopBar() {
-        frame(AppLayout.BottomBar, shell = true, extraPlaces = true, also = listOf(LumenArea.Tasks))
+        frame(AppLayout.BottomBar, cleanInstall = true, extraPlaces = true)
         waitForTag("notesHome")
         compose.onNodeWithTag("tab-Tasks").performClick()
         waitForTag("tasksScreen")
@@ -89,17 +87,18 @@ class LumenShellFrameTest {
     }
 
     @Test
-    fun classicTasksKeepsTheShellBar() {
-        frame(AppLayout.BottomBar, shell = true, extraPlaces = true)
+    fun defaultTasksUsesLumen() {
+        frame(AppLayout.BottomBar, cleanInstall = true, extraPlaces = true)
         waitForTag("notesHome")
         compose.onNodeWithTag("tab-Tasks").performClick()
         waitForTag("tasksScreen")
         compose.onNodeWithTag("quickOpen").assertIsDisplayed()
+        compose.onNodeWithTag("tab-Study").assertIsDisplayed()
     }
 
     @Test
     fun backFromSearchReturnsToNotes() {
-        frame(AppLayout.BottomBar, shell = true)
+        frame(AppLayout.BottomBar, cleanInstall = true)
         waitForTag("notesHome")
         compose.onNodeWithTag("tab-Search").performClick()
         waitForTag("search")
@@ -114,7 +113,7 @@ class LumenShellFrameTest {
 
     @Test
     fun settingsIsOnTodaysBar() {
-        frame(AppLayout.BottomBar, shell = true)
+        frame(AppLayout.BottomBar, cleanInstall = true)
         waitForTag("notesHome")
         compose.onNodeWithTag("tab-Today").performClick()
         waitForTag("todaySettings")
@@ -123,17 +122,16 @@ class LumenShellFrameTest {
 
     @Test
     fun theBarKeepsTheTitleOfAPlaceWithoutItsOwn() {
-        // The old Today has its title only in the bar.
-        frame(AppLayout.BottomBar, shell = true)
+        frame(AppLayout.BottomBar, cleanInstall = true, extraPlaces = true)
         waitForTag("notesHome")
-        compose.onNodeWithTag("tab-Today").performClick()
+        compose.onNodeWithTag("home-pinned").performScrollTo().performClick()
         waitForTag("barTitle")
     }
 
     @Test
     fun theBarLeavesOutATitleThePlaceDrawsItself() {
         // The Lumen Today draws "Today" large, so the bar has no title (LumenShell.ownsTitle).
-        frame(AppLayout.BottomBar, shell = true, also = listOf(LumenArea.Today))
+        frame(AppLayout.BottomBar, cleanInstall = true)
         waitForTag("notesHome")
         compose.onNodeWithTag("tab-Today").performClick()
         waitForTag("todaySettings")
@@ -144,7 +142,7 @@ class LumenShellFrameTest {
     fun theTabletsNewOpensTheLibrarysNewMenu() {
         // With the Lumen library, New in the rail or the drawer is the library's own menu (LumenNewMenuEntries):
         // only that menu has Import.
-        frame(AppLayout.Sidebar, shell = true, also = listOf(LumenArea.Library))
+        frame(AppLayout.Sidebar, cleanInstall = true)
         waitForTag("newButton")
         compose.onAllNodesWithTag("newButton")[0].performClick()
         waitForTag("new-Import")
@@ -153,18 +151,18 @@ class LumenShellFrameTest {
 
     @Test
     fun theBrandedFieldOpensSearchAndKeepsNotesHomeForBack() {
-        frame(AppLayout.BottomBar, shell = true, extraPlaces = true, also = listOf(LumenArea.Library))
+        frame(AppLayout.BottomBar, cleanInstall = true, extraPlaces = true)
         waitForTag("topSearch")
         compose.onNodeWithTag("topSearch").performClick()
         waitForTag("search")
-        compose.onNodeWithTag("placeBack").performClick()
+        compose.onNodeWithTag("searchBack").performClick()
         waitForTag("notesHome")
         compose.onNodeWithTag("tab-Notes").assertIsSelected()
     }
 
     @Test
     fun searchPreservesTheFiveTabsAndNotesScroll() {
-        frame(AppLayout.BottomBar, shell = true, extraPlaces = true, also = listOf(LumenArea.Library, LumenArea.Search))
+        frame(AppLayout.BottomBar, cleanInstall = true, extraPlaces = true)
         waitForTag("home-trash")
         val trash = compose.onNodeWithTag("home-trash")
         trash.performScrollTo()
@@ -185,7 +183,7 @@ class LumenShellFrameTest {
 
     @Test
     fun tabletUtilitiesKeepWorkingRailDestinations() {
-        frame(AppLayout.Sidebar, shell = true, extraPlaces = true, also = listOf(LumenArea.Settings, LumenArea.Sync))
+        frame(AppLayout.Sidebar, cleanInstall = true, extraPlaces = true)
         compose.waitUntil(5_000) {
             listOf("sidebarSettings", "railSettings").any { compose.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
         }
@@ -205,7 +203,7 @@ class LumenShellFrameTest {
     fun theTabletPencilCreatesInsideTheSelectedFolder() {
         val library = fixture.repository.library
         val folder = library.createFolder("", "Seminar")
-        frame(AppLayout.Sidebar, shell = true, also = listOf(LumenArea.Library))
+        frame(AppLayout.Sidebar, cleanInstall = true)
         waitForTag("newButton")
         if (compose.onAllNodesWithTag("openDrawer").fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithTag("openDrawer").performClick()
@@ -227,7 +225,7 @@ class LumenShellFrameTest {
 
     @Test
     fun theTabletDrawerOrRailOpensToday() {
-        frame(AppLayout.Sidebar, shell = true)
+        frame(AppLayout.Sidebar, cleanInstall = true)
         // An expanded window has the drawer, a medium one the rail with Today in it.
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag("sidebar-today").fetchSemanticsNodes().isNotEmpty() ||
@@ -240,17 +238,16 @@ class LumenShellFrameTest {
     }
 
     @Test
-    fun withTheFlagOffThePhoneFrameIsTheOneBefore() {
-        frame(AppLayout.BottomBar, shell = false)
+    fun upgradedShellFrameUsesLumen() {
+        frame(AppLayout.BottomBar, cleanInstall = false)
         waitForTag("notesHome")
-        none("tab-Today")
-        // The five tabs of the frame before the Lumen shell.
-        compose.onNode(hasText("Study") and hasAnyAncestor(hasTestTag("bottomBar")), useUnmergedTree = true).assertIsDisplayed()
+        waitForTag("tab-Today")
+        compose.onNodeWithTag("tab-Study").assertIsDisplayed()
     }
 
     @Test
     fun tagsHideUnderTheShellUntilExtraPlacesAreOn() {
-        frame(AppLayout.BottomBar, shell = true)
+        frame(AppLayout.BottomBar, cleanInstall = true)
         waitForTag("notesHome")
         waitForTag("home-allNotes")
         none("home-tags")
@@ -258,15 +255,16 @@ class LumenShellFrameTest {
 
     @Test
     fun extraPlacesBringTagsBack() {
-        frame(AppLayout.BottomBar, shell = true, extraPlaces = true)
+        frame(AppLayout.BottomBar, cleanInstall = true, extraPlaces = true)
         waitForTag("notesHome")
         waitForTag("home-tags")
     }
 
     @Test
-    fun withTheShellOffTagsStay() {
-        frame(AppLayout.BottomBar, shell = false)
+    fun upgradedShellKeepsTags() {
+        frame(AppLayout.BottomBar, cleanInstall = false)
         waitForTag("notesHome")
         waitForTag("home-tags")
+        compose.onNodeWithTag("tab-Study").assertIsDisplayed()
     }
 }

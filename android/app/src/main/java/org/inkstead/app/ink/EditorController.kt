@@ -158,6 +158,12 @@ interface SaveScheduler {
     fun flush()
     fun shutdown()
 
+    /** Runs [task] after every save queued before this call has finished. */
+    fun afterFlush(task: () -> Unit) {
+        flush()
+        task()
+    }
+
     /** The saving code tells each save's result, so it can be told whether anything is still unsaved. */
     fun saved(key: String, ok: Boolean) {}
 }
@@ -251,6 +257,16 @@ class ExecutorSaveScheduler(
 
         /** True while any save thread of the app has a save waiting or running, or a save that failed. */
         fun anyUnsaved(): Boolean = all().any { it.unsaved() }
+    }
+
+    @Synchronized
+    override fun afterFlush(task: () -> Unit) {
+        flush()
+        try {
+            executor.execute(task)
+        } catch (_: RejectedExecutionException) {
+            task()
+        }
     }
 
     @Synchronized

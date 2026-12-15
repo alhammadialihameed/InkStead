@@ -2,6 +2,9 @@
 
 package org.inkstead.app.lumen.whiteboard
 
+import org.inkstead.app.editor.SurfaceTouches
+import org.inkstead.app.editor.assertAccessibleTray
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
@@ -36,7 +39,6 @@ import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.canvas.CanvasController
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.Rule
@@ -70,13 +72,12 @@ class LumenWhiteboardScreenTest {
         val library = notes.repository.library
         library.markOpened(library.listNotebooks().single().let { library.notebookItem(it.id).path })
         kotlinx.coroutines.runBlocking { repo.adopt(notes.root, library) }
-        org.inkstead.app.lumen.LumenFlags.ALL_FOR_THIS_RUN.forEach { settings.lumen.set(it, true) }
         settings.tips.turnOff()
         settings.updateReadyCard(false)
         settings.updateOnboardingCompleted(true)
     }
 
-    private fun open(enabled: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false) {
+    private fun open(cleanInstall: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false, landscape: Boolean = false) {
         val repo = notes.repository
         val id = if (board) {
             var created: String? = null
@@ -132,7 +133,7 @@ class LumenWhiteboardScreenTest {
             line(305,643, 290,646, 286,660, 295,673, 312,670, 318,657, 312,646, 305,643)
             controller.setColor("#1B2547FF")
         }
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Whiteboard, enabled); tips.turnOff() }
+        val settings = lumenTestSettings(cleanInstall).apply { tips.turnOff() }
         val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val resources = compose.activity.createConfigurationContext(config).resources
         compose.setContent {
@@ -142,9 +143,41 @@ class LumenWhiteboardScreenTest {
                 LocalConfiguration provides config,
                 LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                InksteadTheme(darkTheme = dark) { NotebookEditorScreen(controller, onBack = {}) }
+                InksteadTheme(darkTheme = dark) {
+                    if (landscape) {
+                        androidx.compose.foundation.layout.BoxWithConstraints {
+                            val scale = minOf(constraints.maxWidth / 915f, constraints.maxHeight / 411f)
+                            CompositionLocalProvider(LocalDensity provides Density(scale)) {
+                                NotebookEditorScreen(controller, onBack = {}, modifier = Modifier.size(915.dp, 411.dp))
+                            }
+                        }
+                    } else NotebookEditorScreen(controller, onBack = {})
+                }
             }
         }
+    }
+
+    @Test fun landscapeMapClearsPenAndSelection() = checkLandscapeMap("en")
+    @Test fun landscapeMapClearsPenAndSelectionRtl() = checkLandscapeMap("ar")
+
+    private fun checkLandscapeMap(language: String) {
+        open(true, language = language, landscape = true)
+        fun bounds(tag: String) = compose.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInWindow
+        fun checkMap() {
+            val map = bounds("minimap")
+            org.junit.Assert.assertFalse(map.overlaps(bounds("whiteboard.actions")))
+            org.junit.Assert.assertFalse(map.overlaps(bounds("whiteboard.zoom")))
+        }
+        compose.onNodeWithTag("whiteboard.pen").performClick().assertIsSelected()
+        checkMap()
+        org.junit.Assert.assertFalse(bounds("minimap").overlaps(bounds("lumen.tray")))
+        compose.onNodeWithTag("whiteboard.select").performClick().assertIsSelected()
+        compose.onNodeWithTag("lumen.tray").assertDoesNotExist()
+        checkMap()
+        compose.onNodeWithTag("whiteboard.minimap").performClick()
+        compose.onNodeWithTag("minimap").assertDoesNotExist()
+        compose.onNodeWithTag("whiteboard.minimap").performClick()
+        checkMap()
     }
 
     private fun boardAction(action: String) {
@@ -152,7 +185,7 @@ class LumenWhiteboardScreenTest {
             compose.onNodeWithTag("more").performClick()
             compose.onNodeWithTag("whiteboard.$action").performScrollTo()
         }
-        compose.onNodeWithTag("whiteboard.$action").performClick()
+        compose.onNodeWithTag("whiteboard.$action").assertIsDisplayed().performClick()
     }
 
     @Test fun syncedDottedBoardAcceptsInkAndShowsItsThumbnail() {
@@ -213,6 +246,12 @@ class LumenWhiteboardScreenTest {
     fun boardUsesNotebookTrayAndFit() {
         open(true)
         compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
+        compose.assertAccessibleTray()
+        compose.onNodeWithTag("whiteboard.select").performClick().assertIsSelected()
+        compose.onNodeWithTag("lumen.tray").assertDoesNotExist()
+        compose.onNodeWithTag("whiteboard.pen").performClick().assertIsSelected()
+        compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
+        compose.assertAccessibleTray()
         compose.onNodeWithTag("whiteboard.zoom").assertIsDisplayed()
         compose.onNodeWithTag("fitContent").assertDoesNotExist()
         boardAction("fit")
@@ -275,19 +314,28 @@ class LumenWhiteboardScreenTest {
     @Test fun lightArabic() = shot("light-ar", language = "ar")
 
     @Test
-    fun offKeepsClassicMap() {
+    fun upgradedWhiteboardScreenUsesLumen() {
         open(false)
-        compose.onNodeWithTag("fitContent").assertIsDisplayed()
-        compose.onNodeWithTag("minimap").assertIsDisplayed()
-        compose.onNodeWithTag("whiteboard.fit").assertDoesNotExist()
-        compose.onNodeWithTag("lumen.tray").assertDoesNotExist()
+        compose.onNodeWithTag("whiteboard.zoom").assertIsDisplayed()
+        if (compose.activity.resources.configuration.screenWidthDp >= 600) compose.onNodeWithTag("minimap").assertIsDisplayed()
+        else compose.onNodeWithTag("minimap").assertDoesNotExist()
+        val surface = SurfaceTouches(compose)
+        boardAction("fit")
+        compose.waitForIdle()
+        val fitted = surface.transform()
+        compose.onNodeWithTag("whiteboard.zoomIn").assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { surface.transform().scale > fitted.scale }
+        boardAction("fit")
+        compose.waitUntil(5_000) { surface.transform() == fitted }
+        compose.onNodeWithTag("whiteboard.zoom").assertIsDisplayed()
+        compose.onNodeWithTag("lumen.tray").assertExists()
     }
 
     @Test
-    fun paperIgnoresBoardFlag() {
+    fun paperUsesTheNotebookTray() {
         open(true, board = false)
         compose.onNodeWithTag("inkSurface").assertIsDisplayed()
         compose.onNodeWithTag("whiteboard.fit").assertDoesNotExist()
-        compose.onNodeWithTag("lumen.tray").assertDoesNotExist()
+        compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
     }
 }

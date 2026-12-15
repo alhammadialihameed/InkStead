@@ -17,7 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -42,7 +42,7 @@ class WindowLayoutTest {
         compose.setContent {
             val now = currentWindowAdaptiveInfo()
             info = now
-            InksteadTheme { AppFrame(AppLayout.from(now.windowSizeClass)) { version } }
+            LumenTestTheme { AppFrame(AppLayout.from(now.windowSizeClass)) { version } }
         }
         waitForTag("newButton")
     }
@@ -63,7 +63,18 @@ class WindowLayoutTest {
     }
 
     private fun back(tag: String) {
-        compose.onNodeWithTag(tag).performClick()
+        if (compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag(tag).performClick()
+        } else {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            repeat(2) {
+                if (compose.onAllNodesWithTag("markdownEditor").fetchSemanticsNodes().isNotEmpty()) {
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    compose.waitForIdle()
+                }
+            }
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("markdownEditor").fetchSemanticsNodes().isEmpty() }
+        }
         waitForTag("newButton")
     }
 

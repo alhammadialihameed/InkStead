@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.share
 
+import org.inkstead.app.lumen.lumenTestSettings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -25,7 +26,6 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.collab.CollabActions
 import org.inkstead.app.collab.CollabBridge
 import org.inkstead.app.collab.LibrariesScreen
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
@@ -44,7 +44,7 @@ class ShareHomeTest {
 
     @After fun cleanUp() = library.delete()
 
-    private fun show(enabled: Boolean) {
+    private fun show(cleanInstall: Boolean) {
         val repo = library.repository
         runBlocking {
             repo.start()
@@ -54,7 +54,7 @@ class ShareHomeTest {
             }
         }
         val actions = CollabActions(checkNotNull(CollabBridge.support))
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Share, enabled) }
+        val settings = lumenTestSettings(cleanInstall)
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 ReviewTheme { LibrariesScreen(repo, actions, {}, {}) }
@@ -124,7 +124,7 @@ class ShareHomeTest {
             override fun service(library: InkLibraryHandle) = service
             override fun librariesIn(dir: String) = listOf(SharedLibrary(project.path, "thesis", "Thesis"))
         })
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Share, true) }
+        val settings = AppSettings.inMemory()
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 ReviewTheme { LibrariesScreen(repo, actions, {}, {}) }
@@ -136,10 +136,12 @@ class ShareHomeTest {
         return actions
     }
 
-    @Test fun classicKeepsLibraryActions() {
+    @Test fun upgradedShareHomeUsesLumen() {
         show(false)
-        compose.onNodeWithTag("shareHome").assertDoesNotExist()
-        compose.onNodeWithTag("shareLibrary").assertExists()
+        compose.onNodeWithTag("shareHome").assertExists()
+        compose.onNodeWithTag("shareLibrary").assertDoesNotExist()
+        compose.onNodeWithTag("sendCopy").assertExists()
+        compose.onNodeWithTag("shareSetupSync").assertExists()
         compose.onNodeWithTag("joinWithLink").assertExists()
     }
 }

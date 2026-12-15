@@ -42,6 +42,18 @@ data class Workspace(
 
     fun indexOf(path: String): Int = tabs.indexOfFirst { it.path == path }
 
+    /** A core relocation changes the tab's identity in place, including its group membership. */
+    fun relocated(from: String, to: String): Workspace {
+        if (from == to || indexOf(from) < 0) return this
+        val base = close(indexOf(to))
+        return base.copy(
+            tabs = base.tabs.map { if (it.path == from) it.copy(path = to) else it },
+            groups = base.groups.map { group ->
+                group.copy(paths = group.paths.map { if (it == from) to else it })
+            },
+        )
+    }
+
     /**
      * Opens [path] as a new tab in front, or brings its tab to the front. A [page] replaces the
      * tab's page.

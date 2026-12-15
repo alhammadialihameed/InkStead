@@ -474,9 +474,17 @@ class InkRepository(
 
     /** Opens a Markdown note. Flush and shut down the returned scheduler when the editor closes. */
     fun openNote(path: String, onSaveFailed: (Throwable) -> Unit): Pair<NoteSession, ExecutorSaveScheduler> {
+        val handle = library.openNote(path)
         val saver = ExecutorSaveScheduler()
-        val session = NoteSession(library.openNote(path), saver, onSaveFailed = { e -> mainExecutor.execute { onSaveFailed(e) } })
-        return session to saver
+        try {
+            val session = NoteSession(handle, saver, onSaveFailed = { e ->
+                mainExecutor.execute { if (!handle.retiredByLock()) onSaveFailed(e) }
+            })
+            return session to saver
+        } catch (e: Exception) {
+            saver.shutdown()
+            throw e
+        }
     }
 
     /**

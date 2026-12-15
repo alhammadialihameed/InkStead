@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.settings
 
+import org.inkstead.app.lumen.lumenTestSettings
 import org.inkstead.app.lumen.share.reviewShot
 import org.inkstead.app.lumen.share.ReviewTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,7 +26,6 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.SettingsScreen
 import org.inkstead.app.ui.ThemeChoice
 import org.junit.After
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 
 /**
  * Lumen Settings (LumenArea.Settings). With the flag on: the list of groups with Developer and its Extra places switch,
- * and the theme choices and Lock after save the classic values. With the flag off Settings is the classic one. Settings
+ * and the theme choices and Lock after save the classic values. Settings
  * is composed at any window width, so this runs on the phone and the tablet emulator.
  */
 @RunWith(AndroidJUnit4::class)
@@ -68,7 +68,7 @@ class LumenSettingsScreenTest {
 
     private fun waitForTag(tag: String) = compose.waitUntil(10_000) { exists(tag) }
 
-    private fun settings(lumen: Boolean): AppSettings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Settings, lumen) }
+    private fun settings(cleanInstall: Boolean): AppSettings = lumenTestSettings(cleanInstall)
 
     private fun showSettings(settings: AppSettings) {
         compose.setContent {
@@ -80,30 +80,33 @@ class LumenSettingsScreenTest {
 
     @Test
     fun theLumenListHasEveryGroupAndDeveloperWithExtraPlaces() {
-        val settings = settings(lumen = true)
+        val settings = settings(cleanInstall = true)
         showSettings(settings)
         waitForTag("lumenSettingsList")
         for (group in LumenSettingsRoot.sections.flatten()) assertTrue(group.name, exists("settingsGroup-${group.name}"))
         compose.onNodeWithTag("settingsDeveloper").performScrollTo().performClick()
         waitForTag("lumenDeveloper")
         for (area in LumenDeveloper.areas) assertTrue(area.key, exists("lumenFlag-${area.key}"))
-        assertFalse(settings.lumen.isOn(LumenArea.ExtraPlaces))
+        assertTrue(settings.lumen.isOn(LumenArea.ExtraPlaces))
+        compose.onNodeWithTag("lumenFlag-${LumenArea.ExtraPlaces.key}").performScrollTo().performClick()
+        compose.waitUntil(5_000) { !settings.lumen.showsExtraPlaces }
         compose.onNodeWithTag("lumenFlag-${LumenArea.ExtraPlaces.key}").performScrollTo().performClick()
         compose.waitUntil(5_000) { settings.lumen.isOn(LumenArea.ExtraPlaces) }
         assertTrue(settings.lumen.showsExtraPlaces)
     }
 
     @Test
-    fun withTheFlagOffSettingsIsTheClassicOne() {
-        showSettings(settings(lumen = false))
+    fun upgradedSettingsScreenUsesLumen() {
+        showSettings(settings(cleanInstall = false))
+        waitForTag("lumenSettingsList")
         waitForTag("settingsGroup-Privacy")
-        assertFalse(exists("lumenSettingsList"))
-        assertFalse(exists("settingsDeveloper"))
+        assertTrue(exists("lumenSettingsList"))
+        assertTrue(exists("settingsDeveloper"))
     }
 
     @Test
     fun theLumenThemeChoicesSaveTheClassicThemes() {
-        val settings = settings(lumen = true)
+        val settings = settings(cleanInstall = true)
         onMain { settings.updateTheme(ThemeChoice.Light) }
         showSettings(settings)
         waitForTag("settingsGroup-Appearance")
@@ -123,7 +126,7 @@ class LumenSettingsScreenTest {
     @Test
     fun lumenLockAfterIsTheClassicRowAndSavesTheClassicSetting() {
         onMain { lock.save(AppLockSettings(on = true, afterMinutes = 5)) }
-        showSettings(settings(lumen = true))
+        showSettings(settings(cleanInstall = true))
         waitForTag("settingsGroup-Privacy")
         compose.onNodeWithTag("settingsGroup-Privacy").performScrollTo().performClick()
         waitForTag("appLockAfter")
@@ -137,7 +140,7 @@ class LumenSettingsScreenTest {
     }
 
     @Test fun categoriesShareOneList() {
-        val settings = settings(lumen = true)
+        val settings = settings(cleanInstall = true)
         onMain { settings.updateTheme(ThemeChoice.Light) }
         val library = org.inkstead.app.ui.FlowLibrary("settings-review")
         try {

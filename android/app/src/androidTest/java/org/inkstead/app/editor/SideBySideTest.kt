@@ -10,7 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCanvas
@@ -45,7 +45,7 @@ class SideBySideTest {
         val asked = mutableListOf<String>()
         compose.setContent {
             CompositionLocalProvider(LocalOpenBeside provides { path: String -> asked += path }) {
-                InksteadTheme { NotebookEditorScreen(controller, onBack = {}) }
+                LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) }
             }
         }
         compose.waitForIdle()

@@ -858,6 +858,15 @@ private fun AppFrameBody(
     }
     val tabletShell = layout == AppLayout.Sidebar && settings.lumen.shell
     val shareWithRail = tabletShell && settings.lumen.share
+    // Lumen's tablet Markdown editor (board Tablet-Markdown): open notes as tabs beside the sidebar. By the window's
+    // width (the sidebar layout), not its orientation; the phone and the old design keep their editor.
+    val tabletDocTabs = tabletShell && settings.lumen.markdown
+    val noteTabs = org.inkstead.app.lumen.markdown.rememberNoteTabSessions(
+        repository,
+        workspace.workspace.tabs.map { it.path },
+        enabled = tabletDocTabs,
+        onSaveFailed = { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_note_save_failed)) } },
+    )
     val libraries: @Composable () -> Unit = {
         if (collab != null) {
             org.inkstead.app.collab.LibrariesScreen(
@@ -1150,6 +1159,8 @@ private fun AppFrameBody(
             extraPlaces = settings.lumen.showsExtraPlaces,
             onPlace = {
                 leaveUtility()
+                // From the sidebar beside an open note (Lumen tablet editor): the place shows, the tabs stay.
+                workspace.shown = false
                 go(it)
                 onDone()
             },
@@ -1183,6 +1194,7 @@ private fun AppFrameBody(
             onOpenSavedSearch = { saved ->
                 leaveUtility()
                 search.query = org.inkstead.app.library.SavedSearchHelper.toQuery(saved)
+                workspace.shown = false
                 go(Place.Search)
                 onDone()
             },
@@ -1308,11 +1320,20 @@ private fun AppFrameBody(
             if (swiping != null) libraryFrame()
             Box(Modifier.fillMaxSize().then(if (swiping != null) Modifier.backPreview(swiping) else Modifier)) {
             androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.editor.LocalBackPreview provides backPreview) {
+            // Lumen on a tablet: a note in front opens beside the library's sidebar, with the open notes as tabs.
+            val activePath = workspace.workspace.activeTab?.path
+            val activeDoc = activePath?.let { workspace.docOf(it) }
+            val docTabs = tabletDocTabs && (
+                activeDoc is OpenDoc.Note ||
+                    (activeDoc == null && (activePath?.endsWith(".md") == true || activePath?.endsWith(org.inkstead.app.encryption.EncryptionText.ENCRYPTED_SUFFIX) == true))
+            )
+            val documents: @Composable (Modifier) -> Unit = { frameModifier -> Box(frameModifier) {
             org.inkstead.app.workspace.WorkspaceScreen(
                 state = workspace,
                 compact = !currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(androidx.window.core.layout.WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND),
                 resolve = { tab -> resolveTab(repository, tab, context) },
                 onNewTab = { showSwitcher = true },
+                lumenTabs = docTabs,
             ) { d, onClose, modifier ->
                 // Side by side (flow 4): a PDF or EPUB opens a note beside itself.
                 val split = (d as? OpenDoc.Document)?.let { doc ->
@@ -1332,8 +1353,17 @@ private fun AppFrameBody(
                 androidx.compose.runtime.CompositionLocalProvider(
                     org.inkstead.app.reader.LocalReaderSplit provides split,
                     org.inkstead.app.editor.LocalOpenBeside provides openBeside,
+                    org.inkstead.app.lumen.markdown.LocalNoteTabSessions provides if (docTabs) noteTabs else null,
+                    // The strip shows over the note in front only, not over one beside it or floating.
+                    org.inkstead.app.lumen.markdown.LocalNoteTabStrip provides
+                        if (docTabs && d is OpenDoc.Note && d.path == workspace.workspace.activeTab?.path) ({
+                            // New note (board `+`, Ctrl+N): a new note beside the one in front, in a tab of its own.
+                            org.inkstead.app.lumen.markdown.LumenDocTabStrip(workspace, onNewTab = {
+                                newNote(org.inkstead.app.library.LibraryPaths.parentOf(d.path))
+                            })
+                        }) else null,
                 ) {
-                    DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
+                    DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, workspace::relocateNote, onTag = { tag ->
                         workspace.shown = false
                         go(Place.Tag(tag))
                     }, onTagBoard = { tag ->
@@ -1341,6 +1371,39 @@ private fun AppFrameBody(
                         go(Place.Tag(tag, board = true))
                     }, onPage = { path, page -> workspace.setPage(path, page) }, onDocument = { workspace.open(it) })
                 }
+            }
+            } }
+            if (docTabs) {
+                org.inkstead.app.lumen.markdown.LumenEditingFrame(
+                    nav = if (org.inkstead.app.lumen.shell.LumenNav.of(currentWidthClass()) == org.inkstead.app.lumen.shell.LumenNav.Drawer) {
+                        org.inkstead.app.lumen.shell.LumenNav.Drawer
+                    } else {
+                        org.inkstead.app.lumen.shell.LumenNav.Rail
+                    },
+                    place = place,
+                    root = rootPlace,
+                    extraPlaces = settings.lumen.showsExtraPlaces,
+                    sidebar = sidebar,
+                    onPlace = { p ->
+                        workspace.shown = false
+                        go(p)
+                    },
+                    onOpenSettings = { showSettings = true },
+                    newButton = {
+                        RailNewButton(
+                            currentFolder,
+                            onNew = { kind ->
+                                workspace.shown = false
+                                railNew(kind)
+                            },
+                            compact = true,
+                        )
+                    },
+                    syncButton = { org.inkstead.app.lumen.shell.LumenRailSync(repository) { syncCode = SyncPage.Main.name } },
+                    content = documents,
+                )
+            } else {
+                documents(Modifier.fillMaxSize())
             }
             }
             }
@@ -1741,6 +1804,7 @@ private fun DocScreen(
     modifier: Modifier,
     openNotebook: (LibraryItem, String?) -> Unit,
     openPath: (String, Int?) -> Unit,
+    relocateNote: (String, String) -> Unit,
     onTag: (String) -> Unit,
     onTagBoard: (String) -> Unit,
     onPage: (String, String?) -> Unit,
@@ -1768,7 +1832,7 @@ private fun DocScreen(
                 path = doc.path,
                 line = doc.line,
                 dark = dark,
-                navigation = NoteNavigation(onBack = onClose, onOpenPath = openPath, onTag = onTag, onTagBoard = onTagBoard),
+                navigation = NoteNavigation(onBack = onClose, onOpenPath = openPath, onTag = onTag, onTagBoard = onTagBoard, onRelocated = relocateNote),
             )
             is OpenDoc.Knowledge -> org.inkstead.app.knowledge.KnowledgeDocHost(repository, doc, onClose = onClose, onOpenPath = openPath)
         }

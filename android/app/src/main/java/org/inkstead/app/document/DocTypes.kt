@@ -233,6 +233,9 @@ interface DocumentSupport {
     /** Opens a PDF or EPUB in [library] by its library path. */
     fun openDocument(library: InkLibraryHandle, path: String): DocumentHandle
 
+    fun openPdfWithPassword(library: InkLibraryHandle, path: String, password: String?): DocumentHandle =
+        throw UnsupportedOperationException("Password-protected PDFs require the native core")
+
     /**
      * The core's own web page route (DOC-12): it turns [html] into a PDF in [parent], with the
      * URL in the `.pdf.md`. The Android app prints with the web view first and uses this only

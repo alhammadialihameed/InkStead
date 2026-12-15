@@ -7,6 +7,11 @@ import org.inkstead.app.design.InkTokens
 
 /** The boards' secondary and tertiary pairs. Custom contrast and e-ink use the active palette. */
 object LumenTones {
+    fun tabletPenScrim(ink: InkTokens.Colors): Color = when (ink) {
+        InkTokens.light -> Color.Black.copy(alpha = 0.32f)
+        else -> ink.scrim
+    }
+
     fun searchSurface(ink: InkTokens.Colors): Color = when (ink) {
         InkTokens.light -> Color(0xFFE8E8F1)
         InkTokens.dark -> Color(0xFF282A31)

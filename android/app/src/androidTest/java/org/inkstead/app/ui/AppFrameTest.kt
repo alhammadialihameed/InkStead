@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
@@ -29,7 +30,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.StubSync
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -59,11 +60,27 @@ class AppFrameTest {
      */
     private fun tablet() {
         org.junit.Assume.assumeTrue("the sidebar layout needs an expanded window ($TestWindow)", TestWindow.layout == AppLayout.Sidebar)
-        compose.setContent { InksteadTheme { AppFrame(AppLayout.Sidebar) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(AppLayout.Sidebar) { version } } }
     }
 
     private fun waitForTag(tag: String) = compose.waitUntil(5_000) {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    /** Framed tablet notes omit noteBack and leave through the system Back key. */
+    private fun leaveNote() {
+        if (compose.onAllNodesWithTag("noteBack").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("noteBack").performClick()
+        } else {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            repeat(2) {
+                if (compose.onAllNodesWithTag("markdownEditor").fetchSemanticsNodes().isNotEmpty()) {
+                    instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+                    compose.waitForIdle()
+                }
+            }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("markdownEditor").fetchSemanticsNodes().isEmpty() }
     }
 
     private fun create(kind: String, name: String? = null) {
@@ -105,6 +122,8 @@ class AppFrameTest {
         waitForTag("getStarted")
         compose.onNodeWithText("1 of 4 done").assertIsDisplayed()
         compose.onNodeWithTag("quickImport").performClick()
+        waitForTag("lumenImport")
+        compose.onNodeWithTag("importAll").performScrollTo().performClick()
         waitForTag("importSheet")
         compose.onNodeWithText("Import notes").assertIsDisplayed()
         compose.onNodeWithTag("importSearch").performTextInput("nothing like this")
@@ -143,10 +162,10 @@ class AppFrameTest {
         // The stub's made-up device answers an offer after a few seconds and the dialog then
         // asks about it instead; keep it waiting so the QR code and the six words stay.
         StubSync.pairingDelayMs = 10 * 60_000L
-        compose.onNodeWithTag("syncAddDeviceRow").performScrollTo().performClick()
+        compose.onNodeWithTag("lumenSyncAddDevice").performScrollTo().performClick()
         waitForTag("pairingQr")
         // Flow 7, Pair A1: the steps beside the code and the countdown under it.
-        compose.onNodeWithText("Scan this code with your other tablet").assertIsDisplayed()
+        compose.onNodeWithText("Scan this code with your other device").assertIsDisplayed()
         compose.onNodeWithTag("pairCountdown", useUnmergedTree = true).assertTextContains("Works once, for the next 5 minutes", substring = true)
         // Pair A3: six numbered words instead of the QR code, with the server to type.
         compose.onNodeWithTag("pairToggle").performClick()
@@ -192,7 +211,7 @@ class AppFrameTest {
         }
         // Flow 7, Pair A3: six numbered fields; a pasted list fills them in order.
         waitForTag("joinWord1")
-        compose.onNodeWithText("Type the six words from your other tablet").assertIsDisplayed()
+        compose.onNodeWithText("Type the six words from your other device").assertIsDisplayed()
         compose.onNodeWithTag("joinPair").assertIsNotEnabled()
         compose.onNodeWithTag("joinWord1").performTextInput("1. acid 2. bacon 3. cider 4. quiet 5. lunar 6. seven")
         listOf("acid", "bacon", "cider", "quiet", "lunar", "seven").forEachIndexed { i, word ->
@@ -220,7 +239,7 @@ class AppFrameTest {
 
         // Pair A2: the stub's new device answers soon; the request shows beside the code.
         StubSync.pairingDelayMs = 500L
-        compose.onNodeWithTag("syncAddDeviceRow").performScrollTo().performClick()
+        compose.onNodeWithTag("lumenSyncAddDevice").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("pairRequest").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Does the other tablet show this code?").assertIsDisplayed()
         compose.onNodeWithText("Waiting for you to confirm").assertIsDisplayed()
@@ -260,7 +279,7 @@ class AppFrameTest {
 
     @Test
     fun phoneShowsBottomBarWithFiveTabs() {
-        compose.setContent { InksteadTheme { AppFrame(AppLayout.BottomBar) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(AppLayout.BottomBar) { version } } }
 
         compose.onNodeWithTag("bottomBar").assertIsDisplayed()
         // Today is also the title of the Today screen, so look inside the bar.
@@ -273,7 +292,7 @@ class AppFrameTest {
     }
 
     /** Phone layouts (M9): the editors' title bars leave the title room at phone width. */
-    private fun phone() = compose.setContent { InksteadTheme { AppFrame(AppLayout.BottomBar) { version } } }
+    private fun phone() = compose.setContent { LumenTestTheme { AppFrame(AppLayout.BottomBar) { version } } }
 
     /** The editors pick their layout from the window, so these run on a phone emulator only. */
     private fun assumePhoneWidth() {
@@ -332,7 +351,7 @@ class AppFrameTest {
 
         create("Note")
         waitForTag("markdownEditor")
-        compose.onNodeWithTag("noteBack").performClick()
+        leaveNote()
         // Recent sits above All notes, with Show all.
         waitForTag("recentShowAll")
         compose.onNodeWithTag("recentShowAll").performClick()
@@ -347,7 +366,7 @@ class AppFrameTest {
      */
     @Test
     fun anOpenNotebookLeavesNoLibraryForTheScreenReader() {
-        compose.setContent { InksteadTheme { AppFrame(TestWindow.layout) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(TestWindow.layout) { version } } }
         waitForTag("newButton")
         create("Notebook")
         waitForTag("notebookEditor")
@@ -375,7 +394,7 @@ class AppFrameTest {
         create("Note")
         waitForTag("markdownEditor")
         compose.onNodeWithTag("noteText").assertTextContains("# Untitled", substring = true)
-        compose.onNodeWithTag("noteBack").performClick()
+        leaveNote()
         // A note's tile is named by its file stem.
         waitForTag("item-Untitled")
     }
@@ -411,7 +430,7 @@ class AppFrameTest {
         create("Note", "Plants")
         waitForTag("noteText")
         compose.onNodeWithTag("noteText").performTextInput("Photosynthesis needs light. ")
-        compose.onNodeWithTag("noteBack").performClick()
+        leaveNote()
 
         // Search is in the top bar while the sidebar is a drawer.
         compose.onNodeWithTag("topSearch").performClick()
@@ -424,7 +443,7 @@ class AppFrameTest {
     fun sidebarSitsOnTheRightInRightToLeft() {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                InksteadTheme { AppFrame(AppLayout.Sidebar) { version } }
+                LumenTestTheme { AppFrame(AppLayout.Sidebar) { version } }
             }
         }
 
@@ -443,15 +462,16 @@ class AppFrameTest {
         var ended: FirstRunEnd? = null
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                InksteadTheme { FirstRun(folderOffered = false) { ended = it } }
+                LumenTestTheme { FirstRun(folderOffered = false) { ended = it } }
             }
         }
-        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 1 of 3")
-        compose.onNodeWithTag("onboardingStart").performClick()
-        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 1 of 3")
-        compose.onNodeWithTag("onboardingNext").performClick()
+        compose.onNodeWithTag("lumenFirstRunMark").assertIsDisplayed()
+        compose.onNodeWithTag("onboardingStep").assertDoesNotExist()
+        compose.onNodeWithTag("onboardingStart").performScrollTo().performClick()
+        compose.onNodeWithTag("onboardingStep").assertContentDescriptionEquals("Step 1 of 3")
+        compose.onNodeWithTag("onboardingNext").performScrollTo().performClick()
 
-        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 2 of 3")
+        compose.onNodeWithTag("onboardingStep").assertContentDescriptionEquals("Step 2 of 3")
         compose.onNodeWithText("Which hand do you write with?").assertIsDisplayed()
         compose.onNodeWithTag("practiceStrip").assertIsDisplayed()
         compose.onNodeWithTag("handContinue").assertIsNotEnabled()
@@ -471,7 +491,7 @@ class AppFrameTest {
         }
         compose.onNodeWithTag("handContinue").performScrollTo().performClick()
 
-        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 3 of 3")
+        compose.onNodeWithTag("onboardingStep").assertContentDescriptionEquals("Step 3 of 3")
         // Flow 7 (Choose A4): the four ways inline, and "Not now" at the top.
         compose.onNodeWithText("Choose how to sync").assertIsDisplayed()
         compose.onNodeWithTag("onboardingSkip").assertTextContains("Not now")
@@ -490,11 +510,11 @@ class AppFrameTest {
         var picked: org.inkstead.app.library.SyncPick? = null
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                InksteadTheme { FirstRun(folderOffered = false, onSync = { picked = it }) { } }
+                LumenTestTheme { FirstRun(folderOffered = false, onSync = { picked = it }) { } }
             }
         }
-        compose.onNodeWithTag("onboardingStart").performClick()
-        compose.onNodeWithTag("onboardingNext").performClick()
+        compose.onNodeWithTag("onboardingStart").performScrollTo().performClick()
+        compose.onNodeWithTag("onboardingNext").performScrollTo().performClick()
         compose.onNodeWithTag("onboardingSkip").performClick()
         compose.onNodeWithText("Under a second · Not available yet").assertIsDisplayed()
         compose.onNodeWithText("A few seconds · Not configured in this build").assertIsDisplayed()
@@ -512,13 +532,13 @@ class AppFrameTest {
         val settings = AppSettings.inMemory()
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                InksteadTheme { FirstRun(folderOffered = false) { } }
+                LumenTestTheme { FirstRun(folderOffered = false) { } }
             }
         }
-        compose.onNodeWithTag("onboardingStart").performClick()
-        compose.onNodeWithTag("onboardingNext").performClick()
+        compose.onNodeWithTag("onboardingStart").performScrollTo().performClick()
+        compose.onNodeWithTag("onboardingNext").performScrollTo().performClick()
         compose.onNodeWithTag("onboardingSkip").performClick()
-        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 3 of 3")
+        compose.onNodeWithTag("onboardingStep").assertContentDescriptionEquals("Step 3 of 3")
         assertTrue(settings.writingHand == null)
     }
 }

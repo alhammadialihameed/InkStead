@@ -57,9 +57,10 @@ class LumenMarkdownTest {
     }
 
     @Test
-    fun theFlagIsOffByDefault() {
-        assertFalse(AppSettings.inMemory().lumen.markdown)
-        val settings = AppSettings.inMemory()
+    fun theFlagIsOnByDefaultAndCanBeSwitchedOff() {
+        assertTrue(AppSettings.inMemory().lumen.markdown)
+        val settings = AppSettings.inMemory().apply { LumenArea.entries.forEach { lumen.set(it, false) } }
+        assertFalse(settings.lumen.markdown)
         settings.lumen.set(LumenArea.Markdown, true)
         assertTrue(settings.lumen.markdown)
     }

@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.extras
 
+import org.inkstead.app.lumen.lumenTestSettings
 import org.inkstead.app.lumen.share.reviewShot
 import org.inkstead.app.lumen.share.exchangeReview
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -38,9 +39,7 @@ import java.util.Locale
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.StubCore
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.waitForDrawnText
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -61,7 +60,7 @@ class LumenExtrasScreenTest {
         folder.deleteRecursively()
     }
 
-    private fun show(enabled: Boolean, language: String = "en", dark: Boolean = false) {
+    private fun show(cleanInstall: Boolean, language: String = "en", dark: Boolean = false) {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(StubCore(), folder.path, null, { null }, { handler.post(it) })
         val library = repository.library
@@ -69,7 +68,7 @@ class LumenExtrasScreenTest {
         library.trashItem(library.createNotebookIn(physics, "Lecture 9").path)
         library.trashItem(library.createNote("", "Grocery list").path)
         library.trashItem(library.createNote(physics, "Old syllabus").path)
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Extras, enabled) }
+        val settings = lumenTestSettings(cleanInstall)
         val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val localized = context.createConfigurationContext(config)
         compose.setContent {
@@ -114,10 +113,10 @@ class LumenExtrasScreenTest {
     }
 
     @Test
-    fun classic() {
+    fun upgradedExtrasScreenUsesLumen() {
         show(false)
         compose.onNodeWithTag("trash").assertIsDisplayed()
-        compose.onNodeWithTag("lumenTrash").assertDoesNotExist()
+        compose.onNodeWithTag("lumenTrash").assertExists()
     }
 
     @Test

@@ -12,7 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +30,7 @@ class LineEditRefusedTest {
         var notSaved by mutableStateOf(false)
         var found: Int? = 4
         compose.setContent {
-            InksteadTheme {
+            LumenTestTheme {
                 LineEditDialog(
                     title = "Edit task",
                     initial = "Buy milk",

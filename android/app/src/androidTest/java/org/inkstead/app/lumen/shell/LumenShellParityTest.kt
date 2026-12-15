@@ -21,15 +21,17 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.looks.LooksBridge
-import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.defaultLumenSettings
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.OpenDoc
@@ -87,8 +89,7 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
             lib.markOpened(lib.createNotebookIn("", it).path)
         }
         lib.markOpened(note.path)
-        val settings = AppSettings.inMemory().apply {
-            LumenArea.entries.forEach { lumen.set(it, true) }
+        val settings = defaultLumenSettings().apply {
             updateReadyCard(false)
         }
         val phone = TestWindow.compact
@@ -110,10 +111,10 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         }
         // Recent and the grid load separately. A short screen may initially compose only one.
         val entries = listOf("recent-${note.name}", "item-${note.name}")
-        fun visibleEntry() = entries.firstOrNull { tag ->
+        fun composedEntry() = entries.firstOrNull { tag ->
             compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.waitUntil(10_000) { visibleEntry() != null }
+        compose.waitUntil(10_000) { composedEntry() != null }
         compose.onNodeWithTag("topSearch").assertIsDisplayed()
         compose.onNodeWithTag("lumenLargeTitle").assertIsDisplayed()
         compose.onAllNodesWithTag("newButton").assertCountEquals(1)
@@ -125,14 +126,41 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
             compose.onNodeWithTag("closeDrawer").performClick()
             compose.waitForIdle()
         }
-        compose.onNodeWithTag(checkNotNull(visibleEntry())).performScrollTo().performClick()
+        // The nested Recent row can be composed below the fold. Scrolling
+        // just that row moves horizontally and leaves the card clipped.
+        val entry = checkNotNull(composedEntry())
+        val container = if (compose.onAllNodesWithTag("libraryGrid").fetchSemanticsNodes().isNotEmpty()) "libraryGrid" else "libraryList"
+        val library = compose.onNodeWithTag(container)
+        library.performScrollToKey(if (entry.startsWith("recent-")) "recent" else note.path)
+        val card = compose.onNodeWithTag(entry).performScrollTo().assertIsDisplayed()
+        val bounds = card.fetchSemanticsNode().boundsInRoot
+        val viewport = library.fetchSemanticsNode().boundsInRoot
+        val newButton = compose.onNodeWithTag("newButton").fetchSemanticsNode().boundsInRoot
+        check(!bounds.isEmpty && viewport.contains(bounds.center) && !newButton.contains(bounds.center)) {
+            "Card $bounds must be tappable in $viewport outside New $newButton"
+        }
+        card.performTouchInput { click(center) }
         compose.waitForTag("noteTitle")
         compose.onNodeWithTag("wsStrip").assertDoesNotExist()
         checkpoint(shot, "document")
+        if (compose.onAllNodesWithTag("lumenEditingFrame").fetchSemanticsNodes().isNotEmpty()) {
+            // Lumen's tablet editor: the note's tab and New beside the sidebar or rail, no Library in More; the
+            // system Back leads to the library.
+            compose.onNodeWithTag("lumenDocTabs").assertIsDisplayed()
+            compose.onNodeWithTag("lumenDocTabNew").assertIsDisplayed()
+            compose.onAllNodesWithTag("lumenDocTab").assertCountEquals(1)
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.waitForTag(container)
+            library.performScrollToKey("title")
+            compose.waitForTag("lumenLargeTitle")
+            return
+        }
         compose.onNodeWithTag("noteMore").performClick()
         compose.onNodeWithTag("wsLibrary").assertIsDisplayed()
         compose.onNodeWithTag("wsNewTab").assertIsDisplayed()
         compose.onNodeWithTag("wsLibrary").performClick()
+        compose.waitForTag(container)
+        library.performScrollToKey("title")
         compose.waitForTag("lumenLargeTitle")
     }
 
@@ -151,8 +179,7 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         lib.markOpened(note.path)
         lib.trashItem(lib.createNote("", "Old syllabus").path)
         lib.trashItem(lib.createNotebookIn("", "Lecture 9").path)
-        val settings = AppSettings.inMemory().apply {
-            LumenArea.entries.forEach { lumen.set(it, true) }
+        val settings = defaultLumenSettings().apply {
             updateReadyCard(false)
         }
         val phone = TestWindow.compact
@@ -221,7 +248,8 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
                     open(OpenDoc.Note("First.md"))
                 }
             }
-            CompositionLocalProvider(LocalLumenShell provides true) {
+            val settings = androidx.compose.runtime.remember { defaultLumenSettings() }
+            CompositionLocalProvider(LocalLumenShell provides settings.lumen.shell, LocalAppSettings provides settings) {
                 ReadingShot.Light.Theme {
                     WorkspaceScreen(state, TestWindow.compact, resolve = { null }, onNewTab = {}) { doc, _, modifier ->
                         Text((doc as OpenDoc.Note).path, modifier)

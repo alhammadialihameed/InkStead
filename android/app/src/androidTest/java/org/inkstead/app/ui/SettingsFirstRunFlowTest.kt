@@ -6,9 +6,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,7 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
@@ -48,7 +45,7 @@ class SettingsFirstRunFlowTest {
     /** Settings: from the sidebar beside the library, from Today's bar on a phone. */
     private fun openSettings() {
         if (exists("bottomBar")) {
-            compose.onNode(hasText(text(R.string.today)) and hasAnyAncestor(hasTestTag("bottomBar"))).performClick()
+            compose.onNodeWithTag("tab-Today").performClick()
             compose.waitForTag("todaySettings")
             compose.onNodeWithTag("todaySettings").performClick()
         } else {
@@ -83,18 +80,19 @@ class SettingsFirstRunFlowTest {
         var ended: FirstRunEnd? = null
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
-                InksteadTheme { FirstRun(folderOffered = false) { ended = it } }
+                LumenTestTheme { FirstRun(folderOffered = false) { ended = it } }
             }
         }
         compose.waitForTag("onboarding")
+        compose.onNodeWithTag("lumenFirstRunMark").assertExists()
         compose.onNodeWithTag("onboardingPromises").assertExists()
-        compose.onNodeWithTag("onboardingStart").performClick()
+        compose.onNodeWithTag("onboardingStart").performScrollTo().performClick()
 
         // Where the notes live: this device is the recommended answer.
         compose.waitForTag("onboarding-device")
         compose.onNodeWithTag("onboardingBack").assertExists()
         compose.onNodeWithTag("onboarding-device").performClick()
-        compose.onNodeWithTag("onboardingNext").performClick()
+        compose.onNodeWithTag("onboardingNext").performScrollTo().performClick()
 
         // Which hand writes: Continue waits for a choice.
         compose.waitForTag("hand-Right")

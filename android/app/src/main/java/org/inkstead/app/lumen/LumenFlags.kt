@@ -40,29 +40,29 @@ enum class LumenArea(val key: String) {
 }
 
 /**
- * The Lumen flags of this device (AppSettings.lumen): local and never synced, all off by default. A debug build started
+ * AppSettings starts every area on. Developer switches are session-local. A debug build started
  * with the `lumen.all` launch extra turns every area on for that run without storing it, and
  * `lumen.on` (such as `shell,today`) only the areas it names; a release build reads no launch extra (DebugExtras).
  */
 @Stable
 class LumenFlags(
-    private val read: (String) -> String?,
-    private val write: (String, String?) -> Unit,
+    read: (String) -> String? = { null },
+    private val write: (String, String?) -> Unit = { _, _ -> },
     private val debugBuild: Boolean = BuildConfig.DEBUG,
 ) {
-    private val stored = LumenArea.entries.associateWith { mutableStateOf(read(it.key) == "true") }
+    private val stored = LumenArea.entries.associateWith { mutableStateOf(read(it.key)?.let { v -> v == "true" } ?: DEFAULT_ON) }
 
-    /** Launch overrides apply only to debug builds. Saved switches work in every build. */
+    /** Launch overrides apply only to debug builds. AppSettings supplies no persistent overrides. */
     fun isOn(area: LumenArea): Boolean =
         (debugBuild && ((allForThisRun && area in ALL_FOR_THIS_RUN) || area in onForThisRun)) || stored.getValue(area).value
 
     /** Whether `lumen.all` is on for this run, in a debug build (Settings › Developer says so). */
     val allOnForThisRun: Boolean get() = debugBuild && allForThisRun
 
-    /** Turns [area] on or off on this device; off removes the setting. */
+    /** Turns [area] on or off for this settings instance; the default removes the setting, so a later default applies again. */
     fun set(area: LumenArea, on: Boolean) {
         stored.getValue(area).value = on
-        write(area.key, if (on) "true" else null)
+        write(area.key, if (on == DEFAULT_ON) null else on.toString())
     }
 
     val shell: Boolean get() = isOn(LumenArea.Shell)
@@ -96,12 +96,15 @@ class LumenFlags(
     val showsExtraPlaces: Boolean get() = !shell || isOn(LumenArea.ExtraPlaces)
 
     companion object {
+        /** Lumen and the extra places are on until a developer turns an area off for the session (Settings › Developer). */
+        const val DEFAULT_ON = true
+
         /** The areas `lumen.all` turns on. */
         val ALL_FOR_THIS_RUN: Set<LumenArea> = LumenArea.entries.toSet()
 
         /**
          * Set by MainActivity from the `lumen.all` launch extra of a debug build (DebugExtras answers false in a
-         * release build, and [isOn] checks the build again). Not stored: the next plain start has the stored flags.
+         * release build, and [isOn] checks the build again). Not stored: the next plain start uses the defaults.
          */
         @Volatile
         var allForThisRun: Boolean = false

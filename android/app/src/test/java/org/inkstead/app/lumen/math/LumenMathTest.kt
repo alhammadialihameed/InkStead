@@ -14,7 +14,7 @@ import org.junit.Test
 class LumenMathTest {
     @Test
     fun mathIsIndependentAndIncludedInAll() {
-        val flags = AppSettings.inMemory().lumen
+        val flags = AppSettings.inMemory().lumen.apply { LumenArea.entries.forEach { set(it, false) } }
         assertFalse(flags.math)
         flags.set(LumenArea.Math, true)
         assertTrue(flags.math)

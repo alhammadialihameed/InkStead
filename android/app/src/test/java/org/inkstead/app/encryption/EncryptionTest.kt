@@ -43,6 +43,68 @@ class EncryptionTest {
     }
 
     @Test
+    fun onlyAReadForTheCurrentNotificationCanUncoverAnEncryptedTab() = runBlocking {
+        setUp()
+        val native = checkNotNull(support.service(library))
+        var revision = 1
+        var duringRead: () -> Unit = {}
+        val observed = object : EncryptionService by native {
+            override fun status() = native.status().also { duringRead() }
+        }
+        val subject = EncryptionModel(support, { observed }, io = Dispatchers.Unconfined, encryptionRevision = { revision })
+        subject.refresh()
+        assertTrue(subject.unlockedAt(revision))
+        duringRead = { native.lock(); revision++ }
+        subject.refresh()
+        assertFalse(subject.unlockedAt(revision))
+        duringRead = {}
+        subject.refresh()
+        assertFalse(subject.unlockedAt(revision))
+        native.unlock(good)
+        revision++
+        assertFalse(subject.unlockedAt(revision))
+        subject.refresh()
+        assertTrue(subject.unlockedAt(revision))
+        // The first composition can also happen after the read has already completed.
+        native.lock()
+        revision++
+        subject.refresh()
+        native.unlock(good)
+        revision++
+        subject.refresh()
+        assertTrue(subject.unlockedAt(revision))
+    }
+
+    @Test
+    fun aFailedLockCoversTheEditorAndWarnsUntilSuccessfulUnlock() = runBlocking {
+        setUp()
+        val native = checkNotNull(support.service(library))
+        val failing = object : EncryptionService by native {
+            override fun lock() {
+                native.lock()
+                throw java.io.IOException()
+            }
+            override fun lockIfIdle(inBackground: Boolean): Boolean {
+                lock()
+                return true
+            }
+        }
+        val subject = EncryptionModel(support, { failing }, io = Dispatchers.Unconfined)
+        subject.refresh()
+        for (manual in listOf(true, false)) {
+            if (manual) subject.lockNow() else subject.lockIfIdle(true)
+            assertFalse(subject.status.unlocked)
+            assertTrue(subject.lockSaveFailed)
+            subject.startUnlock()
+            assertFalse(subject.unlock("wrong"))
+            assertTrue(subject.lockSaveFailed)
+            assertTrue(subject.unlock(good))
+            assertFalse(subject.lockSaveFailed)
+        }
+        assertEquals(2, subject.lockCount)
+    }
+
+    @Test
     fun strengthLabelsFollowTheScore() {
         assertEquals(StrengthLabel.VeryWeak, EncryptionText.strengthLabel(0))
         assertEquals(StrengthLabel.Weak, EncryptionText.strengthLabel(1))

@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import org.inkstead.app.lumen.lumenTestSettings
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -13,7 +14,6 @@ import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.encryption.AppLockBridge
 import org.inkstead.app.encryption.EncryptionBridge
-import org.inkstead.app.lumen.LumenArea
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -32,18 +32,18 @@ class LockedListingCacheTest {
 
     @After fun cleanUp() = library.delete()
 
-    @Test fun aLockedNotebookLeavesNoOldTitleInAllNotes() = check(lumen = false)
+    @Test fun aLockedNotebookLeavesNoOldTitleInAllNotes() = check(cleanInstall = false)
 
-    @Test fun aLockedNotebookLeavesNoOldTitleInLumenAllNotes() = check(lumen = true)
+    @Test fun aLockedNotebookLeavesNoOldTitleInLumenAllNotes() = check(cleanInstall = true)
 
-    private fun check(lumen: Boolean) {
+    private fun check(cleanInstall: Boolean) {
         assumeTrue("needs the native core", CoreBridge.core.isNative)
         val repository = library.repository
         val lib = repository.library
         val book = lib.createNotebookIn("", "Lab secret")
         val note = lib.createNote("", "Diary")
         lib.openNote(note.path).apply { setText("Quiet harbour words\n"); save() }
-        val settings = AppSettings.inMemory().apply { this.lumen.set(LumenArea.Library, lumen) }
+        val settings = lumenTestSettings(cleanInstall)
         val shown = mutableStateOf(true)
         compose.setContent {
             CompositionLocalProvider(LocalInkRepository provides repository, LocalAppSettings provides settings) {
@@ -74,7 +74,7 @@ class LockedListingCacheTest {
                 compose.onAllNodesWithText("Quiet harbour", substring = true).fetchSemanticsNodes().isEmpty())
         }
         // And not later either, once the list is read again.
-        if (!lumen) compose.waitForText(text(org.inkstead.app.R.string.applock_locked_notebook)) else Thread.sleep(2_000)
+        compose.waitForText(text(org.inkstead.app.R.string.applock_locked_notebook))
         compose.waitForIdle()
         assertTrue(compose.onAllNodesWithText("Lab secret", substring = true).fetchSemanticsNodes().isEmpty())
     }
