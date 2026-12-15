@@ -2056,19 +2056,20 @@ private struct LumenMathModeControl: View {
     var body: some View {
         let selection = Binding(get: { model.liveMathMode }, set: model.setLiveMathMode)
         Group {
-            if segmented {
-                HStack(spacing: Tokens.Spacing.s2) {
-                    Label { Text(math: "Live math") } icon: { Image(systemName: "function") }
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                    InkSegmentedControl(Text(math: "Live math"), selection: selection,
-                                    segments: LiveMathMode.allCases.map { mode in
-                        InkSegment(mode, Text(verbatim: mode.title))
-                    })
-                    .frame(width: 250)
+            ViewThatFits(in: .horizontal) {
+                if segmented {
+                    // Measure translated titles before choosing the full toolbar.
+                    HStack(spacing: Tokens.Spacing.s2) {
+                        Label { Text(math: "Live math") } icon: { Image(systemName: "function") }
+                            .font(.subheadline.weight(.semibold))
+                        InkSegmentedControl(Text(math: "Live math"), selection: selection,
+                                            segments: LiveMathMode.allCases.map { mode in
+                            InkSegment(mode, Text(verbatim: mode.title))
+                        })
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.leading, Tokens.Spacing.s2)
                 }
-                .padding(.leading, Tokens.Spacing.s2)
-            } else {
                 InkMenuButton {
                     InkPicker(selection: selection, kind: .inline) {
                         ForEach(LiveMathMode.allCases, id: \.self) { mode in
