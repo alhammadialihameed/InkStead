@@ -23,7 +23,6 @@ import org.inkstead.app.encryption.EncryptionBridge
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.library.NoteSession
 import org.inkstead.app.lumen.defaultLumenSettings
-import org.inkstead.app.markdown.EditorMode
 import org.inkstead.app.markdown.MarkdownEditorScreen
 import org.inkstead.app.markdown.NoteNavigation
 import org.inkstead.app.ui.FlowLibrary
@@ -55,9 +54,7 @@ class LumenNoteTabsTest {
 
     @get:Rule val compose = createComposeRule()
     private val library = FlowLibrary("note-tabs")
-    private val settings = defaultLumenSettings().apply {
-        editorModes.deviceDefault = EditorMode.Advanced
-    }
+    private val settings = defaultLumenSettings()
     private val shown = mutableStateOf<String?>(null)
     private val open = mutableStateOf(listOf<String>())
     private var tabs: NoteTabSessions? = null
@@ -182,9 +179,7 @@ class LumenNoteTabsTest {
     @Test fun theTabletFrameShowsTheTabsAndTheSidebarAndThePhoneStaysAsItWas() {
         val a = note("Thesis outline.md", "# Thesis outline\nChapters.\n")
         val b = note("Sourdough ratios.md", "# Sourdough ratios\n")
-        val app = defaultLumenSettings().apply {
-            editorModes.deviceDefault = EditorMode.Advanced
-        }
+        val app = defaultLumenSettings()
         compose.setContent {
             CompositionLocalProvider(LocalInkRepository provides library.repository, LocalAppSettings provides app) {
                 // The Lumen shell's layout: the rail from 600 dp (an upright tablet), the drawer from 840 dp.
