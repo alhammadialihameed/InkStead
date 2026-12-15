@@ -10,9 +10,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -21,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import org.inkstead.app.R
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkDialog
@@ -62,6 +65,9 @@ internal fun CanvasSheet(
         }
     } else {
         InkDialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+            // Keep the canvas legible behind the panel, as on the compact sheet.
+            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+            SideEffect { window?.setDimAmount(ink.scrim.alpha) }
             Row(Modifier.fillMaxSize().imePadding()) {
                 Spacer(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = close, onClick = onClose))
                 Surface(

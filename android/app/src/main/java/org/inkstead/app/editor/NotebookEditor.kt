@@ -1607,9 +1607,8 @@ fun NotebookEditorScreen(
                         }
                         // A place set on another tablet or phone arrives with the synced settings.
                         if (lumenTray != null) LaunchedEffect(lumenTray, repository?.settingsRevision) { lumenTray.refresh() }
-                        // Whiteboard selection tools sit above the two persistent bars.
                         val showsLumenTray = lumenTray != null && !reading && strokeReplay == null &&
-                            (lumenBoard || !trayCompact || state.selection == null)
+                            (if (lumenBoard) state.tool != EditorTool.Lasso else !trayCompact || state.selection == null)
                         val onTrayTool: (EditorTool) -> Unit = { tool ->
                             when {
                                 // The shape tool opens its panel (PEN-19).
@@ -2009,7 +2008,7 @@ fun NotebookEditorScreen(
                                 if (empty && !reading && !canvasEditing && !page.summary.locked && !inspectorOpen) {
                                     EmptyBoard(Modifier.align(Alignment.Center).padding(Spacing.s4))
                                 }
-                                val rail = lumenTray.dock.vertical && !railAtStart
+                                val rail = showsLumenTray && lumenTray.dock.vertical && !railAtStart
                                 val end = inspectorInset + if (rail) lumenTray.traySize.width.dp + Spacing.s3 else 0.dp
                                 val top = trayCompact || reading
                                 val sameEdge = lumenTray.dock == if (top) LumenTrayDock.Top else LumenTrayDock.Bottom
