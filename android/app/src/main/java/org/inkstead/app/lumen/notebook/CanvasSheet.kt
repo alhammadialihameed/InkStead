@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -40,6 +41,7 @@ internal fun CanvasSheet(
     tag: String,
     onClose: () -> Unit,
     panelWidth: Dp = 380.dp,
+    tabletScrim: Color = LocalInkColors.current.scrim,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalAppLocked.current) {
@@ -72,10 +74,10 @@ internal fun CanvasSheet(
         }
     } else {
         InkDialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-            // Draw the same tinted scrim as the compact sheet, without a second system dim layer.
+            // Draw the panel scrim once, without a second system dim layer.
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect { window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
-            Row(Modifier.fillMaxSize().background(ink.scrim).imePadding()) {
+            Row(Modifier.fillMaxSize().background(tabletScrim).imePadding()) {
                 Spacer(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = close, onClick = onClose))
                 Surface(
                     Modifier.width(panelWidth.coerceAtMost(config.screenWidthDp.dp - 64.dp)).fillMaxHeight(),

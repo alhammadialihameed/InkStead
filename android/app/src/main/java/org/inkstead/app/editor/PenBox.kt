@@ -149,6 +149,10 @@ fun PenBox(
         org.inkstead.app.lumen.notebook.CanvasSheet(
             stringResource(org.inkstead.app.lumen.notebook.lumenPenSheetTitle(state.tool, state.lastPen)),
             "lumen.penCard", actions.onClose,
+            // The Android tablet pen card uses a neutral Material scrim in standard light mode.
+            tabletScrim = if (ink == org.inkstead.app.design.InkTokens.light) {
+                androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f)
+            } else ink.scrim,
         ) {
             Column(Modifier.fillMaxWidth().testTag("penBox"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (state.tool == EditorTool.Eraser) {
