@@ -77,7 +77,19 @@ struct TabletRootView: View {
         settingsSheet = SettingsSheet(page: .sync)
     }
 
-    @ViewBuilder private var detail: some View {
+    private var detail: some View {
+        // The split view does not forward the outer bottom inset to the search field.
+        VStack(spacing: 0) {
+            destination.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if LumenFlags.shared.library {
+                LibraryMiniPlayer(store: store)
+                    .frame(maxWidth: .infinity)
+                    .background(colors.surface.ignoresSafeArea(edges: .bottom))
+            }
+        }
+    }
+
+    @ViewBuilder private var destination: some View {
         if importInDetail, let request = store.importSheet {
             ImportSheet(request: request, inDetail: true)
                 .id(request.id)
@@ -138,7 +150,7 @@ struct TabletRootView: View {
         // squeezed out). The selection and the sheets live outside and stay.
         .id(AppSettings.shared.isRightToLeft)
         .libraryToast(store)
-        .libraryChrome(store, importInDetail: importInDetail)
+        .libraryChrome(store, importInDetail: importInDetail, playerInDetail: LumenFlags.shared.library)
         .modifier(CollabSheetModifier(store: store))
         // Above the bars, not over them (HIG: Layout).
         .safeAreaInset(edge: .top, spacing: 0) { JoinRequestBanner().environment(store).clearOfFold() }
