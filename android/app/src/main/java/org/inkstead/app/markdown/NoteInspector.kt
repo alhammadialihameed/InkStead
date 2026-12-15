@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.IconButton
@@ -52,6 +56,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -284,11 +289,25 @@ fun InfoPanel(
     section: InfoTab = InfoTab.Info,
 ) {
     val ink = LocalInkColors.current
+    val lumen = org.inkstead.app.lumen.markdown.LocalLumenMarkdown.current != null
     var adding by remember { mutableStateOf(0) }
     if (section == InfoTab.Links) {
         LinksPanel(info, onOpenRef, onLinkMention, modifier)
         return
     }
+    if (lumen) {
+        LumenInfoContent(
+            info = info,
+            onTag = onTag,
+            onEditYaml = onEditYaml,
+            canAddProperty = onAddProperty != null,
+            canAddTag = onAddTag != null,
+            onTagSheet = onTagSheet,
+            onRequestAddProperty = { adding = 1 },
+            onRequestAddTag = { adding = 2 },
+            modifier = modifier,
+        )
+    } else {
     LazyColumn(
         modifier.testTag("infoPanel"),
         contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, bottom = Spacing.s4),
@@ -422,6 +441,7 @@ fun InfoPanel(
             }
         }
     }
+    }
     when (adding) {
         1 -> AddPropertyDialog(onDismiss = { adding = 0 }) { k, v ->
             adding = 0
@@ -437,6 +457,325 @@ fun InfoPanel(
             adding = 0
             tag.trim().removePrefix("#").takeIf { it.isNotEmpty() && it.none(Char::isWhitespace) }?.let { onAddTag?.invoke(it) }
         }
+    }
+}
+
+/** Front-matter properties shown as key/value rows in Lumen; tags use the dedicated tags row. */
+internal fun lumenInspectorProperties(properties: List<NoteProperty>): List<NoteProperty> =
+    properties.filterNot { it.key.equals("tags", ignoreCase = true) }
+
+/** All tags for the Lumen tags row: note tags merged with any front-matter tags, deduplicated in order. */
+internal fun lumenInspectorTags(info: NoteInfo): List<String> {
+    val seen = LinkedHashSet<String>()
+    info.tags.forEach { raw ->
+        val clean = raw.trim().removePrefix("#")
+        if (clean.isNotEmpty()) seen.add(clean)
+    }
+    info.properties
+        .filter { it.key.equals("tags", ignoreCase = true) }
+        .forEach { prop ->
+            propertyValues(prop.value).forEach { raw ->
+                val clean = raw.trim().removePrefix("#")
+                if (clean.isNotEmpty()) seen.add(clean)
+            }
+        }
+    return seen.toList()
+}
+
+/** Localized integer formatting for the Lumen words row (e.g. "1,284"). */
+internal fun lumenWordCountText(words: Int, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+    java.text.NumberFormat.getIntegerInstance(locale).format(words)
+
+/**
+ * Compact continuous key/value rows with fine dividers for Lumen Note info (board `.mk-props` / `.mk-prop`),
+ * retaining all real values, edit actions (add property, YAML, tags) and secondary date details.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LumenInfoContent(
+    info: NoteInfo,
+    onTag: (String) -> Unit,
+    onEditYaml: (() -> Unit)?,
+    canAddProperty: Boolean,
+    canAddTag: Boolean,
+    onTagSheet: ((String) -> Unit)?,
+    onRequestAddProperty: () -> Unit,
+    onRequestAddTag: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = LocalInkColors.current
+    val eink = org.inkstead.app.design.LocalEink.current
+    val locales = androidx.compose.ui.platform.LocalConfiguration.current.locales
+    val locale = if (!locales.isEmpty) locales[0] else java.util.Locale.getDefault()
+    val large = LocalDensity.current.fontScale >= 1.5f
+    val properties = remember(info.properties) { lumenInspectorProperties(info.properties) }
+    val tags = remember(info.tags, info.properties) { lumenInspectorTags(info) }
+    val formatTimestamp = remember(locale) {
+        { ms: Long ->
+            java.time.Instant.ofEpochMilli(ms)
+                .atZone(java.time.ZoneId.systemDefault())
+                .format(
+                    java.time.format.DateTimeFormatter
+                        .ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT)
+                        .withLocale(locale),
+                )
+        }
+    }
+    LazyColumn(
+        modifier.testTag("infoPanel"),
+        contentPadding = PaddingValues(start = Spacing.s4, end = Spacing.s4, top = 12.dp, bottom = 24.dp),
+    ) {
+        itemsIndexed(properties, key = { index, prop -> "lumen-prop:$index:${prop.key}" }) { _, prop ->
+            LumenInfoRow(
+                label = prop.key,
+                value = propertyLabel(propertyText(prop.value), locale),
+                large = large,
+            )
+        }
+        if (tags.isNotEmpty() || canAddTag) {
+            item(key = "lumen-tags") {
+                LumenInfoSlotRow(
+                    label = stringResource(R.string.tags).lowercase(locale),
+                    large = large,
+                    compactVertical = true,
+                    mergeRow = false,
+                ) {
+                    val tagShape = RoundedCornerShape(8.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                    ) {
+                        tags.forEach { tag ->
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clickable(role = Role.Button) {
+                                        if (onTagSheet != null) onTagSheet(tag) else onTag(tag)
+                                    }
+                                    .testTag("infoTag-$tag"),
+                            ) {
+                                Text(
+                                    isolate("#$tag"),
+                                    style = org.inkstead.app.lumen.markdown.LumenMarkdownText.body(
+                                        MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                                    ),
+                                    color = ink.onAccentContainer,
+                                    modifier = Modifier
+                                        .clip(tagShape)
+                                        .background(ink.accentContainer, tagShape)
+                                        .then(if (eink) Modifier.border(1.dp, ink.outlineStrong, tagShape) else Modifier)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        if (canAddTag) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                    .clickable(role = Role.Button, onClick = onRequestAddTag)
+                                    .testTag("infoAddTag"),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier
+                                        .clip(tagShape)
+                                        .border(1.dp, ink.outlineStrong, tagShape)
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                ) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_plus),
+                                        contentDescription = null,
+                                        tint = NoteInfoTokens.action(ink),
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        stringResource(R.string.f3_info_add_tag),
+                                        style = org.inkstead.app.lumen.markdown.LumenMarkdownText.body(
+                                            MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                                        ),
+                                        color = NoteInfoTokens.action(ink),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "lumen-words") {
+            LumenInfoRow(
+                label = stringResource(R.string.info_words).lowercase(locale),
+                value = lumenWordCountText(info.words, locale),
+                large = large,
+            )
+        }
+        item(key = "lumen-file") {
+            LumenInfoRow(
+                label = stringResource(R.string.file_path).lowercase(locale),
+                value = isolate(info.path),
+                large = large,
+                forceLtrValue = true,
+                maxValueLines = if (large) Int.MAX_VALUE else 2,
+            )
+        }
+        if (canAddProperty || onEditYaml != null) {
+            item(key = "lumen-actions") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                ) {
+                    if (canAddProperty) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(role = Role.Button, onClick = onRequestAddProperty)
+                                .padding(horizontal = 8.dp)
+                                .testTag("infoAddProperty"),
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_plus),
+                                contentDescription = null,
+                                tint = NoteInfoTokens.action(ink),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                stringResource(R.string.f3_info_add_property),
+                                style = org.inkstead.app.lumen.markdown.LumenMarkdownText.body(
+                                    MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                ),
+                                color = NoteInfoTokens.action(ink),
+                            )
+                        }
+                    }
+                    if (onEditYaml != null) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable(role = Role.Button, onClick = onEditYaml)
+                                .padding(horizontal = 8.dp)
+                                .testTag("editYaml"),
+                        ) {
+                            Text(
+                                stringResource(R.string.info_edit_yaml),
+                                style = org.inkstead.app.lumen.markdown.LumenMarkdownText.body(
+                                    MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                ),
+                                color = NoteInfoTokens.action(ink),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (info.createdMs > 0 || info.modifiedMs > 0) {
+            item(key = "lumen-dates-gap") { Spacer(Modifier.height(6.dp)) }
+        }
+        if (info.createdMs > 0) {
+            item(key = "lumen-created") {
+                LumenInfoRow(
+                    label = stringResource(R.string.f3_info_created).lowercase(locale),
+                    value = formatTimestamp(info.createdMs),
+                    large = large,
+                )
+            }
+        }
+        if (info.modifiedMs > 0) {
+            item(key = "lumen-modified") {
+                LumenInfoRow(
+                    label = stringResource(R.string.info_modified).lowercase(locale),
+                    value = formatTimestamp(info.modifiedMs),
+                    large = large,
+                )
+            }
+        }
+    }
+}
+
+/** One compact key/value text row in the Lumen inspector, separated by a fine divider. */
+@Composable
+private fun LumenInfoRow(
+    label: String,
+    value: String,
+    large: Boolean,
+    forceLtrValue: Boolean = false,
+    maxValueLines: Int = Int.MAX_VALUE,
+) {
+    val ink = LocalInkColors.current
+    val baseValueStyle = org.inkstead.app.lumen.markdown.LumenMarkdownText.body(
+        MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp),
+    )
+    val valueStyle = if (forceLtrValue) baseValueStyle.copy(textDirection = TextDirection.Ltr) else baseValueStyle
+    LumenInfoSlotRow(label = label, large = large, compactVertical = false, mergeRow = true) {
+        Text(
+            value,
+            style = valueStyle,
+            color = NoteInfoTokens.value(ink),
+            maxLines = maxValueLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Shared key + value slot with fine 1 dp divider; stacks key above value at large font scales. */
+@Composable
+private fun LumenInfoSlotRow(
+    label: String,
+    large: Boolean,
+    compactVertical: Boolean,
+    mergeRow: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val ink = LocalInkColors.current
+    val keyStyle = org.inkstead.app.lumen.markdown.LumenMarkdownText.body(
+        MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
+    )
+    val verticalPad = if (compactVertical) 0.dp else 8.dp
+    Column(Modifier.fillMaxWidth().testTag("lumenInfoRow")) {
+        if (large) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = if (compactVertical) 4.dp else 8.dp)
+                    .semantics(mergeDescendants = mergeRow) {},
+            ) {
+                Text(label, style = keyStyle, color = NoteInfoTokens.key(ink))
+                content()
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = verticalPad)
+                    .semantics(mergeDescendants = mergeRow) {},
+            ) {
+                Text(
+                    label,
+                    style = keyStyle,
+                    color = NoteInfoTokens.key(ink),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(86.dp),
+                )
+                Box(Modifier.weight(1f)) { content() }
+            }
+        }
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = NoteInfoTokens.divider(ink),
+            modifier = Modifier.testTag("lumenInfoDivider"),
+        )
     }
 }
 
