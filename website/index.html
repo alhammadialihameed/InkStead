@@ -17,6 +17,8 @@
 <script>
 (function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
+<link rel="stylesheet" href="/assets-v20261215/notebook.css">
+<script src="/assets-v20261215/notebook.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -75,7 +77,7 @@
       <p class="ik-rise" style="margin:0;font-size:clamp(21px,2.6vw,32px);font-weight:600;letter-spacing:-0.015em;animation-delay:120ms">Your notes, by pen, in plain files.</p>
       <div class="ik-rise" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;justify-content:center;margin-top:8px;animation-delay:180ms">
         <a class="ik-btn ik-btn-primary" href="#get">Join the alpha waitlist</a>
-        <a class="ik-btn ik-btn-outline" href="/docs/">Read the docs</a>
+        <a class="ik-btn ik-btn-outline" href="#notebook">Try the pen</a>
       </div>
       <p class="ik-rise" style="margin:0;font-size:14px;color:var(--ik-muted);animation-delay:240ms">Built natively for iPad, iPhone and Android.</p>
     </div>
@@ -94,55 +96,28 @@
         <span data-hero-caption data-plat-apple="Handwritten thermodynamics notes on iPad" data-plat-android="Markdown thesis outline with note details on Android">Handwritten thermodynamics notes on iPad</span>
       </p>
 
-      <!-- Floating ambient cards on wide desktop -->
-      <div class="ik-float-card ik-f1" style="left:1%;top:8%;width:228px;display:flex;gap:12px;align-items:center">
-        <span style="width:36px;height:36px;border-radius:10px;background:var(--ik-b-container);display:grid;place-items:center;flex-shrink:0">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--ik-success)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"></path></svg>
-        </span>
-        <span style="display:flex;flex-direction:column;gap:2px"><strong style="font-size:14px">Encrypted sync</strong><span style="font-size:12px;color:var(--ik-muted)">iPad, Android tablet &amp; phone</span></span>
-      </div>
-
-      <div class="ik-float-card ik-f2" style="left:0;top:48%;width:244px;display:flex;flex-direction:column;gap:10px">
-        <span style="font-size:12px;color:var(--ik-muted)">Flashcard · FSRS-6</span>
-        <span style="font-family:var(--ik-font-read);font-size:17px;line-height:1.3">What does the Carnot bound assume?</span>
-        <span style="align-self:flex-start;padding:6px 12px;border-radius:9px;background:#00687a;color:#ffffff;font-size:12px;font-weight:600">Show answer</span>
-      </div>
-
-      <div class="ik-float-card ik-f3" style="right:1%;top:6%;width:236px;display:flex;flex-direction:column;gap:10px">
-        <span style="display:flex;justify-content:space-between;font-size:13px"><strong>Lecture 4</strong><span style="color:var(--ik-muted);font-variant-numeric:tabular-nums">12:04</span></span>
-        <span aria-hidden="true" style="display:flex;align-items:center;gap:3px;height:26px">
-          <span class="ik-eq" style="flex:1;height:40%;border-radius:2px;background:#00687a"></span>
-          <span class="ik-eq" style="flex:1;height:85%;border-radius:2px;background:#00687a;animation-delay:-0.3s"></span>
-          <span class="ik-eq" style="flex:1;height:55%;border-radius:2px;background:#00687a;animation-delay:-0.6s"></span>
-          <span class="ik-eq" style="flex:1;height:95%;border-radius:2px;background:#00687a;animation-delay:-0.2s"></span>
-          <span class="ik-eq" style="flex:1;height:65%;border-radius:2px;background:#00687a;animation-delay:-0.5s"></span>
-          <span class="ik-eq" style="flex:1;height:45%;border-radius:2px;background:var(--ik-outline)"></span>
-          <span class="ik-eq" style="flex:1;height:75%;border-radius:2px;background:var(--ik-outline);animation-delay:-0.4s"></span>
-          <span class="ik-eq" style="flex:1;height:35%;border-radius:2px;background:var(--ik-outline)"></span>
-          <span class="ik-eq" style="flex:1;height:60%;border-radius:2px;background:var(--ik-outline);animation-delay:-0.7s"></span>
-          <span class="ik-eq" style="flex:1;height:45%;border-radius:2px;background:var(--ik-outline)"></span>
-        </span>
-      </div>
-
-      <div class="ik-float-card ik-f1" style="right:0;top:52%;width:246px;display:flex;flex-direction:column;gap:8px;animation-delay:-2s">
-        <span style="font-size:12px;color:var(--ik-muted);font-family:var(--ik-font-mono)">todo.txt</span>
-        <span style="display:flex;gap:9px;align-items:center;font-size:14px"><span style="width:16px;height:16px;border-radius:4px;border:1.5px solid var(--ik-outline-strong)"></span>Review the lecture notes</span>
-        <span style="display:flex;gap:9px;align-items:center;font-size:14px;color:var(--ik-muted)"><span style="width:16px;height:16px;border-radius:4px;background:#00687a"></span><span style="text-decoration:line-through">Check the equations</span></span>
-      </div>
     </div>
   </section>
 
-  <!-- Statement -->
-  <section id="pen" class="ik-sec">
-    <div class="ik-wrap" style="display:flex;flex-direction:column;gap:24px">
-      <span class="ik-kicker">Handwriting</span>
-      <p style="margin:0;font-family:var(--ik-font-read);font-weight:600;font-size:clamp(30px,4.4vw,58px);line-height:1.14;letter-spacing:-0.025em">
-        Underline a key idea, sketch a diagram or work through an equation on the same page.
-      </p>
+  <section id="notebook" class="ik-sec ik-sec-surface" aria-labelledby="try-heading">
+    <span class="ik-kicker">Interactive concept</span>
+    <h2 class="ik-h2" id="try-heading">Write on the page.</h2>
+    <p>Pick a pen or highlighter. Use + to add a sticky note or shape. Your changes stay in this tab until you reload.</p>
+    <button class="ik-btn ik-btn-primary" id="draw-mode" aria-pressed="false" hidden>Enable drawing</button>
+    <div class="desk">
+      <div class="ik-float-card" aria-hidden="true"><b>thesis.md</b><br># Methods<br>– optical trap<br>– [[calibration]]</div>
+      <div class="ik-float-card" aria-hidden="true">Ask about Q3!</div>
+      <div class="ik-float-card" aria-hidden="true"><b>PDF</b> Kinetic theory<br><mark>pressure on the walls</mark></div>
+      <div class="ik-float-card" aria-hidden="true">THE<br>OVERSTORY<br>EPUB</div>
+      <div class="ik-tablet-bezel">
+        <div class="demo-screen">
+          <iframe src="/demo.html" title="Lecture 14 — Thermodynamics. Interactive notebook" id="lecture"></iframe>
+        </div>
+      </div>
     </div>
+    <div id="small-tools" role="group" aria-label="Notebook tools" hidden></div>
   </section>
 
-  <!-- Highlights bento -->
   <section id="highlights" class="ik-sec ik-sec-surface">
     <div class="ik-wrap" style="display:flex;flex-direction:column;gap:28px">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px">
