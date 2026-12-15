@@ -31,6 +31,88 @@ final class SyncStoreTests: XCTestCase {
 
     // MARK: Status off the main thread (item 2)
 
+    private func waitForStatusRead() async throws {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !store.isReadingSyncStatus {
+            guard ContinuousClock.now < deadline else { throw CancellationError() }
+            await Task.yield()
+        }
+    }
+
+    func testRestartStartsDownloadsOnlyInsideTheCurrentContainer() async throws {
+        _ = try backend.enableFolderSync(.iCloud, folder: "/old/Sync")
+        let folder = URL(fileURLWithPath: "/new container/Sync", isDirectory: true)
+        let query = RecordingMetadataQuery()
+        defer { store.stopCloudFolder() }
+        await store.startICloudSync(resolve: { folder }, query: query)
+        XCTAssertTrue(query.didStart)
+        XCTAssertTrue(query.predicate?.evaluate(with: [NSMetadataItemPathKey: "/new container/Sync/item"]) == true)
+        XCTAssertFalse(query.predicate?.evaluate(with: [NSMetadataItemPathKey: "/new container/Sync-old/item"]) == true)
+        XCTAssertFalse(query.predicate?.evaluate(with: [NSMetadataItemPathKey: "/old/Sync/item"]) == true)
+    }
+
+    func testFailedDownloadQueryCanBeRetried() async throws {
+        _ = try backend.enableFolderSync(.iCloud, folder: "/old/Sync")
+        let folder = URL(fileURLWithPath: "/new/Sync", isDirectory: true)
+        let query = RecordingMetadataQuery()
+        query.allowsStart = false
+        defer { store.stopCloudFolder() }
+        await store.startICloudSync(resolve: { folder }, query: query)
+        XCTAssertNil(store.iCloudDownloader)
+        query.allowsStart = true
+        await store.startICloudSync(resolve: { folder }, query: query)
+        XCTAssertEqual(store.iCloudDownloader?.folder, folder)
+    }
+
+    func testICloudRestartWaitsForTheStatusAlreadyBeingRead() async throws {
+        _ = try backend.enableFolderSync(.iCloud, folder: "/synthetic")
+        store.syncInfo = .off
+        locked { backend.syncState.statusDelay = 0.1 }
+        let read = Task { await store.updateSyncStatus() }
+        try await waitForStatusRead()
+        let restart = await store.iCloudBackendForRestart()
+        XCTAssertTrue(restart === backend)
+        await read.value
+    }
+
+    func testICloudRestartRejectsAnOldEnabledSnapshot() async throws {
+        store.syncInfo = try backend.enableFolderSync(.iCloud, folder: "/synthetic")
+        try backend.disableSync()
+        let restart = await store.iCloudBackendForRestart()
+        XCTAssertNil(restart)
+    }
+
+    func testICloudRestartDoesNotReconnectAfterClose() async throws {
+        _ = try backend.enableFolderSync(.iCloud, folder: "/synthetic")
+        locked { backend.syncState.statusDelay = 0.1 }
+        let restart = Task { await store.iCloudBackendForRestart() }
+        try await waitForStatusRead()
+        store.closeLibrary()
+        let result = await restart.value
+        XCTAssertNil(result)
+    }
+
+    func testICloudRestartDoesNotReconnectAfterDisconnect() async throws {
+        _ = try backend.enableFolderSync(.iCloud, folder: "/synthetic")
+        locked { backend.syncState.statusDelay = 0.1 }
+        let restart = Task { await store.iCloudBackendForRestart() }
+        try await waitForStatusRead()
+        store.disconnectCloud(.iCloud)
+        let result = await restart.value
+        XCTAssertNil(result)
+        await store.updateSyncStatus()
+        XCTAssertFalse(store.syncInfo.clouds.contains(.iCloud))
+    }
+
+    func testSafeModeDoesNotRestartICloud() async throws {
+        _ = try backend.enableFolderSync(.iCloud, folder: "/synthetic")
+        let old = SafeMode.active
+        defer { SafeMode.active = old }
+        SafeMode.active = true
+        let result = await store.iCloudBackendForRestart()
+        XCTAssertNil(result)
+    }
+
     func testRefreshingTheStatusReturnsAtOnceWhenTheCoreIsSlow() async {
         locked {
             backend.syncState.statusDelay = 0.8
@@ -119,4 +201,15 @@ final class SyncStoreTests: XCTestCase {
     private func backendDisable() throws {
         try backend.disableSync()
     }
+}
+
+/// Exercise the downloader setup without querying a signed-in iCloud account.
+private final class RecordingMetadataQuery: NSMetadataQuery {
+    var allowsStart = true
+    private(set) var didStart = false
+    override func start() -> Bool {
+        didStart = allowsStart
+        return allowsStart
+    }
+    override func stop() {}
 }

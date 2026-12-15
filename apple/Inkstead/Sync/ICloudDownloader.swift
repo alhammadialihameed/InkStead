@@ -8,26 +8,33 @@ import Foundation
 /// soon as they appear. Runs on the main thread, as NSMetadataQuery wants.
 @MainActor
 final class ICloudDownloader {
-    private let folder: URL
-    private let query = NSMetadataQuery()
+    let folder: URL
+    private let query: NSMetadataQuery
     private var observers: [NSObjectProtocol] = []
     private let onArrival: () -> Void
 
-    init(folder: URL, onArrival: @escaping () -> Void) {
+    init(folder: URL, query: NSMetadataQuery = NSMetadataQuery(), onArrival: @escaping () -> Void) {
         self.folder = folder
+        self.query = query
         self.onArrival = onArrival
     }
 
-    func start() {
+    func start() -> Bool {
         query.searchScopes = [NSMetadataQueryUbiquitousDataScope]
-        query.predicate = NSPredicate(format: "%K BEGINSWITH %@", NSMetadataItemPathKey, folder.path(percentEncoded: false))
+        let directory = folder.standardizedFileURL.path(percentEncoded: false)
+        let prefix = directory.hasSuffix("/") ? directory : directory + "/"
+        query.predicate = NSPredicate(format: "%K BEGINSWITH %@", NSMetadataItemPathKey, prefix)
         let center = NotificationCenter.default
         for name in [Notification.Name.NSMetadataQueryDidFinishGathering, .NSMetadataQueryDidUpdate] {
             observers.append(center.addObserver(forName: name, object: query, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.download() }
             })
         }
-        query.start()
+        guard query.start() else {
+            stop()
+            return false
+        }
+        return true
     }
 
     func stop() {

@@ -128,9 +128,17 @@ struct LumenSyncStatusCard: View {
                         .foregroundStyle(colors.onSurfaceMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Tokens.Spacing.s2) { buttons }.fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { buttons }
+                // List can propose an icon-only width to a Label during the
+                // horizontal fit check. Keep both words and symbol together.
+                Group {
+                    if wide && isHero {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: Tokens.Spacing.s2) { buttons }.fixedSize(horizontal: true, vertical: false)
+                            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { buttons }
+                        }
+                    } else {
+                        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) { buttons }
+                    }
                 }
                 .padding(.top, Tokens.Spacing.s3)
             }
@@ -164,15 +172,26 @@ struct LumenSyncStatusCard: View {
     @ViewBuilder
     private var buttons: some View {
         InkButton(variant: isHero ? .primary : .secondary, action: onSyncNow) {
-            Label("Sync now", systemImage: "arrow.clockwise")
+            actionLabel("Sync now", symbol: "arrow.clockwise")
         }
         .disabled(info.phase == .offline && !info.isDirect)
         .accessibilityIdentifier("sync.syncNow")
         if isHero {
             InkButton(variant: .secondary, action: onAddDevice) {
-                Label("Add a device", systemImage: "plus")
+                actionLabel("Add a device", symbol: "plus")
             }
             .accessibilityIdentifier("sync.status.addDevice")
+        }
+    }
+
+    @ViewBuilder
+    private func actionLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+        if typeSize.isAccessibilitySize {
+            Text(title)
+                .padding(.vertical, Tokens.Spacing.s2)
+        } else {
+            Label(title, systemImage: symbol)
+                .labelStyle(.titleAndIcon)
         }
     }
 

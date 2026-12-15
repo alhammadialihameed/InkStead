@@ -98,6 +98,7 @@ final class LumenSyncShareReviewTests: XCTestCase {
         offline.pending = 10
         let states: [(String, SyncInfo?)] = [("synced", synced), ("problem", problem), ("offline", offline), ("keymissing", nil)]
         let looks: [(String, ColorScheme, LayoutDirection, String)] = [
+            ("dark-nl", .dark, .leftToRight, "nl"),
             ("light-en", .light, .leftToRight, "en"), ("dark-en", .dark, .leftToRight, "en"), ("light-ar", .light, .rightToLeft, "ar"),
         ]
         let dir = ProcessInfo.processInfo.environment["LUMEN_SHOTS_DIR"]
@@ -109,7 +110,9 @@ final class LumenSyncShareReviewTests: XCTestCase {
         for (lookName, scheme, direction, code) in looks {
             AppSettings.shared.setLanguage(AppLanguage(rawValue: code) ?? .en)
             for (stateName, info) in states {
-                for (device, width) in [("ipad", 700.0), ("iphone", 390.0)] {
+                var sizes = [("ipad", 700.0), ("iphone", 390.0)]
+                if stateName == "offline" { sizes.append(("narrow", 320.0)) }
+                for (device, width) in sizes {
                     let page = NavigationStack {
                         List {
                             Section {
@@ -127,6 +130,8 @@ final class LumenSyncShareReviewTests: XCTestCase {
                         .navigationTitle(Text(verbatim: L10n.tr("Sync and devices")))
                         .navigationBarTitleDisplayMode(.inline)
                     }
+                    .environment(\.dynamicTypeSize, device == "narrow" ? .accessibility1 : .large)
+                    .environment(\.locale, Locale(identifier: code))
                     .environment(\.colorScheme, scheme)
                     .environment(\.layoutDirection, direction)
                     .environment(LibraryStore())
@@ -149,7 +154,7 @@ final class LumenSyncShareReviewTests: XCTestCase {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             .first { $0.session.role == .windowApplication })
         let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: width, height: 520)
+        window.frame = CGRect(x: 0, y: 0, width: width, height: width == 320 ? 840 : 520)
         window.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
         window.rootViewController = UIHostingController(rootView: view.inkThemed())
         window.makeKeyAndVisible()
