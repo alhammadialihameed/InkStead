@@ -28,6 +28,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import org.inkstead.app.R
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.LocalAppLocked
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.sheetSurface
 import org.inkstead.inkdesign.InkToolbarButton
@@ -41,6 +42,11 @@ internal fun CanvasSheet(
     panelWidth: Dp = 380.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalAppLocked.current) {
+        // Also clear the host's saved open state so unlocking cannot reopen the panel.
+        SideEffect { onClose() }
+        return
+    }
     val ink = LocalInkColors.current
     val close = stringResource(R.string.close)
     val body: @Composable () -> Unit = {
