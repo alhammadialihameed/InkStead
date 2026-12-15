@@ -22,11 +22,10 @@ import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.encryption.EncryptionBridge
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.library.NoteSession
-import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.defaultLumenSettings
 import org.inkstead.app.markdown.EditorMode
 import org.inkstead.app.markdown.MarkdownEditorScreen
 import org.inkstead.app.markdown.NoteNavigation
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.waitForNoTag
@@ -56,8 +55,7 @@ class LumenNoteTabsTest {
 
     @get:Rule val compose = createComposeRule()
     private val library = FlowLibrary("note-tabs")
-    private val settings = AppSettings.inMemory().apply {
-        check(LumenArea.entries.all(lumen::isOn))
+    private val settings = defaultLumenSettings().apply {
         editorModes.deviceDefault = EditorMode.Advanced
     }
     private val shown = mutableStateOf<String?>(null)
@@ -184,8 +182,7 @@ class LumenNoteTabsTest {
     @Test fun theTabletFrameShowsTheTabsAndTheSidebarAndThePhoneStaysAsItWas() {
         val a = note("Thesis outline.md", "# Thesis outline\nChapters.\n")
         val b = note("Sourdough ratios.md", "# Sourdough ratios\n")
-        val app = AppSettings.inMemory().apply {
-            check(LumenArea.entries.all(lumen::isOn))
+        val app = defaultLumenSettings().apply {
             editorModes.deviceDefault = EditorMode.Advanced
         }
         compose.setContent {

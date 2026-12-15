@@ -28,11 +28,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.looks.LooksBridge
-import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.defaultLumenSettings
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.ui.AppFrame
 import org.inkstead.app.ui.AppLayout
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.OpenDoc
@@ -90,8 +89,7 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
             lib.markOpened(lib.createNotebookIn("", it).path)
         }
         lib.markOpened(note.path)
-        val settings = AppSettings.inMemory().apply {
-            check(LumenArea.entries.all(lumen::isOn))
+        val settings = defaultLumenSettings().apply {
             updateReadyCard(false)
         }
         val phone = TestWindow.compact
@@ -181,8 +179,7 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         lib.markOpened(note.path)
         lib.trashItem(lib.createNote("", "Old syllabus").path)
         lib.trashItem(lib.createNotebookIn("", "Lecture 9").path)
-        val settings = AppSettings.inMemory().apply {
-            check(LumenArea.entries.all(lumen::isOn))
+        val settings = defaultLumenSettings().apply {
             updateReadyCard(false)
         }
         val phone = TestWindow.compact
@@ -251,9 +248,8 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
                     open(OpenDoc.Note("First.md"))
                 }
             }
-            val settings = androidx.compose.runtime.remember { AppSettings.inMemory() }
-            check(LumenArea.entries.all(settings.lumen::isOn))
-            CompositionLocalProvider(LocalLumenShell provides true, LocalAppSettings provides settings) {
+            val settings = androidx.compose.runtime.remember { defaultLumenSettings() }
+            CompositionLocalProvider(LocalLumenShell provides settings.lumen.shell, LocalAppSettings provides settings) {
                 ReadingShot.Light.Theme {
                     WorkspaceScreen(state, TestWindow.compact, resolve = { null }, onNewTab = {}) { doc, _, modifier ->
                         Text((doc as OpenDoc.Note).path, modifier)
