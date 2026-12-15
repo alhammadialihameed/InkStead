@@ -269,10 +269,19 @@ class LumenNoteTabsTest {
         assertEquals(ThesisSample.text, library.repository.library.openNote(a).text())
         assertEquals(ThesisSample.text, onDisk(a))
         assertEquals(2, compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size)
-        compose.onAllNodesWithTag("lumenDocTab")[1].performClick()
-        compose.waitOrSay("back to the second tab") { runCatching { shownText().contains("75% water") }.getOrDefault(false) }
-        // Close the second tab: the first comes back to the front.
-        compose.onAllNodesWithTag("lumenDocTabClose")[1].performClick()
+        // Tap just outside Close on the title side, then tap the cross itself.
+        val second = compose.onAllNodesWithTag("lumenDocTab")[1].assertIsDisplayed()
+        val close = compose.onAllNodesWithTag("lumenDocTabClose")[1].assertIsDisplayed()
+        val tab = second.fetchSemanticsNode().boundsInRoot
+        val touch = close.fetchSemanticsNode().touchBoundsInRoot
+        val density = compose.density.density
+        android.util.Log.i("LumenTabTouch", "closeDp=${touch.width / density}x${touch.height / density}")
+        val x = if (touch.center.x > tab.center.x) touch.left - 2 * density else touch.right + 2 * density
+        assertTrue("the title beside Close is reachable", x > tab.left && x < tab.right)
+        second.performTouchInput { click(androidx.compose.ui.geometry.Offset(x - tab.left, center.y)) }
+        compose.waitOrSay("back to the second tab") { compose.showsTab("Sourdough ratios", "75% water") }
+        assertEquals(2, compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size)
+        close.performTouchInput { click(center) }
         compose.waitOrSay("one tab left") { compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 1 }
         assertTrue(compose.showsTab("Thesis outline", "Chapters"))
 
