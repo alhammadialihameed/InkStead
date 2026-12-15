@@ -2,54 +2,85 @@
 
 package org.inkstead.app.lumen.notebook
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import org.inkstead.app.R
-import org.inkstead.app.editor.PenBoxActions
-import org.inkstead.app.editor.mmLabel
-import org.inkstead.app.ink.PenDefaults
-import org.inkstead.app.ink.PenTool
-import org.inkstead.app.ink.StrokeStyle
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.util.Locale
 import kotlinx.coroutines.launch
+import org.inkstead.app.R
+import org.inkstead.app.canvas.CanvasPrefs
+import org.inkstead.app.canvas.CanvasPrefsStore
+import org.inkstead.app.design.LocalEink
 import org.inkstead.app.design.LocalInkColors
+import org.inkstead.app.editor.HoldToShape
 import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.editor.PenBoxActions
 import org.inkstead.app.editor.behaviorLabel
+import org.inkstead.app.editor.label
+import org.inkstead.app.editor.mmLabel
 import org.inkstead.app.ink.EditorState
+import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.PenDefaults
 import org.inkstead.app.ink.PenPressure
+import org.inkstead.app.ink.PenTool
 import org.inkstead.app.ink.PressureCurveChoice
+import org.inkstead.app.ink.StrokeStyle
 import org.inkstead.app.ink.Watercolor
 import org.inkstead.app.inktools.FingerModifiers
 import org.inkstead.app.inktools.InkToolsBridge
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.PalmSize
-import org.inkstead.app.canvas.CanvasPrefs
-import org.inkstead.app.canvas.CanvasPrefsStore
-import org.inkstead.app.editor.HoldToShape
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import org.inkstead.app.ui.pressureCurveTitle
-import org.inkstead.inkdesign.InkSwitchRow
 import org.inkstead.inkdesign.InkSlider
+import org.inkstead.inkdesign.InkSwitchRow
+import org.inkstead.inkdesign.LumenTones
+import org.inkstead.inkdesign.lumenCard
 import kotlin.math.abs
+
+/** Full tool name for the Lumen pen sheet header ("Fountain pen", not the short chip label "Fountain"). */
+@StringRes
+internal fun lumenPenSheetTitle(tool: EditorTool, lastPen: PenTool): Int = when {
+    tool == EditorTool.Eraser -> tool.label
+    else -> EditorTool.entries.firstOrNull { it.pen == lastPen }?.label ?: lastPen.label
+}
+
+/** Width in mm formatted like the Lumen pen card presets (0.3, 0.5, 0.7, 1.0). */
+internal fun lumenWidthMmLabel(pt: Float): String {
+    val mm = pt / PenDefaults.PT_PER_MM
+    if (mm < 1f) {
+        val twoDecimals = String.format(Locale.ROOT, "%.2f", mm).trimEnd('0')
+        return if (twoDecimals.endsWith('.')) "${twoDecimals}0" else twoDecimals
+    }
+    return if (mm < 10f) String.format(Locale.ROOT, "%.1f", mm) else mmLabel(pt)
+}
+
+/** Material 3 Expressive connected button group corners: pill ends and selected pill, 8 dp inner corners. */
+internal fun connectedChoiceShape(index: Int, count: Int, selected: Boolean): RoundedCornerShape {
+    val round = CornerSize(50)
+    if (selected || count <= 1) return RoundedCornerShape(round)
+    val inner = CornerSize(8.dp)
+    val start = if (index == 0) round else inner
+    val end = if (index == count - 1) round else inner
+    return RoundedCornerShape(topStart = start, topEnd = end, bottomEnd = end, bottomStart = start)
+}
 
 /** Keep width, opacity and ink together before the saved pens and the tool-specific settings. */
 @Composable
@@ -61,10 +92,11 @@ internal fun LumenPenControls(style: StrokeStyle, actions: PenBoxActions, onWhee
     }
     // A pen saved at another width must display its actual width, also in the large-text menu.
     val choices = if (widths.any { abs(it - style.width) < .05f }) widths else (widths.take(3) + style.width).sorted()
+    val muted = LocalInkColors.current.onSurfaceMuted
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.width), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.width), style = MaterialTheme.typography.labelLarge, color = muted)
         PenChoices(
-            options = choices.map { stringResource(R.string.width_mm, mmLabel(it)) },
+            options = choices.map { stringResource(R.string.width_mm, lumenWidthMmLabel(it)) },
             selected = choices.indexOfFirst { abs(it - style.width) < .05f },
             onSelect = { actions.onWidth(choices[it]) },
             modifier = Modifier.fillMaxWidth().testTag("widthPicker"),
@@ -84,7 +116,7 @@ internal fun LumenPenControls(style: StrokeStyle, actions: PenBoxActions, onWhee
         else -> penCardColors
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.cv_color), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.cv_color), style = MaterialTheme.typography.labelLarge, color = muted)
         FlowRow(
             Modifier.fillMaxWidth().testTag("penColors"),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -102,9 +134,11 @@ private fun PenChoices(
     tags: List<String> = emptyList(),
 ) {
     val ink = LocalInkColors.current
-    FlowRow(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val eink = LocalEink.current || LocalAppSettings.current?.display?.eink == true
+    FlowRow(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         options.forEachIndexed { index, label ->
             val active = index == selected
+            val shape = connectedChoiceShape(index, options.size, active)
             Box(
                 Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .then(tags.getOrNull(index)?.let { Modifier.testTag(it) } ?: Modifier)
@@ -113,10 +147,12 @@ private fun PenChoices(
             ) {
                 Text(
                     label,
-                    Modifier.background(if (active) ink.accent else ink.accentContainer, RoundedCornerShape(50))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    color = if (active) ink.onAccent else ink.onAccentContainer,
-                    style = MaterialTheme.typography.labelLarge,
+                    Modifier.clip(shape)
+                        .background(if (active) ink.accentFill else LumenTones.secondary(ink), shape)
+                        .then(if (eink && !active) Modifier.border(1.dp, ink.outlineStrong, shape) else Modifier)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    color = if (active) ink.onAccentFill else LumenTones.onSecondary(ink),
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                 )
             }
         }
@@ -126,8 +162,7 @@ private fun PenChoices(
 @Composable
 private fun PenGroup(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxWidth().background(LocalInkColors.current.surfaceRaised, RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().lumenCard().padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp), content = content,
     )
 }
@@ -139,7 +174,8 @@ internal fun PenPreferences(state: EditorState, actions: PenBoxActions) {
         actions.onWatercolorWetness?.let { change ->
             val steps = Watercolor.WETNESS_STEPS
             Column {
-                Text(stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.cv_watercolor_wetness), style = MaterialTheme.typography.labelLarge,
+                    color = LocalInkColors.current.onSurfaceMuted)
                 PenChoices(
                     listOf(R.string.cv_watercolor_dry, R.string.cv_watercolor_medium, R.string.cv_watercolor_wet).map { stringResource(it) },
                     Watercolor.wetnessStep(actions.watercolorWetness, steps), { change(steps[it]) }, Modifier.testTag("watercolorWetness"),

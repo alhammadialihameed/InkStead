@@ -2,10 +2,12 @@
 
 package org.inkstead.app.lumen.notebook
 
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
+import org.inkstead.app.R
 import org.inkstead.app.display.ToolbarPlacement
 import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.EditorTool
@@ -367,5 +369,42 @@ class LumenNotebookTest {
         val penBox = java.io.File("src/main/java/org/inkstead/app/editor/PenBox.kt").readText()
         assertTrue(penBox.contains("PresetRow(state, actions, localizeDefaults, wrap = true)"))
         assertTrue(penBox.contains("testTag(\"presetFlow\")"))
+    }
+
+    @Test
+    fun lumenPenSheetUsesFullToolTitlesAndOneDecimalPresets() {
+        assertEquals(R.string.tool_fountain, lumenPenSheetTitle(EditorTool.Fountain, PenTool.Fountain))
+        assertEquals(R.string.tool_fountain, lumenPenSheetTitle(EditorTool.Lasso, PenTool.Fountain))
+        assertEquals(R.string.tool_eraser, lumenPenSheetTitle(EditorTool.Eraser, PenTool.Fountain))
+        assertEquals(R.string.tool_ballpoint, lumenPenSheetTitle(EditorTool.Ballpoint, PenTool.Ballpoint))
+        assertEquals(R.string.tool_pencil, lumenPenSheetTitle(EditorTool.Pencil, PenTool.Pencil))
+        assertEquals(R.string.tool_highlighter, lumenPenSheetTitle(EditorTool.Highlighter, PenTool.Highlighter))
+        assertEquals("0.3", lumenWidthMmLabel(PenDefaults.mm(0.3f)))
+        assertEquals("0.5", lumenWidthMmLabel(PenDefaults.mm(0.5f)))
+        assertEquals("0.7", lumenWidthMmLabel(PenDefaults.mm(0.7f)))
+        assertEquals("1.0", lumenWidthMmLabel(PenDefaults.mm(1f)))
+        assertEquals("0.35", lumenWidthMmLabel(PenDefaults.mm(0.35f)))
+    }
+
+    @Test
+    fun connectedPenChoicesMorphSelectedPillAndKeepGenuineToolGates() {
+        val round = CornerSize(50)
+        val inner = CornerSize(8.dp)
+        val first = connectedChoiceShape(0, 4, selected = false)
+        assertEquals(round, first.topStart)
+        assertEquals(round, first.bottomStart)
+        assertEquals(inner, first.topEnd)
+        assertEquals(inner, first.bottomEnd)
+        val selected = connectedChoiceShape(1, 4, selected = true)
+        assertEquals(round, selected.topStart)
+        assertEquals(round, selected.topEnd)
+        val last = connectedChoiceShape(3, 4, selected = false)
+        assertEquals(inner, last.topStart)
+        assertEquals(round, last.topEnd)
+        val prefs = java.io.File("src/main/java/org/inkstead/app/lumen/notebook/LumenPenControls.kt").readText()
+            .substringAfter("internal fun PenPreferences(")
+        assertTrue(prefs.contains("if (pen == PenTool.Watercolor)"))
+        assertTrue(prefs.contains("if (pen == PenTool.Highlighter)"))
+        assertTrue(prefs.contains("if (state.highlighterFill)"))
     }
 }
