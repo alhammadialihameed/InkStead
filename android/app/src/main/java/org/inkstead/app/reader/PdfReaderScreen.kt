@@ -59,7 +59,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
+import org.inkstead.app.document.DocumentHandle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -125,23 +131,41 @@ import org.inkstead.app.lumen.pdf.LumenPdfPageBar
  */
 @Composable
 fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int?, onBack: () -> Unit) {
+    // Leaving composition cancels in-flight opens, drops the prompt and closes the session.
+    if (org.inkstead.app.design.LocalAppLocked.current) return
+    key(repository, repository.libraryRoot, item.path) {
+        PdfOpenScreen(repository, item, startPage, onBack)
+    }
+}
+
+@Composable
+private fun PdfOpenScreen(repository: InkRepository, item: LibraryItem, startPage: Int?, onBack: () -> Unit) {
     val context = LocalContext.current
-    val passwordVault = remember(context) { PdfPasswordVault.forApp(context) }
-    var session by remember(item.path) { mutableStateOf<PdfSession?>(null) }
-    var failed by remember(item.path) { mutableStateOf(false) }
-    var needsPassword by remember(item.path) { mutableStateOf(false) }
-    var wrongPassword by remember(item.path) { mutableStateOf(false) }
-    var submittedPassword by remember(item.path) { mutableStateOf<String?>(null) }
-    var rememberPassword by remember(item.path) { mutableStateOf(false) }
-    // Try again on the "can't be opened" card opens the file once more (`f4_pdf_damaged`).
-    var attempt by remember(item.path) { mutableStateOf(0) }
-    LaunchedEffect(item.path, attempt) {
+    val scope = rememberCoroutineScope()
+    var session by remember { mutableStateOf<PdfSession?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf(false) }
+    var prompt by remember { mutableStateOf<PdfOpenException?>(null) }
+
+    suspend fun open(password: String? = null) {
         failed = false
-        val opened = runCatching {
-            withContext(Dispatchers.IO) {
+        prompt = null
+        // withContext can discard a successful result if the reader closed during native IO.
+        var pending: DocumentHandle? = null
+        try {
+            val (doc, notebook, page) = withContext(Dispatchers.IO) {
                 val t0 = ReaderTrace.now()
-                // Flow 10: a scanned PDF's recognized text works like a text layer (DOC-13).
-                val doc = org.inkstead.app.scan.withRecognizedText(repository.library, DocumentBridge.documents.openDocument(repository.library, item.path))
+                val library = repository.library
+                val documents = DocumentBridge.documents
+                val original = openReaderPdf(
+                    path = item.path,
+                    submitted = password,
+                    open = { documents.openDocument(library, it) },
+                    unlock = { path, input -> documents.openPdfWithPassword(library, path, input) },
+                )
+                pending = original
+                ensureActive()
+                val doc = org.inkstead.app.scan.withRecognizedText(library, original)
                 val notebook = DocumentNotebook(doc)
                 // Page sizes from the cache when this PDF was opened before; otherwise they are
                 // guessed from the first page and read in the background (PdfSession).
@@ -152,43 +176,28 @@ fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int
                 notebook.prefetchPage(0)
                 notebook.prefetchPage(page)
                 ReaderTrace.log("open ms=${ReaderTrace.now() - t0} sizesCached=${notebook.allSizesKnown}")
+                ensureActive()
                 Triple(doc, notebook, page)
             }
-        }
-        opened.onSuccess { (doc, notebook, page) ->
-            val pwd = submittedPassword
-            if (pwd != null && rememberPassword) {
-                withContext(Dispatchers.IO) { passwordVault.set(item.path, pwd) }
-            }
-            submittedPassword = null
-            needsPassword = false
-            wrongPassword = false
-            val t2 = ReaderTrace.now()
             session = PdfSession(context, repository, doc, notebook, page, item.takeIf { it.kind == ItemKind.File })
-            ReaderTrace.log("session ms=${ReaderTrace.now() - t2}")
-        }.onFailure { err ->
-            val file = withContext(Dispatchers.IO) { repository.fileOf(item.path) }
-            val isProtected = PdfPasswordDetector.isPasswordError(err.message) || PdfPasswordDetector.hasEncryptDictionary(file)
-            if (isProtected) {
-                if (submittedPassword != null) {
-                    // Wrong password: clear any stored password and prompt again.
-                    withContext(Dispatchers.IO) { passwordVault.remove(item.path) }
-                    wrongPassword = true
-                    submittedPassword = null
-                } else {
-                    val saved = withContext(Dispatchers.IO) { passwordVault.get(item.path) }
-                    if (saved != null) {
-                        // A stored password failed to unlock: revoke it and prompt the user.
-                        withContext(Dispatchers.IO) { passwordVault.remove(item.path) }
-                        wrongPassword = true
-                    }
-                }
-                needsPassword = true
-            } else {
-                failed = true
+            pending = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: PdfOpenException.Cancelled) {
+            onBack()
+        } catch (_: PdfOpenException.Locked) {
+            locked = true
+        } catch (challenge: PdfOpenException) {
+            prompt = challenge
+        } catch (_: Exception) {
+            failed = true
+        } finally {
+            pending?.let { unused ->
+                withContext(NonCancellable + Dispatchers.IO) { runCatching { unused.close() } }
             }
         }
     }
+    LaunchedEffect(Unit) { open() }
     DisposableEffect(item.path) {
         onDispose {
             session?.close()
@@ -198,22 +207,36 @@ fun PdfReaderScreen(repository: InkRepository, item: LibraryItem, startPage: Int
     val s = session
     when {
         s != null -> PdfReader(s, item, onBack)
-        needsPassword -> ReaderStateFrame(item.path, onBack) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                PdfPasswordPrompt(
-                    path = item.path,
-                    wrongPassword = wrongPassword,
-                    onUnlock = { password, rememberChoice ->
-                        submittedPassword = password
-                        rememberPassword = rememberChoice
-                        wrongPassword = false
-                        attempt++
-                    },
-                    onCancel = onBack,
-                )
+        locked -> ReaderMessage(stringResource(R.string.enc_toast_locked), onBack)
+        prompt != null -> {
+            BackHandler(onBack = onBack)
+            Box(
+                Modifier.fillMaxSize().background(LocalInkColors.current.surface)
+                    .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Also exclude the text field's internal editing state from activity restoration.
+                CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
+                    PdfPasswordPrompt(
+                        path = item.path,
+                        wrongPassword = prompt is PdfOpenException.Incorrect,
+                        onUnlock = { password ->
+                            if (prompt != null) {
+                                prompt = null
+                                scope.launch { open(password) }
+                            }
+                        },
+                        onCancel = onBack,
+                    )
+                }
             }
         }
-        failed -> ReaderOpenFailed(item.path, onBack) { attempt++ }
+        failed -> ReaderOpenFailed(item.path, onBack) {
+            if (failed) {
+                failed = false
+                scope.launch { open() }
+            }
+        }
         else -> ReaderOpening(item.path, onBack)
     }
 }
