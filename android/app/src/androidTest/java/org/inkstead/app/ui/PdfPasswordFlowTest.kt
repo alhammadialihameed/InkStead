@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package org.inkstead.app.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.inkstead.app.R
+import org.inkstead.app.core.CoreBridge
+import org.inkstead.app.core.DocumentBridge
+import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.design.LocalAppLocked
+import org.inkstead.app.document.DocRect
+import org.inkstead.app.document.DocumentHandle
+import org.inkstead.app.document.StubDocuments
+import org.inkstead.app.editor.LocalInkRepository
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PdfPasswordFlowTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private lateinit var library: FlowLibrary
+
+    // The synthetic reader password in make_fixtures.py includes both spaces.
+    private val password = " test reader "
+
+    @Before
+    fun setUp() {
+        assumeTrue("needs the native core", CoreBridge.core.isNative)
+        assertFalse("needs native document bindings", DocumentBridge.documents is StubDocuments)
+        library = FlowLibrary("pdf-password")
+    }
+
+    @After
+    fun tearDown() {
+        if (::library.isInitialized) library.delete()
+    }
+
+    // Test APK assets are byte copies of inkstead-core/tests/fixtures/documents.
+    private fun install(name: String): ByteArray {
+        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { it.readBytes() }
+        library.root.resolve(name).writeBytes(bytes)
+        return bytes
+    }
+
+    private fun openItem(name: String) {
+        compose.openAllNotes()
+        val item = hasTagStarting("item-$name")
+        compose.waitOrSay("library item $name") { compose.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(item).performClick()
+    }
+
+    private fun expectPrompt() {
+        compose.waitForTag("pdfPasswordPrompt", 20_000)
+        compose.onNodeWithTag("pdfPasswordOpen").assertIsNotEnabled()
+        compose.onNodeWithTag("pdfReader").assertDoesNotExist()
+    }
+
+    private fun submit(value: String) {
+        compose.onNodeWithTag("pdfPasswordField").performTextInput(value)
+        compose.onNodeWithTag("pdfPasswordOpen").performClick()
+    }
+
+    private fun expectReader() {
+        compose.waitForTag("pdfReader", 20_000)
+        compose.waitForTag("inkSurface", 20_000)
+        compose.onNodeWithTag("pdfPasswordPrompt").assertDoesNotExist()
+    }
+
+    private fun <T> withProtectedDocument(block: (DocumentHandle) -> T): T {
+        val doc = DocumentBridge.documents.openPdfWithPassword(library.repository.library, "protected.pdf", password)
+        return try {
+            block(doc)
+        } finally {
+            doc.close()
+        }
+    }
+
+    @Test
+    fun ownerOnlyRestrictionsDoNotPromptForAReaderPassword() {
+        val original = install("locked.pdf")
+        compose.startApp(library)
+        openItem("locked")
+        expectReader()
+        compose.onNodeWithTag("pdfBack").performClick()
+        compose.openAllNotes()
+        assertArrayEquals(original, library.root.resolve("locked.pdf").readBytes())
+    }
+
+    @Test
+    fun cancelRetryAndReopenPreserveTheHighlightAndEncryptedBytes() {
+        val original = install("protected.pdf")
+        val file = library.root.resolve("protected.pdf")
+        compose.startApp(library)
+        openItem("protected")
+        expectPrompt()
+        compose.onNodeWithTag("pdfPasswordField").performTextInput("unfinished")
+        compose.onNodeWithTag("pdfPasswordCancel").performClick()
+        compose.waitForNoTag("pdfPasswordPrompt")
+        compose.openAllNotes()
+        assertArrayEquals(original, file.readBytes())
+
+        openItem("protected")
+        expectPrompt()
+        submit(password.trim())
+        compose.waitForText(text(R.string.pdf_password_wrong))
+        expectPrompt()
+        assertArrayEquals(original, file.readBytes())
+        submit(password)
+        expectReader()
+        val mark = withProtectedDocument { doc ->
+            val highlight = doc.addHighlight(
+                0, listOf(DocRect(70f, 60f, 140f, 16f)), null, "", "#FFD60080", "Keep this note",
+            )
+            doc.save()
+            highlight
+        }
+        compose.onNodeWithTag("pdfBack").performClick()
+        compose.waitForNoTag("pdfReader")
+        openItem("protected")
+        expectPrompt()
+        submit(password)
+        expectReader()
+        withProtectedDocument { doc -> assertEquals(mark, doc.highlights().single()) }
+        // A shared native handle can still hold the mark in memory. Check the sidecar too.
+        assertTrue(library.root.resolve("protected.pdf.md").readText().contains(mark.note))
+        compose.onNodeWithTag("pdfBack").performClick()
+        compose.openAllNotes()
+        assertArrayEquals(original, file.readBytes())
+    }
+
+    @Test
+    fun appLockClearsPendingInputAndEndsTheUnlockedSession() {
+        val original = install("protected.pdf")
+        val locked = mutableStateOf(false)
+        compose.setContent {
+            CompositionLocalProvider(LocalInkRepository provides library.repository, LocalAppLocked provides locked.value) {
+                InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+            }
+        }
+        openItem("protected")
+        expectPrompt()
+        compose.onNodeWithTag("pdfPasswordField").performTextInput("unfinished")
+        compose.runOnIdle { locked.value = true }
+        compose.waitForNoTag("pdfPasswordPrompt")
+        compose.runOnIdle { locked.value = false }
+        expectPrompt()
+        submit(password)
+        expectReader()
+        compose.runOnIdle { locked.value = true }
+        compose.waitForNoTag("pdfReader")
+        compose.runOnIdle { locked.value = false }
+        expectPrompt()
+        compose.onNodeWithTag("pdfPasswordCancel").performClick()
+        compose.openAllNotes()
+        assertArrayEquals(original, library.root.resolve("protected.pdf").readBytes())
+    }
+}
