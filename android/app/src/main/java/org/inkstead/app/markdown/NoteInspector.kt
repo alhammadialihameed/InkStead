@@ -505,8 +505,7 @@ private fun LumenInfoContent(
 ) {
     val ink = LocalInkColors.current
     val eink = org.inkstead.app.design.LocalEink.current
-    val locales = androidx.compose.ui.platform.LocalConfiguration.current.locales
-    val locale = if (!locales.isEmpty) locales[0] else java.util.Locale.getDefault()
+    val locale = androidx.compose.ui.platform.LocalLocale.current.platformLocale
     val large = LocalDensity.current.fontScale >= 1.5f
     val properties = remember(info.properties) { lumenInspectorProperties(info.properties) }
     val tags = remember(info.tags, info.properties) { lumenInspectorTags(info) }
