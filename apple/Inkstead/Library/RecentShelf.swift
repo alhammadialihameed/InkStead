@@ -7,20 +7,15 @@ import SwiftUI
 /// half at the leading edge, and a notebook opened again slides to the front
 /// with `recent-shelf` (spring-smooth). Reduce Motion crossfades the reorder;
 /// the scroll itself is the system's.
-struct RecentShelf: View {
+struct RecentShelf<Tile: View>: View {
     let entries: [LibraryEntry]
-    let open: (LibraryEntry) -> Void
     var lumen = false
+    @ViewBuilder let tile: (LibraryEntry) -> Tile
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: lumen ? .top : .center, spacing: lumen ? Tokens.Spacing.s5 : Tokens.Spacing.s4) {
-                ForEach(entries) { entry in
-                    InkTapArea { open(entry) } label: {
-                        // Lumen (LumenFlags.library): covers instead of the small cards.
-                        if lumen { LumenRecentTile(entry: entry) } else { RecentTile(entry: entry) }
-                    }
-                }
+                ForEach(entries) { entry in tile(entry) }
             }
             .scrollTargetLayout()
             .inkAnimation(Tokens.Motion.recentShelf, value: entries.map(\.id))
