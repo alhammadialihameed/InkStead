@@ -181,9 +181,14 @@ struct WebNoteMerge: Equatable {
 
 // MARK: - Backends
 
+enum PDFPasswordError: Error {
+    case required, incorrect, cancelled
+}
+
 /// The library side of documents. The core library and the stub conform to it
 /// in their own files, so `LibraryBackend` stays as it was.
 protocol DocumentLibrary: AnyObject {
+    func openPdfWithPassword(path: String, password: String?) throws -> DocumentBackend
     func openDocument(_ path: String) throws -> DocumentBackend
     /// DOC-12 through the core: turns the page's HTML into `<title>.pdf` in `parent`.
     func importWebPage(url: String, html: String, into parent: String) throws -> LibraryEntry

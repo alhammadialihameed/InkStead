@@ -177,12 +177,14 @@ final class PDFReaderUITests: XCTestCase {
         let app = launch(["-demo.readerStates"])
         XCTAssertTrue(open("Exam 2025", app), "the locked PDF is not in the library")
         let field = app.secureTextFields.firstMatch
-        if !field.waitForExistence(timeout: 20) {
-            if app.descendants(matching: .any)["pdf.damaged"].exists {
-                throw XCTSkip("the PDF engine does not open password-protected files yet (needs the core)")
-            }
-            XCTFail("no password field")
-        }
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.descendants(matching: .any)["pdf.password.remember"].exists)
+        field.tap()
+        field.typeText("unsent")
+        app.buttons["pdf.password.cancel"].firstMatch.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(open("Exam 2025", app))
+        XCTAssertTrue(field.waitForExistence(timeout: 20))
         let openButton = app.buttons["pdf.password.open"].firstMatch
         XCTAssertFalse(openButton.isEnabled, "Open works without a password")
         field.tap()

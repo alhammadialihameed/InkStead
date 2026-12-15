@@ -125,6 +125,48 @@ final class LumenPDFTests: XCTestCase {
     }
 
     #if canImport(InksteadCore)
+    #if DEBUG
+    func testProtectedPDFReopensLockedWithAnnotationsIntact() throws {
+        let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
+        let library = try CoreLibraryBackend(path: temp.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: temp.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let source = temp.appending(path: "Protected.pdf")
+        let password = UUID().uuidString.prefix(16).description
+        let encrypted = DemoContent.lockedPDF(password: password)
+        try encrypted.write(to: source)
+        let path = try library.importFile(at: source.path(percentEncoded: false), into: "").path
+        let url = try XCTUnwrap(library.fileURL(for: path))
+
+        func open(_ input: String?) throws -> (DocumentBackend, PDFDocument) {
+            try PDFReaderScreen.openPDF(library: library, path: path, password: input)
+        }
+
+        XCTAssertThrowsError(try open(nil)) { XCTAssertEqual($0 as? PDFPasswordError, .required) }
+        XCTAssertThrowsError(try library.openPdfWithPassword(path: path, password: nil)) {
+            XCTAssertEqual($0 as? PDFPasswordError, .cancelled)
+        }
+        XCTAssertThrowsError(try open("wrong")) { XCTAssertEqual($0 as? PDFPasswordError, .incorrect) }
+        let id: String
+        do {
+            let (backend, pdf) = try open(password)
+            XCTAssertFalse(pdf.isLocked)
+            XCTAssertEqual(pdf.pageCount, 1)
+            id = try backend.addHighlight(page: 0, rects: [CGRect(x: 72, y: 72, width: 90, height: 20)],
+                                          cfi: nil, quote: "Exam 2025", color: "#FFDD00FF", note: "Keep").id
+            try backend.save()
+            try backend.close()
+        }
+        XCTAssertEqual(try Data(contentsOf: url), encrypted)
+        XCTAssertTrue(try XCTUnwrap(PDFDocument(url: url)).isLocked)
+        XCTAssertThrowsError(try open(nil)) { XCTAssertEqual($0 as? PDFPasswordError, .required) }
+        let (reopened, _) = try open(password)
+        XCTAssertEqual(try reopened.highlights().first { $0.id == id }?.note, "Keep")
+    }
+    #endif
+
     nonisolated func testCoreFindsInkOnAnUnvisitedPageAfterReopening() async throws {
         let temp = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temp) }
