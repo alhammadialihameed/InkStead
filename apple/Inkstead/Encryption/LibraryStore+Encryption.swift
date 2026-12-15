@@ -124,7 +124,9 @@ extension LibraryStore {
     /// Called every 30 seconds while the app is in front, and when it comes
     /// or goes; the core decides whether the auto-lock time has passed.
     func lockEncryptionIfIdle(inBackground: Bool) {
-        guard let backend, encryption.isUnlocked else { return }
+        // A failed lock can leave sealed edits in memory. The core retries
+        // their persistence on each idle check, even while locked.
+        guard let backend else { return }
         do {
             if try backend.lockEncryptionIfIdle(inBackground: inBackground) { refreshEncryption() }
         } catch {

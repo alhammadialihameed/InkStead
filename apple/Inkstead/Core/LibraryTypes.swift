@@ -261,6 +261,7 @@ protocol FolderBackend: AnyObject {
 
 /// An open Markdown note. Offsets are UTF-16, like NSRange.
 protocol NoteBackend: AnyObject {
+    var retiredByLock: Bool { get }
     var path: String { get }
     var title: String { get }
     func text() -> String
@@ -283,6 +284,8 @@ protocol NoteBackend: AnyObject {
 }
 
 extension NoteBackend {
+    var retiredByLock: Bool { false }
+
     /// Backends without part edits (the stubs): one whole-text replace.
     func setTextInParts(_ text: String) throws {
         try setText(text)

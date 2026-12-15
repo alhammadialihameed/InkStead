@@ -707,6 +707,7 @@ final class CoreNoteBackend: NoteBackend {
         self.note = note
     }
 
+    var retiredByLock: Bool { note.retiredByLock() }
     var path: String { note.path() }
     var title: String { note.title() }
 
@@ -719,10 +720,12 @@ final class CoreNoteBackend: NoteBackend {
     }
 
     func setText(_ text: String) throws {
+        guard !retiredByLock else { throw InksteadError.Locked(detail: "Note closed by lock") }
         note.setText(text: text)
     }
 
     func setTextInParts(_ text: String) throws {
+        guard !retiredByLock else { throw InksteadError.Locked(detail: "Note closed by lock") }
         note.setTextInParts(text: text)
     }
 

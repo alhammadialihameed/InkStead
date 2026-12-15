@@ -101,6 +101,132 @@ final class EncryptionTests: XCTestCase {
 
     #if canImport(InksteadCore)
     @MainActor
+    func testFailedSaveStopsRenameAndPendingEditSurvivesRetryAndMove() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let data = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let files = FileManager.default
+        defer {
+            try? files.removeItem(at: root)
+            try? files.removeItem(at: data)
+        }
+        let library = try CoreLibraryBackend(
+            path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
+        )
+        let folder = try library.createFolder(in: "", name: "Folder")
+        let entry = try library.createNote(in: folder.path, title: "Original")
+        let editor = try MarkdownEditorModel(library: library, path: entry.path)
+        editor.userEdited(range: NSRange(location: 0, length: editor.text.utf16.count), replacement: "Draft", newText: "Draft")
+        // Make the parent unavailable without touching the note or its log.
+        let parent = root.appending(path: folder.path)
+        let parked = root.appending(path: "Parked")
+        try files.moveItem(at: parent, to: parked)
+        try Data().write(to: parent)
+        XCTAssertNil(editor.rename(to: "Changed"))
+        XCTAssertNotNil(editor.errorMessage)
+        XCTAssertEqual(editor.path, entry.path)
+        XCTAssertEqual(editor.text, "Draft")
+        try files.removeItem(at: parent)
+        try files.moveItem(at: parked, to: parent)
+        XCTAssertNotNil(editor.rename(to: "Changed"))
+        let renamed = editor.path
+        let moved = try library.move(renamed, to: "")
+        editor.followMove(to: moved.path)
+        XCTAssertEqual(editor.path, moved.path)
+        let restored = try library.move(moved.path, to: folder.path)
+        editor.followMove(to: restored.path)
+        XCTAssertEqual(editor.path, renamed)
+        XCTAssertEqual(try String(contentsOf: root.appending(path: renamed), encoding: .utf8), "Draft")
+    }
+
+    @MainActor
+    func testOnlyCurrentEditorCanRenameAndLinkAfterUnlock() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let data = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            try? FileManager.default.removeItem(at: data)
+        }
+        let library = try CoreLibraryBackend(
+            path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
+        )
+        let password = "correct horse battery staple"
+        let entry = try library.createNote(in: "", title: "Alpha")
+        let source = try library.createNote(in: "", title: "Index")
+        let other = try library.openNote(source.path)
+        try other.setText("See Alpha")
+        try other.save()
+        let mention = Mention(sourcePath: source.path, sourceTitle: source.name, line: 0, context: "See Alpha")
+        _ = try library.setUpEncryption(password: password, recoveryCode: false)
+        let path = try library.encrypt(entry.path).path
+        let stale = try MarkdownEditorModel(library: library, path: path)
+        try library.lockEncryption()
+        try library.unlockEncryption(password: password)
+        let current = try MarkdownEditorModel(library: library, path: path)
+        current.userEdited(range: NSRange(location: 0, length: current.text.utf16.count), replacement: "Latest", newText: "Latest")
+        current.saveNow()
+        XCTAssertFalse(stale.link(mention))
+        XCTAssertNil(stale.targetPath(for: try XCTUnwrap(WikiLink(source: "[[Unwanted]]"))))
+        XCTAssertThrowsError(try library.item("Unwanted.md"))
+        XCTAssertEqual(other.text(), "See Alpha")
+        XCTAssertNil(stale.rename(to: "Obsolete"))
+        XCTAssertEqual(try library.item(path).path, path)
+        XCTAssertEqual(try library.openNote(path).text(), "Latest")
+        XCTAssertTrue(current.link(mention))
+        XCTAssertEqual(other.text(), "See [[Alpha]]")
+        current.userEdited(range: NSRange(location: 6, length: 0), replacement: " edit", newText: "Latest edit")
+        XCTAssertNotNil(current.rename(to: "Beta"))
+        XCTAssertEqual(current.path, "Beta.md.age")
+        XCTAssertEqual(try library.openNote(current.path).text(), "Latest edit")
+    }
+
+    @MainActor
+    func testRetiredEditorsCannotReattachAfterUnlock() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let data = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer {
+            try? FileManager.default.removeItem(at: root)
+            try? FileManager.default.removeItem(at: data)
+        }
+        let password = "correct horse battery staple"
+        let library = try CoreLibraryBackend(
+            path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
+        )
+        let entry = try library.createNote(in: "", title: "Windows")
+        _ = try library.setUpEncryption(password: password, recoveryCode: false)
+        let path = try library.encrypt(entry.path).path
+        let stale = try MarkdownEditorModel(library: library, path: path)
+        let moved = try MarkdownEditorModel(library: library, path: path)
+        let draft = "Pending before lock"
+        stale.userEdited(range: NSRange(location: 0, length: stale.text.utf16.count), replacement: draft, newText: draft)
+        // Lock before the debounce fires. Both editors still hold the first session.
+        try library.lockEncryption()
+        try library.unlockEncryption(password: password)
+        let current = try MarkdownEditorModel(library: library, path: path)
+        XCTAssertEqual(current.text, draft)
+        let latest = draft + " and saved after unlock"
+        current.userEdited(range: NSRange(location: 0, length: draft.utf16.count), replacement: latest, newText: latest)
+        current.saveNow()
+        XCTAssertNil(current.errorMessage)
+
+        stale.reloadFromNote()
+        moved.followMove(to: path)
+        for editor in [stale, moved] {
+            editor.userEdited(range: NSRange(location: 0, length: 0), replacement: "Old", newText: "Old")
+            editor.saveNow()
+            XCTAssertTrue(editor.text.isEmpty)
+            XCTAssertNotNil(editor.errorMessage)
+            XCTAssertThrowsError(try editor.note.save())
+        }
+        XCTAssertEqual(try library.openNote(path).text(), latest)
+        let reopened = try CoreLibraryBackend(
+            path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
+        )
+        try reopened.unlockEncryption(password: password)
+        XCTAssertEqual(try reopened.openNote(path).text(), latest)
+        XCTAssertNil(stale.rename(to: "Obsolete"))
+    }
+
+    @MainActor
     func testCoreEncryptsAndRefusesWhileLocked() throws {
         // scrypt runs at the real work factor: a few seconds each in a debug build.
         let root = FileManager.default.temporaryDirectory.appending(path: "enc-\(UUID().uuidString)")
@@ -148,6 +274,9 @@ final class EncryptionTests: XCTestCase {
         XCTAssertEqual(try library.openNote(encrypted.path).text(), last)
         // A delayed callback from the first session must not overwrite the latest edit.
         try? original.setText("Obsolete edit from an earlier session")
+        XCTAssertThrowsError(try original.setText("Rejected whole edit"))
+        XCTAssertThrowsError(try original.setTextInParts("Rejected partial edit"))
+        XCTAssertTrue(original.text().isEmpty)
         XCTAssertThrowsError(try original.save(), "The previous session still accepts a save")
         let reopened = try CoreLibraryBackend(
             path: root.path(percentEncoded: false), appDataDir: data.path(percentEncoded: false), deviceID: newDeviceId()
