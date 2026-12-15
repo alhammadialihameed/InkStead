@@ -1034,16 +1034,53 @@ final class ReadingPencilRecognizer: UIGestureRecognizer {
 }
 
 extension PDFReaderContainer {
-    /// The reader's own views, then the marks on the pages in view (PDFPageOverlayView.markElements): PDFKit's view
-    /// leaves the overlays out of the tree, so the marks are listed here, beside it.
+    /// PDFKit recycles its overlays while restoring the reading position. Resolve marks
+    /// from the document so VoiceOver can reach them even before the overlay is attached.
     override var accessibilityElements: [Any]? {
         get {
-            let views: [Any] = subviews.filter { !$0.isHidden && $0.alpha > 0.01 && !$0.accessibilityElementsHidden }
-            let marks: [Any] = overlays.values.flatMap { $0.markElements(in: self) }
-            return views + marks
+            var elements: [Any] = subviews.filter { !$0.isHidden && $0.alpha > 0.01 && !$0.accessibilityElementsHidden }
+            guard model.tool == .select, window != nil else { return elements }
+            for page in pdfView.visiblePages {
+                let index = model.pdf.index(for: page)
+                for mark in model.highlights(onPage: index) where screenFrame(for: mark) != nil {
+                    elements.append(PDFMarkElement(reader: self, mark: mark))
+                }
+            }
+            return elements
         }
         set {}
     }
+
+    fileprivate func activateMark(_ mark: DocHighlight) -> Bool {
+        guard model.tool == .select, let page = mark.page,
+              let current = model.highlights(onPage: page).first(where: { $0.id == mark.id }) else { return false }
+        model.activeHighlight = current
+        return true
+    }
+}
+
+private final class PDFMarkElement: UIAccessibilityElement {
+    private weak var reader: PDFReaderContainer?
+    private let mark: DocHighlight
+
+    init(reader: PDFReaderContainer, mark: DocHighlight) {
+        self.reader = reader
+        self.mark = mark
+        super.init(accessibilityContainer: reader)
+        accessibilityLabel = mark.quote
+        accessibilityTraits = .button
+        accessibilityIdentifier = "pdf.mark"
+    }
+
+    override var accessibilityFrame: CGRect {
+        get {
+            guard let reader, let frame = reader.screenFrame(for: mark) else { return .zero }
+            return UIAccessibility.convertToScreenCoordinates(frame, in: reader)
+        }
+        set {}
+    }
+
+    override func accessibilityActivate() -> Bool { reader?.activateMark(mark) ?? false }
 }
 
 extension PDFReaderContainer: UIGestureRecognizerDelegate {
