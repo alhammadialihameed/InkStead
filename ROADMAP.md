@@ -1,17 +1,282 @@
 # Roadmap to 1.0
 
-## Current status (15 December 2026)
+**0.1.0 · Pre-release · 15 December 2026**
 
-Inkstead **0.1.0 is a pre-release**. Lumen is the default interface on iPhone, iPad and Android phones and tablets. The shared Rust core, local library, handwriting, Markdown, PDF tools, search, sync and recovery are on the main branch.
+Inkstead is in release testing on Apple and Android. Lumen is the default interface on both. There is no confirmed 1.0 release date.
 
-- **In progress:** compact layouts, Android retesting and release validation. Hardware checks, iCloud testing with real accounts, store signing and beta feedback remain open. See [Before release](#before-release) and the [release checklist](docs/release/ready-for-1.0.md).
-- **Android targets:** BOOX, ChromeOS and Huawei devices running HarmonyOS 2–4 use the Android app. Hardware coverage is still being verified.
-- **Paused:** HarmonyOS NEXT. Earlier HarmonyOS milestones below record past work or deferred plans. They do not block 1.0.
-- **After 1.0:** M11 covers native desktop apps. Apple Silicon support through Designed for iPad uses the iPad app.
+[Platform status](#platform-status) · [Before release](#before-release) · [After 1.0](#after-10) · [Milestone history](#milestone-history)
 
-The [specification](docs/spec/00-overview.md) describes the intended product. A checked milestone records implementation and testing at the time. It does not imply store availability or hardware certification.
+## Platform status
 
-## Original phase plan (16 November 2026)
+| Platform | Status |
+| --- | --- |
+| iPhone and iPad | Active development for iOS and iPadOS 18 and later. |
+| Android phones and tablets | Active development for Android 10 and later (API 29). No Google Play services required. |
+| BOOX, ChromeOS and Huawei devices running HarmonyOS 2–4 | Android targets. Hardware validation remains open. |
+| Apple Silicon Macs | The intended first step is the iPad app through Designed for iPad. Mac distribution is unconfirmed. |
+| HarmonyOS NEXT | The separate native client is paused. Its remaining checks do not block 1.0. |
+| Native desktop apps | Planned after 1.0 under M11. |
+
+## On the main branch
+
+- **Write and read.** Handwriting, whiteboards, Markdown, PDF annotations and EPUB reading share a [local library](docs/formats/library-format.md).
+- **Find and study.** Search, links, audio recordings and flashcards connect notes with study sessions.
+- **Sync and recover.** The shared core supports offline edits, encrypted sync and backups. You can [run the sync server](sync-server/README.md) and follow the [recovery guide](sync-server/OPERATIONS.md#recovery). The hosted subscription service remains a proposal.
+
+See the [architecture](ARCHITECTURE.md) for implementation details. The [specification](docs/spec/00-overview.md) also covers planned work.
+
+## Before release
+
+The [release checklist](docs/release/ready-for-1.0.md) defines the acceptance criteria. The open work below applies to Apple and Android. Earlier release candidate results describe individual builds.
+
+| Area | Remaining work |
+| --- | --- |
+| Layout and accessibility | Retest compact layouts and Android flows. Check screen readers, large text, reduced motion and right-to-left layouts. |
+| Hardware | Measure pen latency against the [performance budgets](docs/perf/budgets.md) and test gestures on physical phones and tablets. |
+| Sync and recovery | Edit the same note simultaneously on iPad and Android. Verify iCloud with real accounts and restore full libraries from backups. |
+| Release preparation | Complete model signing, crash reporting checks, store signing, privacy review and store materials. |
+| Beta | Run at least two weeks of testing with real users on physical devices and resolve release blockers. |
+
+The detailed records below retain original test cases and dated results. In mixed-platform entries, the HarmonyOS NEXT steps are deferred.
+
+<details>
+<summary>Implementation checks</summary>
+
+- [x] Office import on Android and HarmonyOS
+- [x] OneNote `.one` and `.onepkg` import
+- [x] Second window on iPad and HarmonyOS
+- [x] Math from handwriting on Android (with the math model; the ML Kit path was removed with PLT-03's one build)
+- [x] Pressure curve (PEN-03): Light, Default and Firm under Pen and handwriting › Pressure on all three apps, as the
+  prototype shows; the core owns the curve (also a custom bezier) and applies it as samples come in, so it changes
+  new strokes only
+- [x] Local model (llama.cpp) and embeddings for Q&A: llama.cpp is built from source into the iPad (Metal), Android
+  (Play and F-Droid) and HarmonyOS cores, "Local model" becomes available once a model is installed, and
+  whisper.cpp can share its ggml
+- [ ] Local model: first token and speed on the reference tablets; update vectors only while charging when more than
+  1,000 passages are new
+- [x] Live transcript while recording, speaker labels: the core transcribes the last 10 seconds every 3 seconds
+  with the smallest installed speech model and shows stable and tentative text in the voice note recording bar on
+  iPad, Android and HarmonyOS (off by default, paused on low battery; tested with whisper.cpp tiny.en). Speaker
+  labels come from a speaker embedding model (3D-Speaker CAM++ in ONNX, run with tract in pure Rust) and clustering
+  in the core, as "Speaker 1/2/…" that can be renamed; without a speaker model there are no labels. Both use the
+  core's whisper.cpp, built into the app cores by default, and need a model of kind `speaker` in the signed model list
+- [x] whisper.cpp in the app builds: built from source into the iPad (Metal), Android (Play and F-Droid) and
+  HarmonyOS cores on the same ggml as llama.cpp, so transcription, the live transcript and "Identify speakers" work
+  once models are installed (`INKSTEAD_WHISPER=0` leaves it out)
+- [x] Audio decoding on HarmonyOS
+- [x] Other people's carets in Markdown on HarmonyOS (API 14); not tried on a device
+- [x] Tinted sheets and dialogs on Android and HarmonyOS: Android through `InkWindows` (the tint over each
+  sheet, dialog and menu window; not yet looked at on an emulator), HarmonyOS through `SheetStyle` (the tint blended
+  into the background, and a tint layer over full-screen covers; not tried on a device)
+- [x] Crash reporting with consent (PLT-14). The core's panic hook, report folder (five reports, 5 MB), the
+  cleaning of note content, file names and ids (tested with marked names and content in a test library), the
+  Sentry-protocol envelope for GlitchTip without an SDK, email, and safe mode after two early crashes in a row;
+  the prompt, the View screen, the settings and safe mode on iPad (exceptions, signals, MetricKit), Android (own
+  handler and `ApplicationExitInfo`, the same in Play and F-Droid) and HarmonyOS (`errorManager`, `hiAppEvent`);
+  crashes of the iPad widget extension through the app group and of the HarmonyOS card's process, tagged with
+  their process; native signals and, through a main-thread watchdog, freezes on Android 10; `debug_meta` in the
+  events (Mach-O UUIDs, GNU build ids and load addresses, the R8 mapping's UUID, the ArkTS source maps' id), with
+  the symbol scripts keeping and uploading each release's symbols under the same ids; UI tests with an injected
+  crash for safe mode on iPad (XCUITest) and Android (instrumented); the privacy manifests and the notes for the
+  App Store label, Play Data safety and AppGallery; see [crash reports](docs/formats/crash-reports.md). Left for
+  the server and the devices below.
+
+</details>
+
+<details>
+<summary>Accounts and release infrastructure</summary>
+
+- [x] Register the Apple app, app group and iCloud container.
+- [x] Create the iOS app record in App Store Connect. Mac distribution remains unconfirmed.
+- [x] Register OAuth clients for Google Drive, Dropbox and OneDrive.
+- [ ] Verify OneNote import with a real account and typed, handwritten and mixed pages. Check sample exports and backups from Noteful and StarNote. See [import formats](docs/formats/note-app-import.md).
+- [x] Register the AppGallery account and persistent file access permission for the now-paused HarmonyOS NEXT client.
+- [ ] Sign the model manifest and verify downloads in release builds.
+- [ ] Upload release symbols and confirm that Apple and Android crash reports resolve to readable stack traces.
+- Proposed hosted service: accounts and subscriptions remain open.
+- [ ] Privacy policy, store pages, screenshots, F-Droid metadata
+
+</details>
+
+<details>
+<summary>Physical device test cases</summary>
+
+- [ ] iPhone and Android phone
+- [ ] iPad, Android tablet, HarmonyOS tablet: pen latency, sync speed, two devices on one note
+- Deferred with HarmonyOS NEXT: testing on a real device
+- [ ] Backups and folder sync with a real Nextcloud and another WebDAV server: Login Flow v2 in each app's browser,
+  a scheduled backup in the background on each tablet (HarmonyOS's WorkScheduler job in its own process), and
+  Android's folder picker with a provider other than the tablet's own storage
+- [ ] Finger modifiers (PEN-31) with a pen and a held finger on an Android and a HarmonyOS tablet, and the M10
+  screens (fill, live math, the answer card) on a HarmonyOS device
+- [ ] Touch input (#179) on the owner's iPad: one finger scrolls without "Straight line", and a finger resting
+  while the pen writes (or before it lands) still straightens the stroke (#189); taps with the hand while writing
+  never undo, and a double tap switches between page width and the previous zoom (#191); the pen toggles tape and
+  checkboxes with a tap, and in read mode a pen drag scrolls and a pen tap follows a link (#193); pinch zoom
+  follows the fingers with no jumps or hitches in Instruments, also with a palm coming down, and ink is sharp
+  after it (#192); scrolling through 20 pages has no hitches, memory stays flat through 100 pages, and the pen
+  writes at once on any visible page (#198); in the horizontal page flow a sideways swipe with one finger (two
+  with finger drawing on) turns the page like a book, in portrait and landscape and in an Arabic (right-to-left) notebook, and the setting
+  reaches the owner's other devices (#199); with VoiceOver on, writing is quiet and the page label is read
+  when the page changes (#200)
+- Deferred with HarmonyOS NEXT: touch input on a HarmonyOS tablet (#203): the same checks as on the iPad, with the core's touch model. A lone
+  finger scrolls, a resting finger only straightens the pen's stroke, a palm (from API 15 by its contact size, in
+  vp as assumed) and taps while writing do nothing; one-finger double tap, pinch within 50-400 % of page width,
+  and no hitches while scrolling (the page moves as a picture); finger taps on objects and the long press menu;
+  the Draw with finger switch, palm size and hold to shape; a mouse wheel, a trackpad scroll and pinch on a
+  HarmonyOS PC, and a right click; the vertical page flow (pictures of the pages around, the pen writes at once
+  on one) and the horizontal flow, also in an Arabic notebook
+- [ ] Touch input on an Android tablet (#202): the palm at each palm size, the fling's speed, a trackpad
+  and a mouse on Android 14 or later, the long press menu near the screen edges and the hold-to-shape
+  times; scrolling a full page shows no hitches in a profile; the vertical flow with the pen writing at
+  once on the page below, and the horizontal flow turning like a book on a wide tablet in landscape
+  (the pages beside show whole there, as on iPad), also in an Arabic notebook
+- [ ] What other apps can reach on Android, on real devices (Android 10, 12 and 13 or later):
+  - quick capture from the lock screen (the stylus button, the tile and the shortcut): with its setting off, nothing
+    shows and no note is made; with it on, it works as before. A capture opened on an unlocked device goes behind the
+    lock screen when the device locks, also after it is turned. Lock the device, capture, unlock, write another note
+    and lock again: neither the open screen nor a new capture shows that note, with "Open after unlocking" on and off;
+  - the recording's notification says only "Recording" with the app lock on, also when it's turned on while recording
+- [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
+  Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
+- [ ] Ruler with a real pen (#168): a line drawn along either long edge of the ruler, and along each side of the set
+  square, is straight on that edge while drawing and after; turning the ruler with two fingers keeps it under them;
+  on the owner's iPad, an Android tablet and a HarmonyOS tablet (all three now draw the outline the core snaps to)
+- [ ] Tape with a real pen and a finger (#169): a strip over handwriting and over typed text hides both, on a new
+  notebook and on a welcome notebook made by beta build 2; a tap opens it, a second tap closes it, and it is closed
+  again after reopening the notebook (iPad, Android, HarmonyOS)
+- [ ] Whiteboard overview on the owner's iPad (#187): in light and dark theme, and with "Pages in dark theme" on,
+  the overview shows the board's page color with its ink readable; dragging the outlined view moves the board
+  with the finger, and a tap jumps there
+- [ ] Formula from handwriting on the owner's iPad (#171): "a x b" with the x written apart reads as a × b, "2x + 1"
+  keeps x as the variable; the formula sheet's preview is sharp in light and dark theme (the KaTeX snapshot doesn't
+  render in the simulator, so the preview was only checked in code)
+- [ ] Tables with a real pen and a finger (#173): insert, type in a cell, add and remove rows and columns from the
+  bar with a finger only; writing in a cell with the pen still writes there (iPad, Android, HarmonyOS)
+- [ ] Laser pointer with a real pen and a finger (#170): the trail is a thin glowing line along the pen (a loop stays
+  open inside), fades within about a second after lifting, saves nothing and leaves undo alone; also on a shared
+  screen
+- [ ] Live math with a real pen (#172): "12 + 30 =" shows 42; "2x2=" and, in Dutch, "2·2=" show 4; two sums written
+  side by side on one line each get their answer; a sum written over other ink (not fixed, see #172)
+- [ ] The note menu (⋯) on the owner's iPad and an iPhone (#174): every item and submenu does what it says, the menu
+  fits without scrolling in portrait and landscape, and on iPad it leaves the whiteboard overview free
+- [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
+  the card's process), and a hypium UI test of safe mode there
+- [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
+  real pen (iPad, Android, HarmonyOS)
+- [ ] Math model on the reference tablets: under 1 second for 20 symbols, and the 300-formula test set (AUD-18)
+- [ ] VoiceOver, TalkBack and the HarmonyOS screen reader spoken through on real devices, and the Play Data safety
+  form filled in for the one Android build (no ML Kit or other Google SDK since 11 December 2026, PLT-03)
+- [ ] Android handwriting recognition (AUD-12) and text recognition of scans (DOC-13) from the core's own engine:
+  deferred, the seams (`HandwritingReaders`, `PictureReaders`, `NativeOcr`) are ready
+- [ ] App lock, after the gaps under M9 are fixed, on real phones and tablets on all three platforms (face, finger,
+  passcode): every window and everything open in it, several windows, an external display, the quick note, requests
+  that arrive while locked, a real keyboard, and VoiceOver, TalkBack and the HarmonyOS screen reader
+- [ ] Locked notebooks on real tablets (face, finger, passcode)
+- [ ] Security checks for pairing, invites and removing devices. They're still open
+- [ ] E-ink tablet
+- [ ] Motion on devices: Reduce Motion on an iPad, "Remove animations" on an Android tablet, the animation scale
+  and every transition on a HarmonyOS tablet (none seen running yet)
+- [ ] Assistants on devices (ORG-20): Siri and Shortcuts on an iPhone and iPad, Gemini with App Functions and
+  App Actions on an Android 16 phone, Celia with Intents Kit on a HarmonyOS device, each in English, Dutch and
+  Arabic: new note, new notebook, open a note, find notes, start a recording; locked and encrypted notes are never
+  offered or named
+- [ ] Mac with mouse and trackpad, and an iPad with a Magic Keyboard: click and drag draws, two-finger scroll
+  scrolls, pinch zooms, a right click draws nothing (#197); the Mac must be in the team's provisioning profile
+- [ ] Sticky notes, videos and rotating pages on devices (PAG-26/27/28, #388 #392 #401): TalkBack reads a sticky
+  note's first line and whether it is folded; a sticky note folds and opens with a pen and a finger on an Android
+  tablet; pinch zoom on Android with a video playing (the player follows the page); a video clip plays and ink
+  written meanwhile seeks it on a HarmonyOS device
+
+</details>
+
+<details>
+<summary>Integration and beta history</summary>
+
+- [x] Integrate the M7, M8 and M9 branches and merge the related pull requests.
+- [ ] Complete beta testing on Apple and Android with real users for at least two weeks. The 8 December release candidate snapshot in the [release checklist](docs/release/ready-for-1.0.md) records earlier build results. It does not establish store availability.
+- [x] UI and UX on every platform checked against [design](design/README.md) and [motion](design/motion.md):
+  the design half is done ([platform check](design/platform-check.md)): a short first run (welcome, where the
+  notes live, sync or Later) on iPad, Android and HarmonyOS, one empty state with the spec's words, Settings in
+  the spec's order with a Privacy group and Android's long groups on pages of their own, "Pages in dark theme"
+  and the sidebar the same everywhere. The motion half is done too ([motion check](design/motion-check.md)): the
+  named animations of `motion.md` are generated tokens on all three platforms, every animation goes through one
+  motion file per platform (iPad and Android unit tests fail on one that doesn't), and Reduce Motion (iPad),
+  "Remove animations" (Android, which the e-ink recomposer had switched off) and the animation scale (HarmonyOS)
+  are respected. Left: the HarmonyOS screens on a device
+- [x] Animations finished everywhere, the same on iPad, iPhone, Android and HarmonyOS: panels, bars, toasts (4 s),
+  the lasso menu, tool selection, popovers, flashcards (no more 3D turn) and the handoff card move with the same
+  tokens on all three. Now also: the "open notebook" transition (the tile grows into the page and back; Android
+  and HarmonyOS draw it over a picture of the library, so the `SurfaceView` page never moves and the pen never
+  waits), Settings and the other full screens sliding up like a sheet over a scrim on Android and HarmonyOS,
+  toasts waiting while the pen is down, Android's page no longer going black when it changes size, HarmonyOS's
+  folder list, sync icon and reader panels, the syncing arrows turning while data moves, and the theme switch,
+  loader, rolling counts, streak, reminder bell and swipe action, the recent shelf (it settles on a card and
+  reorders with `recent-shelf`) and HarmonyOS's tab strip (8 November). Sticky notes have no editor feature to
+  animate yet; what is left to see is under "Motion on devices" and "Still open" in the
+  [motion check](design/motion-check.md)
+- [ ] One look and feel on all platforms, the same as the prototypes in `design-flows`. Done: one design of Sync
+  and devices ([sync.md](design/sync.md), flow 7), the sample notebook "Welcome to Inkstead" (flow 11), settings
+  search with the prototype's parts (flow 8), the pen and audio settings on HarmonyOS, shared libraries under Tags
+  in the sidebar, and the new screens photographed in dark mode, Arabic and the largest text on the iPad
+  simulator and the Android emulator. Round 2: Settings as the prototype's fourteen groups beside the open one,
+  with "Follows you" / "This device only" on every setting, the library's "Your library is ready" card after the
+  welcome, and the welcome's three lines. Round 3 (flows 5 and 6): the Study overview, its deck shelf and the
+  review card as in the prototype, and search results as cards with the source tabs on one track. Round 3
+  (flows 1 and 9): the Tasks overview as the prototype's cards, chips, foldable groups and sort; the sample
+  notebook's tile as its first page with "Sample"; plain covers with their title; the iPad library's heading
+  with the order; long sidebar rows, the title bar and the tiles at the largest text. Round 4 (flow 2): the
+  editor's page strip, insert group, tray objects, pen box panel, lasso bar with its menu, pages panel and Add
+  page sheet as in the prototype. Round 4 (flow 3): the Markdown editor's title bar with the views on a track and
+  Insert, the floating formatting bar in the prototype's groups, the link picker and Note info as in the
+  prototype. Rounds 5 to 19 compared every flow with an artifact again and closed most gaps: the PDF and ePub
+  readers (flow 4), recording, transcripts and search (flow 5), the empty library and the import sheet (flow 1),
+  Settings (flow 8), the hand and pen step and the tips (flow 11), sync's first run, Add a device and status (flow
+  7), study's statistics, session summary, quick mode and tape (flow 6), the editor's title bar, notebook info,
+  find and pen box (flow 2), the Markdown template gallery, table and kanban views (flow 3), the task picker,
+  filters, saved views and reminders (flow 9), scanning and the background search queue (flow 10), and in round 19
+  the core's flashcard star, dates and Correct on handwritten tasks, "Add the Welcome notebook again", your own PDF
+  outline and inserted pages, underline and strikethrough, and "Last change from …"; before 1.0 the editor's
+  headings found in the handwriting, Notebook settings and the paper options of Add page (flow 2). Left: the
+  settings the prototype shows that the apps do not have yet (Sync Plus), server storage
+  (flow 7), import options and OneNote sign-in (flow 1), the cameras themselves (flow 10), and the HarmonyOS
+  screens on a device (see "Still open" in the [platform check](design/platform-check.md))
+- [ ] Release
+
+</details>
+
+## After 1.0
+
+- Native desktop apps (M11, below)
+- Full vault graph
+- Simplified Chinese
+- Our own handwriting recognition model, Arabic first
+- BOOX pen SDK, Excalidraw drawings (read-only), federation between sync servers
+- A public read-only link to a note with a web viewer, the key in the link (Q-ORG-11); web search in Ask (Q-AUD-14)
+
+### M11: Desktop apps for Mac, Windows and Linux (after 1.0)
+
+The proposed approach reuses the iPad interface through Mac Catalyst and the Android interface through Compose Multiplatform on Windows and Linux. The prototypes will test both approaches with the shared Rust core. This work is separate from Designed for iPad.
+
+- [ ] Prototype both ways for two weeks each (Mac Catalyst, Compose Multiplatform desktop) and write down the choice
+- [ ] Mac: a Mac Catalyst target in the Xcode project (Mac menus, windows, keyboard shortcuts, drawing with mouse,
+  trackpad or a drawing tablet), on the Mac App Store; native SwiftUI screens only where Catalyst falls short
+- [ ] Shared Kotlin UI: move the Android screens into a Kotlin Multiplatform module, with Android-only parts
+  (camera, audio, notifications) behind interfaces that the desktop fills in or leaves out
+- [ ] Windows and Linux: a Compose Multiplatform desktop app on that module, calling the core through the same UniFFI
+  Kotlin bindings (JNA) the Android app uses; the core built for Windows and Linux on x86_64 and arm64
+- [ ] Pen on desktop: a thin native layer for pressure and tilt (Windows Pointer Input `WM_POINTER`, Linux libinput
+  and the Wayland tablet protocol); no release on a platform until pressure works there
+- [ ] Handwriting recognition on desktop: Windows' own ink recognizer; Linux waits for our own model (after 1.0)
+- [ ] Packages: Windows MSIX (Microsoft Store, winget), Linux Flatpak (Flathub) and AppImage, Mac App Store, built
+  in CI
+
+## Milestone history
+
+These records preserve the original scope and test results. A checked item records work at that milestone. It does not certify hardware support or store availability. Older references to the separate HarmonyOS client describe work before the pause.
+
+<details>
+<summary>Original phase plan (16 November 2026)</summary>
 
 The design is finished and signed off (13 flows; Apple, Android and HarmonyOS each drawn on their own). The app is
 built to it in phases; a phase starts only when the gate of the one before holds. The release checklist is
@@ -42,17 +307,27 @@ built to it in phases; a phase starts only when the gate of the one before holds
   budgets over the whole app, a week of daily use. Gate: the release checklist is green.
 - [ ] **Beta and release**: real users on real devices for at least two weeks, then the stores.
 
-## M0: Foundation
+</details>
 
-- [x] Repo layout, license (GPL-3.0-or-later for the apps and core, AGPL-3.0 for the sync server), CI
+<a name="m0-foundation"></a>
+
+<details>
+<summary>M0: Foundation</summary>
+
+- [x] Repo layout, license (GPL-3.0-or-later for the apps and core, AGPL-3.0-or-later for the sync server), CI
 - [x] Rust core with Swift, Kotlin and ArkTS bindings (hello world on all three)
 - [x] Library and ink format specs in `docs/`
 - [x] Empty apps with navigation and a tablet sidebar layout
 - [x] CRDT-based data model (yrs) from day one, so live sync doesn't have to be bolted on later
 - [x] Design tokens as JSON, generated into Swift, Kotlin and ArkTS
-- [ ] Confirm which regions AppGallery serves HarmonyOS NEXT apps in
+- Deferred with HarmonyOS NEXT: confirm AppGallery regions
 
-## M1: Pen and notebooks
+</details>
+
+<a name="m1-pen-and-notebooks"></a>
+
+<details>
+<summary>M1: Pen and notebooks</summary>
 
 - [x] Low-latency ink with pressure and tilt; pen draws, finger scrolls
 - [x] Ballpoint, fountain pen, pencil, highlighter; width, color, presets
@@ -62,7 +337,12 @@ built to it in phases; a phase starts only when the gate of the one before holds
 - [x] Bookmarks
 - [x] Saved in the open ink format, with an SVG preview per page
 
-## M2: Library, Markdown and search
+</details>
+
+<a name="m2-library-markdown-and-search"></a>
+
+<details>
+<summary>M2: Library, Markdown and search</summary>
 
 - [x] Library as a plain folder; nested folders, sorting, trash
 - [x] Markdown editor with source and live preview (CommonMark and GFM)
@@ -71,7 +351,12 @@ built to it in phases; a phase starts only when the gate of the one before holds
 - [x] Full-text search with SQLite FTS5
 - [x] Light and dark themes; English, Dutch and Arabic (right to left)
 
-## M2b: Live sync
+</details>
+
+<a name="m2b-live-sync"></a>
+
+<details>
+<summary>M2b: Live sync</summary>
 
 Comes early because everything after it has to fit the sync model.
 
@@ -89,7 +374,12 @@ Comes early because everything after it has to fit the sync model.
 - [ ] Test: edit the same note on an iPad and an Android tablet at the same time. Covered by core tests and by
   edits in turn on both devices; the simultaneous test on devices is still to do.
 
-## M3: PDF and EPUB
+</details>
+
+<a name="m3-pdf-and-epub"></a>
+
+<details>
+<summary>M3: PDF and EPUB</summary>
 
 - [x] Import PDFs, annotate with the pen, highlight, export
 - [x] Select, highlight, underline and strike out PDF text; the book's outline and your own; extra margin; your
@@ -101,7 +391,12 @@ Comes early because everything after it has to fit the sync model.
 - [x] Import Office files and web pages as PDF. Office files: iPad prints them with WebKit; Android and HarmonyOS
   convert their text in the core (layout, pictures and charts not kept; the original stays next to the PDF).
 
-## M4: Advanced pen and canvas
+</details>
+
+<a name="m4-advanced-pen-and-canvas"></a>
+
+<details>
+<summary>M4: Advanced pen and canvas</summary>
 
 - [x] Shape recognition
 - [x] Layers: show, hide, reorder, export per layer
@@ -115,7 +410,12 @@ Comes early because everything after it has to fit the sync model.
 - [x] Handwriting blocks inside Markdown notes
 - [x] Restyle (cleaner handwriting), calligraphy pen, mirrored ink
 
-## M5: Audio and on-device recognition
+</details>
+
+<a name="m5-audio-and-on-device-recognition"></a>
+
+<details>
+<summary>M5: Audio and on-device recognition</summary>
 
 - [x] Audio recording synced to ink; tap a stroke to hear that moment
 - [x] Voice notes in a chat layout with on-device transcription (whisper.cpp). Voice notes work on iPad and Android,
@@ -140,7 +440,12 @@ HarmonyOS builds M5 and passes its tests, but hasn't run on a device: the phone 
 offered in mainland China. It can't decode audio, so transcripts reach it only through sync, and its transcript
 panel is read-only.
 
-## M6: Knowledge base and productivity
+</details>
+
+<a name="m6-knowledge-base-and-productivity"></a>
+
+<details>
+<summary>M6: Knowledge base and productivity</summary>
 
 - [x] Templates with variables, daily notes
 - [x] KaTeX, Mermaid, highlighted code blocks, callouts, Pandoc columns
@@ -151,7 +456,12 @@ panel is read-only.
 - [x] Planners with calendar data
 - [x] Quick capture (widget, lock screen)
 
-## M7: Study
+</details>
+
+<a name="m7-study"></a>
+
+<details>
+<summary>M7: Study</summary>
 
 - [x] Flashcards in Markdown with spaced repetition (FSRS, trained on the device), with a star per card
 - [x] Make cards by selecting handwriting
@@ -159,7 +469,12 @@ panel is read-only.
 
 Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tests but hasn't run on a device.
 
-## M8: Backup, export and collaboration
+</details>
+
+<a name="m8-backup-export-and-collaboration"></a>
+
+<details>
+<summary>M8: Backup, export and collaboration</summary>
 
 - [x] WebDAV and Nextcloud backup: Back up now, a daily or weekly schedule and restoring as a new library, with
   the app password in the Keychain, Keystore or Asset Store. Tested against an in-test server that answers like
@@ -256,7 +571,12 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
   list of lines. Still to do: clicking it through on Android, and trying it on devices.
 - [ ] Inkstead Sync (hosted): accounts and subscriptions through the stores and the web, beta
 
-## M9: Polish for 1.0
+</details>
+
+<a name="m9-polish-for-10"></a>
+
+<details>
+<summary>M9: Polish for 1.0</summary>
 
 - [x] Two notes side by side, tabs, picture-in-picture. Notes, notebooks and documents open as tabs over the library;
   two tabs sit side by side with a divider to drag, one floats in a window over the others, and lasso selections,
@@ -356,7 +676,12 @@ Built on iPad, Android and HarmonyOS; HarmonyOS builds and passes its hypium tes
 - [ ] Inkstead Sync generally available
 - [ ] Release on the App Store, Google Play, F-Droid and Huawei AppGallery (outside mainland China)
 
-## M10: Fill, finger modifiers and live math
+</details>
+
+<a name="m10-fill-finger-modifiers-and-live-math"></a>
+
+<details>
+<summary>M10: Fill, finger modifiers and live math</summary>
 
 Order as in every milestone: design first (a flow canvas with the chosen variants), then the core, then iPad, Android and HarmonyOS.
 
@@ -374,7 +699,12 @@ Order as in every milestone: design first (a flow canvas with the chosen variant
   `liveMath` per page or notebook, answers in the SVG export, bound in ffi and ohos); iPad (#155), Android (#153)
   and HarmonyOS (#154)
 
-## M12: Smart notes and canvas extras
+</details>
+
+<a name="m12-smart-notes-and-canvas-extras"></a>
+
+<details>
+<summary>M12: Smart notes and canvas extras</summary>
 
 Planned 16 November 2026 after comparing Inkstead with Notewise 4.2 (its site, help center and changelog). We took
 what fits Inkstead: on-device first, plain files, every feature free. AI features are off until the person turns
@@ -421,243 +751,4 @@ Where the M12 items landed, per platform (verified on `main` `7bc972d5c` on 8 De
 
 The Apple M12 chain (`#852` to `#878`) and Apple `UI-27`/`UI-28` (`#1090`, superseding `#865` and `#864`) are all merged on `main`.
 
-## M11: Desktop apps for Mac, Windows and Linux (after 1.0)
-
-How, as decided in PLT-08 and Q-PLT-7: no new UI from scratch. The Mac gets the iPad app (Mac Catalyst); Windows and
-Linux get the Android UI through Compose Multiplatform. All three use the same Rust core, library and sync.
-
-- [ ] Prototype both ways for two weeks each (Mac Catalyst, Compose Multiplatform desktop) and write down the choice
-- [ ] Mac: a Mac Catalyst target in the Xcode project (Mac menus, windows, keyboard shortcuts, drawing with mouse,
-  trackpad or a drawing tablet), on the Mac App Store; native SwiftUI screens only where Catalyst falls short
-- [ ] Shared Kotlin UI: move the Android screens into a Kotlin Multiplatform module, with Android-only parts
-  (camera, audio, notifications) behind interfaces that the desktop fills in or leaves out
-- [ ] Windows and Linux: a Compose Multiplatform desktop app on that module, calling the core through the same UniFFI
-  Kotlin bindings (JNA) the Android app uses; the core built for Windows and Linux on x86_64 and arm64
-- [ ] Pen on desktop: a thin native layer for pressure and tilt (Windows Pointer Input `WM_POINTER`, Linux libinput
-  and the Wayland tablet protocol); no release on a platform until pressure works there
-- [ ] Handwriting recognition on desktop: Windows' own ink recognizer; Linux waits for our own model (after 1.0)
-- [ ] Packages: Windows MSIX (Microsoft Store, winget), Linux Flatpak (Flathub) and AppImage, Mac App Store, built
-  in CI
-
-## Before release
-
-Code:
-
-- [x] Office import on Android and HarmonyOS
-- [x] OneNote `.one` and `.onepkg` import
-- [x] Second window on iPad and HarmonyOS
-- [x] Math from handwriting on Android (with the math model; the ML Kit path was removed with PLT-03's one build)
-- [x] Pressure curve (PEN-03): Light, Default and Firm under Pen and handwriting › Pressure on all three apps, as the
-  prototype shows; the core owns the curve (also a custom bezier) and applies it as samples come in, so it changes
-  new strokes only
-- [x] Local model (llama.cpp) and embeddings for Q&A: llama.cpp is built from source into the iPad (Metal), Android
-  (Play and F-Droid) and HarmonyOS cores, "Local model" becomes available once a model is installed, and
-  whisper.cpp can share its ggml
-- [ ] Local model: first token and speed on the reference tablets; update vectors only while charging when more than
-  1,000 passages are new
-- [x] Live transcript while recording, speaker labels: the core transcribes the last 10 seconds every 3 seconds
-  with the smallest installed speech model and shows stable and tentative text in the voice note recording bar on
-  iPad, Android and HarmonyOS (off by default, paused on low battery; tested with whisper.cpp tiny.en). Speaker
-  labels come from a speaker embedding model (3D-Speaker CAM++ in ONNX, run with tract in pure Rust) and clustering
-  in the core, as "Speaker 1/2/…" that can be renamed; without a speaker model there are no labels. Both use the
-  core's whisper.cpp, built into the app cores by default, and need a model of kind `speaker` in the signed model list
-- [x] whisper.cpp in the app builds: built from source into the iPad (Metal), Android (Play and F-Droid) and
-  HarmonyOS cores on the same ggml as llama.cpp, so transcription, the live transcript and "Identify speakers" work
-  once models are installed (`INKSTEAD_WHISPER=0` leaves it out)
-- [x] Audio decoding on HarmonyOS
-- [x] Other people's carets in Markdown on HarmonyOS (API 14); not tried on a device
-- [x] Tinted sheets and dialogs on Android and HarmonyOS: Android through `InkWindows` (the tint over each
-  sheet, dialog and menu window; not yet looked at on an emulator), HarmonyOS through `SheetStyle` (the tint blended
-  into the background, and a tint layer over full-screen covers; not tried on a device)
-- [x] Crash reporting with consent (PLT-14). The core's panic hook, report folder (five reports, 5 MB), the
-  cleaning of note content, file names and ids (tested with marked names and content in a test library), the
-  Sentry-protocol envelope for GlitchTip without an SDK, email, and safe mode after two early crashes in a row;
-  the prompt, the View screen, the settings and safe mode on iPad (exceptions, signals, MetricKit), Android (own
-  handler and `ApplicationExitInfo`, the same in Play and F-Droid) and HarmonyOS (`errorManager`, `hiAppEvent`);
-  crashes of the iPad widget extension through the app group and of the HarmonyOS card's process, tagged with
-  their process; native signals and, through a main-thread watchdog, freezes on Android 10; `debug_meta` in the
-  events (Mach-O UUIDs, GNU build ids and load addresses, the R8 mapping's UUID, the ArkTS source maps' id), with
-  the symbol scripts keeping and uploading each release's symbols under the same ids; UI tests with an injected
-  crash for safe mode on iPad (XCUITest) and Android (instrumented); the privacy manifests and the notes for the
-  App Store label, Play Data safety and AppGallery; see [crash reports](docs/formats/crash-reports.md). Left for
-  the server and the devices below.
-
-Accounts and keys:
-
-- [x] Apple Developer team: signing, app id, app group, iCloud container (8 November: team HA37D3M2FD, App IDs
-  `org.inkstead.app` and `.widgets`, `group.org.inkstead.app`, `iCloud.org.inkstead.app`)
-- [x] App Store Connect: iPhone, iPad and Mac (the app record "Inkstead" for iOS; the Mac gets the iPad app)
-- [x] OAuth client ids: Google Drive (iOS client and Android clients for the debug, upload and Play keys; consent
-  screen in testing until the privacy policy is online), Dropbox, OneDrive (one Entra app with OneNote). Entra only
-  takes `scheme://` redirects, so Android and HarmonyOS use `org.inkstead.app://oauth` for Microsoft (#162)
-- [ ] Microsoft Entra app for the OneNote import (registered 8 November: `Notes.Read`, redirects
-  `msauth.org.inkstead.app://auth` and `org.inkstead.app://onenote`, see [note-app-import.md](docs/formats/note-app-import.md)), and an import from a
-  real OneNote account with typed, handwritten and mixed pages; a real Noteful and StarNote PDF export and backup
-- [x] AppGallery account and the `FILE_ACCESS_PERSIST` permission (app ID, release certificate and a release
-  profile with the permission, approved 8 November)
-- [ ] Signed model list (speech, language `llm`, embedding `embed`, speaker `speaker` and math `math` models) and
-  `INKSTEAD_MODEL_MANIFEST_KEY`; the math model zip comes from `tools/models/pack-math-model.sh`, and
-  `tools/models/` signs a list (a test list and test seed are there for trying downloads)
-- [ ] GlitchTip crash server in the EU (90 days, no IP addresses) and its DSN as `INKSTEAD_CRASH_DSN` in release builds;
-  upload a release's symbols with `tools/symbols/upload.sh` and check that it symbolicates iPad, Android
-  (native and R8) and HarmonyOS reports by their `debug_meta` by itself. The server runs on our own host in
-  Germany (8 November: 90 days, registration closed, the DSN in the local release settings); left is a release
-  build with the DSN and a symbolicated report from each app
-- [ ] Inkstead Sync server, accounts and subscriptions
-- [ ] Privacy policy, store pages, screenshots, F-Droid metadata
-
-Devices:
-
-- [ ] iPhone and Android phone
-- [ ] iPad, Android tablet, HarmonyOS tablet: pen latency, sync speed, two devices on one note
-- [ ] HarmonyOS on a real device
-- [ ] Backups and folder sync with a real Nextcloud and another WebDAV server: Login Flow v2 in each app's browser,
-  a scheduled backup in the background on each tablet (HarmonyOS's WorkScheduler job in its own process), and
-  Android's folder picker with a provider other than the tablet's own storage
-- [ ] Finger modifiers (PEN-31) with a pen and a held finger on an Android and a HarmonyOS tablet, and the M10
-  screens (fill, live math, the answer card) on a HarmonyOS device
-- [ ] Touch input (#179) on the owner's iPad: one finger scrolls without "Straight line", and a finger resting
-  while the pen writes (or before it lands) still straightens the stroke (#189); taps with the hand while writing
-  never undo, and a double tap switches between page width and the previous zoom (#191); the pen toggles tape and
-  checkboxes with a tap, and in read mode a pen drag scrolls and a pen tap follows a link (#193); pinch zoom
-  follows the fingers with no jumps or hitches in Instruments, also with a palm coming down, and ink is sharp
-  after it (#192); scrolling through 20 pages has no hitches, memory stays flat through 100 pages, and the pen
-  writes at once on any visible page (#198); in the horizontal page flow a sideways swipe with one finger (two
-  with finger drawing on) turns the page like a book, in portrait and landscape and in an Arabic (right-to-left) notebook, and the setting
-  reaches the owner's other devices (#199); with VoiceOver on, writing is quiet and the page label is read
-  when the page changes (#200)
-- [ ] Touch input on a HarmonyOS tablet (#203): the same checks as on the iPad, with the core's touch model. A lone
-  finger scrolls, a resting finger only straightens the pen's stroke, a palm (from API 15 by its contact size, in
-  vp as assumed) and taps while writing do nothing; one-finger double tap, pinch within 50-400 % of page width,
-  and no hitches while scrolling (the page moves as a picture); finger taps on objects and the long press menu;
-  the Draw with finger switch, palm size and hold to shape; a mouse wheel, a trackpad scroll and pinch on a
-  HarmonyOS PC, and a right click; the vertical page flow (pictures of the pages around, the pen writes at once
-  on one) and the horizontal flow, also in an Arabic notebook
-- [ ] Touch input on an Android tablet (#202): the palm at each palm size, the fling's speed, a trackpad
-  and a mouse on Android 14 or later, the long press menu near the screen edges and the hold-to-shape
-  times; scrolling a full page shows no hitches in a profile; the vertical flow with the pen writing at
-  once on the page below, and the horizontal flow turning like a book on a wide tablet in landscape
-  (the pages beside show whole there, as on iPad), also in an Arabic notebook
-- [ ] What other apps can reach on Android, on real devices (Android 10, 12 and 13 or later):
-  - quick capture from the lock screen (the stylus button, the tile and the shortcut): with its setting off, nothing
-    shows and no note is made; with it on, it works as before. A capture opened on an unlocked device goes behind the
-    lock screen when the device locks, also after it is turned. Lock the device, capture, unlock, write another note
-    and lock again: neither the open screen nor a new capture shows that note, with "Open after unlocking" on and off;
-  - the recording's notification says only "Recording" with the app lock on, also when it's turned on while recording
-- [ ] Wet ink on the owner's iPad (#190): pen latency and dropped frames while writing a full page, measured with
-  Instruments before and after; on the simulator the work per touch event no longer grows with the stroke
-- [ ] Ruler with a real pen (#168): a line drawn along either long edge of the ruler, and along each side of the set
-  square, is straight on that edge while drawing and after; turning the ruler with two fingers keeps it under them;
-  on the owner's iPad, an Android tablet and a HarmonyOS tablet (all three now draw the outline the core snaps to)
-- [ ] Tape with a real pen and a finger (#169): a strip over handwriting and over typed text hides both, on a new
-  notebook and on a welcome notebook made by beta build 2; a tap opens it, a second tap closes it, and it is closed
-  again after reopening the notebook (iPad, Android, HarmonyOS)
-- [ ] Whiteboard overview on the owner's iPad (#187): in light and dark theme, and with "Pages in dark theme" on,
-  the overview shows the board's page color with its ink readable; dragging the outlined view moves the board
-  with the finger, and a tap jumps there
-- [ ] Formula from handwriting on the owner's iPad (#171): "a x b" with the x written apart reads as a × b, "2x + 1"
-  keeps x as the variable; the formula sheet's preview is sharp in light and dark theme (the KaTeX snapshot doesn't
-  render in the simulator, so the preview was only checked in code)
-- [ ] Tables with a real pen and a finger (#173): insert, type in a cell, add and remove rows and columns from the
-  bar with a finger only; writing in a cell with the pen still writes there (iPad, Android, HarmonyOS)
-- [ ] Laser pointer with a real pen and a finger (#170): the trail is a thin glowing line along the pen (a loop stays
-  open inside), fades within about a second after lifting, saves nothing and leaves undo alone; also on a shared
-  screen
-- [ ] Live math with a real pen (#172): "12 + 30 =" shows 42; "2x2=" and, in Dutch, "2·2=" show 4; two sums written
-  side by side on one line each get their answer; a sum written over other ink (not fixed, see #172)
-- [ ] The note menu (⋯) on the owner's iPad and an iPhone (#174): every item and submenu does what it says, the menu
-  fits without scrolling in portrait and landscape, and on iPad it leaves the whiteboard overview free
-- [ ] Crash reports on devices: an ANR on Android 10, a deliberate crash on a HarmonyOS device (ArkTS, native,
-  the card's process), and a hypium UI test of safe mode there
-- [ ] The pressure curve with a real pen, and dragging an image out of a note and the lasso between two sides with a
-  real pen (iPad, Android, HarmonyOS)
-- [ ] Math model on the reference tablets: under 1 second for 20 symbols, and the 300-formula test set (AUD-18)
-- [ ] VoiceOver, TalkBack and the HarmonyOS screen reader spoken through on real devices, and the Play Data safety
-  form filled in for the one Android build (no ML Kit or other Google SDK since 11 December 2026, PLT-03)
-- [ ] Android handwriting recognition (AUD-12) and text recognition of scans (DOC-13) from the core's own engine:
-  deferred, the seams (`HandwritingReaders`, `PictureReaders`, `NativeOcr`) are ready
-- [ ] App lock, after the gaps under M9 are fixed, on real phones and tablets on all three platforms (face, finger,
-  passcode): every window and everything open in it, several windows, an external display, the quick note, requests
-  that arrive while locked, a real keyboard, and VoiceOver, TalkBack and the HarmonyOS screen reader
-- [ ] Locked notebooks on real tablets (face, finger, passcode)
-- [ ] Security checks for pairing, invites and removing devices. They're still open
-- [ ] E-ink tablet
-- [ ] Motion on devices: Reduce Motion on an iPad, "Remove animations" on an Android tablet, the animation scale
-  and every transition on a HarmonyOS tablet (none seen running yet)
-- [ ] Assistants on devices (ORG-20): Siri and Shortcuts on an iPhone and iPad, Gemini with App Functions and
-  App Actions on an Android 16 phone, Celia with Intents Kit on a HarmonyOS device, each in English, Dutch and
-  Arabic: new note, new notebook, open a note, find notes, start a recording; locked and encrypted notes are never
-  offered or named
-- [ ] Mac with mouse and trackpad, and an iPad with a Magic Keyboard: click and drag draws, two-finger scroll
-  scrolls, pinch zooms, a right click draws nothing (#197); the Mac must be in the team's provisioning profile
-- [ ] Sticky notes, videos and rotating pages on devices (PAG-26/27/28, #388 #392 #401): TalkBack reads a sticky
-  note's first line and whether it is folded; a sticky note folds and opens with a pen and a finger on an Android
-  tablet; pinch zoom on Android with a video playing (the player follows the page); a video clip plays and ink
-  written meanwhile seeks it on a HarmonyOS device
-
-Steps:
-
-- [x] M7 (`main`) and M8/M9 on one branch (`m9/integration`)
-- [x] Open pull requests merged
-- [ ] Beta: TestFlight, Google Play internal testing, AppGallery. The release scripts build all three
-  (`apple/scripts/archive-release.sh`, `android/scripts/bundle-release.sh`, `harmony/scripts/build-release.sh`),
-  and the first builds are up (8 November): iPad build 2 in TestFlight, Android 0.1.0 (1) on Play's internal
-  track, HarmonyOS 0.1.0 (1000001) in AppGallery for testing only. On 8 December (`7bc972d5c`), 1.0 RC1 builds were
-  verified on iPad, iPhone, Android tablet, and Android phone (Android R8 `app-release.apk` 287.4 MB; Apple arm64
-  270 MB + simulator 272 MB, with TestFlight build 3 staged for upload approval). Left: TestFlight build 3 upload
-  approval, Play/F-Droid beta upload, testers on each for two weeks, and a build with the crash DSN and signed model key.
-- [x] UI and UX on every platform checked against [design](design/README.md) and [motion](design/motion.md):
-  the design half is done ([platform check](design/platform-check.md)): a short first run (welcome, where the
-  notes live, sync or Later) on iPad, Android and HarmonyOS, one empty state with the spec's words, Settings in
-  the spec's order with a Privacy group and Android's long groups on pages of their own, "Pages in dark theme"
-  and the sidebar the same everywhere. The motion half is done too ([motion check](design/motion-check.md)): the
-  named animations of `motion.md` are generated tokens on all three platforms, every animation goes through one
-  motion file per platform (iPad and Android unit tests fail on one that doesn't), and Reduce Motion (iPad),
-  "Remove animations" (Android, which the e-ink recomposer had switched off) and the animation scale (HarmonyOS)
-  are respected. Left: the HarmonyOS screens on a device
-- [x] Animations finished everywhere, the same on iPad, iPhone, Android and HarmonyOS: panels, bars, toasts (4 s),
-  the lasso menu, tool selection, popovers, flashcards (no more 3D turn) and the handoff card move with the same
-  tokens on all three. Now also: the "open notebook" transition (the tile grows into the page and back; Android
-  and HarmonyOS draw it over a picture of the library, so the `SurfaceView` page never moves and the pen never
-  waits), Settings and the other full screens sliding up like a sheet over a scrim on Android and HarmonyOS,
-  toasts waiting while the pen is down, Android's page no longer going black when it changes size, HarmonyOS's
-  folder list, sync icon and reader panels, the syncing arrows turning while data moves, and the theme switch,
-  loader, rolling counts, streak, reminder bell and swipe action, the recent shelf (it settles on a card and
-  reorders with `recent-shelf`) and HarmonyOS's tab strip (8 November). Sticky notes have no editor feature to
-  animate yet; what is left to see is under "Motion on devices" and "Still open" in the
-  [motion check](design/motion-check.md)
-- [ ] One look and feel on all platforms, the same as the prototypes in `design-flows`. Done: one design of Sync
-  and devices ([sync.md](design/sync.md), flow 7), the sample notebook "Welcome to Inkstead" (flow 11), settings
-  search with the prototype's parts (flow 8), the pen and audio settings on HarmonyOS, shared libraries under Tags
-  in the sidebar, and the new screens photographed in dark mode, Arabic and the largest text on the iPad
-  simulator and the Android emulator. Round 2: Settings as the prototype's fourteen groups beside the open one,
-  with "Follows you" / "This device only" on every setting, the library's "Your library is ready" card after the
-  welcome, and the welcome's three lines. Round 3 (flows 5 and 6): the Study overview, its deck shelf and the
-  review card as in the prototype, and search results as cards with the source tabs on one track. Round 3
-  (flows 1 and 9): the Tasks overview as the prototype's cards, chips, foldable groups and sort; the sample
-  notebook's tile as its first page with "Sample"; plain covers with their title; the iPad library's heading
-  with the order; long sidebar rows, the title bar and the tiles at the largest text. Round 4 (flow 2): the
-  editor's page strip, insert group, tray objects, pen box panel, lasso bar with its menu, pages panel and Add
-  page sheet as in the prototype. Round 4 (flow 3): the Markdown editor's title bar with the views on a track and
-  Insert, the floating formatting bar in the prototype's groups, the link picker and Note info as in the
-  prototype. Rounds 5 to 19 compared every flow with an artifact again and closed most gaps: the PDF and ePub
-  readers (flow 4), recording, transcripts and search (flow 5), the empty library and the import sheet (flow 1),
-  Settings (flow 8), the hand and pen step and the tips (flow 11), sync's first run, Add a device and status (flow
-  7), study's statistics, session summary, quick mode and tape (flow 6), the editor's title bar, notebook info,
-  find and pen box (flow 2), the Markdown template gallery, table and kanban views (flow 3), the task picker,
-  filters, saved views and reminders (flow 9), scanning and the background search queue (flow 10), and in round 19
-  the core's flashcard star, dates and Correct on handwritten tasks, "Add the Welcome notebook again", your own PDF
-  outline and inserted pages, underline and strikethrough, and "Last change from …"; before 1.0 the editor's
-  headings found in the handwriting, Notebook settings and the paper options of Add page (flow 2). Left: the
-  settings the prototype shows that the apps do not have yet (Sync Plus), server storage
-  (flow 7), import options and OneNote sign-in (flow 1), the cameras themselves (flow 10), and the HarmonyOS
-  screens on a device (see "Still open" in the [platform check](design/platform-check.md))
-- [ ] Release
-
-## After 1.0
-
-- Full vault graph
-- Simplified Chinese. HarmonyOS NEXT remains paused.
-- Our own handwriting recognition model, Arabic first
-- BOOX pen SDK, Excalidraw drawings (read-only), federation between sync servers
-- A public read-only link to a note with a web viewer, the key in the link (Q-ORG-11); web search in Ask (Q-AUD-14)
+</details>
