@@ -241,19 +241,20 @@ class LumenNoteTabsTest {
         // Keep both tabs in view while inspecting the thesis.
         compose.onNodeWithTag("toggleInfo").performClick()
         compose.waitForTag("infoPanel")
+        checkpoint("info")
         val pane = compose.onNodeWithTag("markdownEditor").fetchSemanticsNode().boundsInRoot
         if (pane.width / compose.density.density >= 700f && compose.density.fontScale <= 1f) {
             // The focused block can be below the table and outside the viewport.
             // The tab strip spans the editor column even when its text scrolls.
             val editor = compose.onNodeWithTag("lumenDocTabs").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val properties = compose.onNodeWithTag("lumenProperties").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-            val panel = compose.onNodeWithTag("infoPanel").fetchSemanticsNode().boundsInRoot
+            val panel = compose.onNodeWithTag("infoPanel").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            android.util.Log.i("LumenTabLayout", "pane=$pane editor=$editor properties=$properties info=$panel")
             assertTrue("Editor $editor and properties $properties beside Info $panel",
                 !panel.isEmpty && editor.right <= panel.left && properties.right <= panel.left &&
                     properties.top < panel.bottom && properties.bottom > panel.top,
             )
         }
-        checkpoint("info")
         compose.onNodeWithTag("infoTab-Links").performClick()
         compose.waitForTag("linksPanel")
         compose.onNodeWithTag("infoTab-Versions").performClick()
