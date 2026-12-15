@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
@@ -252,7 +254,16 @@ class LumenNoteTabsTest {
         compose.onNodeWithTag("infoClose").performClick()
         compose.waitForNoTag("infoTabs")
         // The narrow landscape toolbar must scroll all the way to More.
-        compose.onNodeWithTag("fmtMore").performScrollTo().assertIsDisplayed()
+        val beforeMore = shownText()
+        compose.onNodeWithTag("fmtMore").performScrollTo().assertIsDisplayed().performTouchInput { click(center) }
+        compose.waitForTag("fmtMoreSheet")
+        compose.onNodeWithTag("fmtNumbers").assertIsDisplayed()
+        checkpoint("more")
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+        compose.waitForNoTag("fmtMoreSheet")
+        assertEquals(beforeMore, shownText())
+        assertEquals(2, compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size)
         compose.onAllNodesWithTag("lumenDocTab")[1].performClick()
         compose.waitOrSay("back to the second tab") { runCatching { shownText().contains("75% water") }.getOrDefault(false) }
         // Close the second tab: the first comes back to the front.
