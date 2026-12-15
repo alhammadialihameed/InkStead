@@ -1928,7 +1928,9 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             let element = kept[answer.line.line] ?? TapeElement(accessibilityContainer: self)
             answerAXElements[answer.line.line] = element
             element.accessibilityIdentifier = "livemath.answer"
-            element.accessibilityLabel = MathL10n.format("Answer %@", answer.line.shown)
+            element.accessibilityLabel = answer.line.line < 0
+                ? LumenMathStrings.tr("Review expression") + ", " + LumenMathText.isolated(answer.line.text)
+                : MathL10n.format("Answer %@", answer.line.shown)
             element.accessibilityTraits = .button
             // At least 44 pt, even for a short answer.
             let box = answer.rect.offsetBy(dx: -origin.x, dy: -origin.y)

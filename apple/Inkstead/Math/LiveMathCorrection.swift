@@ -235,3 +235,27 @@ enum LiveMathCorrection {
         return output
     }
 }
+
+/// Live math omits lines starting with "=". Keep the reader's order and offer
+/// a question mark only where the core hasn't already placed an answer.
+enum LiveMathReview {
+    static func markers(_ words: [RecognizedWordInfo], excluding lines: [LiveMathLine]) -> [LiveMathLine] {
+        let groups = Dictionary(grouping: words, by: \.line)
+        return groups.keys.sorted().compactMap { index in
+            guard let group = groups[index] else { return nil }
+            let text = group.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard text.first == "=" || text.first == "＝", text.contains(where: \.isNumber) else { return nil }
+            let box = group.reduce(CGRect.null) { $0.union($1.rect) }
+            guard !box.isEmpty, !lines.contains(where: { $0.bbox.intersects(box) }) else { return nil }
+            // Core line numbers are unsigned and can differ from OCR indices after splitting sums.
+            return LiveMathLine(line: -1 - index, text: text, bbox: box, showsAnswer: false,
+                                status: "syntax", answer: "", answerAt: .zero, missing: [], loopLines: [],
+                                duplicates: [], active: true, uses: [], latex: "", filled: "")
+        }
+    }
+
+    static func evaluate(_ expression: String) -> InkMathAnswer? {
+        guard !expression.contains("="), !expression.contains("＝") else { return nil }
+        return try? MathEngine.shared.evaluate(expression, settings: .current)
+    }
+}
