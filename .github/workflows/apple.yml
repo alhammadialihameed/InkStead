@@ -111,12 +111,14 @@ jobs:
           done
           ls -l "$out"
 
+      # Raw xcresult bundles can contain simulator caches and private diagnostics.
+      # Only publish the dedicated screenshot output, including after a partial run.
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4.6.2
         with:
           name: apple-screenshots
-          path: apple/build/screenshots/
+          path: apple/build/screenshots/*.png
           if-no-files-found: warn
 
       # Keeps the latest screenshots on the ci-screenshots branch so they can
@@ -128,13 +130,6 @@ jobs:
           git init -q -b ci-screenshots
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add -- ./*.png
           git commit -q -m "Screenshots for ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots
-
-      - name: Upload test results
-        if: failure()
-        uses: actions/upload-artifact@v4.6.2
-        with:
-          name: apple-test-results
-          path: apple/build/TestResults.xcresult
