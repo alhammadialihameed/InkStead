@@ -108,13 +108,13 @@ class LumenTabReopenTimingTest {
         compose.waitForTag("noteText")
         compose.waitForTag("lumenDocTabs")
         compose.waitOrSay("anchor tab visible") {
-            runCatching { shownText().contains("Chapters") }.getOrDefault(false)
+            compose.showsTab("Thesis outline", "Chapters")
         }
 
         compose.runOnIdle { KnowledgeNav.openPath(targetPath, null) }
         compose.waitOrSay("target tab visible") {
             compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 2 &&
-                runCatching { shownText().contains("Baseline entry") }.getOrDefault(false)
+                compose.showsTab("Field notes", "Baseline entry")
         }
 
         var firstCloseMs = -1.0
@@ -128,7 +128,7 @@ class LumenTabReopenTimingTest {
 
             compose.onNodeWithTag("noteText").performTextReplacement(updated)
             compose.waitOrSay("edited text ready before close") {
-                runCatching { shownText().contains(marker) }.getOrDefault(false)
+                compose.showsTab("Field notes", marker)
             }
             compose.waitForIdle()
 
@@ -137,7 +137,7 @@ class LumenTabReopenTimingTest {
             compose.onAllNodesWithTag("lumenDocTabClose")[1].performClick()
             compose.waitOrSay("closed tab removed and anchor visible", 10_000) {
                 compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 1 &&
-                    runCatching { shownText().contains("Chapters") }.getOrDefault(false)
+                    compose.showsTab("Thesis outline", "Chapters")
             }
             val closeEndNs = SystemClock.elapsedRealtimeNanos()
             val closeNs = closeEndNs - closeStartNs
@@ -146,7 +146,7 @@ class LumenTabReopenTimingTest {
 
             // Ensure the async close flush finishes writing to disk before reopening from the core.
             compose.waitOrSay("closed tab edit persisted to disk", 5_000) {
-                onDisk(targetPath).contains(marker)
+                onDisk(targetPath) == updated
             }
             compose.waitForIdle()
 
@@ -155,7 +155,7 @@ class LumenTabReopenTimingTest {
             compose.runOnIdle { KnowledgeNav.openPath(targetPath, null) }
             compose.waitOrSay("reopened tab visible with persisted edit", 10_000) {
                 compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 2 &&
-                    runCatching { shownText().contains(marker) }.getOrDefault(false)
+                    compose.showsTab("Field notes", marker)
             }
             val reopenEndNs = SystemClock.elapsedRealtimeNanos()
             val reopenNs = reopenEndNs - reopenStartNs
@@ -164,7 +164,7 @@ class LumenTabReopenTimingTest {
 
             assertEquals(2, compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size)
             assertTrue("persisted edit visible after reopen", shownText().contains(marker))
-            assertTrue("persisted edit retained on disk", onDisk(targetPath).contains(marker))
+            assertTrue("persisted edit retained on disk", onDisk(targetPath) == updated)
 
             val phase = if (iteration == 0) "first" else "warmed"
             if (iteration == 0) {

@@ -230,12 +230,12 @@ class LumenNoteTabsTest {
         compose.onNodeWithTag("noteText").performTextReplacement("# Sourdough ratios\n75% water\n")
         // Back to the first tab with a tap: the words of the second are saved, the first shows its own.
         compose.onAllNodesWithTag("lumenDocTab")[0].performClick()
-        compose.waitOrSay("the first tab in front") { runCatching { shownText().contains("Chapters") }.getOrDefault(false) }
+        compose.waitOrSay("the first tab in front") { compose.showsTab("Thesis outline", "Chapters") }
         compose.waitOrSay("the second tab saved", 3_000) { onDisk(b).contains("75% water") }
         compose.onAllNodesWithTag("lumenDocTab")[1].performClick()
         compose.waitOrSay("the second tab with its words") { runCatching { shownText().contains("75% water") }.getOrDefault(false) }
         compose.onAllNodesWithTag("lumenDocTab")[0].performClick()
-        compose.waitOrSay("the thesis is selected") { runCatching { shownText().contains("Chapters") }.getOrDefault(false) }
+        compose.waitOrSay("the thesis is selected") { compose.showsTab("Thesis outline", "Chapters") }
         checkpoint("tabs")
 
         // Keep both tabs in view while inspecting the thesis.
@@ -254,7 +254,9 @@ class LumenNoteTabsTest {
         compose.onNodeWithTag("infoClose").performClick()
         compose.waitForNoTag("infoTabs")
         // The narrow landscape toolbar must scroll all the way to More.
-        val beforeMore = shownText()
+        val beforeMore = compose.noteBlocks()
+        assertTrue(compose.showsTab("Thesis outline", "Chapters"))
+        assertEquals(ThesisSample.text, library.repository.library.openNote(a).text())
         compose.onNodeWithTag("fmtMore").performScrollTo().assertIsDisplayed().performTouchInput { click(center) }
         compose.waitForTag("fmtMoreSheet")
         compose.onNodeWithTag("fmtNumbers").assertIsDisplayed()
@@ -262,23 +264,26 @@ class LumenNoteTabsTest {
         androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
             .sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         compose.waitForNoTag("fmtMoreSheet")
-        assertEquals(beforeMore, shownText())
+        assertTrue(compose.showsTab("Thesis outline", "Chapters"))
+        assertEquals(beforeMore, compose.noteBlocks())
+        assertEquals(ThesisSample.text, library.repository.library.openNote(a).text())
+        assertEquals(ThesisSample.text, onDisk(a))
         assertEquals(2, compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size)
         compose.onAllNodesWithTag("lumenDocTab")[1].performClick()
         compose.waitOrSay("back to the second tab") { runCatching { shownText().contains("75% water") }.getOrDefault(false) }
         // Close the second tab: the first comes back to the front.
         compose.onAllNodesWithTag("lumenDocTabClose")[1].performClick()
         compose.waitOrSay("one tab left") { compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 1 }
-        assertTrue(shownText().contains("Chapters"))
+        assertTrue(compose.showsTab("Thesis outline", "Chapters"))
 
         // Landscape sidebar collapses to the rail and expands back without losing the open editor.
         if (org.inkstead.app.ui.TestWindow.widthDp >= 840) {
             compose.onNodeWithTag("collapseDrawer").performClick()
             compose.waitForTag("openDrawer")
-            assertTrue(shownText().contains("Chapters"))
+            assertTrue(compose.showsTab("Thesis outline", "Chapters"))
             compose.onNodeWithTag("openDrawer").performClick()
             compose.waitForTag("sidebar")
-            assertTrue(shownText().contains("Chapters"))
+            assertTrue(compose.showsTab("Thesis outline", "Chapters"))
         }
 
         // The "+" button adds a new note tab beside the open one.
