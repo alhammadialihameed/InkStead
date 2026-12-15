@@ -303,6 +303,8 @@ final class LibraryStore {
                     // The notes' own editor choices go with them (batch 11: MarkdownModes red, a new
                     // "Untitled.md" opened in Advanced).
                     MarkdownEditorModel.forgetAllStoredModes()
+                    // A fresh test library starts on Notes even after its launch arguments are removed.
+                    UserDefaults.standard.removeObject(forKey: LumenPhoneTab.lastKey)
                 }
                 #endif
                 folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
