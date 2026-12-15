@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="48" viewBox="0 0 216 48">
+  <title>Donate via PayPal</title>
+  <rect width="216" height="48" rx="24" fill="#063b91"/>
+  <g transform="translate(16 9) scale(.83)"><path fill="#57c7ff" d="M14 10H26Q34 10 31 19Q29 26 21 26H18L17 33H10Z"/><path fill="white" d="M9 3H21Q31 3 28 13Q26 21 17 21H13L12 28H5Z"/><path fill="#1683da" d="M14 10H26L28 11Q26 21 17 21H12Z"/></g>
+  <text x="125" y="30" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="16" font-weight="bold">Donate via PayPal</text>
+</svg>

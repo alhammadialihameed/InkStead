@@ -1,62 +1,92 @@
-# Inkstead
+<h1 align="center"><img src=".github/assets/icon.png" width="44" alt=""> Inkstead</h1>
 
-Write by hand, link Markdown notes and annotate PDFs in one local folder. Inkstead is an open source notebook for iPad, iPhone and Android phones and tablets.
-
-[Website](https://inkstead.org/) · [Documentation](https://inkstead.org/docs/) · [Platform status](#platform-status) · [Build from source](CONTRIBUTING.md) · [Self-host sync](sync-server/README.md)
-
-**0.1.0 pre-release** · Development is active on Apple and Android. Version 1.0 has no confirmed release date.
-
-## Inside Inkstead
-
-**iPad and iPhone** · Write on ruled paper with the pen tools, then find a notebook in the library.
-
-<p>
-  <img src=".github/assets/ipad-notebook.webp" width="72%" alt="iPad notebook with the first law of thermodynamics circled in red and the pen palette open">
-  <img src=".github/assets/iphone-library.webp" width="23%" alt="iPhone library with search, recent notes, pinned notes and tags">
+<p align="center">
+  Handwriting, Markdown and PDFs in one local folder.<br>
+  Open source for iPad, iPhone and Android.
 </p>
 
-**Android tablet and phone** · Track a thesis chapter by chapter and follow links to related notes.
-
-<p>
-  <img src=".github/assets/markdown-tasks-tablet.webp" width="74%" alt="Android tablet showing a Markdown chapter table and checklist beside the library">
-  <img src=".github/assets/markdown-phone.webp" width="21%" alt="Android phone showing the same thesis outline with properties, links and a chapter table">
+<p align="center">
+  <a href="https://inkstead.org/">Website</a> ·
+  <a href="https://inkstead.org/docs/">Documentation</a> ·
+  <a href="#platform-status">Platforms</a> ·
+  <a href="#build-from-source">Build from source</a> ·
+  <a href="#support-inkstead">Donate</a>
 </p>
 
-These screenshots use sample notes from pre-release builds. The interface may change before 1.0.
+<p align="center"><strong>0.1.0 · Pre-release</strong></p>
 
-## What you can do today
+## See handwriting on iPad and the iPhone library
 
-- **Write and draw.** Sketch on a whiteboard or a notebook page. Highlight a passage, move strokes with the lasso and organize drawings in layers.
-- **Connect notes.** Use Markdown links, backlinks and tags to navigate between ideas. Search across the library.
-- **Read and study.** Mark up PDFs, read EPUB books, record audio alongside handwriting and review flashcards with spaced repetition.
-- **Keep your files.** Markdown notes stay in `.md` files. Handwritten notebooks use `.ink` folders. PDF annotations live in a separate `.pdf.ink` folder, leaving the original PDF intact.
-- **Sync on your own terms.** Work offline or run the [sync server](sync-server/README.md) for end-to-end encrypted sync. See the [operations guide](sync-server/OPERATIONS.md) for deployment and recovery.
+![An illustrated biology notebook in the iPad simulator alongside the iPhone library](.github/assets/apple.webp)
+
+<p align="center">The iPad note uses an imported lung illustration. The red heart was drawn by hand in Inkstead.</p>
+
+## Explore Markdown on Android
+
+![The same thesis outline on an Android phone and tablet, with links, a chapter table and tasks](.github/assets/android.webp)
+
+<p align="center">Android phone and tablet · One thesis outline, two layouts</p>
+
+<details>
+<summary>See handwritten thermodynamics notes on iPad</summary>
+
+![The first law of thermodynamics on lined paper with the pen palette open](.github/assets/ipad-notebook.webp)
+
+</details>
+
+## From lecture notes to revision
+
+- **Write by hand.** Sketch on a whiteboard, circle a formula or move a diagram with the lasso.
+- **Connect ideas.** Link Markdown notes, follow backlinks and search across your library.
+- **Study from your notes.** Annotate PDFs, read EPUB books, play back a lecture and review flashcards with spaced repetition.
+
+## Your files stay yours
+
+Open Markdown notes in any text editor. Inkstead saves handwriting in `.ink` folders and keeps PDF annotations alongside the original document. Work offline or [run your own server](sync-server/README.md) for end-to-end encrypted sync.
 
 ## Platform status
 
-| Platform | Status |
-| --- | --- |
-| iPadOS and iOS | Active development. Apple Silicon Macs use the iPad app through Designed for iPad. |
-| Android phones and tablets | Active development. The app has no Google Play services dependency. BOOX, ChromeOS and Huawei devices running HarmonyOS 2–4 are Android targets pending hardware verification. |
-| HarmonyOS NEXT | Paused. The separate native implementation remains in the repository. |
-| Native desktop apps | Planned after 1.0 under milestone M11. |
+**In development** · Lumen is the default interface on iOS and iPadOS 18+ and Android 10+ (API 29). Android runs without Google Play services.
 
-**Before 1.0** we are checking compact layouts and device compatibility. Store signing, real-world iCloud testing and beta feedback are still open. See the [release checklist](docs/release/ready-for-1.0.md) and [roadmap](ROADMAP.md).
+**Under review** · Compact layouts, iCloud with real accounts and hardware compatibility. BOOX, ChromeOS and Huawei devices running HarmonyOS 2–4 are Android targets pending hardware verification.
 
-## Development
+**Paused** · HarmonyOS NEXT
 
-The SwiftUI and Jetpack Compose apps share a Rust core through UniFFI. The core handles file formats, ink geometry, Markdown, search and sync.
+### Inkstead for desktop
 
-Start with the [build and contribution guide](CONTRIBUTING.md). The [architecture](ARCHITECTURE.md) explains how the apps fit together. The [product specification](docs/spec/00-overview.md) covers design goals, including work still in progress.
+Native apps for Mac, Windows and Linux are planned for [M11 after 1.0](ROADMAP.md). For Apple Silicon Macs, the planned first step is the iPad app through Designed for iPad. Mac distribution is unconfirmed.
 
-## Support
+[Roadmap](ROADMAP.md) · [Release checklist](docs/release/ready-for-1.0.md)
 
-For help, email [support@inkstead.org](mailto:support@inkstead.org). Follow the [security policy](SECURITY.md) to report a vulnerability privately.
+## Build from source
 
-## License
+<details>
+<summary>Apple, Android and the shared Rust core</summary>
 
-The apps and the core are licensed under GPL-3.0-or-later, with an additional permission for distribution through app stores (see [LICENSE](LICENSE) and [APP-STORE-EXCEPTION.md](APP-STORE-EXCEPTION.md)). The sync server is licensed under AGPL-3.0-or-later.
+Start with the [build guide](CONTRIBUTING.md). The [architecture overview](ARCHITECTURE.md) explains how SwiftUI and Jetpack Compose use the same Rust core.
 
-## Author
+</details>
 
-Ali Hameed Alhammadi ([@alhammadialihameed](https://github.com/alhammadialihameed))
+<details>
+<summary>Self-hosted sync and recovery</summary>
+
+Read the [server setup guide](sync-server/README.md), [server recovery instructions](sync-server/OPERATIONS.md#recovery) and [guide to opening an encrypted backup](docs/formats/backup-encryption.md#opening-a-backup-without-inkstead).
+
+</details>
+
+## Support Inkstead
+
+<p align="center">Your contribution helps cover device testing, development and documentation.</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/alialhammadi"><img src=".github/assets/ko-fi.svg" width="216" alt="Support on Ko-fi"></a>
+  <a href="https://paypal.me/AliAlhammadi"><img src=".github/assets/paypal.svg" width="216" alt="Donate via PayPal"></a>
+</p>
+
+<p align="center">Both links support Ali Alhammadi, the developer of Inkstead.</p>
+
+---
+
+[Contact](mailto:support@inkstead.org) · [Report a security issue privately](SECURITY.md) · [GPL-3.0-or-later](LICENSE) · [App Store exception](APP-STORE-EXCEPTION.md) · [Server AGPL-3.0-or-later](sync-server/LICENSE)
+
+Inkstead by [Ali Hameed Alhammadi](https://github.com/alhammadialihameed)
