@@ -1,0 +1,226 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Switch to Inkstead — Import from Goodnotes, Notability, Obsidian, Evernote & OneNote</title>
+<meta name="description" content="Move your handwritten notebooks and Markdown notes to Inkstead without lock-in.">
+<link rel="canonical" href="https://inkstead.org/switch/">
+<meta property="og:title" content="Switch to Inkstead — Import from Goodnotes, Notability, Obsidian, Evernote & OneNote">
+<meta property="og:description" content="Move your handwritten notebooks and Markdown notes to Inkstead without lock-in.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://inkstead.org/switch/">
+<meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
+<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg">
+<link rel="stylesheet" href="/assets-v20261215/styles.css">
+<script>
+(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="ik-nav" aria-label="Main">
+  <div class="ik-nav-inner">
+    <a class="ik-brand" href="/" aria-label="Inkstead home"><svg viewBox="28 26 64 74" width="18" height="21" aria-hidden="true"><path d="M32 96V58a28 28 0 0 1 56 0v38z" fill="var(--ik-accent)"></path><path d="M52 96V72a8 8 0 0 1 16 0v24z" fill="#ffe14d"></path><circle cx="60" cy="46" r="5" fill="var(--ik-surface)"></circle></svg><span>Inkstead</span></a>
+    <div id="ik-nav-links" class="ik-nav-links" data-open="false">
+      <a href="/features/">Features</a><a href="/switch/" aria-current="page">Switch</a><a href="/sync/">Sync</a><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/download/">Status</a>
+    </div>
+    <div class="ik-nav-right">
+      <span class="ik-plat-switch" role="radiogroup" aria-label="Platform">
+  <button type="button" role="radio" aria-checked="true" data-platform-pick="apple" aria-label="Apple (iPadOS and iOS)">iOS</button>
+  <button type="button" role="radio" aria-checked="false" data-platform-pick="android" aria-label="Android">Android</button>
+</span>
+
+      <span class="ik-theme-switch" role="radiogroup" aria-label="Theme">
+  <button type="button" role="radio" aria-checked="false" data-theme-pick="light" aria-label="Light theme" title="Light">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path></svg>
+  </button>
+  <button type="button" role="radio" aria-checked="false" data-theme-pick="dark" aria-label="Dark theme" title="Dark">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+  </button>
+  <button type="button" role="radio" aria-checked="true" data-theme-pick="system" aria-label="Match device theme" title="Match device">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 21h6M12 17v4"></path></svg>
+  </button>
+</span>
+      <button type="button" class="ik-nav-toggle" data-nav-toggle aria-label="Toggle menu" aria-expanded="false" aria-controls="ik-nav-links">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+<div class="ik-subbar">
+  <div class="ik-subbar-inner">
+    <span class="ik-subbar-title">Switch to Inkstead</span>
+    <div class="ik-subbar-links">
+      <a href="#pick">Compare importers</a>
+      <a href="#yours">Leaving is easy</a>
+      <a href="#faq">FAQ</a>
+      <a class="ik-btn ik-btn-primary ik-btn-sm" href="/waitlist/">Join waitlist</a>
+    </div>
+  </div>
+</div>
+
+<main id="main">
+  <section class="ik-hero" style="padding-bottom:60px">
+    <div class="ik-blobs" aria-hidden="true"><span class="ik-blob1"></span><span class="ik-blob2"></span></div>
+    <div class="ik-wrap" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:16px">
+      <span class="ik-kicker">Switching</span>
+      <h1 class="ik-h1 ik-h1-sub">Move in without starting over.</h1>
+      <p class="ik-lead" style="max-width:56ch">Bring your notebooks from Goodnotes, Notability, Obsidian, Evernote or OneNote. Inkstead shows an import report of every file before and after.</p>
+    </div>
+  </section>
+
+  <section id="pick" class="ik-sec ik-sec-surface">
+    <div class="ik-wrap" style="display:flex;flex-direction:column;gap:24px">
+      <div class="ik-pills-row" role="group" aria-label="Choose the app you are moving from">
+        <button type="button" data-pick-group="sw-app" data-pick-value="goodnotes" aria-pressed="true">Goodnotes</button><button type="button" data-pick-group="sw-app" data-pick-value="notability" aria-pressed="false">Notability</button><button type="button" data-pick-group="sw-app" data-pick-value="obsidian" aria-pressed="false">Obsidian</button><button type="button" data-pick-group="sw-app" data-pick-value="evernote" aria-pressed="false">Evernote</button><button type="button" data-pick-group="sw-app" data-pick-value="onenote" aria-pressed="false">OneNote</button>
+      </div>
+      <div class="ik-card" data-panel-group="sw-app" data-panel-value="goodnotes">
+  <span class="ik-kicker">From Goodnotes &middot; Editable ink &amp; PDFs</span>
+  <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">From Goodnotes to Inkstead.</h2>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">Export notebooks as <code>.goodnotes</code> or PDF. Inkstead imports pages and vector strokes into editable <code>.inkj</code> notebooks, keeping your folder structure intact.</p>
+  <div class="ik-grid-2" style="margin-top:8px">
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-accent)">What comes over</strong>
+      <span style="font-size:15px;color:var(--ik-body)">Editable strokes, highlights, backgrounds, PDFs, folder hierarchy.</span>
+    </div>
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-muted)">Good to know</strong>
+      <span style="font-size:15px;color:var(--ik-muted)">App-specific stickers and proprietary Goodnotes audio formats may flatten to static elements.</span>
+    </div>
+  </div>
+  <div><a href="/docs/switching/" style="font-weight:600;text-decoration:none">Read the step-by-step migration guide &rsaquo;</a></div>
+</div><div class="ik-card" data-panel-group="sw-app" data-panel-value="notability" hidden>
+  <span class="ik-kicker">From Notability &middot; Notes &amp; recordings</span>
+  <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">From Notability to Inkstead.</h2>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">Import <code>.note</code> archives or PDF exports. Handwriting, typed text, and linked audio recordings convert into open Inkstead notebooks.</p>
+  <div class="ik-grid-2" style="margin-top:8px">
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-accent)">What comes over</strong>
+      <span style="font-size:15px;color:var(--ik-body)">Editable handwriting, PDF backgrounds, audio recordings, subjects/dividers.</span>
+    </div>
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-muted)">Good to know</strong>
+      <span style="font-size:15px;color:var(--ik-muted)">Proprietary Notability-only themes convert to the nearest paper template.</span>
+    </div>
+  </div>
+  <div><a href="/docs/switching/" style="font-weight:600;text-decoration:none">Read the step-by-step migration guide &rsaquo;</a></div>
+</div><div class="ik-card" data-panel-group="sw-app" data-panel-value="obsidian" hidden>
+  <span class="ik-kicker">From Obsidian &middot; Open your vault as is</span>
+  <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">From Obsidian to Inkstead.</h2>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">Point Inkstead directly at your existing Obsidian vault folder. No conversion step and no duplicate copy required.</p>
+  <div class="ik-grid-2" style="margin-top:8px">
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-accent)">What comes over</strong>
+      <span style="font-size:15px;color:var(--ik-body)">Markdown files, YAML frontmatter, <code>[[wikilinks]]</code>, tags, callouts, attachments.</span>
+    </div>
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-muted)">Good to know</strong>
+      <span style="font-size:15px;color:var(--ik-muted)">Community JavaScript plugins do not run inside Inkstead; plain Markdown content stays untouched.</span>
+    </div>
+  </div>
+  <div><a href="/docs/switching/" style="font-weight:600;text-decoration:none">Read the step-by-step migration guide &rsaquo;</a></div>
+</div><div class="ik-card" data-panel-group="sw-app" data-panel-value="evernote" hidden>
+  <span class="ik-kicker">From Evernote &middot; ENEX archives</span>
+  <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">From Evernote to Inkstead.</h2>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">Export notebooks as <code>.enex</code> files and import them into Inkstead. HTML notes convert cleanly to Markdown with embedded images and PDFs saved next to them.</p>
+  <div class="ik-grid-2" style="margin-top:8px">
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-accent)">What comes over</strong>
+      <span style="font-size:15px;color:var(--ik-body)">Notes, tags, creation dates, images, PDF attachments, checklists.</span>
+    </div>
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-muted)">Good to know</strong>
+      <span style="font-size:15px;color:var(--ik-muted)">Complex web-clipper layouts simplify to clean readable Markdown.</span>
+    </div>
+  </div>
+  <div><a href="/docs/switching/" style="font-weight:600;text-decoration:none">Read the step-by-step migration guide &rsaquo;</a></div>
+</div><div class="ik-card" data-panel-group="sw-app" data-panel-value="onenote" hidden>
+  <span class="ik-kicker">From OneNote &middot; Notebooks &amp; ink</span>
+  <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">From OneNote to Inkstead.</h2>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">Sign in with read-only Microsoft <code>Notes.Read</code> access (tokens stay in memory only) or import exported packages to bring sections and handwriting into Inkstead.</p>
+  <div class="ik-grid-2" style="margin-top:8px">
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-accent)">What comes over</strong>
+      <span style="font-size:15px;color:var(--ik-body)">Sections, pages, typed text, images, and pen ink where exposed.</span>
+    </div>
+    <div style="padding:18px;border-radius:16px;background:var(--ik-surface)">
+      <strong style="display:block;margin-bottom:6px;color:var(--ik-muted)">Good to know</strong>
+      <span style="font-size:15px;color:var(--ik-muted)">Password-protected OneNote sections must be unlocked before export.</span>
+    </div>
+  </div>
+  <div><a href="/docs/switching/" style="font-weight:600;text-decoration:none">Read the step-by-step migration guide &rsaquo;</a></div>
+</div>
+    </div>
+  </section>
+
+  <section id="yours" class="ik-sec">
+    <div class="ik-wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px;align-items:center">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <span class="ik-kicker">No lock-in</span>
+        <h2 class="ik-h2">Leaving is as easy as arriving.</h2>
+        <p style="margin:0;font-size:17px;color:var(--ik-body)">Your library is already a folder of open <code>.md</code>, <code>.inkj</code>, PDF, EPUB, <code>todo.txt</code> and <code>calendar.txt</code> files. Export any notebook to PDF, PNG, Markdown or a full <code>.zip</code> archive at any time.</p>
+        <a href="/docs/file-formats/" style="font-weight:600;text-decoration:none">Inspect the library file layout &rsaquo;</a>
+      </div>
+      <div class="ik-card ik-card-surface" style="font-family:var(--ik-font-mono);font-size:13.5px;line-height:1.8">
+        <strong>MyLibrary/</strong>
+        <span>├── Physics 201/<br>│   ├── Thesis outline.md<br>│   ├── Lecture 4.ink/<br>│   │   └── page-001.inkj<br>│   ├── Paper.pdf<br>│   └── Paper.pdf.ink/<br>├── todo.txt<br>└── calendar.txt</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" class="ik-sec ik-sec-surface">
+    <div class="ik-wrap" style="display:flex;flex-direction:column;gap:24px">
+      <h2 class="ik-h2">Questions about switching</h2>
+      <div class="ik-faq">
+        <details><summary>Does importing change my original files?</summary><div class="ik-faq-body">No. Importing from Goodnotes, Notability, Evernote or OneNote creates new files in your Inkstead library and leaves your original exports untouched.</div></details>
+        <details><summary>Can I keep using Obsidian on my desktop alongside Inkstead?</summary><div class="ik-faq-body">Yes. Inkstead reads and writes standard Markdown, YAML frontmatter, wikilinks and tags directly in your folder.</div></details>
+        <details><summary>What happens to OneNote login tokens?</summary><div class="ik-faq-body">Microsoft OneNote import requests read-only <code>Notes.Read</code> access. Access tokens are held only in memory during import and discarded as soon as you sign out or close the import.</div></details>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="ik-footer">
+  <div class="ik-footer-grid">
+    <div class="ik-footer-col">
+      <strong>Features</strong>
+      <a href="/features/#pen">Pen and ink</a>
+      <a href="/features/#reading">PDF and EPUB</a>
+      <a href="/features/#markdown">Markdown</a>
+      <a href="/features/#audio">Audio and transcripts</a>
+      <a href="/features/#study">Study and tasks</a>
+      <a href="/features/#whiteboard">Whiteboard</a>
+    </div>
+    <div class="ik-footer-col">
+      <strong>Inkstead</strong>
+      <a href="/download/">Release status</a>
+      <a href="/waitlist/">Join the waitlist</a>
+
+      <a href="/sync/">Sync</a>
+      <a href="/switch/">Switch to Inkstead</a>
+    </div>
+    <div class="ik-footer-col">
+      <strong>Help and docs</strong>
+      <a href="/docs/">Documentation</a>
+      <a href="/docs/getting-started/">Getting started</a>
+      <a href="/docs/pair-a-tablet/">Pair a tablet</a>
+      <a href="/docs/file-formats/">File formats</a>
+      <a href="mailto:support@inkstead.org">support@inkstead.org</a>
+    </div>
+    <div class="ik-footer-col">
+      <strong>Trust and legal</strong>
+      <a href="/security/">Privacy and security</a>
+      <a href="/privacy/">Privacy Policy</a>
+      <a href="/terms/">Terms of Service</a>
+
+    </div>
+  </div>
+  <div class="ik-footer-bottom">
+    <span>Inkstead · Apps GPL-3.0-or-later, Sync Server AGPL-3.0-or-later</span>
+    <span><a href="/privacy/">Privacy Policy</a> · <a href="/terms/">Terms of Service</a> · <a href="mailto:support@inkstead.org">support@inkstead.org</a></span>
+  </div>
+</footer>
+<script src="/assets-v20261215/app.js" defer></script>
+</body>
+</html>

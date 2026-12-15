@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sync across devices — Inkstead</title>
+<meta name="description" content="Start with a local library. The development guides cover pairing a second device, encryption and recovery. Sync options may change before release.">
+<link rel="canonical" href="https://inkstead.org/sync/">
+<meta property="og:title" content="Sync across devices — Inkstead">
+<meta property="og:description" content="Start with a local library. The development guides cover pairing a second device, encryption and recovery. Sync options may change before release.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://inkstead.org/sync/">
+<meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
+<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg">
+<link rel="stylesheet" href="/assets-v20261215/styles.css">
+<script>
+(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="ik-nav" aria-label="Main">
+  <div class="ik-nav-inner">
+    <a class="ik-brand" href="/" aria-label="Inkstead home"><svg viewBox="28 26 64 74" width="18" height="21" aria-hidden="true"><path d="M32 96V58a28 28 0 0 1 56 0v38z" fill="var(--ik-accent)"></path><path d="M52 96V72a8 8 0 0 1 16 0v24z" fill="#ffe14d"></path><circle cx="60" cy="46" r="5" fill="var(--ik-surface)"></circle></svg><span>Inkstead</span></a>
+    <div id="ik-nav-links" class="ik-nav-links" data-open="false">
+      <a href="/features/">Features</a><a href="/switch/">Switch</a><a href="/sync/" aria-current="page">Sync</a><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/download/">Status</a>
+    </div>
+    <div class="ik-nav-right">
+      <span class="ik-plat-switch" role="radiogroup" aria-label="Platform">
+  <button type="button" role="radio" aria-checked="true" data-platform-pick="apple" aria-label="Apple (iPadOS and iOS)">iOS</button>
+  <button type="button" role="radio" aria-checked="false" data-platform-pick="android" aria-label="Android">Android</button>
+</span>
+
+      <span class="ik-theme-switch" role="radiogroup" aria-label="Theme">
+  <button type="button" role="radio" aria-checked="false" data-theme-pick="light" aria-label="Light theme" title="Light">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path></svg>
+  </button>
+  <button type="button" role="radio" aria-checked="false" data-theme-pick="dark" aria-label="Dark theme" title="Dark">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+  </button>
+  <button type="button" role="radio" aria-checked="true" data-theme-pick="system" aria-label="Match device theme" title="Match device">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 21h6M12 17v4"></path></svg>
+  </button>
+</span>
+      <button type="button" class="ik-nav-toggle" data-nav-toggle aria-label="Toggle menu" aria-expanded="false" aria-controls="ik-nav-links">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+<main id="main">
+  <section class="ik-sec">
+    <div class="ik-wrap" style="max-width:760px">
+      <span class="ik-kicker">Development preview</span>
+      <h1 class="ik-h2">Sync across devices</h1>
+      <p class="ik-lead">Start with a local library. The development guides cover pairing a second device, encryption and recovery. Sync options may change before release.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px">
+        <a class="ik-btn ik-btn-primary" href="/docs/pair-a-tablet/">Pair a tablet</a>
+        <a class="ik-btn ik-btn-outline" href="/docs/sync-and-encryption/">Encryption and recovery</a>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="ik-footer">
+  <div class="ik-footer-grid">
+    <div class="ik-footer-col">
+      <strong>Features</strong>
+      <a href="/features/#pen">Pen and ink</a>
+      <a href="/features/#reading">PDF and EPUB</a>
+      <a href="/features/#markdown">Markdown</a>
+      <a href="/features/#audio">Audio and transcripts</a>
+      <a href="/features/#study">Study and tasks</a>
+      <a href="/features/#whiteboard">Whiteboard</a>
+    </div>
+    <div class="ik-footer-col">
+      <strong>Inkstead</strong>
+      <a href="/download/">Release status</a>
+      <a href="/waitlist/">Join the waitlist</a>
+
+      <a href="/sync/">Sync</a>
+      <a href="/switch/">Switch to Inkstead</a>
+    </div>
+    <div class="ik-footer-col">
+      <strong>Help and docs</strong>
+      <a href="/docs/">Documentation</a>
+      <a href="/docs/getting-started/">Getting started</a>
+      <a href="/docs/pair-a-tablet/">Pair a tablet</a>
+      <a href="/docs/file-formats/">File formats</a>
+      <a href="mailto:support@inkstead.org">support@inkstead.org</a>
+    </div>
+    <div class="ik-footer-col">
+      <strong>Trust and legal</strong>
+      <a href="/security/">Privacy and security</a>
+      <a href="/privacy/">Privacy Policy</a>
+      <a href="/terms/">Terms of Service</a>
+
+    </div>
+  </div>
+  <div class="ik-footer-bottom">
+    <span>Inkstead · Apps GPL-3.0-or-later, Sync Server AGPL-3.0-or-later</span>
+    <span><a href="/privacy/">Privacy Policy</a> · <a href="/terms/">Terms of Service</a> · <a href="mailto:support@inkstead.org">support@inkstead.org</a></span>
+  </div>
+</footer>
+<script src="/assets-v20261215/app.js" defer></script>
+</body>
+</html>
