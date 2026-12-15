@@ -317,7 +317,8 @@ private struct LibraryChrome: ViewModifier {
             .onChange(of: store.lastMoves) { _, moves in
                 for move in moves { workspace.moved(from: move.from, to: move.to) }
             }
-            .overlay(alignment: .bottomTrailing) {
+            // All notes puts New at the trailing edge in compact windows.
+            .overlay(alignment: horizontalSizeClass == .compact ? .bottomLeading : .bottomTrailing) {
                 if store.presented == nil, !store.hidesTabsPill, let tab = workspace.active {
                     WorkspaceTabsPill(count: workspace.tabs.count) {
                         store.open(path: tab.path, pageID: tab.page)

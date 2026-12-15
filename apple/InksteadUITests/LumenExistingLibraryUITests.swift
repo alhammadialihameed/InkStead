@@ -56,6 +56,19 @@ final class LumenExistingLibraryUITests: XCTestCase {
         XCTAssertEqual(element("editor.title").label, title)
     }
 
+    func testReturningToAllNotesKeepsNewClearOfOpenTabs() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "The compact library has a floating New button")
+        let reader = try LumenPDF.open()
+        reader.buttons["pdf.back"].firstMatch.tap()
+        let pill = reader.buttons["workspace.pill"].firstMatch
+        let new = reader.buttons["library.new"].firstMatch
+        XCTAssertTrue(pill.waitForExistence(timeout: 10))
+        XCTAssertTrue(new.waitForExistence(timeout: 5))
+        XCTAssertFalse(pill.frame.intersects(new.frame))
+        new.tap()
+        XCTAssertTrue(reader.buttons["new.notebook"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testCrashPromptKeepsTheOpenDraftAvailable() throws {
         prepareLibrary()
         LibraryTestSteps.showAllNotes(app)
