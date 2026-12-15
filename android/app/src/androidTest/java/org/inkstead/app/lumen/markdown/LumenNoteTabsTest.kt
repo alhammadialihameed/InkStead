@@ -59,6 +59,16 @@ class LumenNoteTabsTest {
     private val open = mutableStateOf(listOf<String>())
     private var tabs: NoteTabSessions? = null
 
+    /** Leave a settled frame for the external capture tool on visual review runs only. */
+    private fun checkpoint(name: String) {
+        val delay = androidx.test.platform.app.InstrumentationRegistry.getArguments()
+            .getString("tabsCaptureMs")?.toLongOrNull() ?: return
+        compose.waitForIdle()
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .sendStatus(2, android.os.Bundle().apply { putString("tabsScreen", name) })
+        android.os.SystemClock.sleep(delay.coerceIn(0, 15_000))
+    }
+
     @After fun cleanUp() = library.delete()
 
     private fun note(name: String, text: String): String {
@@ -215,6 +225,7 @@ class LumenNoteTabsTest {
         compose.waitOrSay("the second tab saved", 3_000) { onDisk(b).contains("75% water") }
         compose.onAllNodesWithTag("lumenDocTab")[1].performClick()
         compose.waitOrSay("the second tab with its words") { runCatching { shownText().contains("75% water") }.getOrDefault(false) }
+        checkpoint("tabs")
         // Close the second tab: the first comes back to the front.
         compose.onAllNodesWithTag("lumenDocTabClose")[1].performClick()
         compose.waitOrSay("one tab left") { compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 1 }
@@ -223,6 +234,7 @@ class LumenNoteTabsTest {
         // Note info panel: Info, Links and Versions tabs work in both landscape (side panel) and portrait (sheet).
         compose.onNodeWithTag("toggleInfo").performClick()
         compose.waitForTag("infoPanel")
+        checkpoint("info")
         compose.onNodeWithTag("infoTab-Links").performClick()
         compose.waitForTag("linksPanel")
         compose.onNodeWithTag("infoTab-Versions").performClick()
@@ -304,6 +316,7 @@ class LumenNoteTabsTest {
             assertEquals("", old.text)
             assertTrue(tabs!!.place(sealed) == null)
         }
+        checkpoint("covered")
         // Nothing typed was lost: the core saved the open note before it locked.
         encryption.unlock("correct horse battery staple")
         assertTrue(lib.openNote(sealed).text().contains("typed before the lock"))
@@ -312,5 +325,6 @@ class LumenNoteTabsTest {
             runCatching { shownText().contains("typed before the lock") }.getOrDefault(false)
         }
         assertTrue(compose.onAllNodesWithTag("noteTabLocked").fetchSemanticsNodes().isEmpty())
+        checkpoint("reopened")
     }
 }
