@@ -12,10 +12,10 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://inkstead.org/">
 <meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
-<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg">
-<link rel="stylesheet" href="/assets-v20261215/styles.css">
+<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215b">
 <script>
-(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
+(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
 <link rel="stylesheet" href="/assets-v20261215/notebook.css">
 <script src="/assets-v20261215/notebook.js" defer></script>
@@ -24,9 +24,10 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <nav class="ik-nav" aria-label="Main">
   <div class="ik-nav-inner">
-    <a class="ik-brand" href="/" aria-label="Inkstead home"><svg viewBox="28 26 64 74" width="18" height="21" aria-hidden="true"><path d="M32 96V58a28 28 0 0 1 56 0v38z" fill="var(--ik-accent)"></path><path d="M52 96V72a8 8 0 0 1 16 0v24z" fill="#ffe14d"></path><circle cx="60" cy="46" r="5" fill="var(--ik-surface)"></circle></svg><span>Inkstead</span></a>
+    <a class="ik-brand" href="/" aria-label="Inkstead home"><img src="/assets-v20261215/mark.svg?v=20261215b" width="28" height="28" alt=""><span>Inkstead</span></a>
     <div id="ik-nav-links" class="ik-nav-links" data-open="false">
       <a href="/features/">Features</a><a href="/switch/">Switch</a><a href="/sync/">Sync</a><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/download/">Status</a>
+      <span class="ik-stars" title="Private repository · 15 December 2026">GitHub <span role="img" aria-label="stars">★</span> 0 <small>Private</small></span>
     </div>
     <div class="ik-nav-right">
       <span class="ik-plat-switch" role="radiogroup" aria-label="Platform">
@@ -85,10 +86,8 @@
     <div class="ik-stage">
       <div class="ik-tablet-bezel ik-tab3d">
         <div class="ik-tablet-screen">
-          <img src="/assets-v20261215/screenshots/ipad-notebook.webp" data-hero
-               data-apple="/assets-v20261215/screenshots/ipad-notebook.webp"
-               data-android="/assets-v20261215/screenshots/markdown-info-tablet.webp"
-               width="1800" height="1251" fetchpriority="high" alt="Handwritten thermodynamics notes on iPad">
+          <img data-hero data-shot="apple" src="/assets-v20261215/screenshots/ipad-notebook.webp" width="1800" height="1251" fetchpriority="high" alt="Handwritten thermodynamics notes on iPad">
+          <img data-hero data-shot="android" src="/assets-v20261215/screenshots/markdown-info-tablet.webp" width="1600" height="1000" alt="Markdown thesis outline with note details on Android">
         </div>
       </div>
       <p class="ik-shot-caption">
@@ -206,7 +205,7 @@
           <span style="font-size:14px;color:var(--ik-muted)"><code>todo.txt</code>, <code>calendar.txt</code>, checklists and reminders.</span>
         </div>
 
-        <div class="ik-card ik-wide ik-sec-teal" style="box-shadow:none">
+        <div class="ik-card ik-wide ik-sec-blue" style="box-shadow:none">
           <span style="font-size:16px;font-weight:600;color:#a3b2b3">Whiteboard</span>
           <strong style="font-size:clamp(28px,3.4vw,38px);line-height:1.08">For when a page is too small.</strong>
           <p style="margin:0;font-size:17px;color:#c8d6d7;max-width:56ch">An infinite dotted canvas for diagrams, shapes, connectors, text, sticky notes and freehand ink.</p>
@@ -257,7 +256,7 @@
   </section>
 
   <!-- Switching band -->
-  <section id="switch" class="ik-sec ik-sec-teal">
+  <section id="switch" class="ik-sec ik-sec-blue">
     <div class="ik-wrap" style="display:flex;flex-wrap:wrap;gap:48px;align-items:center">
       <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:16px">
         <span class="ik-kicker">Switching</span>
@@ -279,16 +278,33 @@
   <!-- Real app showcase by view -->
   <section id="screens" class="ik-sec ik-sec-surface" style="text-align:center">
     <div class="ik-wrap" style="display:flex;flex-direction:column;align-items:center;gap:24px">
-      <h2 class="ik-h2">A closer look at Android.</h2>
-      <p class="ik-lead" style="max-width:56ch">One Rust core, native UI on each platform. Explore real screenshots from the Android Lumen development build with synthetic sample notes.</p>
-      <div class="ik-seg" role="group" aria-label="Choose app screenshot">
+      <h2 class="ik-h2">Inside the app.</h2>
+      <p class="ik-lead" style="max-width:56ch">Explore the development build with sample notes. Switch platforms in the navigation to see the other version.</p>
+      <div data-shot="apple" class="ik-seg" role="group" aria-label="Choose Apple screenshot">
+        <button type="button" data-pick-group="apple-shot" data-pick-value="pen" aria-pressed="true">Pen settings (iPad)</button>
+        <button type="button" data-pick-group="apple-shot" data-pick-value="notes" aria-pressed="false">Notebook (iPad)</button>
+        <button type="button" data-pick-group="apple-shot" data-pick-value="library" aria-pressed="false">Library (iPhone)</button>
+      </div>
+      <div data-shot="apple" data-panel-group="apple-shot" data-panel-value="pen" style="width:100%">
+        <img width="1800" height="1251" class="ik-apple-shot" src="/assets-v20261215/screenshots/ipad-pencard.webp" loading="lazy" alt="Adjust pen width, opacity and color on iPad">
+        <p class="ik-shot-caption">Adjust pen width, opacity and color on iPad</p>
+      </div>
+      <div data-shot="apple" data-panel-group="apple-shot" data-panel-value="notes" hidden style="width:100%">
+        <img width="1800" height="1251" class="ik-apple-shot" src="/assets-v20261215/screenshots/ipad-notebook.webp" loading="lazy" alt="Handwritten thermodynamics notes on iPad">
+        <p class="ik-shot-caption">Handwritten thermodynamics notes on iPad</p>
+      </div>
+      <div data-shot="apple" data-panel-group="apple-shot" data-panel-value="library" hidden style="width:100%">
+        <img width="828" height="1800" class="ik-apple-shot" src="/assets-v20261215/screenshots/iphone-library.webp" loading="lazy" alt="Browse folders, tags and recent notes on iPhone">
+        <p class="ik-shot-caption">Browse folders, tags and recent notes on iPhone</p>
+      </div>
+      <div data-shot="android" class="ik-seg" role="group" aria-label="Choose app screenshot">
         <button type="button" data-pick-group="home-shot" data-pick-value="md-tablet" aria-pressed="true">Markdown &amp; Info (Tablet)</button>
         <button type="button" data-pick-group="home-shot" data-pick-value="pen-tablet" aria-pressed="false">Pen inspector (Tablet)</button>
         <button type="button" data-pick-group="home-shot" data-pick-value="tasks-tablet" aria-pressed="false">Tables &amp; tasks (Tablet)</button>
         <button type="button" data-pick-group="home-shot" data-pick-value="md-phone" aria-pressed="false">Markdown (Phone)</button>
       </div>
 
-      <div data-panel-group="home-shot" data-panel-value="md-tablet" style="width:100%">
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="md-tablet" style="width:100%">
         <div class="ik-tablet-bezel">
           <div class="ik-tablet-screen">
             <img src="/assets-v20261215/screenshots/markdown-info-tablet.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Inkstead Markdown editor with library sidebar, multiple tabs, properties, wikilinks, and Note Info pane on an Android tablet">
@@ -297,7 +313,7 @@
         <p class="ik-shot-caption"><span class="ik-platform-tag">Android tablet</span><span>Multi-tab Markdown editor, YAML properties, wikilinks, and Note Info inspector</span></p>
       </div>
 
-      <div data-panel-group="home-shot" data-panel-value="pen-tablet" hidden style="width:100%">
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="pen-tablet" hidden style="width:100%">
         <div class="ik-tablet-bezel">
           <div class="ik-tablet-screen">
             <img src="/assets-v20261215/screenshots/pen-inspector-tablet.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Inkstead Fountain pen inspector card open over a handwritten notebook page on an Android tablet">
@@ -306,7 +322,7 @@
         <p class="ik-shot-caption"><span class="ik-platform-tag">Android tablet</span><span>Fountain pen inspector with width presets, opacity, colors, pressure curve, and stylus controls</span></p>
       </div>
 
-      <div data-panel-group="home-shot" data-panel-value="tasks-tablet" hidden style="width:100%">
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="tasks-tablet" hidden style="width:100%">
         <div class="ik-tablet-bezel">
           <div class="ik-tablet-screen">
             <img src="/assets-v20261215/screenshots/markdown-tasks-tablet.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="Inkstead Markdown note showing a chapters table and interactive checkboxes on an Android tablet">
@@ -315,7 +331,7 @@
         <p class="ik-shot-caption"><span class="ik-platform-tag">Android tablet</span><span>Structured Markdown tables and interactive checklists backed by plain files</span></p>
       </div>
 
-      <div data-panel-group="home-shot" data-panel-value="md-phone" hidden style="width:100%">
+      <div data-shot="android" data-panel-group="home-shot" data-panel-value="md-phone" hidden style="width:100%">
         <div class="ik-phone-bezel">
           <div class="ik-phone-screen">
             <img src="/assets-v20261215/screenshots/markdown-phone.webp" width="720" height="1616" loading="lazy" decoding="async" alt="Inkstead Markdown note on an Android phone with properties, wikilinks, and a chapters table">
@@ -326,7 +342,48 @@
     </div>
   </section>
 
-  <!-- Sync -->
+  <section id="compare" class="ik-sec" aria-labelledby="compare-title">
+    <div class="ik-wrap">
+      <h2 class="ik-h2" id="compare-title">Three ways to take notes.</h2>
+      <p class="ik-lead">Compare the Inkstead alpha with Obsidian and Joplin. Follow each app name for its guide.</p>
+      <div class="ik-grid-3">
+        <article class="ik-card">
+          <h3>Where notes live</h3>
+          <dl>
+            <dt><a href="/docs/file-formats/">Inkstead</a></dt>
+            <dd>Markdown files and ink folders sit beside your PDFs and EPUBs.</dd>
+            <dt><a href="https://obsidian.md/help/data-storage">Obsidian</a></dt>
+            <dd>A vault is a local folder of Markdown notes and attachments.</dd>
+            <dt><a href="https://joplinapp.org/help/apps/import_export/">Joplin</a></dt>
+            <dd>Organize notes in notebooks and export them as a JEX archive.</dd>
+          </dl>
+        </article>
+        <article class="ik-card">
+          <h3>Visual notes</h3>
+          <dl>
+            <dt><a href="/docs/pen-and-ink/">Inkstead</a></dt>
+            <dd>Write on a PDF with a pen. The original file stays intact.</dd>
+            <dt><a href="https://obsidian.md/help/Plugins/Canvas">Obsidian</a></dt>
+            <dd>Arrange notes and images on a canvas and connect them with lines.</dd>
+            <dt><a href="https://joplinapp.org/help/apps/drawing_tool/">Joplin</a></dt>
+            <dd>Insert a freehand drawing into a mobile note and reopen it to edit.</dd>
+          </dl>
+        </article>
+        <article class="ik-card">
+          <h3>Sync options</h3>
+          <dl>
+            <dt><a href="/docs/pair-a-tablet/">Inkstead</a></dt>
+            <dd>Pair a second device with your library. Sync is still in development.</dd>
+            <dt><a href="https://obsidian.md/help/sync-notes">Obsidian</a></dt>
+            <dd>Use Obsidian Sync or sync the vault folder with another service.</dd>
+            <dt><a href="https://joplinapp.org/help/apps/sync/">Joplin</a></dt>
+            <dd>Choose Joplin Cloud, Nextcloud, Dropbox or another sync target.</dd>
+          </dl>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section id="specs" class="ik-sec">
     <div class="ik-wrap" style="display:flex;flex-direction:column;gap:32px">
       <h2 class="ik-h2">Tech specs</h2>
@@ -343,8 +400,13 @@
 
   <!-- Final CTA -->
   <section id="get" class="ik-sec" style="text-align:center;position:relative;overflow:hidden">
-    <div class="ik-wrap" style="display:flex;flex-direction:column;align-items:center;gap:20px">
-      <img src="/assets-v20261215/mark.svg" width="84" height="84" alt="" style="border-radius:20px;box-shadow:0 14px 28px rgba(0,49,58,.25)">
+    <div class="ik-blobs" aria-hidden="true">
+      <span class="ik-blob1"></span>
+      <span class="ik-blob2"></span>
+      <span class="ik-blob3"></span>
+    </div>
+    <div class="ik-wrap" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:20px">
+      <img src="/assets-v20261215/mark.svg?v=20261215b" width="84" height="84" alt="" style="border-radius:20px;box-shadow:0 14px 28px rgba(18,54,184,.25)">
       <h2 class="ik-h2" id="alpha-heading">Test Inkstead early.</h2>
       <p class="ik-lead" style="max-width:46ch">Join the alpha waitlist. Confirm your email to register your interest. Signing up does not guarantee immediate access.</p>
       <form class="alpha-form" aria-labelledby="alpha-heading" aria-describedby="alpha-consent" hidden novalidate>
@@ -410,6 +472,6 @@
     <span><a href="/privacy/">Privacy Policy</a> · <a href="/terms/">Terms of Service</a> · <a href="mailto:support@inkstead.org">support@inkstead.org</a></span>
   </div>
 </footer>
-<script src="/assets-v20261215/app.js" defer></script>
+<script src="/assets-v20261215/app.js?v=20261215b" defer></script>
 </body>
 </html>

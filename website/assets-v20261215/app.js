@@ -61,11 +61,6 @@
     document.querySelectorAll('[data-plat-apple][data-plat-android]').forEach(function (el) {
       el.textContent = p === 'android' ? el.getAttribute('data-plat-android') : el.getAttribute('data-plat-apple');
     });
-    var hero = document.querySelector('[data-hero]');
-    if (hero) {
-      hero.src = hero.getAttribute('data-' + p);
-      hero.alt = document.querySelector('[data-hero-caption]').textContent;
-    }
     // On /download/, select iPad (apple) or Android tablet (android) when toggling top platform switch
     var dlTarget = p === 'android' ? 'android' : 'ipad';
     var dlBtn = document.querySelector('[data-pick-group="dl-dev"][data-pick-value="' + dlTarget + '"]');
@@ -401,4 +396,48 @@
     }
   });
   form.hidden = false;
+})();
+
+// Keep the pointer offset independent of the gradients' slow idle transforms.
+(function () {
+  const fine = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  const cards = '.ik-bento > .ik-card, #compare article, main:not(.ik-art) .ik-card-surface';
+  const surfaces = document.querySelectorAll('.ik-hero, #get, ' + cards);
+  let active;
+
+  function reset() {
+    if (!active) return;
+    active.classList.remove('ik-tracking');
+    active.style.removeProperty('--ik-x');
+    active.style.removeProperty('--ik-y');
+    active = null;
+  }
+
+  surfaces.forEach(surface => {
+    surface.addEventListener('pointermove', event => {
+      if (!fine.matches || event.pointerType !== 'mouse' || event.buttons) return reset();
+      if (active !== surface) reset();
+      active = surface;
+      const rect = surface.getBoundingClientRect();
+      surface.style.setProperty('--ik-x', (event.clientX - rect.left) / rect.width - 0.5);
+      surface.style.setProperty('--ik-y', (event.clientY - rect.top) / rect.height - 0.5);
+      surface.classList.add('ik-tracking');
+    }, { passive: true });
+    surface.addEventListener('pointerleave', reset);
+    surface.addEventListener('pointercancel', reset);
+  });
+  fine.addEventListener('change', reset);
+  window.addEventListener('blur', reset);
+  document.addEventListener('visibilitychange', reset);
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        entry.target.classList.add('ik-arrive');
+      }
+    });
+    document.querySelectorAll(cards + ', #screens img, main:not(.ik-art) h1:not(.ik-rise)').forEach(el => observer.observe(el));
+  }
 })();

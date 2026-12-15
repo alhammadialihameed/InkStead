@@ -12,19 +12,20 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://inkstead.org/docs/switching/">
 <meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
-<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg">
-<link rel="stylesheet" href="/assets-v20261215/styles.css">
+<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215b">
 <script>
-(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
+(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <nav class="ik-nav" aria-label="Main">
   <div class="ik-nav-inner">
-    <a class="ik-brand" href="/" aria-label="Inkstead home"><svg viewBox="28 26 64 74" width="18" height="21" aria-hidden="true"><path d="M32 96V58a28 28 0 0 1 56 0v38z" fill="var(--ik-accent)"></path><path d="M52 96V72a8 8 0 0 1 16 0v24z" fill="#ffe14d"></path><circle cx="60" cy="46" r="5" fill="var(--ik-surface)"></circle></svg><span>Inkstead</span></a>
+    <a class="ik-brand" href="/" aria-label="Inkstead home"><img src="/assets-v20261215/mark.svg?v=20261215b" width="28" height="28" alt=""><span>Inkstead</span></a>
     <div id="ik-nav-links" class="ik-nav-links" data-open="false">
       <a href="/features/">Features</a><a href="/switch/">Switch</a><a href="/sync/">Sync</a><a href="/docs/" aria-current="page">Docs</a><a href="/security/">Security</a><a href="/download/">Status</a>
+      <span class="ik-stars" title="Private repository · 15 December 2026">GitHub <span role="img" aria-label="stars">★</span> 0 <small>Private</small></span>
     </div>
     <div class="ik-nav-right">
       <span class="ik-plat-switch" role="radiogroup" aria-label="Platform">
@@ -149,6 +150,6 @@
     <span><a href="/privacy/">Privacy Policy</a> · <a href="/terms/">Terms of Service</a> · <a href="mailto:support@inkstead.org">support@inkstead.org</a></span>
   </div>
 </footer>
-<script src="/assets-v20261215/app.js" defer></script>
+<script src="/assets-v20261215/app.js?v=20261215b" defer></script>
 </body>
 </html>

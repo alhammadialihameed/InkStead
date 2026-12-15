@@ -12,19 +12,20 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://inkstead.org/docs/platforms/">
 <meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
-<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg">
-<link rel="stylesheet" href="/assets-v20261215/styles.css">
+<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215b">
 <script>
-(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
+(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
 </script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
 <nav class="ik-nav" aria-label="Main">
   <div class="ik-nav-inner">
-    <a class="ik-brand" href="/" aria-label="Inkstead home"><svg viewBox="28 26 64 74" width="18" height="21" aria-hidden="true"><path d="M32 96V58a28 28 0 0 1 56 0v38z" fill="var(--ik-accent)"></path><path d="M52 96V72a8 8 0 0 1 16 0v24z" fill="#ffe14d"></path><circle cx="60" cy="46" r="5" fill="var(--ik-surface)"></circle></svg><span>Inkstead</span></a>
+    <a class="ik-brand" href="/" aria-label="Inkstead home"><img src="/assets-v20261215/mark.svg?v=20261215b" width="28" height="28" alt=""><span>Inkstead</span></a>
     <div id="ik-nav-links" class="ik-nav-links" data-open="false">
       <a href="/features/">Features</a><a href="/switch/">Switch</a><a href="/sync/">Sync</a><a href="/docs/" aria-current="page">Docs</a><a href="/security/">Security</a><a href="/download/">Status</a>
+      <span class="ik-stars" title="Private repository · 15 December 2026">GitHub <span role="img" aria-label="stars">★</span> 0 <small>Private</small></span>
     </div>
     <div class="ik-nav-right">
       <span class="ik-plat-switch" role="radiogroup" aria-label="Platform">
@@ -77,8 +78,8 @@
     <section id="apple" style="display:flex;flex-direction:column;gap:14px">
       <h2>iPadOS, iOS &amp; Apple silicon Mac</h2>
       <p>Inkstead for Apple platforms is built in Swift and SwiftUI with a custom Metal ink renderer and PDFKit. It targets iPadOS 18 and iOS 18+, and runs on Apple silicon Macs as Designed for iPad.</p>
-    <figure style="margin:0">
-        <img src="/assets-v20261215/screenshots/iphone-library.webp" loading="lazy" style="display:block;width:100%;max-width:260px;height:auto;margin:auto;border-radius:16px" alt="The library on iPhone">
+    <figure data-shot="apple" style="margin:0">
+        <img width="828" height="1800" src="/assets-v20261215/screenshots/iphone-library.webp" loading="lazy" style="display:block;width:100%;max-width:260px;height:auto;margin:auto;border-radius:16px" alt="The library on iPhone">
         <figcaption class="ik-shot-caption">The library on iPhone · Development build</figcaption>
       </figure>
     </section>
@@ -86,11 +87,11 @@
       <h2>Android, BOOX &amp; older Huawei</h2>
       <p>Inkstead for Android is built in Kotlin and Jetpack Compose with Material 3 Expressive and front-buffer rendering. One unified APK runs on Android 10+ tablets, phones, BOOX e-ink devices, ChromeOS, and older Huawei tablets (HarmonyOS 2&ndash;4) with zero Google Play Services.</p>
       <div class="ik-grid-2" style="align-items:center">
-        <figure style="margin:0;display:flex;flex-direction:column;align-items:center">
+        <figure data-shot="android" style="margin:0;display:flex;flex-direction:column;align-items:center">
           <div class="ik-tablet-bezel" style="width:min(280px,100%);padding:10px;border-radius:22px"><div style="border-radius:14px;overflow:hidden;background:#fff"><img src="/assets-v20261215/screenshots/library-light-tablet.webp" width="400" height="640" loading="lazy" decoding="async" style="width:100%;height:auto;display:block" alt="Android tablet library"></div></div>
           <figcaption class="ik-shot-caption"><span class="ik-platform-tag">Android tablet</span></figcaption>
         </figure>
-        <figure style="margin:0;display:flex;flex-direction:column;align-items:center">
+        <figure data-shot="android" style="margin:0;display:flex;flex-direction:column;align-items:center">
           <div class="ik-phone-bezel" style="width:210px;padding:8px;border-radius:30px"><div class="ik-phone-screen" style="border-radius:22px"><img src="/assets-v20261215/screenshots/notebook-phone.webp" width="720" height="1616" loading="lazy" decoding="async" alt="Android phone notebook"></div></div>
           <figcaption class="ik-shot-caption"><span class="ik-platform-tag">Android phone</span></figcaption>
         </figure>
@@ -163,6 +164,6 @@
     <span><a href="/privacy/">Privacy Policy</a> · <a href="/terms/">Terms of Service</a> · <a href="mailto:support@inkstead.org">support@inkstead.org</a></span>
   </div>
 </footer>
-<script src="/assets-v20261215/app.js" defer></script>
+<script src="/assets-v20261215/app.js?v=20261215b" defer></script>
 </body>
 </html>
