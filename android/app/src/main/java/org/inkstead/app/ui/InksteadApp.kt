@@ -865,6 +865,7 @@ private fun AppFrameBody(
         repository,
         workspace.workspace.tabs.map { it.path },
         enabled = tabletDocTabs,
+        onSaveFailed = { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_note_save_failed)) } },
     )
     val libraries: @Composable () -> Unit = {
         if (collab != null) {
@@ -1322,7 +1323,10 @@ private fun AppFrameBody(
             // Lumen on a tablet: a note in front opens beside the library's sidebar, with the open notes as tabs.
             val activePath = workspace.workspace.activeTab?.path
             val activeDoc = activePath?.let { workspace.docOf(it) }
-            val docTabs = tabletDocTabs && (activeDoc is OpenDoc.Note || (activeDoc == null && activePath?.endsWith(".md") == true))
+            val docTabs = tabletDocTabs && (
+                activeDoc is OpenDoc.Note ||
+                    (activeDoc == null && (activePath?.endsWith(".md") == true || activePath?.endsWith(org.inkstead.app.encryption.EncryptionText.ENCRYPTED_SUFFIX) == true))
+            )
             val documents: @Composable (Modifier) -> Unit = { frameModifier -> Box(frameModifier) {
             org.inkstead.app.workspace.WorkspaceScreen(
                 state = workspace,

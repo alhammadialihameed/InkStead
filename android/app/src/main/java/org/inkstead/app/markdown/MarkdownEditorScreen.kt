@@ -243,6 +243,7 @@ fun MarkdownEditorScreen(
         tabs?.onSaveFailed = saveFailed
         onDispose {
             session.onSaved = {}
+            tabs?.resetSaveFailed(saveFailed)
             if (tabs != null) {
                 // The tab only goes to the back: what is pending is saved now, and the note stays open with its undo.
                 tabs.leave(path)

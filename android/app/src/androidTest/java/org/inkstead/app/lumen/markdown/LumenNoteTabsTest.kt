@@ -226,6 +226,29 @@ class LumenNoteTabsTest {
         compose.onAllNodesWithTag("lumenDocTabClose")[1].performClick()
         compose.waitOrSay("one tab left") { compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 1 }
         assertTrue(shownText().contains("Chapters"))
+
+        // Note info panel: Info, Links and Versions tabs work in both landscape (side panel) and portrait (sheet).
+        compose.onNodeWithTag("toggleInfo").performClick()
+        compose.waitForTag("infoPanel")
+        compose.onNodeWithTag("infoTab-Links").performClick()
+        compose.waitForTag("linksPanel")
+        compose.onNodeWithTag("infoTab-Versions").performClick()
+        compose.onNodeWithTag("infoClose").performClick()
+        compose.waitForNoTag("infoTabs")
+
+        // Landscape sidebar collapses to the rail and expands back without losing the open editor.
+        if (org.inkstead.app.ui.TestWindow.widthDp >= 840) {
+            compose.onNodeWithTag("collapseDrawer").performClick()
+            compose.waitForTag("openDrawer")
+            assertTrue(shownText().contains("Chapters"))
+            compose.onNodeWithTag("openDrawer").performClick()
+            compose.waitForTag("sidebar")
+            assertTrue(shownText().contains("Chapters"))
+        }
+
+        // The "+" button adds a new note tab beside the open one.
+        compose.onNodeWithTag("lumenDocTabNew").performClick()
+        compose.waitOrSay("new note tab added") { compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 2 }
     }
 
     @Test fun aLockHidesAnEncryptedTabAtOnceAndClosesItsNote() {

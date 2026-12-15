@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.markdown
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -31,8 +33,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -114,12 +118,13 @@ fun isEncryptedNotePath(path: String, status: EncryptionStatus?): Boolean {
 fun lockedSinceOpened(repository: InkRepository, path: String): Boolean {
     val revision = repository.encryptionRevision
     var openedAt by remember(path) { androidx.compose.runtime.mutableIntStateOf(revision) }
-    if (revision == openedAt) return false
     val model = org.inkstead.app.encryption.LocalEncryption.current?.model
+    val status = model?.status
+    if (status != null && !status.unlocked && isEncryptedNotePath(path, status)) return true
+    if (revision == openedAt) return false
     // The status is read again after the change, off the main thread: until that read is in, the old status may
     // still say "unlocked". Only a status read after the change may open the note again.
     val readAtChange = remember(path, revision) { model?.revision }
-    val status = model?.status
     if (!isEncryptedNotePath(path, status)) return false
     if (model != null && readAtChange != null && model.revision > readAtChange && status?.unlocked == true) {
         // Unlocked again: the tab opens its note afresh from the core (its old session was closed at the lock).
@@ -135,9 +140,16 @@ fun lockedSinceOpened(repository: InkRepository, path: String): Boolean {
  * saved when the app goes to the background, and an encrypted one is closed as soon as the library locks.
  */
 @Composable
-fun rememberNoteTabSessions(repository: InkRepository, openPaths: List<String>, enabled: Boolean): NoteTabSessions {
+fun rememberNoteTabSessions(
+    repository: InkRepository,
+    openPaths: List<String>,
+    enabled: Boolean,
+    onSaveFailed: (Throwable) -> Unit = {},
+): NoteTabSessions {
     val untitled = stringResource(R.string.new_note_name)
+    val fallbackFailed by rememberUpdatedState(onSaveFailed)
     val tabs = remember(repository) {
+        val main = Handler(Looper.getMainLooper())
         lateinit var holder: NoteTabSessions
         holder = NoteTabSessions(
             // A failed save reaches the main thread (openNote) and goes to the editor on screen.
@@ -148,6 +160,10 @@ fun rememberNoteTabSessions(repository: InkRepository, openPaths: List<String>, 
                 HistoryBridge.checkpointLater(repository.library, path)
                 repository.nameFromHeading(path, untitled)
             },
+            dispatch = { task ->
+                if (Looper.myLooper() == Looper.getMainLooper()) task() else main.post(task)
+            },
+            fallbackSaveFailed = { e -> fallbackFailed(e) },
         )
         holder
     }
@@ -323,6 +339,9 @@ fun LumenEditingFrame(
 ) {
     val ink = LocalInkColors.current
     var collapsed by rememberSaveable { mutableStateOf(false) }
+    val latestContent by rememberUpdatedState(content)
+    // Keep the editor alive across sidebar collapse/expand and Drawer/Rail width changes.
+    val body = remember { movableContentOf<Modifier> { latestContent(it) } }
     CompositionLocalProvider(LocalLumenEditingFrame provides true) {
         if (nav == LumenNav.Drawer && !collapsed) {
             Row(Modifier.fillMaxSize().testTag("lumenEditingFrame")) {
@@ -342,7 +361,7 @@ fun LumenEditingFrame(
                     }
                     CompositionLocalProvider(LocalDrawerAction provides collapse) { sidebar {} }
                 }
-                content(Modifier.weight(1f).fillMaxHeight())
+                body(Modifier.weight(1f).fillMaxHeight())
             }
         } else {
             Box(Modifier.fillMaxSize().testTag("lumenEditingFrame")) {
@@ -351,7 +370,7 @@ fun LumenEditingFrame(
                     newButton = newButton,
                     syncButton = syncButton,
                     expand = if (nav == LumenNav.Drawer) ({ collapsed = false }) else null,
-                    main = content,
+                    main = { body(it) },
                 )
             }
         }

@@ -2,6 +2,7 @@
 
 package org.inkstead.app.library
 
+import java.util.concurrent.atomic.AtomicLong
 import org.inkstead.app.ink.SaveScheduler
 
 /**
@@ -38,10 +39,11 @@ class NoteSession(
     @Volatile
     var onSaved: () -> Unit = {}
 
-    /** True after an edit until the next save has run. */
-    @Volatile
-    var dirty: Boolean = false
-        private set
+    private val editVersion = AtomicLong(0L)
+    private val savedVersion = AtomicLong(0L)
+
+    /** True after an edit until a save covering that edit has succeeded. */
+    val dirty: Boolean get() = savedVersion.get() < editVersion.get()
 
     /** Applies the text field's new text. Returns false when nothing changed. */
     fun edit(newText: String): Boolean {
@@ -115,22 +117,23 @@ class NoteSession(
     }
 
     private fun scheduleSave() {
-        dirty = true
+        editVersion.incrementAndGet()
         saver.schedule(note.path(), saveDelayMs) { saveNow() }
     }
 
     /** Takes the note's text again after the core changed it (a restored version, ORG-12). */
     fun reload(): String {
         text = note.text()
-        dirty = false
+        savedVersion.set(editVersion.get())
         return text
     }
 
     /** Saves on the calling thread. */
     fun saveNow() {
+        val version = editVersion.get()
         try {
             note.save()
-            dirty = false
+            savedVersion.updateAndGet { maxOf(it, version) }
             saver.saved(note.path(), true)
             onSaved()
         } catch (e: Exception) {
@@ -139,8 +142,11 @@ class NoteSession(
         }
     }
 
-    /** Runs the pending save now (on the save thread), as when the app goes to the background. */
-    fun flush() = saver.flush()
+    /** Runs the pending save now (on the save thread), retrying if a previous save failed. */
+    fun flush() {
+        if (dirty) saver.schedule(note.path(), 0) { saveNow() }
+        saver.flush()
+    }
 
     companion object {
         const val SAVE_DELAY_MS = 1000L

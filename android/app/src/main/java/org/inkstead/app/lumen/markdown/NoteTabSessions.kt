@@ -37,18 +37,37 @@ class NoteTabSessions(
     private val open: (path: String) -> NoteTabSession?,
     private val closed: (path: String) -> Unit = {},
     val limit: Int = LIMIT,
+    /** Runs async close completions back on the caller's thread (main thread in the app). */
+    private val dispatch: (() -> Unit) -> Unit = { it() },
+    /** Fallback save-error handler used when no editor is on screen. */
+    private val fallbackSaveFailed: (Throwable) -> Unit = {},
 ) {
     /** Open notes, the one used longest ago first. */
     private val live = LinkedHashMap<String, NoteTabSession>(16, 0.75f, true)
     private val holders = HashMap<String, Int>()
+    /** Paths that should close once unheld and cleanly saved. */
     private val waiting = HashSet<String>()
+    /** Paths whose final async flush is currently in flight; cancelled on rapid reopen or lock. */
+    private val closing = HashSet<String>()
+    /** Paths whose last close/eviction save failed; kept in [live] so edits are never lost. */
+    private val failedClose = HashSet<String>()
+    /** Encrypted paths being dropped on lock: must not stay in memory even if saving fails. */
+    private val forceDrop = HashSet<String>()
     private val places = HashMap<String, NoteTabPlace>()
 
     /** Who hears a failed save: the editor on screen sets it, so the message shows where the writer is. */
-    var onSaveFailed: (Throwable) -> Unit = {}
+    var onSaveFailed: (Throwable) -> Unit = fallbackSaveFailed
+
+    /** Restores the fallback save-error handler when the editor that installed [handler] leaves. */
+    fun resetSaveFailed(handler: (Throwable) -> Unit) {
+        if (onSaveFailed === handler) onSaveFailed = fallbackSaveFailed
+    }
 
     /** The paths of the notes open now. */
     val openPaths: Set<String> get() = live.keys.toSet()
+
+    /** The paths of live notes that still have unsaved edits in memory. */
+    val unsavedPaths: Set<String> get() = live.entries.filter { it.value.session.dirty }.mapTo(HashSet()) { it.key }
 
     /** Whether an editor holds the note at [path] now. */
     fun isHeld(path: String): Boolean = (holders[path] ?: 0) > 0
@@ -61,6 +80,9 @@ class NoteTabSessions(
         val kept = live[path]
         val session = kept ?: open(path)?.also { live[path] = it } ?: return null
         waiting.remove(path)
+        closing.remove(path)
+        failedClose.remove(path)
+        forceDrop.remove(path)
         holders[path] = (holders[path] ?: 0) + 1
         trim()
         return session
@@ -71,8 +93,17 @@ class NoteTabSessions(
         val left = (holders[path] ?: 0) - 1
         if (left > 0) holders[path] = left else holders.remove(path)
         if (left > 0) return
-        live[path]?.session?.flush()
-        if (waiting.remove(path)) close(path)
+        if (forceDrop.remove(path)) {
+            waiting.remove(path)
+            dropNow(path)
+            trim()
+            return
+        }
+        if (path in waiting) {
+            beginClose(path, keepWaitingOnFailure = true)
+        } else {
+            live[path]?.session?.flush()
+        }
         trim()
     }
 
@@ -106,7 +137,11 @@ class NoteTabSessions(
 
     /** Saves and closes the note at [path]; while an editor holds it, as soon as that editor leaves. */
     fun release(path: String) {
-        if (isHeld(path)) waiting += path else close(path)
+        if (path !in live) return
+        waiting += path
+        if (!isHeld(path) && path !in closing) {
+            beginClose(path, keepWaitingOnFailure = true)
+        }
     }
 
     /**
@@ -114,13 +149,27 @@ class NoteTabSessions(
      * keeps nothing of its text in memory once its editor has left.
      */
     fun releaseWhere(matches: (String) -> Boolean) {
-        live.keys.filter(matches).forEach(::release)
+        live.keys.filter(matches).forEach { path ->
+            if (isHeld(path)) {
+                waiting += path
+                forceDrop += path
+            } else {
+                dropNow(path)
+            }
+        }
         places.keys.removeAll { matches(it) }
     }
 
-    /** Runs every waiting save now, as when the app goes to the background. */
+    /** Runs every waiting save now, as when the app goes to the background, and retries any deferred closes. */
     fun flushAll() {
+        failedClose.clear()
         live.values.forEach { it.session.flush() }
+        waiting.toList().forEach { path ->
+            if (!isHeld(path) && path !in closing && path in live) {
+                beginClose(path, keepWaitingOnFailure = true)
+            }
+        }
+        trim()
     }
 
     /** Saves and closes every note that no editor holds, and the rest when their editors leave. */
@@ -128,16 +177,48 @@ class NoteTabSessions(
         live.keys.toList().forEach(::release)
     }
 
-    private fun close(path: String) {
+    private fun beginClose(path: String, keepWaitingOnFailure: Boolean) {
+        val tab = live[path] ?: return
+        if (!closing.add(path)) return
+        tab.session.flush()
+        tab.saver.afterFlush {
+            dispatch { finishClose(path, tab, keepWaitingOnFailure) }
+        }
+    }
+
+    private fun finishClose(path: String, tab: NoteTabSession, keepWaitingOnFailure: Boolean) {
+        if (!closing.remove(path)) return
+        if (live[path] !== tab || isHeld(path)) return
+        if (tab.session.dirty) {
+            // Keep the dirty session and its saver alive so reopening or a later flush cannot lose edits.
+            failedClose += path
+            if (keepWaitingOnFailure || path in waiting) waiting += path
+            return
+        }
+        waiting.remove(path)
+        failedClose.remove(path)
+        live.remove(path)
+        tab.saver.shutdown()
+        closed(path)
+    }
+
+    private fun dropNow(path: String) {
+        closing.remove(path)
+        waiting.remove(path)
+        failedClose.remove(path)
+        forceDrop.remove(path)
         val tab = live.remove(path) ?: return
+        runCatching { tab.session.flush() }
         tab.saver.shutdown()
         closed(path)
     }
 
     private fun trim() {
-        while (live.size > limit) {
-            val eldest = live.keys.firstOrNull { !isHeld(it) } ?: return
-            close(eldest)
+        var active = live.keys.count { it !in closing && it !in failedClose }
+        while (active > limit) {
+            val eldest = live.keys.firstOrNull { !isHeld(it) && it !in closing && it !in failedClose } ?: return
+            beginClose(eldest, keepWaitingOnFailure = false)
+            active--
         }
     }
 
@@ -151,9 +232,9 @@ class NoteTabSessions(
          * edit would be measured against the old text.
          */
         fun catchUp(session: NoteSession, place: NoteTabPlace?): NoteTabPlace? {
-            val remote = session.applyRemote(place?.selStart ?: 0, place?.selEnd ?: 0)
+            val remote = runCatching { session.applyRemote(place?.selStart ?: 0, place?.selEnd ?: 0) }.getOrNull()
             var moved = if (remote != null && place != null) place.copy(selStart = remote.selStart, selEnd = remote.selEnd) else place
-            session.takeCoreEdit()
+            runCatching { session.takeCoreEdit() }
             moved = moved?.within(session.text.length)
             return moved
         }
