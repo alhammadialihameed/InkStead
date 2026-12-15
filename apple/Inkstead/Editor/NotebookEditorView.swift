@@ -201,12 +201,15 @@ struct NotebookEditorView: View {
             model.flushSaves()
             store?.open(path: request.path, from: model.title, pageID: request.pageID)
         }
-        .task(id: model.toast?.id) {
-            guard let id = model.toast?.id else { return }
+        // The recording popover covers the editor and its accessibility
+        // tree. Start the hold interval when the confirmation is readable.
+        .task(id: model.audio.showsRecordingCard ? nil : model.toast?.id) {
+            guard !model.audio.showsRecordingCard, let id = model.toast?.id else { return }
             await InkMotion.penLifted()
+            guard !Task.isCancelled, model.toast?.id == id else { return }
             withInkAnimation(Tokens.Motion.toast) { shownToast = id }
             await InkMotion.toastHold()
-            if model.toast?.id == id {
+            if !Task.isCancelled, model.toast?.id == id {
                 withInkExit(Tokens.Motion.toast) { model.toast = nil }
             }
         }

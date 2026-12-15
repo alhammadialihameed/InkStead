@@ -34,12 +34,16 @@ final class AudioUITests: XCTestCase {
             buttons.element(boundBy: buttons.count - 1).tap()
             return true
         }
-        // UI-15: past the first run, in a new library with only the sample.
-        app.launchArguments += UITestLaunch.fresh()
+        // Keep the existing crash history and use a synthetic notebook.
+        app.launchArguments += UITestLaunch.fresh(keepCrashes: true).filter { $0 != "-library.reset" }
+        app.launchArguments += ["-demo.liveMath", "-lumen.all", "-ui.startup", "library"]
         UITestLaunch.silenceLogs(app)
         app.launch()
 
-        let canvas = PhoneLibrary.openNotebook(app)
+        let back = app.buttons["editor.back"].firstMatch
+        if back.waitForExistence(timeout: 3) { back.tap() }
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 8) || isPad)
+        let canvas = PhoneLibrary.openNotebook(app, titled: "Live math")
 
         // On iPhone the microphone is in the More menu (M9).
         if !isPad { app.buttons["editor.more"].firstMatch.tap() }
@@ -62,6 +66,9 @@ final class AudioUITests: XCTestCase {
         XCTAssertEqual(mark.label, "Mark moment")
         XCTAssertTrue(app.buttons["audio.pause"].firstMatch.exists, "no Pause in the card")
         mark.tap()
+        // Leave the card up past the four-second toast interval. The
+        // confirmation must still be readable after the popover closes.
+        sleep(5)
         // `rec-marked`: the toast names the mark's number and offers Rename (the card closes first).
         app.buttons["Hide"].firstMatch.tap()
         let marked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Moment 1 marked at")).firstMatch
