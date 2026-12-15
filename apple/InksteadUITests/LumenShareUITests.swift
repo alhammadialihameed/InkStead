@@ -10,6 +10,52 @@ final class LumenShareUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    @MainActor
+    func testSharingHomeOffersCopiesAndOpensSyncSetup() throws {
+        let env = ProcessInfo.processInfo.environment
+        let language = env["SCREENSHOT_LANGUAGE"] ?? "en"
+        let theme = env["SCREENSHOT_THEME"] ?? "light"
+        let app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh(language: language) + [
+            "-lumen.share", "-lumen.sync", "-demo.seed", "-ui.theme", theme
+        ]
+        UITestLaunch.silenceLogs(app)
+        app.launch()
+        let switcher = app.descendants(matching: .any)["sidebar.libraries"].firstMatch
+        if PhoneLibrary.usesTabletShell(app) {
+            LibraryTestSteps.showSidebar(app)
+        } else {
+            PhoneLibrary.showNotes(app)
+            LumenShare.scroll(app, to: switcher)
+        }
+        XCTAssertTrue(switcher.waitForExistence(timeout: 10))
+        let manage = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@",
+                                                      "libraries.manage", "Manage libraries")).firstMatch
+        for _ in 0..<2 where !manage.exists {
+            switcher.tap()
+            _ = manage.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(manage.exists)
+        manage.tap()
+        let elements = app.descendants(matching: .any)
+        XCTAssertTrue(elements["collab.ownLibrary"].firstMatch.waitForExistence(timeout: 5))
+        let setup = elements["sharing.sync"].firstMatch
+        XCTAssertTrue(setup.waitForExistence(timeout: 5))
+        XCTAssertFalse(elements["sharing.folder"].firstMatch.exists)
+        let copy = elements["sharing.copy"].firstMatch
+        LumenShare.scroll(app, to: copy)
+        XCTAssertTrue(copy.exists)
+        XCTAssertTrue(elements["collab.joinWithLink"].firstMatch.exists)
+        for _ in 0..<3 where !setup.isHittable { app.swipeDown(velocity: .slow) }
+        if let dir = env["SCREENSHOT_DIR"], !dir.isEmpty {
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+            let url = URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(theme)-\(language)-sharing-home.png")
+            try app.screenshot().pngRepresentation.write(to: url)
+        }
+        setup.tap()
+        XCTAssertTrue(elements["sync.off"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     /// Notebook › Export…: the tiles choose the format (the line under them follows), Export makes the file, Share
     /// opens the system share sheet with it.
     @MainActor

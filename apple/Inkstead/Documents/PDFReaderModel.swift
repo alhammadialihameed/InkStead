@@ -112,6 +112,22 @@ protocol PDFReaderDisplay: AnyObject {
     func screenFrame(for highlight: DocHighlight) -> CGRect?
 }
 
+/// Only read after PDFKit has confirmed access. Keep the synchronous fallback
+/// for callers constructing a model from an already open document.
+struct PDFOpeningState {
+    let title: String
+    let presets: [InkPreset]
+    let readingPage: Int?
+    let bookmarks: [DocumentBookmark]
+
+    init(library: LibraryBackend, backend: DocumentBackend) {
+        title = backend.title()
+        presets = (try? library.penPresets()) ?? []
+        readingPage = backend.readingPage()
+        bookmarks = backend.bookmarks().filter { $0.page != nil }.sorted { ($0.page ?? 0) < ($1.page ?? 0) }
+    }
+}
+
 /// The open PDF: the core document, PDFKit's document for display, ink pages,
 /// highlights, search and form values (DOC-01 to DOC-06, DOC-10, DOC-15).
 @MainActor
@@ -212,6 +228,7 @@ final class PDFReaderModel {
     /// Goes up when an inserted page's ink changed by undo or redo.
     private(set) var insertedInkRevision = 0
     private(set) var annotationRevision = 0
+    private var highlightRevision = 0
     private var inkHistory: [Int] = []
     private var redoHistory: [Int] = []
     private(set) var canUndo = false
@@ -249,12 +266,13 @@ final class PDFReaderModel {
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private let queue = DispatchQueue(label: "org.inkstead.document", qos: .userInitiated)
 
-    init(library: LibraryBackend, backend: DocumentBackend, pdf: PDFDocument) {
+    init(library: LibraryBackend, backend: DocumentBackend, pdf: PDFDocument, opening: PDFOpeningState? = nil) {
         self.library = library
         self.backend = backend
         self.pdf = pdf
         path = backend.path
-        title = backend.title().isEmpty ? LibraryPath.stem(backend.path) : backend.title()
+        let initial = opening ?? PDFOpeningState(library: library, backend: backend)
+        title = initial.title.isEmpty ? LibraryPath.stem(backend.path) : initial.title
         pageCount = pdf.pageCount
         allowsCopying = pdf.allowsCopying
         allowsAnnotatedExport = pdf.allowsDocumentChanges || pdf.allowsCommenting
@@ -265,16 +283,19 @@ final class PDFReaderModel {
             .highlighter: InkStyle(tool: .highlighter, color: InkPalette.highlighters[0].hex, width: Float(Units.mm(5))),
         ]
         // The pen box's presets give the starting style of each pen (PEN-09).
-        for preset in (try? library.penPresets()) ?? [] where styles[preset.style.tool] != nil {
+        for preset in initial.presets where styles[preset.style.tool] != nil {
             styles[preset.style.tool] = preset.style
         }
         self.styles = styles
+        bookmarks = initial.bookmarks
+        bookmarkedPages = Set(initial.bookmarks.compactMap(\.page))
     }
 
     // MARK: Loading
 
     /// Reads outline, highlights, margins and form fields off the main thread.
     func load() {
+        let initialRevision = highlightRevision
         let backend = backend
         let pageCount = pageCount
         let margins = self.marginTable
@@ -293,17 +314,17 @@ final class PDFReaderModel {
             var fields: [Int: [DocFormField]] = [:]
             for page in 0..<min(pageCount, 20) {
                 let list = (try? backend.formFields(page)) ?? []
-                if !list.isEmpty { fields[page] = list }
+                fields[page] = list
             }
             await MainActor.run {
                 guard let self else { return }
                 self.outline = outline.isEmpty ? self.pdfKitOutline() : outline
                 self.ownOutline = own
                 self.readingOrder = order
-                self.setHighlights(highlights)
-                self.reloadBookmarks()
+                // Loading outlines and forms can finish after the first edit.
+                if self.highlightRevision == initialRevision { self.setHighlights(highlights) }
                 self.fieldsByPage.merge(fields) { _, new in new }
-                self.hasForm = !fields.isEmpty
+                self.hasForm = self.fieldsByPage.values.contains { !$0.isEmpty }
                 if !widths.isEmpty { self.display?.reloadLayout() }
                 self.display?.refreshOverlays(pages: nil)
                 self.inspectExternalAnnotations(onPage: self.currentPage)
@@ -328,6 +349,7 @@ final class PDFReaderModel {
     }
 
     private func setHighlights(_ list: [DocHighlight]) {
+        highlightRevision += 1
         annotationRevision += 1
         highlights = list.sorted { ($0.page ?? 0, $0.bounds.minY, $0.bounds.minX) < ($1.page ?? 0, $1.bounds.minY, $1.bounds.minX) }
         highlightsByPage = Dictionary(grouping: highlights.filter { $0.page != nil }) { $0.page ?? 0 }
@@ -499,9 +521,13 @@ final class PDFReaderModel {
 
     /// The page to open at: another device's position, else this device's last one (DOC-01).
     func startPage(requested: String?) -> Int {
+        startPage(requested: requested, readingPage: backend.readingPage())
+    }
+
+    func startPage(requested: String?, readingPage: Int?) -> Int {
         if let requested, let page = Int(requested), (0..<pageCount).contains(page) { return page }
         // The core keeps the newest position of all devices (DOC-01, DOC-07).
-        if let page = backend.readingPage(), (0..<pageCount).contains(page) { return page }
+        if let page = readingPage, (0..<pageCount).contains(page) { return page }
         let stored = UserDefaults.standard.integer(forKey: Self.positionKey(path))
         return (0..<pageCount).contains(stored) ? stored : 0
     }
@@ -1070,9 +1096,13 @@ final class PDFReaderModel {
         toast = L10n.tr("Copied as an image with a link to p. \(area.page + 1)")
     }
 
+    var collectionCandidate: String {
+        LibraryPath.join(LibraryPath.parent(path), L10n.tr("Excerpts - \(LibraryPath.stem(path))") + ".md")
+    }
+
     /// The collection note next to the PDF when it exists, without making one.
     func existingCollectionPath() -> String? {
-        let candidate = LibraryPath.join(LibraryPath.parent(path), L10n.tr("Excerpts - \(LibraryPath.stem(path))") + ".md")
+        let candidate = collectionCandidate
         return (try? library.item(candidate)) != nil ? candidate : nil
     }
 

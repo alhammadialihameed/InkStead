@@ -107,10 +107,11 @@ final class SyncDevicesUITests: XCTestCase {
         for _ in 0..<6 where !(element.exists && element.isHittable) {
             // The last of the page's elements on screen: the first scrolls off after one swipe, and a swipe on it
             // then moves nothing (K6 iPad: Turn off sync never reached, as in Flow7E2E).
-            let near = app.descendants(matching: .any)
-                .matching(NSPredicate(format: "identifier BEGINSWITH %@", "sync."))
-                .allElementsBoundByIndex.last(where: { $0.exists && $0.isHittable })
-            if let near { near.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
+            // A drag on the page by place, not a swipe on a row: a slow swipe on the last row tapped it (train 6
+            // part 10, iPhone: Move to another server opened and Turn off sync was never reached).
+            let window = app.windows.firstMatch
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
             _ = element.waitForExistence(timeout: 1)
         }
     }

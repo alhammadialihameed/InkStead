@@ -62,31 +62,13 @@ final class AskRecordingUITests: XCTestCase {
         if stop.waitForExistence(timeout: 5) { stop.tap() }
     }
 
-    /// Settings › Speech and AI › AI › AI features on, then Done.
+    /// Settings › AI › AI features on, then Done.
     @MainActor
     private func turnOnAI(_ app: XCUIApplication) {
         let settings = app.buttons["settings.open"].firstMatch
         if !settings.waitForExistence(timeout: 10) { LibraryTestSteps.showSidebar(app) }
         settings.tap()
-        let group = app.buttons["settings.group.audio"].firstMatch
-        for _ in 0..<6 where !(group.exists && group.isHittable) {
-            let anchor = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.group.")).firstMatch
-            if anchor.exists { anchor.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
-            _ = group.waitForExistence(timeout: 1)
-        }
-        group.tap()
-        let ai = app.buttons["settings.ai"].firstMatch
-        // Drag the page from its middle: Speech can sit on the bottom edge (more audio rows on an iPad), where a swipe
-        // that starts on it does not scroll the page.
-        for _ in 0..<6 where !(ai.exists && ai.isHittable) {
-            let near = app.descendants(matching: .any)["settings.speech"].firstMatch
-            let window = app.windows.firstMatch.frame
-            let x = near.exists ? near.frame.midX : window.midX
-            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: window.midY + window.height * 0.15))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -window.height * 0.35)))
-            _ = ai.waitForExistence(timeout: 1)
-        }
-        ai.tap()
+        LibraryTestSteps.openAISettings(app)
         let toggle = app.descendants(matching: .any)["ai.settings.enabled"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no AI features switch")
         let on = NSPredicate(format: "value == '1' OR value == 1")

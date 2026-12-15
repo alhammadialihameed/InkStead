@@ -28,6 +28,11 @@ struct AISettingsView: View {
             } else if privacyOnly {
                 if aiState.enabled { privacySection }
             } else if let service {
+                if LumenFlags.shared.ai, !aiState.enabled {
+                    Text(verbatim: LumenAIStrings.tr("AI is off. You can still write, read and search your notes."))
+                        .foregroundStyle(.inkMuted)
+                        .accessibilityIdentifier("ai.home.off")
+                }
                 // AUD-22: one switch first; the engine and the rest only while it is on.
                 AIFeaturesSection(service: service, state: $aiState, asksRemoveModels: $asksRemoveModels, onError: { errorMessage = $0 })
                 if aiState.enabled {
@@ -427,14 +432,32 @@ struct AIEngineView: View {
 /// Settings › Speech and AI › Log (AUD-20 step 4).
 struct AILogView: View {
     @Environment(LibraryStore.self) private var store: LibraryStore?
+
+    var body: some View {
+        if let store, let service = libraryAI(store.backend), AppLockController.shared.allowsSensitiveUI {
+            AILogList(service: service, library: store.backend).id(LumenAccess(store))
+        }
+    }
+}
+
+private struct AILogList: View {
+    let service: AIService
+    let library: LibraryBackend?
     @State private var entries: [AILogEntry] = []
     @State private var confirmsClear = false
-
-    private var service: AIService? { libraryAI(store?.backend) }
+    @State private var loading = true
+    @State private var failure: String?
+    @State private var revision = 0
 
     var body: some View {
         List {
-            if entries.isEmpty {
+            if loading {
+                ProgressView()
+            } else if let failure {
+                Text(verbatim: failure)
+                    .accessibilityIdentifier("ai.log.error")
+                InkButton(variant: .quiet) { revision += 1 } label: { Text(ai: "Try again") }
+            } else if entries.isEmpty {
                 Text(ai: "No requests left this device.")
                     .foregroundStyle(.inkMuted)
                     .accessibilityIdentifier("ai.log.empty")
@@ -487,12 +510,32 @@ struct AILogView: View {
             actions: [
                 InkAlertAction(Text(ai: "Cancel"), role: .cancel),
                 InkAlertAction(Text(ai: "Clear log"), role: .destructive) {
-                    try? service?.clearLog()
-                    entries = service?.logEntries() ?? []
+                    Task { await load(clear: true) }
                 },
             ]
         )
-        .onAppear { entries = service?.logEntries() ?? [] }
+        .task(id: revision) { await load(clear: false) }
+    }
+
+    private func load(clear: Bool) async {
+        loading = true
+        entries = []
+        failure = nil
+        defer { loading = false }
+        do {
+            if clear {
+                try await AIWork.run { try service.clearLog() }
+            }
+            let lumen = LumenFlags.shared.ai
+            entries = try await AIWork.run {
+                let rows = try service.logEntries()
+                guard lumen, let library else { return rows }
+                let privacy = try AIHomePrivacy.read(library, service: service)
+                return rows.map(privacy.redacting)
+            }
+        } catch {
+            failure = AIL10n.tr("Could not access the AI log.")
+        }
     }
 
     private func featureTitle(_ feature: String) -> String {

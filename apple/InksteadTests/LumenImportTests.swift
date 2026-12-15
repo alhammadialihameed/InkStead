@@ -34,14 +34,9 @@ final class LumenImportTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTheFlagIsOffByDefaultAndItsOwn() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.importer, "Import keeps its look until the flag is on")
-        flags.set(.importer, true)
-        XCTAssertTrue(flags.importer)
+    func testImportUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.importer)
         XCTAssertEqual(LumenArea.importer.key, "lumen.import")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).importer)
     }
 
     func testPlainPDFDefaultsToOpeningAndOffersOnlyTheNotebookCopy() {
@@ -56,6 +51,10 @@ final class LumenImportTests: XCTestCase {
         let sources = LumenImportSource.matching(" ")
         XCTAssertEqual(Array(sources.prefix(3)), [.appleNotes, .app(.onenote), .notebooks])
         XCTAssertEqual(Set(sources.flatMap(\.routes)), Set(ImportApp.allCases))
+        XCTAssertEqual(LumenImportSource.pdfs.routes, [.noteful, .starnote])
+        XCTAssertEqual(LumenImportSource.matching("pptx"), [.office])
+        XCTAssertEqual(LumenImportSource.matching("Niman"), [.app(.niman)])
+        XCTAssertTrue(LumenImportSource.matching("sdocx").isEmpty)
         XCTAssertEqual(LumenImportSource.notebooks.routes, [.goodnotes, .notability])
         XCTAssertEqual(LumenImportSource.matching("notability"), [.notebooks])
         XCTAssertTrue(LumenImportSource.matching("Apple Notes").contains(.appleNotes))

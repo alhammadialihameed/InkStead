@@ -72,6 +72,26 @@ final class EditorPaperTests: XCTestCase {
 
     // MARK: Change paper and drawing it
 
+    func testChangePaperOnBoardsOffersOnlyColorAndStoresBlank() throws {
+        let regular = try XCTUnwrap(model.currentPage)
+        model.addWhiteboardPage()
+        let board = try XCTUnwrap(model.currentPage)
+        XCTAssertTrue(board.isWhiteboard)
+        XCTAssertEqual(board.template, "blank")
+        XCTAssertFalse(model.allowsPaperPatterns(for: [board.id]))
+        XCTAssertFalse(model.allowsPaperPatterns(for: [regular.id, board.id]))
+        XCTAssertTrue(model.allowsPaperPatterns(for: [regular.id]))
+        for pattern in ["lined", "dotted", "grid"] {
+            model.setPaper(template: pattern, color: "cream", for: board.id)
+            XCTAssertEqual(model.paper(of: board.id).color, PaperColors.normalized("cream"))
+            XCTAssertEqual(model.paper(of: board.id).template, "blank")
+            model.setTemplate(pattern, for: board.id)
+            XCTAssertEqual(try stub.pages().first { $0.id == board.id }?.template, "blank")
+            model.setPaper(template: pattern, color: "cream", for: regular.id)
+            XCTAssertEqual(model.paper(of: regular.id).template, pattern)
+        }
+    }
+
     func testChangePaperKeepsTheSizeAndColorsTheCanvas() {
         let id = model.pages[0].id
         let base = CanvasAppearance(page: .white, templateLine: .lightGray, lasso: .systemTeal, surface: .systemBackground)

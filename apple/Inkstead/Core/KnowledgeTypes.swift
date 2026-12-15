@@ -12,7 +12,68 @@ import Foundation
 // MARK: - Rich blocks (MD-13 to MD-17)
 
 enum MarkdownBlockKind: String, Hashable, CaseIterable {
-    case math, mermaid, code, callout, columns, div, base, dataview, inkBlock
+    case math, mermaid, code, callout, columns, div, base, dataview, inkBlock, table
+}
+
+/// Column alignment of a GFM table, decided by the core's parser.
+enum MarkdownTableAlignment: Hashable {
+    case unspecified, left, center, right
+}
+
+/// One cell of a live table: UTF-16 source range excluding outer whitespace and pipes.
+struct MarkdownTableCell: Hashable {
+    var start: Int
+    var end: Int
+
+    var range: NSRange { NSRange(location: start, length: max(0, end - start)) }
+}
+
+/// One row of a live table (header or body, excluding the delimiter row).
+struct MarkdownTableRow: Hashable {
+    var start: Int
+    var end: Int
+    var header: Bool
+    var cells: [MarkdownTableCell]
+
+    var range: NSRange { NSRange(location: start, length: max(0, end - start)) }
+}
+
+/// A parsed GFM table in the note, in UTF-16 offsets. When `safeToDraw` is false, keep source mode.
+struct MarkdownTable: Hashable {
+    var start: Int
+    var end: Int
+    var alignments: [MarkdownTableAlignment]
+    var rows: [MarkdownTableRow]
+    var safeToDraw: Bool
+
+    var range: NSRange { NSRange(location: start, length: max(0, end - start)) }
+}
+
+/// A minimal UTF-16 replacement computed by the core for one snapshot of a note.
+struct CoreTextEdit: Hashable {
+    var start: Int
+    var length: Int
+    var text: String
+
+    var range: NSRange { NSRange(location: start, length: max(0, length)) }
+}
+
+/// Slide counts for each split choice and the choice currently stored in the note.
+struct SlideSplitSummary: Hashable {
+    var selected: SlideSplitMode
+    var breaks: Int
+    var headingOne: Int
+    var headingTwo: Int
+    var scroll: Int
+
+    func count(for mode: SlideSplitMode) -> Int {
+        switch mode {
+        case .dividers: breaks
+        case .heading1: headingOne
+        case .heading2: headingTwo
+        case .singleScrolling: scroll
+        }
+    }
 }
 
 /// One column of a Pandoc columns block. `width` is a fraction (0...1) once
@@ -47,6 +108,8 @@ struct MarkdownBlock: Hashable, Identifiable {
     /// Nesting depth among blocks, from 1 (as the core counts it).
     var depth: Int
     var columns: [MarkdownColumn]
+    /// Parsed live table when `kind == .table`.
+    var table: MarkdownTable? = nil
 
     /// Levels of indent: 0 for a block at the top.
     var nesting: Int { max(0, depth - 1) }
@@ -402,6 +465,38 @@ enum KnowledgeCore {
         return CoreKnowledgeFunctions.markdownBlocks(text)
         #else
         return StubKnowledge.markdownBlocks(text)
+        #endif
+    }
+
+    static func markdownTables(_ text: String) -> [MarkdownTable] {
+        #if canImport(InksteadCore)
+        return CoreKnowledgeFunctions.markdownTables(text)
+        #else
+        return StubKnowledge.markdownTables(text)
+        #endif
+    }
+
+    static func markdownCellPatch(_ text: String, start: Int, end: Int, value: String) -> CoreTextEdit? {
+        #if canImport(InksteadCore)
+        return CoreKnowledgeFunctions.markdownCellPatch(text, start: start, end: end, value: value)
+        #else
+        return StubKnowledge.markdownCellPatch(text, start: start, end: end, value: value)
+        #endif
+    }
+
+    static func slideSplitInfo(_ text: String) -> SlideSplitSummary {
+        #if canImport(InksteadCore)
+        return CoreKnowledgeFunctions.slideSplitInfo(text)
+        #else
+        return StubKnowledge.slideSplitInfo(text)
+        #endif
+    }
+
+    static func slideSplitPatch(_ text: String, choice: SlideSplitMode) -> CoreTextEdit? {
+        #if canImport(InksteadCore)
+        return CoreKnowledgeFunctions.slideSplitPatch(text, choice: choice)
+        #else
+        return StubKnowledge.slideSplitPatch(text, choice: choice)
         #endif
     }
 

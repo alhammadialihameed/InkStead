@@ -93,11 +93,13 @@ struct AIBanner: View {
 }
 
 enum AINoticeText {
-    static func text(_ notice: AINotice, summary: Bool) -> String {
+    static func text(_ notice: AINotice, summary: Bool, hidePrivateCount: Bool = false) -> String {
         switch notice {
         case .shortText: AIL10n.tr("This note is short, so a summary adds little.")
         case .keywordsOnly: AIL10n.tr("Search by meaning is not ready yet, so this uses keywords only.")
-        case .excluded(let n): AIL10n.format("%lld private items stay on this device and are left out.", Int(n))
+        case .excluded(let n):
+            hidePrivateCount ? LumenAIStrings.tr("Private sources were left out.")
+                : AIL10n.format("%lld private items stay on this device and are left out.", Int(n))
         case .inParts(let n):
             summary ? AIL10n.format("The text is long, so it is summarized in %lld parts first.", Int(n)) : ""
         // Said by the "Ask" card on a selection (Phase 4).
@@ -114,6 +116,7 @@ struct AIAnswerView: View {
 
     @Environment(\.inkColors) private var colors
 
+    @ScaledMetric(relativeTo: .caption2) private var referenceWidth: CGFloat = 44
     private var rtl: Bool { outcome.text.isMostlyRightToLeft }
 
     var body: some View {
@@ -161,22 +164,36 @@ struct AIAnswerView: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 if !part.refs.isEmpty, AIRefs.show {
-                    HStack(spacing: Tokens.Spacing.s1) {
-                        ForEach(part.refs, id: \.self) { n in
-                            InkTapArea {
-                                if let source = outcome.source(n) { onOpen(source) }
-                            } label: {
-                                Text(verbatim: AIRefs.number(n))
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(colors.onAccentContainer)
-                                    .padding(.horizontal, 6)
-                                    .frame(minWidth: 20, minHeight: 20)
-                                    .background(Capsule().fill(colors.accentContainer))
-                            }
-                            .accessibilityLabel(Text(verbatim: AIL10n.format("Source %lld", Int(n))))
+                    if LumenFlags.shared.ai {
+                        let width = max(44, referenceWidth)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: width, maximum: width), spacing: 4)],
+                                  alignment: .leading, spacing: 4) {
+                            references(part, lumen: true)
                         }
+                    } else {
+                        HStack(spacing: Tokens.Spacing.s1) { references(part, lumen: false) }
                     }
                 }
+            }
+        }
+    }
+
+    private func references(_ part: AIPart, lumen: Bool) -> some View {
+        ForEach(part.refs, id: \.self) { n in
+            if !lumen || outcome.source(n) != nil {
+                InkTapArea {
+                    if let source = outcome.source(n) { onOpen(source) }
+                } label: {
+                    Text(verbatim: AIRefs.number(n))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(colors.onAccentContainer)
+                        .padding(.horizontal, 6)
+                        .frame(minWidth: 20, minHeight: 20)
+                        .background(Capsule().fill(colors.accentContainer))
+                        .frame(minWidth: lumen ? 44 : nil, minHeight: lumen ? 44 : nil)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(verbatim: AIL10n.format("Source %lld", Int(n))))
             }
         }
     }
@@ -273,8 +290,14 @@ struct AIConsentSheet: View {
                             .font(.footnote)
                             .foregroundStyle(colors.onSurfaceMuted)
                     }
-                    ForEach(plan.excluded, id: \.path) { item in
-                        AIBanner(tone: .info, text: AIL10n.format("%@ stays on this device.", LibraryPath.stem(item.path)))
+                    if lumen {
+                        if !plan.excluded.isEmpty {
+                            AIBanner(tone: .info, text: LumenAIStrings.tr("Private sources were left out."))
+                        }
+                    } else {
+                        ForEach(plan.excluded, id: \.path) { item in
+                            AIBanner(tone: .info, text: AIL10n.format("%@ stays on this device.", LibraryPath.stem(item.path)))
+                        }
                     }
                     if plan.passages.count > 1 {
                         if lumen {
@@ -447,7 +470,7 @@ struct AISummarySheet: View {
                     .disabled(model.stage == .running || model.stage == .preparing)
                     .accessibilityIdentifier("ai.summary.format")
                     ForEach(model.notices, id: \.self) { notice in
-                        let text = AINoticeText.text(notice, summary: true)
+                        let text = AINoticeText.text(notice, summary: true, hidePrivateCount: lumen)
                         if !text.isEmpty { AIBanner(tone: .info, text: text) }
                     }
                     content
@@ -671,13 +694,27 @@ struct AIAskSheet: View {
                                     actionTitle: AIL10n.tr("Open settings"), action: { openSettings = true }
                                 )
                             } else if model.entries.isEmpty {
-                                Text(ai: "Ask about your notes. Answers come only from your notes and show where they come from.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(colors.onSurfaceMuted)
-                                if lumen, model.question.isEmpty { suggestions }
+                                if lumen {
+                                    VStack(spacing: 10) {
+                                        Image(systemName: "questionmark.bubble").font(.title2).foregroundStyle(colors.ai)
+                                            .frame(width: 56, height: 56)
+                                            .background(colors.aiContainer, in: RoundedRectangle(cornerRadius: 18))
+                                            .accessibilityHidden(true)
+                                        Text(verbatim: LumenAIStrings.tr("Ask about your notes")).font(.title3.bold())
+                                            .accessibilityAddTraits(.isHeader)
+                                        Text(verbatim: LumenAIStrings.tr("Answers from your notes, with sources"))
+                                            .foregroundStyle(colors.onSurfaceMuted)
+                                    }
+                                    .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 32)
+                                    if model.question.isEmpty { suggestions }
+                                } else {
+                                    Text(ai: "Ask about your notes. Answers come only from your notes and show where they come from.")
+                                        .font(.subheadline)
+                                        .foregroundStyle(colors.onSurfaceMuted)
+                                }
                             }
                             ForEach(model.notices, id: \.self) { notice in
-                                let text = AINoticeText.text(notice, summary: false)
+                                let text = AINoticeText.text(notice, summary: false, hidePrivateCount: lumen)
                                 if !text.isEmpty { AIBanner(tone: .info, text: text) }
                             }
                             ForEach(model.entries) { entry in
@@ -787,11 +824,16 @@ struct AIAskSheet: View {
     }
 
     @ViewBuilder private var contextControls: some View {
-        InkPicker(selection: $model.scope) {
-            ForEach(model.scopes, id: \.self) { scope in Text(verbatim: scope.title).tag(scope) }
-        } label: { Text(ai: "Scope") }
-        .accessibilityIdentifier("ai.ask.scope")
-        .disabled(model.busy)
+        if model.scopes.count == 1 {
+            Label(model.scope.title, systemImage: "doc.on.doc").font(.subheadline)
+                .accessibilityIdentifier("ai.ask.scope")
+        } else {
+            InkPicker(selection: $model.scope) {
+                ForEach(model.scopes, id: \.self) { scope in Text(verbatim: scope.title).tag(scope) }
+            } label: { Text(ai: "Scope") }
+            .accessibilityIdentifier("ai.ask.scope")
+            .disabled(model.busy)
+        }
         AIEngineBadge(engine: nil, config: model.engineConfig)
     }
 

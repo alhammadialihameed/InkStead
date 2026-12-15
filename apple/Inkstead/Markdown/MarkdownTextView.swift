@@ -110,6 +110,7 @@ struct MarkdownTextView: UIViewRepresentable {
 
         context.coordinator.configure(mode: mode, theme: theme, onOpenLink: onOpenLink, onOpenBase: onOpenBase, onOpenPath: onOpenPath)
         context.coordinator.hidesMarks = hidesMarks
+        context.coordinator.themeKey = themeKey
         context.coordinator.restyle()
         return view
     }
@@ -121,7 +122,7 @@ struct MarkdownTextView: UIViewRepresentable {
         coordinator.hidesMarks = hidesMarks
         coordinator.themeKey = themeKey
         if coordinator.syncFromModel() || styleChanged {
-            coordinator.restyle()
+            coordinator.restyle(forceFull: styleChanged)
         }
         coordinator.revealIfNeeded()
         coordinator.onUserScroll = onUserScroll
@@ -146,7 +147,7 @@ struct MarkdownTextView: UIViewRepresentable {
     private var theme: MarkdownTheme {
         var theme = MarkdownTheme(colors: colors, scale: scale, dark: colorScheme == .dark)
         theme.bodyFamily = model.noteFont
-        theme.strikesDoneTasks = LumenMarkdown.isOn
+        theme.lumen = LumenMarkdown.isOn
         return theme
     }
 
@@ -172,6 +173,15 @@ struct MarkdownTextView: UIViewRepresentable {
         private var pendingEdit: (range: NSRange, text: String)?
         private var cursorLine: NSRange?
         private var cursorLineAtTouch: NSRange?
+        private var offsetAtTouch: Int?
+        private var installedTaskAction = false
+        private var live: Bool { theme.lumen && mode == .live }
+        private var previousSpans: [MarkdownSpan] = []
+        private var previousBlocks: [NSRange] = []
+        private var placements: [InlineMathPlacement] = []
+        private var pendingStyleEdit: LumenLiveEdit?
+        private var deferredComposition = false
+        private var isStyling = false
         private var isSyncing = false
         let layoutDelegate = RichLayoutDelegate()
         lazy var imageDrops = MarkdownImageDrops(model: model)
@@ -212,10 +222,12 @@ struct MarkdownTextView: UIViewRepresentable {
                     catalog = CalloutCatalog(styles)
                 }
             }
+            var settings = RichBlockSettings.current
+            settings.renderTables = theme.lumen
             return RichBlockInput(
                 blocks: model.blocks, keys: model.blockKeys, activeIndex: activeBlock,
                 reserved: overlayHost.reserved, foldOverrides: model.foldOverrides, catalog: catalog,
-                dark: theme.isDark, settings: RichBlockSettings.current, checked: model.checkedGroup,
+                dark: theme.isDark, settings: settings, checked: model.checkedGroup,
                 sourceOnly: sourceOnly
             )
         }
@@ -239,25 +251,96 @@ struct MarkdownTextView: UIViewRepresentable {
             overlayHost.updateCards(mode == .reading ? [] : placed)
         }
 
-        func restyle() {
-            guard let textView else { return }
-            cursorLine = MarkdownText.lineRange(in: textView.text as NSString, at: textView.selectedRange.location)
-            activeBlock = RichBlockStyler.activeIndex(model.blocks, selection: textView.selectedRange)
+        private func editingLine(_ view: UITextView) -> NSRange? {
+            guard !live || view.isFirstResponder else { return nil }
+            return MarkdownText.lineRange(in: view.textStorage.string as NSString, at: view.selectedRange.location)
+        }
+
+        private func resolvedActiveBlock(in view: UITextView) -> Int? {
+            guard let index = RichBlockStyler.activeIndex(model.blocks, selection: view.selectedRange) else { return nil }
+            // Keep a live table rendered when the main text view is not focused (for instance on open at offset 0
+            // or while a cell editor inside the table holds focus).
+            if live, model.blocks[index].kind == .table, !view.isFirstResponder { return nil }
+            return index
+        }
+
+        func restyle(cursorOnly: Bool = false, forceFull: Bool = false) {
+            guard let textView, !isStyling else { return }
+            if live, textView.markedTextRange != nil {
+                deferredComposition = true
+                return
+            }
+            isStyling = true
+            defer { isStyling = false }
+            let oldLine = cursorLine
+            cursorLine = editingLine(textView)
+            activeBlock = resolvedActiveBlock(in: textView)
             if model.blocks.count != model.blockKeys.count { model.restyle() }
             let input = blockInput
             let inlineMath = InlineMathInput(enabled: input.settings.renderMath, sizes: inlineMathHost.sizes, failed: inlineMathHost.failed)
-            let styled = MarkdownStyler.style(textView.textStorage, spans: model.spans, mode: mode,
-                                              cursorLine: hidesMarks ? nil : cursorLine,
-                                              theme: theme, blocks: input, inlineMath: inlineMath)
-            hiddenRanges = styled.hidden
-            foldFrontMatter()
-            if hidesMarks {
-                MarkdownStyler.hideSyntax(textView.textStorage, spans: model.spans, hidden: hiddenRanges)
+            let storage = textView.textStorage
+            let text = storage.string as NSString
+            let edit = forceFull ? nil : pendingStyleEdit
+            pendingStyleEdit = nil
+            var blocks = input.blocks.map(\.range)
+            if let checked = input.checked { blocks.append(checked.range) }
+            var scopes: [NSRange] = []
+            if live, !deferredComposition, let edit {
+                // Ordinary body edits cannot change the YAML prefix. Avoid
+                // splitting a long note into lines just to find it again.
+                if let frontMatterRange, edit.replaced.location >= NSMaxRange(frontMatterRange) {
+                    blocks.append(frontMatterRange)
+                } else if let front = TemplateMerge.frontMatter(storage.string) {
+                    blocks.append(front.range)
+                }
+                let dirty = edit.affected(in: text, previous: previousSpans, current: model.spans,
+                                          oldBlocks: previousBlocks, blocks: blocks)
+                scopes = [dirty]
+                let old = oldLine.map(edit.shifted)
+                if old != cursorLine {
+                    for line in [old, cursorLine].compactMap({ $0 }) where NSIntersectionRange(dirty, line).length == 0 && line.length > 0 {
+                        scopes.append(LumenLiveEdit.expanded(line, in: text, blocks: blocks))
+                    }
+                }
+                hiddenRanges = hiddenRanges.map(edit.shifted).filter { $0.length > 0 }
+                placements = placements.map { InlineMathPlacement(range: edit.shifted($0.range), formula: $0.formula) }
+            } else if live, !deferredComposition, cursorOnly {
+                if let frontMatterRange { blocks.append(frontMatterRange) }
+                scopes = [oldLine, cursorLine].compactMap { $0 }.map { LumenLiveEdit.expanded($0, in: text, blocks: blocks) }
             }
-            inlineMathHost.update(styled.inlineMath, context: overlayContext)
+            deferredComposition = false
+            let full = scopes.isEmpty
+            if full {
+                hiddenRanges.removeAll()
+                placements.removeAll()
+                scopes = [NSRange(location: 0, length: text.length)]
+            }
+            for scope in Set(scopes) {
+                hiddenRanges.removeAll { NSIntersectionRange($0, scope).length > 0 }
+                placements.removeAll { NSIntersectionRange($0.range, scope).length > 0 || $0.range.length == 0 }
+                let styled = MarkdownStyler.style(storage, spans: model.spans, mode: mode,
+                                                  cursorLine: hidesMarks ? nil : cursorLine,
+                                                  theme: theme, blocks: input, inlineMath: inlineMath, scope: full ? nil : scope)
+                hiddenRanges += styled.hidden
+                placements += styled.inlineMath
+            }
+            if full || scopes.contains(where: { $0.location == 0 }) { foldFrontMatter() }
+            if hidesMarks {
+                let syntax = full ? model.spans : model.spans.filter { span in
+                    span.kind == .syntax && scopes.contains { NSIntersectionRange($0, span.range).length > 0 }
+                }
+                MarkdownStyler.hideSyntax(storage, spans: syntax, hidden: hiddenRanges)
+            }
+            previousSpans = live ? model.spans : []
+            previousBlocks = live ? input.blocks.map(\.range) + [input.checked?.range, frontMatterRange].compactMap { $0 } : []
+            placements.sort { $0.range.location < $1.range.location }
+            if live || installedTaskAction { updateTaskAction() }
+            inlineMathHost.update(placements, context: overlayContext)
             overlayHost.update(blocks: input.blocks, keys: input.keys, activeIndex: input.activeIndex, mode: mode,
                                text: textView.textStorage.string as NSString, context: overlayContext,
-                               settings: input.settings, sourceOnly: sourceOnly, checked: input.checked)
+                               settings: input.settings, sourceOnly: sourceOnly, checked: input.checked,
+                               changed: full ? nil : scopes)
+            guard !live || textView.selectedRange.length == 0 else { return }
             textView.typingAttributes = [
                 .font: theme.bodyFont(mode),
                 .foregroundColor: theme.text,
@@ -319,11 +402,13 @@ struct MarkdownTextView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
-            if let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown { restyle() }
+            if live { restyle(cursorOnly: true) }
+            else if let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown { restyle() }
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
-            if frontMatterRange != nil, frontMatterShown, mode == .live { restyle() }
+            if live { restyle(cursorOnly: true) }
+            else if frontMatterRange != nil, frontMatterShown, mode == .live { restyle() }
         }
 
         /// Brings the text view in step with the model after an outside
@@ -335,6 +420,7 @@ struct MarkdownTextView: UIViewRepresentable {
             let current = textView.textStorage.string as NSString
             if let change = TextDiff.replacement(from: current, to: model.text as NSString) {
                 isSyncing = true
+                if live { pendingStyleEdit = LumenLiveEdit(replaced: change.range, inserted: change.text.utf16.count) }
                 textView.textStorage.beginEditing()
                 textView.textStorage.replaceCharacters(in: change.range, with: change.text)
                 textView.textStorage.endEditing()
@@ -406,9 +492,13 @@ struct MarkdownTextView: UIViewRepresentable {
             guard !isSyncing else { return }
             let newText = textView.text ?? ""
             if let edit = pendingEdit {
+                if live, model.text.utf16.count - edit.range.length + edit.text.utf16.count == newText.utf16.count {
+                    pendingStyleEdit = LumenLiveEdit(replaced: edit.range, inserted: edit.text.utf16.count)
+                }
                 model.userEdited(range: edit.range, replacement: edit.text, newText: newText)
             } else if let change = TextDiff.replacement(from: model.text as NSString, to: newText as NSString) {
                 // Dictation and some keyboards change text without asking first.
+                if live { pendingStyleEdit = LumenLiveEdit(replaced: change.range, inserted: change.text.utf16.count) }
                 model.userEdited(range: change.range, replacement: change.text, newText: newText)
             }
             pendingEdit = nil
@@ -450,11 +540,23 @@ struct MarkdownTextView: UIViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
-            guard !isSyncing else { return }
+            guard !isSyncing, !isStyling else { return }
             model.selection = textView.selectedRange
             updateQueries()
             model.reportCursor()
             guard mode == .live else { return }
+            if live {
+                guard pendingEdit == nil, pendingStyleEdit == nil, textView.markedTextRange == nil,
+                      textView.textStorage.length == model.text.utf16.count else { return }
+                let next = resolvedActiveBlock(in: textView)
+                if next != activeBlock, let previous = activeBlock, previous < model.blockKeys.count {
+                    sourceOnly.remove(model.blockKeys[previous])
+                }
+                if deferredComposition || next != activeBlock || editingLine(textView) != cursorLine {
+                    restyle(cursorOnly: true)
+                }
+                return
+            }
             if let range = frontMatterRange, cursorInFrontMatter(range) != frontMatterShown {
                 restyle()
                 return
@@ -627,8 +729,68 @@ struct MarkdownTextView: UIViewRepresentable {
             true
         }
 
+        // Save the position before UIKit focuses the line and reveals its markers.
+        // A swipe still cancels the existing tap recognizer in the normal way.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard live, gestureRecognizer is UITapGestureRecognizer, let textView else { return true }
+            cursorLineAtTouch = cursorLine
+            offsetAtTouch = textView.closestPosition(to: touch.location(in: textView)).map {
+                textView.offset(from: textView.beginningOfDocument, to: $0)
+            }
+            return true
+        }
+
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            cursorLineAtTouch = textView?.isFirstResponder == true ? cursorLine : nil
+            if !live { cursorLineAtTouch = textView?.isFirstResponder == true ? cursorLine : nil }
+            return true
+        }
+
+        private func updateTaskAction() {
+            guard let textView else { return }
+            if installedTaskAction {
+                textView.accessibilityCustomActions = nil
+                installedTaskAction = false
+            }
+            guard live, let line = cursorLine, let box = taskBox(on: line, in: textView) else { return }
+            installedTaskAction = true
+            let title = box.checked ? KL.tr("Mark as not done") : KL.tr("Mark as done")
+            textView.accessibilityCustomActions = [UIAccessibilityCustomAction(name: title) { [weak self] _ in
+                guard let self, self.cursorLine == line, let view = self.textView,
+                      let current = self.taskBox(on: line, in: view), current.checked == box.checked else { return false }
+                self.toggleTask(at: line.location + current.localOffset, checks: !current.checked)
+                return true
+            }]
+        }
+
+        private func taskBox(on line: NSRange, in view: UITextView) -> LumenLiveParagraph.Box? {
+            guard line.location < view.textStorage.length else { return nil }
+            let decoration = view.textStorage.attribute(.lumenLiveParagraph, at: line.location, effectiveRange: nil)
+            return (decoration as? LumenLiveParagraph)?.box
+        }
+
+        private func toggleTask(at offset: Int, checks: Bool) {
+            guard let textView, !live || textView.markedTextRange == nil else { return }
+            let line = MarkdownText.lineNumber(in: textView.textStorage.string as NSString, at: offset)
+            model.toggleTask(line: line)
+            syncAfterOwnEdit()
+            if checks, let onTaskChecked {
+                strikeCheckedTask(onLine: line)
+                onTaskChecked()
+            }
+        }
+
+        private func tappedTask(_ point: CGPoint, offset: Int, in view: UITextView) -> Bool {
+            let line = MarkdownText.lineRange(in: view.textStorage.string as NSString, at: offset)
+            guard let box = taskBox(on: line, in: view),
+                  let manager = view.textLayoutManager, let content = manager.textContentManager,
+                  let location = content.location(content.documentRange.location, offsetBy: line.location),
+                  let fragment = manager.textLayoutFragment(for: location) as? RichLayoutFragment,
+                  let rect = fragment.live?.boxRect(in: fragment) else { return false }
+            let origin = fragment.layoutFragmentFrame.origin
+            let hit = rect.offsetBy(dx: origin.x + view.textContainerInset.left, dy: origin.y + view.textContainerInset.top)
+                .insetBy(dx: min(0, (rect.width - 44) / 2), dy: min(0, (rect.height - 44) / 2))
+            guard hit.contains(point) else { return false }
+            toggleTask(at: line.location + box.localOffset, checks: !box.checked)
             return true
         }
 
@@ -640,22 +802,15 @@ struct MarkdownTextView: UIViewRepresentable {
             // Overlays handle their own taps.
             guard !overlayHost.contains(point), !propertiesHost.contains(point) else { return }
             guard let position = textView.closestPosition(to: point) else { return }
-            let offset = textView.offset(from: textView.beginningOfDocument, to: position)
-            let ns = textView.text as NSString
-            // A tap on a checkbox checks or unchecks the task (LRN-01). The
-            // core's task span runs to the end of the line; only its first
-            // three characters, `[ ]`, are the box.
-            if let box = model.spans.last(where: {
+            let current = textView.offset(from: textView.beginningOfDocument, to: position)
+            let ns = textView.textStorage.string as NSString
+            let offset = live ? min(offsetAtTouch ?? current, ns.length) : current
+            if live {
+                if tappedTask(point, offset: offset, in: textView) { return }
+            } else if let box = model.spans.last(where: {
                 ($0.kind == .taskOpen || $0.kind == .taskDone) && $0.start <= offset && offset <= min($0.end, $0.start + 3)
             }) {
-                let line = MarkdownText.lineNumber(in: ns, at: box.start)
-                let checks = box.kind == .taskOpen
-                model.toggleTask(line: line)
-                syncAfterOwnEdit()
-                if checks, let onTaskChecked {
-                    strikeCheckedTask(onLine: line)
-                    onTaskChecked()
-                }
+                toggleTask(at: box.start, checks: box.kind == .taskOpen)
                 return
             }
             if let touched = cursorLineAtTouch, NSLocationInRange(offset, NSRange(location: touched.location, length: touched.length + 1)) {

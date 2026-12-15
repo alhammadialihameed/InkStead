@@ -11,6 +11,7 @@ struct NoteGraphPanel: View {
     var expanded = false
     let onOpen: (NoteGraphNode) -> Void
     var onExpand: (() -> Void)?
+    var focusControl: AnyView? = nil
 
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -18,6 +19,7 @@ struct NoteGraphPanel: View {
 
     @State private var options = NoteGraphOptions()
     @State private var loadedOptions = false
+    @State private var pendingSave: Task<Void, Never>?
     @State private var graph: NoteGraph?
     @State private var zoom: CGFloat = 1
     @State private var pan: CGSize = .zero
@@ -68,7 +70,7 @@ struct NoteGraphPanel: View {
             }
             .padding(.horizontal, Tokens.Spacing.s1)
         }
-        .padding(Tokens.Spacing.s3)
+        .padding(.bottom, Tokens.Spacing.s3)
         .task(id: "\(path)|\(store.revision)|\(options.depth)|\(options.showMissing)|\(options.showDailyNotes)|\(options.showHandwritingPages)|\(options.showPDFsAndFiles)|\(options.tags)|\(options.folders)") {
             await load()
         }
@@ -112,28 +114,43 @@ struct NoteGraphPanel: View {
     private func load() async {
         guard let backend = store.backend, let source = backend.graph else { return }
         if !loadedOptions {
+            let saved: NoteGraphOptions
+            if lumen {
+                saved = await Task.detached { NoteGraphOptions.load(from: backend) }.value
+            } else {
+                saved = NoteGraphOptions.load(from: backend)
+            }
+            guard !Task.isCancelled, !loadedOptions else { return }
             loadedOptions = true
-            let saved = NoteGraphOptions.load(from: backend)
             if saved != options {
                 options = saved
                 return
             }
         }
-        let path = path, options = options
+        let path = path, options = options, useLumen = lumen
         let result = await Task.detached(priority: .userInitiated) {
-            try? source.localGraph(path, options: options)
+            let loaded = (try? source.localGraph(path, options: options)) ?? NoteGraph()
+            return useLumen ? loaded.lumenVisibleGraph : loaded
         }.value
         guard !Task.isCancelled else { return }
-        if result?.nodes.map(\.path) != graph?.nodes.map(\.path) {
+        if result.nodes.map(\.path) != graph?.nodes.map(\.path) {
             zoom = 1
             pan = .zero
         }
-        graph = result ?? NoteGraph()
+        graph = result
     }
 
     private func setOptions(_ change: (inout NoteGraphOptions) -> Void) {
         change(&options)
-        if let backend = store.backend { options.save(to: backend) }
+        loadedOptions = true
+        guard let backend = store.backend else { return }
+        guard lumen else { options.save(to: backend); return }
+        // Keep successive depth and filter changes in tap order.
+        let previous = pendingSave, snapshot = options
+        pendingSave = Task.detached {
+            await previous?.value
+            snapshot.save(to: backend)
+        }
     }
 
     // MARK: Controls
@@ -143,6 +160,10 @@ struct NoteGraphPanel: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s2))
             : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s2))
         return layout {
+            if lumen, let focusControl {
+                focusControl
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            }
             HStack(spacing: Tokens.Spacing.s2) {
                 // Lumen: the segments alone, as the board; they keep "Depth" as their name.
                 if !lumen {
@@ -156,7 +177,7 @@ struct NoteGraphPanel: View {
                 .fixedSize(horizontal: lumen && !typeSize.isAccessibilitySize, vertical: false)
                 .accessibilityIdentifier("graph.depth")
             }
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            if !typeSize.isAccessibilitySize, focusControl == nil { Spacer(minLength: 0) }
             HStack(spacing: Tokens.Spacing.s2) {
                 filterMenu
                 InkIconButton(Text("Fit graph"), systemImage: "scope") {
@@ -323,14 +344,11 @@ struct NoteGraphPanel: View {
             // Only nodes in the panel: one outside would still take taps.
             let visible = CGRect(origin: .zero, size: size).insetBy(dx: -8, dy: -8)
             if graph.nodes.count <= 1 {
-                // Both labels can span several lines at accessibility sizes.
-                VStack(spacing: Tokens.Spacing.s4) {
-                    if let node = graph.nodes.first { nodeButton(node, showLabel: true) }
-                    Text("No links yet")
-                        .font(.subheadline)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .accessibilityIdentifier("graph.empty")
+                // A lone node has no edges to align to. Give its title the panel width
+                // and let the whole stack scroll if large type needs more height.
+                ViewThatFits(in: .vertical) {
+                    emptyGraph(graph).fixedSize(horizontal: false, vertical: true)
+                    ScrollView { emptyGraph(graph) }
                 }
             } else {
                 ForEach(graph.nodes.filter { visible.contains(view.point($0.position)) }) { node in
@@ -397,12 +415,25 @@ struct NoteGraphPanel: View {
         if both { head(at: start, dirX: -ux, dirY: -uy) }
     }
 
-    private func nodeButton(_ node: NoteGraphNode, showLabel: Bool) -> some View {
+    private func emptyGraph(_ graph: NoteGraph) -> some View {
+        VStack(spacing: Tokens.Spacing.s4) {
+            if let node = graph.nodes.first { nodeButton(node, showLabel: true, isolated: typeSize.isAccessibilitySize) }
+            Text("No links yet")
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+                .accessibilityIdentifier("graph.empty")
+        }
+        .multilineTextAlignment(.center)
+        .padding(Tokens.Spacing.s3)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func nodeButton(_ node: NoteGraphNode, showLabel: Bool, isolated: Bool = false) -> some View {
         let r = radius(node)
         return InkTapArea {
             onOpen(node)
         } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: isolated ? Tokens.Spacing.s3 : 2) {
                 if lumen {
                     LumenGraphMark(kind: node.kind, isCentre: node.depth == 0, encrypted: node.encrypted)
                         .frame(width: max(2 * r, Tokens.Size.hitTarget * 0.7), height: max(2 * r, Tokens.Size.hitTarget * 0.7))
@@ -410,7 +441,12 @@ struct NoteGraphPanel: View {
                     nodeShape(node, radius: r)
                         .frame(width: max(2 * r, Tokens.Size.hitTarget * 0.7), height: max(2 * r, Tokens.Size.hitTarget * 0.7))
                 }
-                if showLabel, lumen {
+                if showLabel, isolated {
+                    Text(verbatim: node.shownTitle)
+                        .font(lumen ? .footnote.bold() : .caption.weight(.semibold))
+                        .foregroundStyle(colors.onSurface)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if showLabel, lumen {
                     // Lumen: 12 medium on a card-coloured tag, the centre 13 bold, a note not made yet in italics.
                     Text(verbatim: node.shownTitle)
                         .font(node.depth == 0 ? .footnote.weight(.bold) : .caption.weight(.medium))
@@ -433,7 +469,7 @@ struct NoteGraphPanel: View {
                 }
             }
             // Keep the circle on the node's point; the label hangs below.
-            .offset(y: showLabel ? 8 : 0)
+            .offset(y: showLabel && !isolated ? 8 : 0)
         }
         .contextMenu {
             Text(verbatim: node.shownTitle)

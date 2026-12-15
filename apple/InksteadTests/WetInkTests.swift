@@ -138,6 +138,35 @@ final class WetInkTests: XCTestCase {
         return (early, late, lift)
     }
 
+    #if canImport(InksteadCore)
+    func testFirstStrokeIsCountedAndSavedOnImmediateClose() throws {
+        model.selectTool(.pen(.fountain))
+        let bookID = model.notebookID
+        let pageID = try XCTUnwrap(model.currentPage?.id)
+        XCTAssertEqual(canvas.strokeCount, 0)
+        _ = write(Self.handwriting(256))
+        XCTAssertEqual(canvas.strokeCount, 1)
+        XCTAssertEqual(model.strokeCount, canvas.strokeCount)
+        let saved = try XCTUnwrap(model.page).strokes()
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertTrue(model.flushSavesForClosing())
+        window.isHidden = true
+        canvas.removeFromSuperview()
+        canvas = nil
+        model = nil
+
+        // Reopen from disk through a separate core instance, outside CoreBridge's weak cache.
+        let data = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: data) }
+        let reopened = try CoreLibraryBackend(path: folder.path(percentEncoded: false),
+                                              appDataDir: data.path(percentEncoded: false), deviceID: "d-first-stroke")
+        let page = try reopened.openNotebook(id: bookID).openPage(id: pageID)
+        let restored = try page.strokes()
+        XCTAssertEqual(restored.map(\.id), saved.map(\.id))
+        XCTAssertFalse(try XCTUnwrap(restored.first).outline.isEmpty)
+    }
+    #endif
+
     func testInkWorkPerEventDoesNotGrowWithTheStroke() {
         let result = measure("wet ink")
         // The old way grew about 10x over this stroke; timing is noisy on a

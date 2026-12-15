@@ -183,7 +183,7 @@ struct SidebarSyncCard: View {
                                     .padding(.top, 2)
                                     .accessibilityHidden(true)
                             } else {
-                                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                                TimelineView(.periodic(from: ShellClock.start, by: 30)) { _ in
                                     Text(verbatim: info.health.detail(deviceCount: info.deviceCount))
                                         .font(.caption)
                                         .foregroundStyle(colors.onSurfaceMuted)
@@ -386,7 +386,7 @@ struct SyncDetailsView: View {
                     Text(verbatim: info.health.title)
                         .font(.headline)
                         .foregroundStyle(colors.onSurface)
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                    TimelineView(.periodic(from: ShellClock.start, by: 30)) { context in
                         Text(verbatim: SyncFacts.summary(info, now: context.date))
                             .font(.footnote)
                             .foregroundStyle(colors.onSurfaceMuted)
@@ -604,7 +604,7 @@ struct DeviceRow: View {
         HStack(spacing: Tokens.Spacing.s3) {
             if LumenSync.isOn {
                 // Lumen: the device's symbol in white on its platform's tile (board `devRow`).
-                Image(systemName: device.systemImage)
+                Image(systemName: LumenSync.symbol(platform: device.platform))
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(LumenSyncArt.symbol)
                     .frame(width: box * 1.2, height: box * 1.2)
@@ -635,7 +635,7 @@ struct DeviceRow: View {
             }
             Spacer(minLength: Tokens.Spacing.s2)
             if showsLastSeen {
-            TimelineView(.periodic(from: .now, by: 30)) { context in
+            TimelineView(.periodic(from: ShellClock.start, by: 30)) { context in
                 HStack(spacing: Tokens.Spacing.s1) {
                     Circle()
                         .fill(device.isRecent(now: context.date) ? colors.success : colors.outlineStrong)
@@ -684,4 +684,11 @@ struct SyncStatusRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("notes.sync")
     }
+}
+
+/// The start of the shell's 30-second timelines (relative times, sync status). `.periodic(from: .now, …)` made a new
+/// schedule each time a view's body ran, so every redraw of the sidebar or a tile re-armed its timer; on the iPad the
+/// split view redraws both columns often (train 5, iPad PDF samples). One fixed start keeps the schedule equal.
+enum ShellClock {
+    static let start = Date()
 }

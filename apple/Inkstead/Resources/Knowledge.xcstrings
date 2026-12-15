@@ -876,6 +876,29 @@
         }
       }
     },
+    "%lld open, from one source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld open, from one source"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld open, uit één bron"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld مفتوحة، من مصدر واحد"
+          }
+        }
+      }
+    },
     "%lld priorities": {
       "extractionState": "manual",
       "localizations": {

@@ -16,8 +16,18 @@ final class LumenLibraryCallUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         let wide = PhoneLibrary.usesTabletShell(app)
-        if wide { LibraryTestSteps.showSidebar(app) } else { PhoneLibrary.showNotes(app) }
-        element(wide ? tablet : phone).tap()
+        if wide {
+            LibraryTestSteps.showSidebar(app)
+            SidebarList.row(app, tablet).tap()
+        } else {
+            PhoneLibrary.showNotes(app)
+            // Daily notes adds a folder above Knowledge. The list creates rows as they scroll into view.
+            let place = any[phone].firstMatch
+            for _ in 0..<4 where !place.waitForExistence(timeout: 1) || !place.isHittable {
+                app.swipeUp(velocity: .slow)
+            }
+            element(phone).tap()
+        }
     }
 
     private func element(_ id: String) -> XCUIElement {
@@ -60,7 +70,8 @@ final class LumenLibraryCallUITests: XCTestCase {
             app.buttons[language == "ar" ? "قواعد البيانات" : "Databases"].firstMatch.tap()
         }
         _ = element("knowledge.base")
-        let board = app.buttons.matching(NSPredicate(format: "label == %@", "Kanban")).firstMatch
+        let board = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label == %@",
+                                                     "knowledge.base", "Kanban")).firstMatch
         XCTAssertTrue(board.waitForExistence(timeout: 10))
         if !board.isHittable { app.swipeUp() }
         try capture("database-views")

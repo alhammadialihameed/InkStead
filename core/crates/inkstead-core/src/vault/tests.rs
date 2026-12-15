@@ -231,12 +231,261 @@ fn an_open_note_is_saved_when_the_library_locks() {
     note.insert(0, "Unsaved ").unwrap();
     d.lib.lock_encryption().unwrap();
     // Later edits to the note the app still holds can't be saved.
-    note.insert(0, "Too late ").unwrap();
+    assert!(matches!(note.insert(0, "Too late "), Err(Error::Locked)));
+    assert!(note.text().is_empty());
+    assert!(!note.can_undo());
     assert!(matches!(note.save(), Err(Error::Locked)));
     drop(note);
     d.lib.unlock_encryption(PASSWORD).unwrap();
     let note = d.lib.open_note("Private/Diary.md.age").unwrap();
     assert!(note.text().starts_with("Unsaved "));
+}
+
+#[test]
+fn locked_note_reopens_from_disk_after_a_file_or_log_failure() {
+    use std::fs;
+    for failure in ["none", "file", "log"] {
+        let d = with_note();
+        d.lib.set_up_encryption(PASSWORD, false).unwrap();
+        let path = "Private/Diary.md.age";
+        d.lib.encrypt_item("Private/Diary.md").unwrap();
+        let note = d.lib.open_note(path).unwrap();
+        note.insert(0, "Durable draft ").unwrap();
+        let file = d.root().join(path);
+        let original = fs::read(&file).unwrap();
+        if failure == "file" {
+            fs::remove_file(&file).unwrap();
+            fs::create_dir(&file).unwrap();
+        }
+        if failure == "log" {
+            d.lib
+                .log()
+                .fail_sealed_append
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        assert_eq!(d.lib.lock_encryption().is_ok(), failure == "none");
+        assert!(!d.lib.encryption_unlocked());
+        assert!(note.text().is_empty());
+        assert!(matches!(d.lib.open_note(path), Err(Error::Locked)));
+        drop(note);
+        drop(d.lib);
+        if failure == "file" {
+            fs::remove_dir(&file).unwrap();
+            fs::write(&file, original).unwrap();
+        }
+        assert!(!readable_anywhere(d._data.path(), "Durable draft"));
+        assert!(!readable_anywhere(d._dir.path(), "Durable draft"));
+        let lib = open(d._dir.path(), d._data.path());
+        assert!(lib.unlock_encryption("wrong").is_err());
+        assert!(!lib.encryption_unlocked());
+        lib.unlock_encryption(PASSWORD).unwrap();
+        let reopened = lib.open_note(path).unwrap();
+        assert_eq!(
+            reopened.text(),
+            format!("Durable draft # Diary\n\n{SECRET}\n"),
+            "{failure}"
+        );
+    }
+}
+
+#[test]
+fn retry_merges_a_later_edit_and_never_replaces_it() {
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let path = "Private/Diary.md.age";
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let note = d.lib.open_note(path).unwrap();
+    note.insert(0, "Early ").unwrap();
+    d.lib
+        .log()
+        .fail_sealed_append
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(d.lib.lock_encryption().is_err());
+    drop(note);
+    drop(d.lib);
+    // A second installation has the library but not the private retry record.
+    let other_data = tempfile::tempdir().unwrap();
+    let other = open(d._dir.path(), other_data.path());
+    other.unlock_encryption(PASSWORD).unwrap();
+    let later = other.open_note(path).unwrap();
+    later
+        .insert(later.text().encode_utf16().count() as u32, "Later")
+        .unwrap();
+    other.lock_encryption().unwrap();
+    drop(later);
+    drop(other);
+    let lib = open(d._dir.path(), d._data.path());
+    lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        lib.open_note(path).unwrap().text(),
+        format!("Early # Diary\n\n{SECRET}\nLater")
+    );
+}
+
+#[test]
+fn total_write_failure_keeps_only_ciphertext_until_replay_succeeds() {
+    use std::sync::atomic::Ordering;
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    let path = "Private/Diary.md.age";
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    d.lib.set_encryption_auto_lock(0).unwrap();
+    let note = d.lib.open_note(path).unwrap();
+    note.insert(0, "Transient draft ").unwrap();
+    let dir = d.lib.data_dir().unwrap().join("note-recovery");
+    std::fs::write(&dir, []).unwrap();
+    d.lib
+        .log()
+        .fail_sealed_append
+        .store(true, Ordering::Relaxed);
+    assert!(d.lib.lock_encryption_if_idle(true).is_err());
+    assert!(note.text().is_empty());
+    assert!(!d.lib.encryption_unlocked());
+    let memory = d.lib.lock_recovery.lock().unwrap();
+    assert_eq!(memory.len(), 1);
+    assert!(
+        d.lib
+            .log()
+            .vault()
+            .open_update(&memory[0].0, &memory[0].1)
+            .is_err()
+    );
+    assert!(!contains(&memory[0].1, b"Transient draft"));
+    drop(memory);
+    assert!(d.lib.lock_encryption().is_err());
+    assert!(d.lib.lock_encryption_if_idle(true).is_err());
+    std::fs::remove_file(dir).unwrap();
+    for password in ["wrong", PASSWORD, PASSWORD] {
+        assert!(d.lib.unlock_encryption(password).is_err());
+        assert!(!d.lib.encryption_unlocked());
+        assert!(matches!(d.lib.open_note(path), Err(Error::Locked)));
+    }
+    d.lib
+        .log()
+        .fail_sealed_append
+        .store(false, Ordering::Relaxed);
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    let reopened = d.lib.open_note(path).unwrap();
+    assert_eq!(
+        reopened.text(),
+        format!("Transient draft # Diary\n\n{SECRET}\n")
+    );
+    assert!(d.lib.lock_recovery.lock().unwrap().is_empty());
+    assert!(matches!(note.save(), Err(Error::Locked)));
+}
+
+fn failed_log_save() -> (Device, String, std::path::PathBuf) {
+    use std::sync::atomic::Ordering;
+    let d = with_note();
+    d.lib.set_up_encryption(PASSWORD, false).unwrap();
+    d.lib.encrypt_item("Private/Diary.md").unwrap();
+    let note = d.lib.open_note("Private/Diary.md.age").unwrap();
+    note.insert(0, "Retry once ").unwrap();
+    d.lib
+        .log()
+        .fail_sealed_append
+        .store(true, Ordering::Relaxed);
+    assert!(d.lib.lock_encryption().is_err());
+    d.lib
+        .log()
+        .fail_sealed_append
+        .store(false, Ordering::Relaxed);
+    let dir = d.lib.data_dir().unwrap().join("note-recovery");
+    let file = std::fs::read_dir(dir)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    (d, note.doc_id(), file)
+}
+
+#[test]
+fn damaged_recovery_stays_intact_and_locked() {
+    let (d, doc, file) = failed_log_save();
+    let original = std::fs::read(&file).unwrap();
+    let mut damaged = original.clone();
+    damaged[0] ^= 1;
+    std::fs::write(&file, &damaged).unwrap();
+    let before = d.lib.log().sealed_records(&doc).unwrap();
+    for _ in 0..2 {
+        let error = d.lib.unlock_encryption(PASSWORD).unwrap_err();
+        assert!(
+            matches!(error, Error::Format { message, .. } if message.contains("recovery record"))
+        );
+        assert!(!d.lib.encryption_unlocked());
+        assert!(matches!(
+            d.lib.open_note("Private/Diary.md.age"),
+            Err(Error::Locked)
+        ));
+        assert_eq!(std::fs::read(&file).unwrap(), damaged);
+        assert_eq!(d.lib.log().sealed_records(&doc).unwrap(), before);
+    }
+    std::fs::write(&file, original).unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(
+        d.lib
+            .open_note("Private/Diary.md.age")
+            .unwrap()
+            .text()
+            .starts_with("Retry once ")
+    );
+}
+
+#[test]
+fn restart_between_recovery_append_and_removal_applies_the_edit_once() {
+    let (d, doc, file) = failed_log_save();
+    let sealed = std::fs::read(&file).unwrap();
+    d.lib.log().append_sealed(&doc, &sealed).unwrap();
+    drop(d.lib);
+    let lib = open(d._dir.path(), d._data.path());
+    lib.unlock_encryption(PASSWORD).unwrap();
+    assert!(!file.exists());
+    assert_eq!(
+        lib.log()
+            .sealed_records(&doc)
+            .unwrap()
+            .iter()
+            .filter(|bytes| **bytes == sealed)
+            .count(),
+        1
+    );
+    assert_eq!(
+        lib.open_note("Private/Diary.md.age").unwrap().text(),
+        format!("Retry once # Diary\n\n{SECRET}\n")
+    );
+}
+
+#[test]
+fn a_note_cannot_open_until_recovery_finishes_writing_the_file() {
+    let (d, _, _) = failed_log_save();
+    let path = "Private/Diary.md.age";
+    let file = d.root().join(path);
+    let original = std::fs::read(&file).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    std::thread::scope(|scope| {
+        let guard = d.lib.lock_tree();
+        let unlock = scope.spawn(|| d.lib.unlock_encryption(PASSWORD));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !d.lib.log().vault().is_unlocked() {
+            assert!(std::time::Instant::now() < deadline);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(!d.lib.encryption_unlocked());
+        assert!(matches!(d.lib.open_note(path), Err(Error::Locked)));
+        drop(guard);
+        assert!(unlock.join().unwrap().is_err());
+    });
+    assert!(!d.lib.log().vault().is_unlocked());
+    assert!(matches!(d.lib.open_note(path), Err(Error::Locked)));
+    std::fs::remove_dir(&file).unwrap();
+    std::fs::write(&file, original).unwrap();
+    d.lib.unlock_encryption(PASSWORD).unwrap();
+    assert_eq!(
+        d.lib.open_note(path).unwrap().text(),
+        format!("Retry once # Diary\n\n{SECRET}\n")
+    );
 }
 
 #[test]

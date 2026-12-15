@@ -79,6 +79,7 @@ enum ImportTypes {
 /// One folder of the library: breadcrumb, grid or list, sort, the New menu,
 /// Import, and the item actions (UI-01, ORG-03, ORG-04).
 struct FolderScreen: View {
+    private var controlContrast = LumenControlContrast()
     let path: String
 
     @Environment(LibraryStore.self) private var store
@@ -89,6 +90,12 @@ struct FolderScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var items: [LibraryEntry] = []
+    @State private var lockedBooks: [LibraryEntry] = []
+    @State private var folderCounts: [String: Int] = [:]
+    @State private var rootFolders: [LibraryEntry] = []
+    @State private var loadedAccess: LumenAccess?
+    private var privacy: LumenLibraryPrivacy { LumenLibraryPrivacy(store.encryption) }
+    private var protectedFolder: Bool { isLumen && privacy.hides(path) }
     @State private var recents: [LibraryEntry] = []
     /// All notes: whether the library has folders, so an All notes without notes says so instead of showing the
     /// empty library.
@@ -138,7 +145,7 @@ struct FolderScreen: View {
     }
 
     private var title: String {
-        path.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(path)
+        protectedFolder ? EL.tr("Locked") : (path.isEmpty ? L10n.tr("All notes") : LibraryPath.lastComponent(path))
     }
 
     /// The Lumen shell (LumenFlags.shell) in a regular width: the place's large title and the round New button of
@@ -159,6 +166,11 @@ struct FolderScreen: View {
         return [GridItem(.adaptive(minimum: minimum, maximum: max(180, minimum)), spacing: Tokens.Spacing.s6, alignment: .top)]
     }
 
+    private var floatingNew: Bool { isLumen && sizeClass == .compact && path.isEmpty }
+    private var unlock: some View {
+        InkButton(EL.tr("Unlock encrypted notes")) { store.encryptionPrompt = .unlock(then: nil) }
+    }
+
     private var isLumen: Bool { flags.library }
 
     /// Lumen on an iPad: the place's own large heading, with the bar's title inline.
@@ -167,8 +179,18 @@ struct FolderScreen: View {
 
     /// The place's name as the bar's large title: under the Lumen shell on an iPad, and with the Lumen library on an
     /// iPhone's All notes (board iphone/Library), where an inline title next to the bar's buttons was cut off ("All
-    /// notes" in Arabic). The heading over the items then only counts them.
+    /// notes" in Arabic).
     private var usesLargeTitle: Bool { lumenLargeTitle || (isLumen && sizeClass == .compact && path.isEmpty) }
+
+    private var usesOverline: Bool {
+        if #available(iOS 26, *) { return sizeClass == .compact && isLumen && path.isEmpty }
+        return false
+    }
+
+    private var totalLine: String? {
+        guard isLumen, path.isEmpty, isLoaded, loadedAccess == LumenAccess(store), loadedAccess?.locked == false else { return nil }
+        return L10n.tr("\(items.count) items")
+    }
 
     /// What the grid or list shows: everything, or with Lumen only the chosen kind (folders always).
     private func shown(_ entries: [LibraryEntry]) -> [LibraryEntry] {
@@ -176,12 +198,26 @@ struct FolderScreen: View {
     }
 
     var body: some View {
-        content
+        // Keep the loading task mounted while the previous library's results are hidden.
+        ZStack {
+            if protectedFolder {
+                unlock
+            } else if !isLumen || (loadedAccess == LumenAccess(store) && loadedAccess?.locked == false) {
+                content
+            } else {
+                Color.clear.accessibilityHidden(true)
+            }
+        }
             .background(colors.surface)
+            .overlay(alignment: .bottomTrailing) {
+                if floatingNew && !protectedFolder {
+                    lumenNewButton.padding(Tokens.Spacing.s4)
+                }
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if isLumen, path.isEmpty, sizeClass == .regular {
                     InkSearchField(Text("Search notes, notebooks and files"), text: $libraryQuery,
-                                   cancelLabel: Text("Cancel"), fieldIdentifier: "library.search") {
+                                   cancelLabel: Text("Cancel"), fieldIdentifier: "library.search", softFill: !controlContrast.needsEdge) {
                         store.openSearch(query: libraryQuery)
                         libraryQuery = ""
                     }
@@ -192,11 +228,10 @@ struct FolderScreen: View {
                 }
             }
             .background { ExchangeHost(controller: exchange) }
-            .navigationTitle(title)
-            // All notes says its name in the heading over the items, with the count: a large title said it twice.
-            // The Lumen shell on an iPad has the board's large title (34 bold) instead, and the heading then counts.
-            // The Lumen library without the shell draws its own large heading in the content, with the bar inline.
-            .navigationBarTitleDisplayMode(usesLargeTitle ? .large : (path.isEmpty || showsPlaceHeading ? .inline : .automatic))
+            // An empty over-line until the total is known: the bar keeps one layout, so it does not open collapsed
+            // when the total arrives (r2: All notes opened scrolled under its inline title).
+            .modifier(FolderNavigationTitle(title: title, overline: usesOverline ? (totalLine ?? "") : nil,
+                                            large: usesLargeTitle, inline: path.isEmpty || showsPlaceHeading))
             .toolbar { toolbar }
             // DOC-16: links kept while offline are saved as notes once the library shows again (each was the
             // person's own Save).
@@ -208,7 +243,7 @@ struct FolderScreen: View {
                     store.show(L10n.tr("\(saved) web pages saved as notes."))
                 }
             }
-            .task(id: "\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)|\(isCovered)") {
+            .task(id: "\(store.backend == nil)|\(store.accessRevision)|\(LumenAccess(store).locked)|\(store.revision)|\(recentActivity)|\(path)|\(options.sort.key.rawValue)|\(options.sort.ascending)|\(options.sort.foldersFirst)|\(isCovered)") {
                 // Not while the open items cover the library: an edit there asks for a reload (Recent, the index), and
                 // All notes walks every folder, which then landed under the editor while it brought up a sheet
                 // (batch 3, iPhone: lasso, More, Math). Closing the cover reloads (its id changes, and the cover's
@@ -380,7 +415,7 @@ struct FolderScreen: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
                     header
                     // Flow 1 `folder`: a folder's own folders first, with the New folder tile, then its items.
-                    if !path.isEmpty, !subfolders.isEmpty {
+                    if !isLumen, !path.isEmpty, !subfolders.isEmpty {
                         folderSection
                     }
                     if !notes.isEmpty || (path.isEmpty && !items.isEmpty) { sectionHeading }
@@ -389,7 +424,9 @@ struct FolderScreen: View {
                     }
                     grid(shown(path.isEmpty ? items : notes))
                 }
-                .padding(Tokens.Spacing.s6)
+                .padding(.horizontal, isLumen && sizeClass == .compact ? 16 : Tokens.Spacing.s6)
+                .padding(.vertical, isLumen ? 12 : Tokens.Spacing.s6)
+                .padding(.bottom, floatingNew ? 60 : 0)
             }
         }
     }
@@ -419,6 +456,32 @@ struct FolderScreen: View {
             LumenEntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
         } else {
             EntryTile(entry: entry, isDropTarget: dropTarget == entry.path)
+        }
+    }
+
+    private func folderShelf(_ folders: [LibraryEntry]) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            LumenSectionHeading(title: Text("Folders")) {
+                InkButton("New folder", variant: .quiet) { newFolder() }
+                    .accessibilityIdentifier("library.newFolderTile")
+            }
+            let width = LumenTileMetrics.width(isCompact: sizeClass == .compact) * (typeSize.isAccessibilitySize ? 1.6 : 1)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 12, alignment: .top)],
+                      alignment: .leading, spacing: 20) {
+                ForEach(folders) { entry in
+                    InkTapArea { activate(entry) } label: {
+                        LumenFolderTile(entry: entry, showsCount: privacy.showsCount(in: entry.path),
+                                        target: dropTarget == entry.path, folderCount: folderCounts[entry.path])
+                    }
+                    .contextMenu { menu(for: entry) }
+                    .modifier(ItemActions(entry: entry, open: activate, rename: startRename, move: { moving = $0 }))
+                    .onDrag { InksteadWindows.itemProvider(path: entry.path, text: true) }
+                    .modifier(FolderDrop(entry: entry, dropTarget: $dropTarget, onDrop: move))
+                    .accessibilityIdentifier("library.folder")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("library.folderShelf")
         }
     }
 
@@ -469,6 +532,21 @@ struct FolderScreen: View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
             if showsPlaceHeading {
                 LumenPlaceHeading(title: Text(verbatim: title), line: placeLine)
+            } else if !usesOverline, let totalLine {
+                Text(verbatim: totalLine)
+                    .font(.subheadline)
+                    .foregroundStyle(colors.onSurfaceMuted)
+                    .accessibilityIdentifier("library.count")
+            } else if usesOverline, let totalLine {
+                // The bar draws the total over the large title but hands only the title to VoiceOver (as on Today):
+                // the total is read here, first on the page, as a heading. Nothing is drawn.
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: "\(totalLine), \(title)"))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("lumen.overline")
+                    .accessibilitySortPriority(1)
             }
             readyBanner
             aiCard
@@ -480,11 +558,8 @@ struct FolderScreen: View {
             if path.isEmpty, !recents.isEmpty, isLumen {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                     LumenSectionHeading(title: Text("Recent")) {
-                        InkButton("Clear Recent", variant: .quiet) {
-                            RecentActivity.clear()
-                            recents = []
-                        }
-                        .accessibilityIdentifier("library.clearRecent")
+                        InkButton(LumenLibraryStrings.tr("Show all"), variant: .quiet) { navigator.push(.section(.recent)) }
+                            .accessibilityIdentifier("library.showRecent")
                     }
                     RecentShelf(entries: recents, open: { store.open($0, from: title) }, lumen: true)
                 }
@@ -505,6 +580,17 @@ struct FolderScreen: View {
                     RecentShelf(entries: recents) { store.open($0, from: title) }
                 }
             }
+            if isLumen {
+                let folders = path.isEmpty ? rootFolders : subfolders
+                if !folders.isEmpty && (path.isEmpty || options.layout == .grid) { folderShelf(folders) }
+                if path.isEmpty && store.encryption.isSetUp && !store.encryption.isUnlocked { unlock }
+                ForEach(lockedBooks) { book in
+                    InkTapArea { store.open(book, from: title) } label: {
+                        Label(EL.tr("Locked notebook"), systemImage: "lock.shield.fill")
+                            .frame(minHeight: Tokens.Size.hitTarget)
+                    }
+                }
+            }
             if !mounts.isEmpty {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
                     ForEach(mounts) { mount in
@@ -518,7 +604,7 @@ struct FolderScreen: View {
                     }
                 }
             }
-            if isLoaded, items.isEmpty, mounts.isEmpty {
+            if isLoaded, items.isEmpty, mounts.isEmpty, rootFolders.isEmpty, lockedBooks.isEmpty, !isLumen || !store.encryption.isSetUp || store.encryption.isUnlocked {
                 if path.isEmpty, hasFolders {
                     // Decision 4: All notes lists notes only; the folders are in the sidebar / on the Notes home.
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
@@ -550,11 +636,19 @@ struct FolderScreen: View {
                     )
                 } else {
                     VStack(spacing: Tokens.Spacing.s4) {
-                        InkEmptyState(
-                            systemImage: "folder",
-                            title: Text("This folder is empty."),
-                            message: Text("Add a notebook, bring files in, or move things here from your library.")
-                        )
+                        if isLumen {
+                            LumenEmptyPage()
+                            Text("This folder is empty.").font(.title2.bold())
+                            Text("Add a notebook, bring files in, or move things here from your library.")
+                                .font(.subheadline).foregroundStyle(colors.onSurfaceMuted)
+                                .multilineTextAlignment(.center).frame(maxWidth: 340)
+                        } else {
+                            InkEmptyState(
+                                systemImage: "folder",
+                                title: Text("This folder is empty."),
+                                message: Text("Add a notebook, bring files in, or move things here from your library.")
+                            )
+                        }
                         let layout = sizeClass == .compact || typeSize.isAccessibilitySize
                             ? AnyLayout(VStackLayout(spacing: Tokens.Spacing.s3))
                             : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
@@ -584,24 +678,8 @@ struct FolderScreen: View {
     /// text sizes); beside it the heading was squeezed into a narrow column on an iPhone.
     @ViewBuilder
     private var sectionHeading: some View {
-        if isLumen, usesLargeTitle, path.isEmpty, recents.isEmpty {
-            // Under the Lumen shell's large title (which names the place): the count, then the chips and the order.
-            // The order beside the count, the chips on a row of their own: on an iPhone the chips would run under it.
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-                HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
-                    Text(verbatim: LumenShellStrings.tr("\(items.count) notes"))
-                        .font(.subheadline)
-                        .foregroundStyle(colors.onSurfaceMuted)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("library.heading")
-                    Spacer(minLength: 0)
-                    sortMenu(lumen: true)
-                }
-                LumenKindChips(entries: items, kind: $kind)
-            }
-        } else if showsPlaceHeading, path.isEmpty, recents.isEmpty {
-            // The place's large heading already says "All notes" and the count (board places/library): no second
-            // heading, only the chips and the order.
+        if isLumen, path.isEmpty, recents.isEmpty, rootFolders.isEmpty {
+            // The total belongs with the title, even when the kind filter narrows the grid.
             HStack(alignment: .center, spacing: Tokens.Spacing.s3) {
                 LumenKindChips(entries: items, kind: $kind)
                 Spacer(minLength: 0)
@@ -610,10 +688,10 @@ struct FolderScreen: View {
         } else if isLumen {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                 // Under the place's own heading the section says what it holds: "Everything else" after Recent.
-                LumenSectionHeading(title: path.isEmpty && !recents.isEmpty
+                LumenSectionHeading(title: path.isEmpty && (!recents.isEmpty || !rootFolders.isEmpty)
                                         ? Text(verbatim: LumenLibraryStrings.tr("Everything else"))
                                         : (path.isEmpty && !showsPlaceHeading ? Text(verbatim: title) : Text("Items")),
-                                    count: path.isEmpty ? items.count : notes.count, identifier: "library.heading") {
+                                    count: path.isEmpty ? nil : notes.count, identifier: "library.heading") {
                     sortMenu(lumen: true)
                 }
                 LumenKindChips(entries: path.isEmpty ? items : notes, kind: $kind)
@@ -623,10 +701,13 @@ struct FolderScreen: View {
         }
     }
 
-    /// The line under the iPad's large heading: how many items, and how many folders in a folder.
+    /// The line under the large heading: the library's kinds in All notes, or item and folder counts in a folder.
     private var placeLine: Text {
-        if path.isEmpty || subfolders.isEmpty {
-            return Text("\(path.isEmpty ? items.count : notes.count) items")
+        if path.isEmpty {
+            return Text(verbatim: LumenLibraryStrings.tr("\(items.count) notebooks, notes, PDFs and books"))
+        }
+        if subfolders.isEmpty {
+            return Text("\(notes.count) items")
         }
         return Text("\(notes.count) items") + Text(verbatim: " · ") + Text(verbatim: LumenLibraryStrings.tr("\(subfolders.count) folders"))
     }
@@ -744,7 +825,7 @@ struct FolderScreen: View {
 
             // Decision 3 (2026-11-26): Notebook, Note, Whiteboard, Recording, Folder, then More with Scan document
             // and Import… first and the other kinds after them (owner list 7).
-            if !lumenLargeTitle {
+            if !lumenLargeTitle && !floatingNew {
                 InkMenuButton {
                     newMenuItems
                 } label: {
@@ -1044,25 +1125,51 @@ struct FolderScreen: View {
         return true
     }
 
+    private struct Listing {
+        var items: [LibraryEntry]
+        var recents: [LibraryEntry]
+        var hasFolders: Bool
+        var rootFolders: [LibraryEntry] = []
+        var lockedBooks: [LibraryEntry] = []
+        var folderCounts: [String: Int] = [:]
+    }
+
     private func load() async {
         guard let backend = store.backend else { return }
         let path = path
         let sort = options.sort
         let isRoot = path.isEmpty
-        let result = await Task.detached(priority: .userInitiated) { () -> ([LibraryEntry], [LibraryEntry], Bool) in
+        let access = LumenAccess(store)
+        let lumen = isLumen
+        guard !lumen || (!access.locked && !protectedFolder) else { return }
+        let result = await Task.detached(priority: .userInitiated) { () -> Listing in
             // Decision 4: All notes is every note across the folders; a folder is its own items. Pinned first in
             // both (decision 5: no separate Pinned section, the badge says it).
-            let all: (notes: [LibraryEntry], hasFolders: Bool)? = isRoot ? AllNotes.list(backend, sort: sort) : nil
+            var counts: [String: Int] = [:]
+            let all = isRoot ? AllNotes.list(backend, sort: sort) { folder, count in
+                if lumen, count > 0 { counts[folder] = count }
+            } : nil
             let items = all?.notes ?? AllNotes.pinnedFirst(AllNotes.markPinned((try? backend.listFolder(path, sort: sort)) ?? [], backend), foldersFirst: sort.foldersFirst)
             // Ordered by when they were opened or edited here (item C2),
             // so ask for all and keep the first few.
             let recents = isRoot ? (try? backend.recent(limit: 50)) ?? [] : []
-            return (items, recents, all?.hasFolders ?? false)
+            guard lumen else { return Listing(items: items, recents: recents, hasFolders: all?.hasFolders ?? false) }
+            let privacy = LumenLibraryPrivacy(backend.encryptionInfo())
+            let folders = isRoot ? ((try? backend.listFolder("", sort: sort)) ?? []).filter {
+                $0.kind == .folder && privacy.allows($0)
+            } : []
+            let lockedBooks = items.filter { $0.kind == .notebook && $0.locked && !privacy.hides($0.parent) }
+            return Listing(items: items.filter(privacy.allows), recents: recents.filter(privacy.allows),
+                           hasFolders: !folders.isEmpty, rootFolders: folders, lockedBooks: lockedBooks, folderCounts: counts)
         }.value
-        guard !Task.isCancelled else { return }
-        items = result.0
-        recents = Array(RecentActivity.visible(result.1).prefix(8))
-        hasFolders = result.2
+        guard !Task.isCancelled, access == LumenAccess(store) else { return }
+        loadedAccess = access
+        rootFolders = result.rootFolders
+        lockedBooks = result.lockedBooks
+        folderCounts = result.folderCounts
+        items = result.items
+        recents = Array(RecentActivity.visible(result.recents).prefix(8))
+        hasFolders = result.hasFolders
         mounts = store.mounts(in: path)
         isLoaded = true
     }
@@ -1237,5 +1344,21 @@ private struct ToolbarWordButton: View {
         .font(.subheadline.weight(.semibold))
         .padding(.horizontal, 4)
         .fixedSize()
+    }
+}
+
+private struct FolderNavigationTitle: ViewModifier {
+    let title: String
+    let overline: String?
+    let large: Bool
+    let inline: Bool
+
+    func body(content: Content) -> some View {
+        if let overline {
+            content.lumenLargeTitle(title, overline: overline)
+        } else {
+            content.navigationTitle(title)
+                .navigationBarTitleDisplayMode(large ? .large : (inline ? .inline : .automatic))
+        }
     }
 }

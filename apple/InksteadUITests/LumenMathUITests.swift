@@ -85,10 +85,8 @@ enum LumenMath {
         XCTAssertTrue(app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 30), "canvas not shown")
         var insert = app.buttons["insert.formula"].firstMatch
         if !insert.waitForExistence(timeout: 3) {
-            // More tools: "tool.more" on the iPad's tray, "tool.moreTools" on the iPhone's bar.
-            var more = app.buttons["tool.more"].firstMatch
-            if !more.waitForExistence(timeout: 3) { more = app.buttons["tool.moreTools"].firstMatch }
-            try XCTSkipUnless(more.waitForExistence(timeout: 5), "no More tools on this device's toolbar")
+            let more = app.buttons["tool.more"].firstMatch
+            XCTAssertTrue(more.waitForExistence(timeout: 5), "no More tools on the Lumen tray")
             more.tap()
             insert = MoreToolsPanel.tile(app, "insert.formula")
             XCTAssertTrue(insert.waitForExistence(timeout: 5), "no Formula in More tools")
@@ -109,10 +107,11 @@ enum LumenMath {
 
     @MainActor
     static func replace(_ field: XCUIElement, with text: String) {
-        field.tap()
-        // Tapping a centred formula can put the caret before the first digit.
-        field.typeKey("a", modifierFlags: .command)
-        field.typeText(text)
+        // The formula is left-to-right in every locale. Tap beyond the final
+        // digit because the simulator can ignore Command-A in this sheet.
+        let previous = field.value as? String ?? ""
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + text)
         XCTAssertEqual(field.value as? String, text)
     }
 }
@@ -162,10 +161,37 @@ final class LumenMathShotsUITests: XCTestCase {
                 NSPredicate(format: "label ENDSWITH %@", $0)
             })).firstMatch
         XCTAssertTrue(answer.waitForExistence(timeout: 60), "Handwriting recognition did not solve the demo line")
+        let dismiss = app.buttons["math.hint.dismiss"].firstMatch
+        if dismiss.exists {
+            try capture("live-hint", app)
+            dismiss.tap()
+            XCTAssertTrue(dismiss.waitForNonExistence(timeout: 5))
+        }
         try capture("live", app)
         answer.tap()
         XCTAssertTrue(app.descendants(matching: .any)["livemath.card"].firstMatch.waitForExistence(timeout: 5))
         try capture("live-card", app)
+        let formula = app.buttons["livemath.formula"].firstMatch
+        XCTAssertTrue(formula.waitForExistence(timeout: 5))
+        formula.tap()
+        XCTAssertTrue(app.images["math.handwriting"].firstMatch.waitForExistence(timeout: 20))
+        try capture("handwriting", app)
+        let change = app.buttons["math.switchInput"].firstMatch
+        if change.exists {
+            change.tap()
+            let typed = LumenMath.field(app)
+            XCTAssertTrue(typed.waitForExistence(timeout: 5))
+            typed.tap()
+            typed.typeText("x+2")
+            try capture("typed-instead", app)
+            change.tap()
+            XCTAssertTrue(app.buttons["math.correctReading"].firstMatch.waitForExistence(timeout: 5))
+            app.buttons["math.correctReading"].firstMatch.tap()
+            XCTAssertTrue(LumenMath.field(app).exists)
+            try capture("correct-reading", app)
+        } else {
+            XCTAssertTrue(app.descendants(matching: .any)["math.readFailed"].firstMatch.exists)
+        }
     }
 
     @MainActor

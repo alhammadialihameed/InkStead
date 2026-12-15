@@ -36,7 +36,7 @@ final class LumenImportUITests: XCTestCase {
         LibraryTestSteps.openImport(app)
         let source = app.buttons["import.app.onenote"].firstMatch
         XCTAssertTrue(source.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["import.choose"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["import.choose"].firstMatch.exists)
         source.tap()
         let signIn = app.buttons["import.onenote.signIn"].firstMatch
         XCTAssertTrue(signIn.waitForExistence(timeout: 5))
@@ -61,6 +61,12 @@ final class LumenImportUITests: XCTestCase {
             XCTAssertTrue(source.waitForExistence(timeout: 5))
             XCTAssertTrue(app.buttons["import.app.appleNotes"].firstMatch.isSelected)
         }
+        let back = app.buttons["import.sources.back"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(app.buttons["import.choose"].firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertFalse(source.isSelected)
     }
 
     @MainActor
@@ -118,7 +124,7 @@ final class LumenImportUITests: XCTestCase {
     @MainActor
     func testLockDismissesPendingPDFChoice() throws {
         let app = XCUIApplication()
-        app.launchArguments = UITestLaunch.fresh() + [
+        app.launchArguments = UITestLaunch.fresh(keepCrashes: true) + [
             "-lumen.importer", "-import.localPDF",
             "-privacy.appLock", #""{\"after\":0,\"on\":true,\"quickCapture\":false}""#,
             "-applock.fakeAuth", "YES", "-applock.skipAutomaticPrompt"

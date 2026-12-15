@@ -71,6 +71,7 @@ final class RichDecoration: NSObject {
 /// Draws callout and div boxes and the checklist header behind the text.
 final class RichLayoutFragment: NSTextLayoutFragment {
     var decoration: RichDecoration?
+    var live: LumenLiveParagraph?
 
     private var box: CGRect {
         let frame = layoutFragmentFrame
@@ -94,6 +95,14 @@ final class RichLayoutFragment: NSTextLayoutFragment {
     }
 
     override func draw(at point: CGPoint, in context: CGContext) {
+        if let live {
+            context.saveGState()
+            context.translateBy(x: point.x, y: point.y)
+            UIGraphicsPushContext(context)
+            live.draw(in: self)
+            UIGraphicsPopContext()
+            context.restoreGState()
+        }
         if let decoration {
             context.saveGState()
             context.translateBy(x: point.x, y: point.y)
@@ -171,13 +180,17 @@ final class RichLayoutDelegate: NSObject, NSTextLayoutManagerDelegate {
     func textLayoutManager(
         _ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: NSTextLocation, in textElement: NSTextElement
     ) -> NSTextLayoutFragment {
-        guard let paragraph = textElement as? NSTextParagraph, paragraph.attributedString.length > 0,
-              let decoration = paragraph.attributedString.attribute(.inksteadDecoration, at: 0, effectiveRange: nil) as? RichDecoration
-        else {
+        guard let paragraph = textElement as? NSTextParagraph, paragraph.attributedString.length > 0 else {
+            return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange)
+        }
+        let decoration = paragraph.attributedString.attribute(.inksteadDecoration, at: 0, effectiveRange: nil) as? RichDecoration
+        let live = paragraph.attributedString.attribute(.lumenLiveParagraph, at: 0, effectiveRange: nil) as? LumenLiveParagraph
+        guard decoration != nil || live != nil else {
             return NSTextLayoutFragment(textElement: textElement, range: textElement.elementRange)
         }
         let fragment = RichLayoutFragment(textElement: textElement, range: textElement.elementRange)
         fragment.decoration = decoration
+        fragment.live = live
         return fragment
     }
 }
@@ -267,6 +280,7 @@ struct RichBlockSettings: Equatable {
     var renderMath = true
     var renderDiagrams = true
     var strikeChecked = true
+    var renderTables = false
 
     @MainActor static var current: RichBlockSettings {
         let s = KnowledgeSettings.shared
@@ -289,6 +303,7 @@ enum RichBlockStyler {
         case .math: settings.renderMath
         case .mermaid: settings.renderDiagrams
         case .code, .dataview, .columns, .base, .inkBlock: true
+        case .table: settings.renderTables && (block.table?.safeToDraw ?? false)
         case .callout, .div: false
         }
     }
@@ -360,13 +375,20 @@ enum RichBlockStyler {
     /// Applies the block decorations inside the styler's editing session.
     /// Returns the ranges whose markers must stay hidden on cursor moves.
     @discardableResult
-    static func apply(_ storage: NSTextStorage, input: RichBlockInput, mode: MarkdownMode, theme: MarkdownTheme) -> [NSRange] {
+    static func apply(_ storage: NSTextStorage, input: RichBlockInput, mode: MarkdownMode, theme: MarkdownTheme,
+                      scope: NSRange? = nil) -> [NSRange] {
         let text = storage.string as NSString
         let whole = NSRange(location: 0, length: text.length)
         var hidden: [NSRange] = []
 
+        func affected(_ range: NSRange) -> Bool {
+            guard let scope else { return true }
+            return NSIntersectionRange(scope, range).length > 0
+        }
+
         // Highlighted code in every mode where its source shows.
         for (index, block) in input.blocks.enumerated() where block.kind == .code || block.kind == .dataview {
+            guard affected(block.range) else { continue }
             let showsSource = mode != .live || index == input.activeIndex || !usesOverlay(block, settings: input.settings)
                 || input.sourceOnly.contains(input.keys[index])
             guard showsSource else { continue }
@@ -390,7 +412,7 @@ enum RichBlockStyler {
 
         guard mode == .live else { return hidden }
 
-        for (index, block) in input.blocks.enumerated() {
+        for (index, block) in input.blocks.enumerated() where affected(block.range) {
             let range = NSIntersectionRange(block.range, whole)
             guard range.length > 0 || block.start == text.length else { continue }
             let active = index == input.activeIndex
@@ -414,11 +436,11 @@ enum RichBlockStyler {
             }
         }
 
-        if let checked = input.checked {
+        if let checked = input.checked, affected(checked.range) {
             styleChecked(storage, group: checked, theme: theme, hidden: &hidden)
         }
         if input.settings.strikeChecked {
-            strikeDoneTasks(storage, theme: theme)
+            strikeDoneTasks(storage, theme: theme, range: scope ?? whole)
         }
         return hidden
     }
@@ -430,6 +452,7 @@ enum RichBlockStyler {
         case .base: 280
         case .inkBlock: 200
         case .columns: 120
+        case .table: CGFloat(max(2, block.table?.rows.count ?? 2)) * 44
         default: 80
         }
     }
@@ -551,10 +574,10 @@ enum RichBlockStyler {
 
     private static let doneTask = try? NSRegularExpression(pattern: #"^[ \t]*[-*+] \[[xX]\] (.+)$"#, options: [.anchorsMatchLines])
 
-    private static func strikeDoneTasks(_ storage: NSTextStorage, theme: MarkdownTheme) {
+    private static func strikeDoneTasks(_ storage: NSTextStorage, theme: MarkdownTheme, range: NSRange) {
         let text = storage.string
         guard let regex = doneTask else { return }
-        for m in regex.matches(in: text, range: NSRange(location: 0, length: (text as NSString).length)) {
+        for m in regex.matches(in: text, range: range) {
             let range = m.range(at: 1)
             storage.addAttributes([
                 .strikethroughStyle: NSUnderlineStyle.single.rawValue, .strikethroughColor: theme.muted, .foregroundColor: theme.muted,

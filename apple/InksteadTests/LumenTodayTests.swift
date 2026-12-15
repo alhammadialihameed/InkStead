@@ -24,6 +24,18 @@ final class LumenTodayTests: XCTestCase {
 
     // MARK: Data: the old Today's rule
 
+    func testWorkloadOpensStudyWithoutStartingAReview() {
+        let store = LibraryStore()
+        LumenTodayView.openStudy(in: store)
+        XCTAssertEqual(store.sectionRequest, .study)
+    }
+
+    func testAgendaMovesTheTimeIntoTheRailOnlyOnce() {
+        let event = AgendaEntry(date: "2026-12-11", start: "09:00", end: "10:00",
+                                title: "09:00-10:00 Lecture", source: "calendar", path: "calendar.txt", line: 1)
+        XCTAssertEqual(LumenTodayAgenda.eventTitle(event), "Lecture")
+    }
+
     func testTodayListsTasksDueTodayOrEarlier() {
         let today = "2026-12-11"
         XCTAssertTrue(LumenTodayModel.isDue(task("a", due: today), today: today))
@@ -175,9 +187,8 @@ final class LumenTodayTests: XCTestCase {
 
     // MARK: Flag on builds, flag off unchanged
 
-    func testTheTodayFlagIsOffByDefault() {
-        let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenTodayTests")!, savedValues: [:], allOn: false, launched: [])
-        XCTAssertFalse(flags.today, "the old Today shows until the flag is turned on")
+    func testTodayUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.today)
     }
 
     func testTheLumenTodayBuilds() throws {

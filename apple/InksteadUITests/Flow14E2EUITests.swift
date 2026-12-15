@@ -22,11 +22,7 @@ final class Flow14E2EUITests: XCTestCase {
     @MainActor
     func testFlow14AskAboutYourNotes() throws {
         let app = launch()
-        openSettingsGroup(app, "settings.group.audio")
-        let ai = app.buttons["settings.ai"].firstMatch
-        scrollTo(ai, in: app, near: "settings.speech")
-        XCTAssertTrue(ai.exists, "no AI in Audio and AI")
-        ai.tap()
+        openSettingsGroup(app, "settings.group.ai")
         turnOnAI(app)
         // The engines are on their own page, behind Language model.
         app.descendants(matching: .any)["ai.settings.engine"].firstMatch.tap()

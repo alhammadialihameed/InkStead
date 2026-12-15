@@ -42,7 +42,7 @@ enum ScanCamera {
 /// VisionKit's document camera. Its pages arrive straightened and cropped.
 struct DocumentScannerView: UIViewControllerRepresentable {
     var captureMode: ScanCaptureMode = .automatic
-    let onFinish: ([UIImage]) -> Void
+    let onFinish: (VNDocumentCameraScan) -> Void
     let onCancel: () -> Void
 
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
@@ -60,8 +60,7 @@ struct DocumentScannerView: UIViewControllerRepresentable {
         init(_ parent: DocumentScannerView) { self.parent = parent }
 
         func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-            let images = (0..<scan.pageCount).map { ScanImaging.upright(scan.imageOfPage(at: $0)) }
-            parent.onFinish(images)
+            parent.onFinish(scan)
         }
 
         func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {
@@ -99,7 +98,7 @@ struct ManualDocumentCameraView: UIViewControllerRepresentable {
 
         func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
             if let image = info[.originalImage] as? UIImage {
-                parent.onFinish([ScanImaging.upright(image)])
+                parent.onFinish([image])
             } else {
                 parent.onCancel()
             }
@@ -116,13 +115,10 @@ struct ManualDocumentCameraView: UIViewControllerRepresentable {
 /// Photos of paper on a dark table for the simulator and the UI tests,
 /// which have no camera (`-scan.samples`): each page lies a little turned,
 /// so finding its edges and straightening it do real work.
+#if DEBUG
 enum ScanSamples {
     static var requested: Bool {
-        #if DEBUG
         ProcessInfo.processInfo.arguments.contains("-scan.samples")
-        #else
-        false
-        #endif
     }
 
     static let texts: [(title: String, lines: [String])] = [
@@ -164,3 +160,4 @@ enum ScanSamples {
         }
     }
 }
+#endif

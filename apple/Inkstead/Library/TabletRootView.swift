@@ -87,7 +87,8 @@ struct TabletRootView: View {
             DetailStack(selection: selection) { folder in
                 selection = .folder(folder)
             }
-            .id([AnyHashable(selection), AnyHashable(reselected)])
+            // A plain value, not an array of AnyHashable boxed and hashed again on every redraw of the split view.
+            .id(DetailIdentity(selection: selection, reselected: reselected))
         }
     }
 
@@ -179,6 +180,12 @@ struct TabletRootView: View {
                 .inkThemed()
         }
     }
+}
+
+/// Which detail stack shows: a new stack per place, and again when the place is chosen once more.
+private struct DetailIdentity: Hashable {
+    let selection: SidebarSelection
+    let reselected: Int
 }
 
 /// The settings sheet, optionally opened at one page.

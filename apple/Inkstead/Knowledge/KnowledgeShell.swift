@@ -111,13 +111,14 @@ struct SavedTaskViewRows: View {
 struct KnowledgeSidebarBlock: View {
     let selection: SidebarSelection
     let onSelect: (SidebarSelection) -> Void
+    var showsToday = true
 
     @Environment(\.inkColors) private var colors
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             // One symbol for one meaning: Today is the calendar, as the iPhone's Today tab (#772).
-            row(KnowledgePlace.today, title: KL.tr("Today"), icon: "calendar")
+            if showsToday { row(KnowledgePlace.today, title: KL.tr("Today"), icon: "calendar") }
             // Saved task views sit under Tasks (SavedTaskViewRows).
             // A file's name on screen; VoiceOver says what it is, then the name (audit: "todo.txt" is not readable).
             row(KnowledgePlace.todo, title: KL.tr("todo.txt"), icon: "text.badge.checkmark", spoken: KL.tr("To-do list file"))

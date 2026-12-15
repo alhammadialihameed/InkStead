@@ -54,6 +54,7 @@ pub(crate) struct CardAnchor {
 pub(crate) type SaveHook = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 struct Inner {
+    retired: bool,
     relative_path: String,
     path: PathBuf,
     state: DocState,
@@ -182,6 +183,7 @@ impl Note {
             hook,
             history: OnceLock::new(),
             inner: Mutex::new(Inner {
+                retired: false,
                 relative_path,
                 path,
                 state,
@@ -272,6 +274,9 @@ impl Note {
         text: &str,
         origin: &str,
     ) -> Result<()> {
+        if inner.retired {
+            return Err(Error::Locked);
+        }
         Self::check_range(inner, start, len)?;
         if len == 0 && text.is_empty() {
             return Ok(());
@@ -330,6 +335,9 @@ impl Note {
     /// note" (DOC-16).
     pub fn set_text_in_parts(&self, text: &str) {
         let mut inner = self.lock();
+        if inner.retired {
+            return;
+        }
         let old = inner.body.get_string(&inner.state.doc.transact());
         if old == text {
             return;
@@ -360,6 +368,9 @@ impl Note {
         edit: impl FnOnce(&str) -> Result<Vec<crate::merge::Edit>>,
     ) -> Result<bool> {
         let mut inner = self.lock();
+        if inner.retired {
+            return Err(Error::Locked);
+        }
         let text = inner.body.get_string(&inner.state.doc.transact());
         let edits = edit(&text)?;
         if edits.is_empty() {
@@ -377,6 +388,9 @@ impl Note {
         origin: &str,
     ) -> Result<()> {
         let mut inner = self.lock();
+        if inner.retired {
+            return Err(Error::Locked);
+        }
         for (start, len, _) in &edits {
             Self::check_range(&inner, *start, *len)?;
         }
@@ -427,6 +441,10 @@ impl Note {
         self.lock().undo.can_redo()
     }
 
+    pub fn retired_by_lock(&self) -> bool {
+        self.lock().retired
+    }
+
     pub fn has_unsaved_changes(&self) -> bool {
         self.lock().state.has_pending()
     }
@@ -434,37 +452,82 @@ impl Note {
     /// Writes new changes to this device's log, then rewrites the `.md` file
     /// atomically if its content changed.
     pub fn save(&self) -> Result<()> {
+        self.save_inner(None)
+    }
+
+    /// Retire the document under the same mutex as the final save. A delayed
+    /// editor callback must never write an old snapshot after the next unlock.
+    pub(crate) fn save_and_retire(&self, keep: &mut dyn FnMut(Vec<u8>)) -> Result<()> {
+        self.save_inner(Some(keep))
+    }
+
+    fn save_inner(&self, keep: Option<&mut dyn FnMut(Vec<u8>)>) -> Result<()> {
         let (rel, text, doc_id) = {
-            let inner = self.lock();
-            inner.state.flush(&self.log)?;
-            let text = inner.body.get_string(&inner.state.doc.transact());
-            if let Some(parent) = inner.path.parent() {
-                fs::create_dir_all(parent).at(parent)?;
+            let mut inner = self.lock();
+            if inner.retired {
+                return Err(Error::Locked);
             }
-            // A change made outside waits to be read in. The new text is
-            // already in the log and will be written once that change merges.
-            if self.log.may_write(&inner.path) {
-                match crate::vault::files::write_note(
-                    &self.log,
-                    &inner.state.doc_id,
-                    &inner.path,
-                    text.as_bytes(),
-                ) {
-                    Ok(Some(bytes)) => self.log.wrote_file(&inner.path, &bytes),
-                    Ok(None) => {}
-                    Err(Error::Locked)
-                        if !crate::vault::is_encrypted_path(&inner.path.to_string_lossy()) =>
-                    {
-                        return Ok(());
+            let saved = (|| -> Result<_> {
+                inner.state.flush(&self.log)?;
+                let text = inner.body.get_string(&inner.state.doc.transact());
+                if let Some(parent) = inner.path.parent() {
+                    fs::create_dir_all(parent).at(parent)?;
+                }
+                // A change made outside waits to be read in. The new text is
+                // already in the log and will be written once that change merges.
+                if self.log.may_write(&inner.path) {
+                    match crate::vault::files::write_note(
+                        &self.log,
+                        &inner.state.doc_id,
+                        &inner.path,
+                        text.as_bytes(),
+                    ) {
+                        Ok(Some(bytes)) => self.log.wrote_file(&inner.path, &bytes),
+                        Ok(None) => {}
+                        Err(Error::Locked)
+                            if !crate::vault::is_encrypted_path(&inner.path.to_string_lossy()) =>
+                        {
+                            return Ok(None);
+                        }
+                        Err(error) => return Err(error),
                     }
-                    Err(error) => return Err(error),
+                }
+                Ok(Some((
+                    inner.relative_path.clone(),
+                    text,
+                    inner.state.doc_id.clone(),
+                )))
+            })();
+            if let Some(keep) = keep {
+                let pending = if inner.state.has_pending() {
+                    inner
+                        .state
+                        .encode_since(&[])
+                        .and_then(|update| {
+                            self.log.vault().seal(
+                                &inner.state.doc_id,
+                                crate::crdt::log::RecordKind::Update as u8,
+                                &update,
+                            )
+                        })
+                        .map(Some)
+                } else {
+                    Ok(None)
+                };
+                inner.retired = true;
+                inner.queued.clear();
+                drop(inner.state.take_flush());
+                inner.state.doc = crate::crdt::new_doc();
+                inner.body = inner.state.doc.get_or_insert_text("body");
+                inner.undo = undo_manager(&inner.state, &inner.body);
+                if let Some(sealed) = pending? {
+                    keep(sealed);
                 }
             }
-            (
-                inner.relative_path.clone(),
-                text,
-                inner.state.doc_id.clone(),
-            )
+            let Some(saved) = saved? else {
+                return Ok(());
+            };
+            saved
         };
         if let Some(hook) = &self.hook {
             hook(&rel, &text);
@@ -578,14 +641,21 @@ impl Note {
     /// Applies an update made on a separate copy of this note that holds
     /// no text edits (the card table).
     pub(crate) fn apply_own_update(&self, update: &[u8]) -> Result<()> {
-        self.lock().state.apply_logged(update)
+        let inner = self.lock();
+        if inner.retired {
+            return Err(Error::Locked);
+        }
+        inner.state.apply_logged(update)
     }
 
     /// Keeps an update from another device until the app takes it with
     /// [`Note::take_remote_edits`], so the text the app shows and the text
     /// its edits refer to stay the same.
     pub(crate) fn queue_remote(&self, update: Vec<u8>) {
-        self.lock().queued.push(update);
+        let mut inner = self.lock();
+        if !inner.retired {
+            inner.queued.push(update);
+        }
     }
 
     /// True when updates wait for [`Note::take_remote_edits`].
@@ -602,6 +672,9 @@ impl Note {
     pub fn take_remote_edits(&self) -> Result<Vec<crate::merge::Edit>> {
         let edits = {
             let mut inner = self.lock();
+            if inner.retired {
+                return Err(Error::Locked);
+            }
             if inner.queued.is_empty() {
                 return Ok(Vec::new());
             }
@@ -632,6 +705,9 @@ impl Note {
 
     pub fn apply_update(&self, update: &[u8]) -> Result<()> {
         let inner = self.lock();
+        if inner.retired {
+            return Err(Error::Locked);
+        }
         let known = inner.state.doc.transact().state_vector();
         inner.state.apply_remote(update)?;
         crate::daily::separate_joined_lines(&inner.state.doc, &inner.body, update, &known);

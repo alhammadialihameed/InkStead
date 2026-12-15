@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import XCTest
+#if canImport(InksteadCore)
+import func InksteadCore.newDeviceId
+#endif
 @testable import Inkstead
 
 /// Flow 3 (Markdown) on the iPad: the new note gallery, the database
@@ -362,14 +365,21 @@ final class MarkdownFlow3Tests: XCTestCase {
             # Outro
             Thanks
             """
+        #if canImport(InksteadCore)
         XCTAssertFalse(SlideSplitter.hasDividers(in: markdown))
         XCTAssertTrue(SlideSplitter.hasDividers(in: "# One\n\n---\n\n# Two\n"))
 
-        XCTAssertEqual(SlideSplitter.chunks(in: markdown, mode: .heading1).count, 2)
-        XCTAssertEqual(SlideSplitter.chunks(in: markdown, mode: .heading2).count, 3)
-        XCTAssertEqual(SlideSplitter.chunks(in: markdown, mode: .singleScrolling).count, 1)
+        let info = SlideSplitter.info(in: markdown)
+        XCTAssertEqual(info.headingOne, 2)
+        XCTAssertEqual(info.headingTwo, 3)
+        XCTAssertEqual(info.scroll, 1)
 
-        let backend = StubLibraryBackend()
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let backend = try CoreLibraryBackend(path: folder.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: folder.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
         let knowledge = try XCTUnwrap(backend.knowledge)
 
         let h1Deck = try SlideSplitter.deck(notePath: "Talk.md", text: markdown, mode: .heading1, knowledge: knowledge)
@@ -383,5 +393,6 @@ final class MarkdownFlow3Tests: XCTestCase {
 
         let scrollingHTML = SlidePage.document(singleDeck.slides[0], deck: singleDeck, colors: Tokens.light, scrolling: true)
         XCTAssertTrue(scrollingHTML.contains("overflow-y: auto"))
+        #endif
     }
 }

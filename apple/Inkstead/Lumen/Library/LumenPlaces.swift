@@ -122,7 +122,7 @@ struct LumenRecentScreen: View {
                 let recents = try await Task.detached(priority: .userInitiated) { try backend.recent(limit: 50) }.value
                 guard !Task.isCancelled, access == LumenAccess(store) else { return }
                 loadedAccess = access
-                self.recents = RecentActivity.visible(recents)
+                self.recents = RecentActivity.visible(recents).filter(LumenLibraryPrivacy(store.encryption).allows)
                 isLoaded = true
             } catch {
                 guard !Task.isCancelled, access == LumenAccess(store) else { return }
@@ -139,7 +139,9 @@ struct LumenPinnedScreen: View {
     @Environment(LibraryNavigator.self) private var navigator
     @Environment(\.inkColors) private var colors
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var items: [LibraryEntry] = []
+    @State private var pins: [LibraryEntry] = []
+    @State private var loadedAccess: LumenAccess?
+    private var items: [LibraryEntry] { loadedAccess == LumenAccess(store) ? pins : [] }
     @State private var isLoaded = false
     @State private var kind: LumenKind = .all
     @ScaledMetric(relativeTo: .subheadline) private var tileScale: CGFloat = 1
@@ -180,9 +182,13 @@ struct LumenPinnedScreen: View {
         .background(colors.surface)
         .navigationTitle(LibrarySection.pinned.title)
         .navigationBarTitleDisplayMode(sizeClass != .compact ? .inline : .automatic)
-        .task(id: store.revision) {
-            guard let backend = store.backend else { return }
-            items = await Task.detached(priority: .userInitiated) { (try? backend.pinnedItems()) ?? [] }.value
+        .task(id: LumenReadKey(store)) {
+            let access = LumenAccess(store)
+            guard !access.locked, let backend = store.backend else { return }
+            let entries = await Task.detached(priority: .userInitiated) { (try? backend.pinnedItems()) ?? [] }.value
+            guard !Task.isCancelled, access == LumenAccess(store) else { return }
+            pins = entries.filter(LumenLibraryPrivacy(store.encryption).allows)
+            loadedAccess = access
             isLoaded = true
         }
     }

@@ -4,9 +4,12 @@ import PDFKit
 import PencilKit
 import SwiftUI
 import XCTest
+#if canImport(InksteadCore)
+import func InksteadCore.newDeviceId
+#endif
 @testable import Inkstead
 
-/// Slides in Lumen (`LumenFlags.slides`): off by default and on with `-lumen.all`; the Lumen file only draws (no
+/// Slides in Lumen (`LumenFlags.slides`): the Lumen file only draws (no
 /// presentation, export, save or key call); its words in English, Dutch and Arabic; the chooser, the bar, the presenter's
 /// controls and the empty state build in both directions. With `LUMEN_SHOTS_DIR` the empty state and the presenter's
 /// controls (shown only with an external display, which a simulator does not have) are written there as PNGs.
@@ -20,15 +23,9 @@ final class LumenSlidesTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTheFlagIsOffByDefaultAndOnWithAll() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: "LumenSlidesTests"))
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).slides)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true, launched: []).slides)
-        XCTAssertEqual(LumenFlags.argument(for: .slides), "-lumen.slides")
+    func testSlidesUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.slides)
         XCTAssertEqual(LumenArea.slides.key, "lumen.slides")
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: [.slides]).slides)
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: [.markdown]).slides,
-                       "Markdown in Lumen leaves the slides classic")
     }
 
     /// The Lumen file draws; it does not present, export, save, share or touch keys. A word from this list in it would
@@ -79,13 +76,26 @@ final class LumenSlidesTests: XCTestCase {
         XCTAssertEqual(SlideSplitMode.choices, [.heading1, .heading2, .singleScrolling], "the classic choices, unchanged")
     }
 
-    func testOverviewPrefersExplicitBreaksThenHeadings() {
+    #if canImport(InksteadCore)
+    func testSplitInfoAndStoredSplitPatchRespectCoreAndUnknownYaml() throws {
         XCTAssertEqual(SlideSplitter.previewMode(in: "# One\n---\n# Two"), .dividers)
-        XCTAssertEqual(SlideSplitter.previewMode(in: "# A\n## B\n# C"), .heading1)
-        XCTAssertEqual(SlideSplitter.previewMode(in: "# A\n## B"), .heading2)
-        XCTAssertEqual(SlideSplitter.previewMode(in: "A paragraph"), .singleScrolling)
+        XCTAssertEqual(SlideSplitter.previewMode(in: "---\nslides: h1\n---\n# A\n## B\n# C"), .heading1)
+        XCTAssertEqual(SlideSplitter.previewMode(in: "---\nslides: h2\n---\n# A\n## B"), .heading2)
+        XCTAssertEqual(SlideSplitter.previewMode(in: "---\nslides: scroll\n---\nA paragraph"), .singleScrolling)
         XCTAssertNil(SlideSplitter.previewMode(in: "---\ntheme: dark\n---\n"))
+
+        let source = "---\ntitle: Talk\n---\n# Intro\n\n## One\n\n## Two\n"
+        let edit = try XCTUnwrap(SlideSplitter.patch(in: source, mode: .heading2))
+        let updated = SlideSplitter.applying(edit, to: source)
+        XCTAssertTrue(updated.contains("title: Talk"))
+        XCTAssertEqual(SlideSplitter.info(in: updated).selected, .heading2)
+        XCTAssertEqual(SlideSplitter.info(in: updated).headingTwo, 3)
+
+        let custom = "---\nslides: future\n---\n# A\n---\n# B"
+        XCTAssertEqual(SlideSplitter.info(in: custom).selected, .dividers)
+        XCTAssertNil(SlideSplitter.patch(in: custom, mode: .heading1), "unknown slides YAML must never be overwritten")
     }
+    #endif
 
     func testCaptureOverridesEveryViewChoice() {
         for connected in [true, false] {
@@ -107,6 +117,55 @@ final class LumenSlidesTests: XCTestCase {
         XCTAssertEqual(result.slides.first?.html, "Start<hr>End")
         XCTAssertEqual(result.slides.first?.notes, "Private\n\nSecret")
     }
+
+    func testCaptionUsesTheAudienceHeadingAndKeepsArabic() {
+        let slide = SlideEntry(start: 0, end: 9, html: "<h2>طاقة <em>الحرارة</em> &amp; Work</h2><p>Body</p>", notes: "Private")
+        XCTAssertEqual(LumenSlides.caption(slide), "طاقة الحرارة & Work")
+        let deck = SlideDeckInfo(aspect: "16:9", theme: "default", rtl: true, slides: [slide])
+        XCTAssertTrue(SlidePage.document(slide, deck: deck, colors: Tokens.light, lumenPaper: true).contains("#FBFAF6"))
+        XCTAssertFalse(SlidePage.document(slide, deck: deck, colors: Tokens.light).contains("background: #FBFAF6"))
+        XCTAssertEqual(Set(SlideSplitMode.allCases.map { LumenSlides.name($0) }).count, 4)
+    }
+
+    #if canImport(InksteadCore)
+    func testEachSplitCountMatchesItsCoreDeckIncludingSpeakerNotes() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let library = try CoreLibraryBackend(path: folder.appending(path: "notes").path(percentEncoded: false),
+                                             appDataDir: folder.appending(path: "data").path(percentEncoded: false),
+                                             deviceID: newDeviceId())
+        let note = try library.createNote(in: "", title: "Carnot cycle")
+        let text = """
+        # Finite-time engines
+
+        ## Heat flow
+
+        Work per cycle
+
+        ---
+
+        # Efficiency
+
+        Note: private speaker cue
+
+        ---
+
+        ## Maximum power
+
+        ## Questions
+        """
+        let knowledge = try XCTUnwrap(library.knowledge)
+        let counts = SlideSplitter.counts(in: text)
+        XCTAssertEqual(counts[.singleScrolling], 1)
+        XCTAssertEqual(counts[.dividers], 3)
+        for mode in SlideSplitMode.allCases {
+            let deck = try SlideSplitter.lumenDeck(notePath: note.path, text: text, mode: mode, knowledge: knowledge)
+            XCTAssertEqual(counts[mode], deck.slides.count)
+            XCTAssertFalse(deck.slides.map(LumenSlides.caption).joined().contains("private speaker cue"))
+        }
+    }
+    #endif
 
     func testPauseResetAndResume() {
         let start = Date()
@@ -177,12 +236,8 @@ final class LumenSlidesTests: XCTestCase {
     /// The empty state and the presenter view's controls, drawn as the slide show draws them.
     func testTheEmptyStateAndThePresenterControlsDraw() throws {
         let dir = ProcessInfo.processInfo.environment["LUMEN_SHOTS_DIR"]
-        let flags = LumenFlags.shared
-        let wasOn = flags.saved.contains(.slides)
         let language = AppSettings.shared.language
-        flags.set(.slides, true)
         defer {
-            flags.set(.slides, wasOn)
             AppSettings.shared.setLanguage(language)
         }
         let looks: [(String, ColorScheme, LayoutDirection, AppLanguage)] = [

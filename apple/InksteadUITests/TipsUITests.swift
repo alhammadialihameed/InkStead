@@ -18,12 +18,8 @@ final class TipsUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
 
-        let notebook = app.buttons["library.notebook"].firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
-        notebook.tap()
-        let lasso = app.buttons["tool.lasso"].firstMatch
-        XCTAssertTrue(lasso.waitForExistence(timeout: 10), "no lasso in the tray")
-        lasso.tap()
+        PhoneLibrary.openNotebook(app)
+        chooseTool(app, "tool.lasso")
 
         let gotIt = app.buttons["tip.gotIt"].firstMatch
         XCTAssertTrue(gotIt.waitForExistence(timeout: 5), "the lasso tip did not show")
@@ -32,20 +28,31 @@ final class TipsUITests: XCTestCase {
         XCTAssertFalse(gotIt.waitForExistence(timeout: 1), "Got it did not put the tip away")
 
         // Not again, also after the app opens again.
-        app.buttons["tool.ballpoint"].firstMatch.tap()
-        lasso.tap()
+        chooseTool(app, "tool.ballpoint")
+        chooseTool(app, "tool.lasso")
         XCTAssertFalse(gotIt.waitForExistence(timeout: 2))
         app.terminate()
         app.launchArguments.removeAll { $0 == "-ui.tips.seen" || $0 == "(pen)" || $0 == "-library.reset" }
         app.launch()
         // The notebook may open by itself (Open at startup: last notebook).
-        if !lasso.waitForExistence(timeout: 8) {
-            XCTAssertTrue(notebook.waitForExistence(timeout: 10))
-            notebook.tap()
-            XCTAssertTrue(lasso.waitForExistence(timeout: 10))
+        if !app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 8) {
+            PhoneLibrary.openNotebook(app)
         }
-        lasso.tap()
+        chooseTool(app, "tool.lasso")
         XCTAssertFalse(gotIt.waitForExistence(timeout: 2), "a seen tip came back")
+    }
+
+    /// Favorites that do not fit move to the front of More tools.
+    @MainActor
+    private func chooseTool(_ app: XCUIApplication, _ id: String) {
+        XCTAssertTrue(app.otherElements["lumen.tray"].firstMatch.waitForExistence(timeout: 5))
+        let tool = app.buttons[id].firstMatch
+        if tool.exists && tool.isHittable {
+            tool.tap()
+        } else {
+            app.buttons["tool.more"].firstMatch.tap()
+            MoreToolsPanel.tile(app, id).tap()
+        }
     }
 
     /// Flow 2: "Write on the page. Tap the active pen again for its settings."
@@ -62,21 +69,11 @@ final class TipsUITests: XCTestCase {
 
         PhoneLibrary.openNotebook(app)
         let line = app.descendants(matching: .any).matching(identifier: "tip.pen").firstMatch
-        if pad {
-            XCTAssertTrue(line.waitForExistence(timeout: 5), "the pen line did not show")
-            XCTAssertTrue(line.label.contains("Tap the active pen again"), line.label)
-        } else {
-            // The compact bar keeps the active pen in the fan and has no room for a tip above it.
-            let fan = app.buttons["tool.fan"].firstMatch
-            XCTAssertTrue(fan.waitForExistence(timeout: 5))
-            XCTAssertFalse(line.waitForExistence(timeout: 1))
-            fan.tap()
-        }
-
-        let ballpoint = app.buttons["tool.ballpoint"].firstMatch
-        XCTAssertTrue(ballpoint.isSelected, "the ballpoint is the active pen")
-        ballpoint.tap()
-        XCTAssertTrue(app.buttons["penBox.save"].firstMatch.waitForExistence(timeout: 5), "the pen box did not open")
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "the pen line did not show")
+        let active = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool.' AND selected == true")).firstMatch
+        XCTAssertTrue(active.waitForExistence(timeout: 5))
+        active.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["penBox.width"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(line.waitForExistence(timeout: 1), "the line stayed with the pen box open")
     }
 }

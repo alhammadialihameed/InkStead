@@ -14,6 +14,7 @@ final class PDFPanelsUITests: XCTestCase {
     private func launch(_ extra: [String] = []) -> XCUIApplication {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += ["-demo.coreGaps"] + extra
         app.launchArguments += UITestLaunch.fresh()
         // The one-time hint stays out of the way of what the tests tap.

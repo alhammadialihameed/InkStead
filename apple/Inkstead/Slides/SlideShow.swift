@@ -46,87 +46,38 @@ enum SlideSplitMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// Splits Markdown text into slide chunks according to `SlideSplitMode` (`3:md-present-split`).
+/// Queries and patches a note's slide split through the Rust core (`slide_split_info`, `slide_split_patch`).
+/// No Markdown or YAML parsing happens in Swift.
 enum SlideSplitter {
-    /// Separates leading YAML front matter (`--- ... ---`) from the note body.
-    static func splitFrontMatter(_ text: String) -> (frontMatter: String, body: String) {
-        let lines = text.components(separatedBy: "\n")
-        guard lines.first?.trimmingCharacters(in: .whitespacesAndNewlines) == "---" else {
-            return ("", text)
-        }
-        for index in 1..<lines.count {
-            if lines[index].trimmingCharacters(in: .whitespacesAndNewlines) == "---" {
-                let front = lines[0...index].joined(separator: "\n") + "\n"
-                let rest = index + 1 < lines.count ? lines[(index + 1)...].joined(separator: "\n") : ""
-                return (front, rest)
-            }
-        }
-        return ("", text)
+    static func info(in text: String) -> SlideSplitSummary {
+        KnowledgeCore.slideSplitInfo(text)
     }
 
-    /// True when the note body contains a standalone `---` slide divider outside fenced code blocks.
+    static func patch(in text: String, mode: SlideSplitMode) -> CoreTextEdit? {
+        KnowledgeCore.slideSplitPatch(text, choice: mode)
+    }
+
+    static func applying(_ edit: CoreTextEdit, to text: String) -> String {
+        let ns = text as NSString
+        guard edit.start >= 0, edit.start + edit.length <= ns.length else { return text }
+        return ns.replacingCharacters(in: edit.range, with: edit.text)
+    }
+
+    /// True when the note body has explicit `---` slide breaks (more than one break-split slide).
     static func hasDividers(in text: String) -> Bool {
-        let (_, body) = splitFrontMatter(text)
-        var inFence = false
-        for line in body.components(separatedBy: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                inFence.toggle()
-                continue
-            }
-            if !inFence && trimmed == "---" {
-                return true
-            }
-        }
-        return false
+        info(in: text).breaks > 1
     }
 
+    /// The stored split mode for a non-empty note, or nil when the note has no slide content.
     static func previewMode(in text: String) -> SlideSplitMode? {
-        if hasDividers(in: text) { return .dividers }
-        if chunks(in: text, mode: .heading1).count > 1 { return .heading1 }
-        if chunks(in: text, mode: .heading2).count > 1 { return .heading2 }
-        return chunks(in: text, mode: .singleScrolling).isEmpty ? nil : .singleScrolling
+        let summary = info(in: text)
+        return summary.scroll > 0 ? summary.selected : nil
     }
 
-    /// Splits the note body into raw Markdown chunks for `mode`.
-    static func chunks(in text: String, mode: SlideSplitMode) -> [String] {
-        let (_, body) = splitFrontMatter(text)
-        let trimmedBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedBody.isEmpty else { return [] }
-        switch mode {
-        case .singleScrolling:
-            return [trimmedBody]
-        case .dividers:
-            return splitLines(body) { trimmed in trimmed == "---" }
-        case .heading1:
-            return splitAtHeading(body, prefix: "# ")
-        case .heading2:
-            return splitAtHeading(body, prefix: "## ")
-        }
-    }
-
-    /// Builds a `SlideDeckInfo` using `mode`.
+    /// Builds a `SlideDeckInfo` using `mode` by asking the core to patch the note snapshot when needed.
     static func deck(notePath: String, text: String, mode: SlideSplitMode, knowledge: KnowledgeBackend) throws -> SlideDeckInfo {
-        if mode == .dividers {
-            return try knowledge.slides(notePath: notePath, text: text)
-        }
-        let (frontMatter, _) = splitFrontMatter(text)
-        let parts = chunks(in: text, mode: mode)
-        guard !parts.isEmpty else {
-            return SlideDeckInfo(aspect: "16:9", theme: "default", rtl: MarkdownStyler.startsRightToLeft(text), slides: [])
-        }
-        if mode != .singleScrolling, parts.count > 1 {
-            let prepared = frontMatter + parts.joined(separator: "\n\n---\n\n")
-            return try knowledge.slides(notePath: notePath, text: prepared)
-        }
-        // Single scrolling slide or a single heading section: keep all content in one slide.
-        let base = try knowledge.slides(notePath: notePath, text: text)
-        let source = parts[0]
-        let (visible, notes) = extractSpeakerNotes(source)
-        let html = knowledge.markdownHTML(visible, notePath: notePath, theme: base.theme)
-            ?? StubMarkdown.html(visible, resolve: { _ in nil })
-        let slide = SlideEntry(start: 0, end: (source as NSString).length, html: html, notes: notes)
-        return SlideDeckInfo(aspect: base.aspect, theme: base.theme, rtl: base.rtl, slides: [slide])
+        let source = patch(in: text, mode: mode).map { applying($0, to: text) } ?? text
+        return try knowledge.slides(notePath: notePath, text: source)
     }
 
     // A scrollable deck must use the same note-free HTML as the audience display.
@@ -140,81 +91,18 @@ enum SlideSplitter {
     }
 
     static func lumenDeck(notePath: String, text: String, mode: SlideSplitMode, knowledge: KnowledgeBackend) throws -> SlideDeckInfo {
-        let original = try knowledge.slides(notePath: notePath, text: text)
-        switch mode {
-        case .dividers: return original
-        case .singleScrolling: return scrolling(original)
-        case .heading1, .heading2:
-            guard chunks(in: text, mode: mode).count > 1 else { return original }
-            let split = try deck(notePath: notePath, text: text, mode: mode, knowledge: knowledge)
-            // A heading inside a multiline speaker comment must not turn its tail into slide content.
-            let notes = split.slides.map(\.notes).joined(separator: "\n")
-            guard original.slides.allSatisfy({ $0.notes.isEmpty || notes.contains($0.notes) }) else { return original }
-            return split
-        }
+        try deck(notePath: notePath, text: text, mode: mode, knowledge: knowledge)
     }
 
-    private static func splitLines(_ body: String, isDivider: (String) -> Bool) -> [String] {
-        var result: [String] = []
-        var current: [String] = []
-        var inFence = false
-        for line in body.components(separatedBy: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                inFence.toggle()
-                current.append(line)
-                continue
-            }
-            if !inFence && isDivider(trimmed) {
-                let chunk = current.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-                if !chunk.isEmpty { result.append(chunk) }
-                current = []
-            } else {
-                current.append(line)
-            }
-        }
-        let tail = current.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !tail.isEmpty { result.append(tail) }
-        return result
-    }
-
-    private static func splitAtHeading(_ body: String, prefix: String) -> [String] {
-        var result: [String] = []
-        var current: [String] = []
-        var inFence = false
-        for line in body.components(separatedBy: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                inFence.toggle()
-                current.append(line)
-                continue
-            }
-            if !inFence && trimmed.hasPrefix(prefix) {
-                let chunk = current.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-                if !chunk.isEmpty { result.append(chunk) }
-                current = [line]
-            } else {
-                current.append(line)
-            }
-        }
-        let tail = current.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !tail.isEmpty { result.append(tail) }
-        return result
-    }
-
-    private static func extractSpeakerNotes(_ chunk: String) -> (visible: String, notes: String) {
-        var visible: [String] = []
-        var notes: [String] = []
-        var inNotes = false
-        for line in chunk.components(separatedBy: "\n") {
-            if line.lowercased().hasPrefix("note:") {
-                inNotes = true
-                notes.append(String(line.dropFirst(5)))
-                continue
-            }
-            if inNotes { notes.append(line) } else { visible.append(line) }
-        }
-        return (visible.joined(separator: "\n"), notes.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+    /// Slide counts for every split choice from the core's single-pass `slide_split_info`.
+    static func counts(in text: String) -> [SlideSplitMode: Int] {
+        let summary = info(in: text)
+        return [
+            .dividers: summary.breaks,
+            .heading1: summary.headingOne,
+            .heading2: summary.headingTwo,
+            .singleScrolling: summary.scroll,
+        ]
     }
 }
 
@@ -291,10 +179,13 @@ final class PresentationHost {
 enum SlidePage {
     /// One slide as a page; sizes are in `vw`, so the slide scales with its view.
     /// When `scrolling` is true (`SlideSplitMode.singleScrolling`), the whole note scrolls vertically.
-    static func document(_ slide: SlideEntry, deck: SlideDeckInfo, colors: Tokens.Color, scrolling: Bool = false) -> String {
+    static func document(_ slide: SlideEntry, deck: SlideDeckInfo, colors: Tokens.Color, scrolling: Bool = false, lumenPaper: Bool = false) -> String {
         var background = ReadingPage.hex(colors.surface)
         var text = ReadingPage.hex(colors.onSurface)
         var accent = ReadingPage.hex(colors.accent)
+        if lumenPaper {
+            (background, text, accent) = ("#FBFAF6", "#1B1F2A", "#2F5BD3")
+        }
         switch deck.theme {
         case "dark": (background, text, accent) = ("#16161a", "#f2f2f4", "#8ab4ff")
         case "contrast": (background, text, accent) = ("#000000", "#ffffff", "#ffd60a")
@@ -327,10 +218,13 @@ enum SlidePage {
         \(ReadingPage.css(colors))
         \(ReadingRender.css(colors))
         \(layoutCSS)
+        \(lumenPaper ? "article { color: \(text); background: \(background); } article h1, article h2, article h3 { color: inherit; font-family: Georgia, serif; }" : "")
         h1 { font-size: 5vw; line-height: 1.15; } h2 { font-size: 4vw; line-height: 1.2; } h3 { font-size: 3.2vw; line-height: 1.25; }
         a { color: \(accent); }
         img, svg { max-height: 40vw; }
         pre, code { font-size: 1.9vw; }
+        /* The reading page sets tag chips in px; on a slide they scale with its text, so a thumbnail keeps them small. */
+        a.tag { font-size: 0.85em; line-height: 1.5; padding: 0 0.4em; border-radius: 0.35em; }
         </style>
         </head>
         <body><article>\(slide.html)</article></body>
@@ -474,7 +368,7 @@ struct AudienceSlideView: View {
                 if let deck = host.deck, let slide = host.current, !host.blackout {
                     let size = fit(deck.aspectRatio, in: geometry.size)
                     ZStack {
-                        SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide),
+                        SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide, lumenPaper: LumenSlides.isOn),
                                      scrollable: host.isScrollingSlide)
                         if !host.ink.strokes.isEmpty && !(localPen && host.penOn) {
                             let scale = size.width / max(1, host.inkCanvasSize.width)
@@ -505,12 +399,27 @@ struct SlideShowView: View {
     let library: LibraryBackend
     let notePath: String
     let text: String
+    var onApplyEdit: ((CoreTextEdit) -> Void)? = nil
     let onClose: () -> Void
 
     @Environment(\.inkColors) private var colors
     @State private var host = PresentationHost.shared
+    @State private var currentText: String
     @State private var splitMode: SlideSplitMode = .dividers
     @State private var choosingSplit = false
+    @State private var counts: [SlideSplitMode: Int]?
+    @State private var splitWarning: String?
+    @State private var selectedSlide: Int?
+
+    init(library: LibraryBackend, notePath: String, text: String,
+         onApplyEdit: ((CoreTextEdit) -> Void)? = nil, onClose: @escaping () -> Void) {
+        self.library = library
+        self.notePath = notePath
+        self.text = text
+        self.onApplyEdit = onApplyEdit
+        self.onClose = onClose
+        _currentText = State(initialValue: text)
+    }
     @State private var failure: String?
     @State private var started = Date()
     @Environment(\.isSceneCaptured) private var sceneCaptured
@@ -536,10 +445,10 @@ struct SlideShowView: View {
 
     var body: some View {
         Group {
-            if choosingSplit {
-                splitChooser
+            if choosingSplit && !LumenSlides.isOn {
+                classicSplitChooser
             } else if let preview, LumenSlides.isOn {
-                LumenDeckGrid(title: LibraryPath.stem(notePath), deck: preview, colors: colors,
+                LumenDeckGrid(title: LibraryPath.stem(notePath), deck: preview, colors: colors, mode: splitMode, selected: $selectedSlide,
                               edit: close, split: { choosingSplit = true }, export: { pdfPanel = true },
                               present: { begin(preview, at: $0) })
             } else if host.deck != nil {
@@ -582,20 +491,40 @@ struct SlideShowView: View {
         .task {
             focused = true
             host.colors = colors
+            let info = await Task.detached(priority: .userInitiated) { [currentText] in
+                SlideSplitter.info(in: currentText)
+            }.value
+            guard !Task.isCancelled else { return }
+            counts = [
+                .dividers: info.breaks,
+                .heading1: info.headingOne,
+                .heading2: info.headingTwo,
+                .singleScrolling: info.scroll,
+            ]
             if LumenSlides.isOn {
-                if let mode = SlideSplitter.previewMode(in: text) {
-                    await loadDeck(mode: mode)
+                if info.scroll > 0 {
+                    await loadDeck(mode: info.selected)
                 } else {
                     failure = KL.tr("There are no slides in this note.")
                 }
-            } else if SlideSplitter.hasDividers(in: text) {
-                await loadDeck(mode: .dividers)
+            } else if info.scroll == 0 {
+                failure = KL.tr("There are no slides in this note.")
+            } else if info.selected != .dividers || info.breaks > 1 {
+                await loadDeck(mode: info.selected)
             } else {
                 choosingSplit = true
             }
         }
         .interactiveDismissDisabled(LumenSlides.isOn && !host.marks.isEmpty)
         .overlay { if makingPDF { ProgressView().padding().background(.regularMaterial, in: Capsule()) } }
+        .sheet(isPresented: AppLockController.shared.protectedPresentation(
+            Binding(get: { LumenSlides.isOn && choosingSplit }, set: { choosingSplit = $0 }), blocked: false
+        )) {
+            splitChooser
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .inkThemed()
+        }
         .sheet(isPresented: AppLockController.shared.protectedPresentation($pdfPanel, blocked: false)) {
             SlidePDFPanel(hasMarks: !host.marks.isEmpty, captured: sharedScreen) { options in
                 pdfPanel = false
@@ -636,22 +565,48 @@ struct SlideShowView: View {
         timer = SlideTimer(now: started)
     }
 
-    private func buildDeck(_ mode: SlideSplitMode, knowledge: KnowledgeBackend) throws -> SlideDeckInfo {
+    private func buildDeck(_ mode: SlideSplitMode, source: String, knowledge: KnowledgeBackend) async throws -> SlideDeckInfo {
         if LumenSlides.isOn {
-            return try SlideSplitter.lumenDeck(notePath: notePath, text: text, mode: mode, knowledge: knowledge)
+            let backend = UncheckedSendable(knowledge)
+            return try await Task.detached(priority: .userInitiated) { [notePath] in
+                try SlideSplitter.lumenDeck(notePath: notePath, text: source, mode: mode, knowledge: backend.value)
+            }.value
         }
-        return try SlideSplitter.deck(notePath: notePath, text: text, mode: mode, knowledge: knowledge)
+        return try SlideSplitter.deck(notePath: notePath, text: source, mode: mode, knowledge: knowledge)
+    }
+
+    private func chooseSplit(_ mode: SlideSplitMode) async {
+        let summary = SlideSplitter.info(in: currentText)
+        if let edit = SlideSplitter.patch(in: currentText, mode: mode) {
+            splitWarning = nil
+            currentText = SlideSplitter.applying(edit, to: currentText)
+            if edit.length > 0 || !edit.text.isEmpty {
+                onApplyEdit?(edit)
+            }
+            counts = SlideSplitter.counts(in: currentText)
+            await loadDeck(mode: mode)
+        } else if mode == summary.selected {
+            splitWarning = nil
+            choosingSplit = false
+            await loadDeck(mode: mode)
+        } else {
+            // Preserve unknown or ambiguous YAML front matter without overwriting it.
+            splitWarning = LumenSlidesStrings.tr("This note has a custom slides property in its front matter, so the split was left unchanged.")
+        }
     }
 
     private func loadDeck(mode: SlideSplitMode) async {
         generation = UUID()
+        let request = generation
+        selectedSlide = nil
         choosingSplit = false
         preview = nil
         splitMode = mode
         failure = nil
         do {
             guard let knowledge = library.knowledge else { return }
-            let deck = try buildDeck(mode, knowledge: knowledge)
+            let deck = try await buildDeck(mode, source: currentText, knowledge: knowledge)
+            guard !Task.isCancelled, generation == request else { return }
             guard !deck.slides.isEmpty else { failure = KL.tr("There are no slides in this note."); return }
             if LumenSlides.isOn {
                 preview = deck
@@ -660,27 +615,35 @@ struct SlideShowView: View {
             }
             await prerender(deck, mode: mode)
         } catch {
+            guard !Task.isCancelled, generation == request else { return }
             failure = error.userMessage
         }
     }
 
     @ViewBuilder
     private var splitChooser: some View {
-        if LumenSlides.isOn {
-            ScrollView {
-                LumenSlideSplitChooser(
-                    modes: SlideSplitter.hasDividers(in: text) ? SlideSplitMode.allCases : SlideSplitMode.choices,
-                    count: { SlideSplitter.chunks(in: text, mode: $0).count },
-                    onChoose: { mode in Task { await loadDeck(mode: mode) } },
-                    onCancel: {
-                        if preview != nil || failure != nil { choosingSplit = false } else { close() }
-                    }
-                )
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .defaultScrollAnchor(.center, for: .alignment)
-        } else {
-            classicSplitChooser
+        ScrollView {
+            LumenSlideSplitChooser(
+                modes: SlideSplitMode.allCases, count: { counts?[$0] },
+                current: preview == nil ? nil : splitMode, loading: counts == nil,
+                warning: splitWarning,
+                onChoose: { mode in Task { await chooseSplit(mode) } },
+                onCancel: {
+                    splitWarning = nil
+                    choosingSplit = false
+                }
+            )
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .defaultScrollAnchor(.center, for: .alignment)
+        .background(colors.surfaceGrouped.ignoresSafeArea())
+        .task {
+            guard counts == nil else { return }
+            let snapshot = currentText
+            let values = await Task.detached(priority: .userInitiated) {
+                SlideSplitter.counts(in: snapshot)
+            }.value
+            if !Task.isCancelled { counts = values }
         }
     }
 
@@ -696,9 +659,9 @@ struct SlideShowView: View {
             }
             VStack(spacing: Tokens.Spacing.s2) {
                 ForEach(SlideSplitMode.choices) { mode in
-                    let count = SlideSplitter.chunks(in: text, mode: mode).count
+                    let count = counts?[mode] ?? SlideSplitter.info(in: currentText).count(for: mode)
                     InkTapArea {
-                        Task { await loadDeck(mode: mode) }
+                        Task { await chooseSplit(mode) }
                     } label: {
                         HStack(spacing: Tokens.Spacing.s3) {
                             Image(systemName: mode.systemImage)
@@ -731,11 +694,11 @@ struct SlideShowView: View {
     }
 
     private var splitModeMenu: some View {
-        let modes: [SlideSplitMode] = SlideSplitter.hasDividers(in: text) ? SlideSplitMode.allCases : SlideSplitMode.choices
+        let modes: [SlideSplitMode] = SlideSplitter.hasDividers(in: currentText) ? SlideSplitMode.allCases : SlideSplitMode.choices
         return InkMenuButton {
             ForEach(modes) { mode in
                 InkMenuItemButton {
-                    Task { await loadDeck(mode: mode) }
+                    Task { await chooseSplit(mode) }
                 } label: {
                     Label {
                         Text(mode.titleKey, tableName: "Knowledge")
@@ -772,7 +735,7 @@ struct SlideShowView: View {
         let request = generation
         let pending = ReadingRender.pending(in: deck.slides.map(\.html).joined())
         guard await ReadingRender.fill(pending, library: library), let knowledge = library.knowledge,
-              let fresh = try? buildDeck(mode, knowledge: knowledge) else { return }
+              request == generation, let fresh = try? await buildDeck(mode, source: currentText, knowledge: knowledge) else { return }
         guard request == generation, !fresh.slides.isEmpty else { return }
         if preview != nil { preview = fresh; return }
         guard host.deck != nil else { return }
@@ -968,7 +931,7 @@ struct SlideShowView: View {
             if let deck = host.deck, let slide = host.current {
                 let size = CGSize(width: width, height: width / deck.aspectRatio)
                 ZStack {
-                    SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide),
+                    SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide, lumenPaper: LumenSlides.isOn),
                                  scrollable: host.isScrollingSlide)
                     if !host.isScrollingSlide {
                         SlideInkCanvas(host: host, size: size)
@@ -1011,7 +974,7 @@ struct SlideShowView: View {
                     .accessibilityIdentifier("slides.presenter.export")
             }
             if let deck = host.deck, let next = host.next {
-                SlideWebView(html: SlidePage.document(next, deck: deck, colors: host.colors))
+                SlideWebView(html: SlidePage.document(next, deck: deck, colors: host.colors, lumenPaper: LumenSlides.isOn))
                     .aspectRatio(deck.aspectRatio, contentMode: .fit)
                     .frame(maxWidth: wide ? .infinity : 180)
                     .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous))
@@ -1029,7 +992,7 @@ struct SlideShowView: View {
                     if let deck = host.deck, let slide = host.current {
                         let width = geometry.size.width * 0.6
                         ZStack {
-                            SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide),
+                            SlideWebView(html: SlidePage.document(slide, deck: deck, colors: host.colors, scrolling: host.isScrollingSlide, lumenPaper: LumenSlides.isOn),
                                          scrollable: host.isScrollingSlide)
                             if !host.isScrollingSlide {
                                 SlideInkCanvas(host: host, size: CGSize(width: width, height: width / deck.aspectRatio))
@@ -1065,7 +1028,7 @@ struct SlideShowView: View {
                 VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
                     Text(k: "Next").font(.caption).foregroundStyle(.white.opacity(0.6))
                     if let deck = host.deck, let next = host.next {
-                        SlideWebView(html: SlidePage.document(next, deck: deck, colors: host.colors))
+                        SlideWebView(html: SlidePage.document(next, deck: deck, colors: host.colors, lumenPaper: LumenSlides.isOn))
                             .aspectRatio(deck.aspectRatio, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.s))
                     } else {

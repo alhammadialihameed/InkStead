@@ -15,6 +15,8 @@ public struct InkSearchField: View {
     private let prompt: Text
     private let cancelLabel: Text
     private let shortcut: Bool
+    private let softFill: Bool
+    @Environment(\.inkSoftSearchFields) private var softSearchFields
     private let onSubmit: () -> Void
     private let focus: FocusState<Bool>.Binding?
     private let fieldIdentifier: String?
@@ -32,6 +34,7 @@ public struct InkSearchField: View {
     ///   - prompt: what is searched ("Search notes and handwriting"); also what VoiceOver reads.
     ///   - cancelLabel: the word beside the field while typing ("Cancel").
     ///   - shortcut: ⌘K focuses the field (the iPad sidebar).
+    ///   - softFill: use a soft neutral fill without the resting edge. The keyboard focus ring stays.
     ///   - focus: the screen's own focus for the field (focus on open); nil keeps it inside.
     ///   - fieldIdentifier: the accessibility identifier of the text field itself, for UI tests that type into it.
     public init(
@@ -41,6 +44,7 @@ public struct InkSearchField: View {
         shortcut: Bool = false,
         focus: FocusState<Bool>.Binding? = nil,
         fieldIdentifier: String? = nil,
+        softFill: Bool = false,
         onSubmit: @escaping () -> Void = {}
     ) {
         self.focus = focus
@@ -49,6 +53,7 @@ public struct InkSearchField: View {
         self.prompt = prompt
         self.cancelLabel = cancelLabel
         self.shortcut = shortcut
+        self.softFill = softFill
         self.onSubmit = onSubmit
     }
 
@@ -84,7 +89,7 @@ public struct InkSearchField: View {
     }
 
     private func field(_ look: InkSearchLook) -> some View {
-        InkSearchBox(look: look, focused: isFocused) {
+        InkSearchBox(look: look, focused: isFocused, softFill: softFill || softSearchFields) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(look.icon)
                 // The magnifier is not mirrored in right to left.
@@ -185,6 +190,7 @@ struct InkSearchLook: Equatable {
 struct InkSearchBox<Content: View>: View {
     let look: InkSearchLook
     var focused = false
+    var softFill = false
     @ViewBuilder let content: Content
 
     @Environment(\.inkEInk) private var eink
@@ -195,8 +201,10 @@ struct InkSearchBox<Content: View>: View {
             .padding(.horizontal, Tokens.Spacing.s3)
             .padding(.vertical, Tokens.Spacing.s2)
             .frame(maxWidth: .infinity, minHeight: eink ? Tokens.Size.hitTargetEink : Tokens.Size.hitTarget, alignment: .leading)
-            .background(shape.fill(look.fill))
-            .overlay(shape.strokeBorder(look.edge, lineWidth: 1))
+            .background(shape.fill(softFill ? look.icon.opacity(0.10) : look.fill))
+            .overlay {
+                if !softFill { shape.strokeBorder(look.edge, lineWidth: 1) }
+            }
             .modifier(InkFocusRing(shape: shape, color: look.focus, isFocused: focused))
     }
 }

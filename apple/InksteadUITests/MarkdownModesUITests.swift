@@ -20,6 +20,7 @@ final class MarkdownModesUITests: XCTestCase {
         // The iPad in landscape, where its sidebar (with Settings) shows beside the content.
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
+        app.launchArguments += ["-lumen.fresh"]
         app.launchArguments += ["-demo.seed"] + UITestLaunch.fresh()
         if simpleDefault {
             app.launchArguments += ["-markdown.editorMode", "simple"]

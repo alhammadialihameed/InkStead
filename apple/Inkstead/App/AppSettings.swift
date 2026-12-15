@@ -573,9 +573,7 @@ enum SyncedSetting {
     }
 }
 
-/// The keys of the Lumen redesign's flags (LumenFlags.swift), one per area. They stay on this device and never sync:
-/// a tester turns an area on for one iPad, not for every device of theirs. LumenFlags reads them from what the app
-/// saved, never from a launch argument.
+/// Retired rollout keys. Keep these separate from editor and navigation preferences.
 enum LumenFlagKey {
     static let shell = "lumen.shell"
     static let firstRun = "lumen.firstRun"

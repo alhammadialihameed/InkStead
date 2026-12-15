@@ -71,7 +71,21 @@ private func outlineItems(_ entries: [OutlineEntry]) -> [DocOutlineItem] {
 
 extension CoreLibraryBackend: DocumentLibrary {
     func openDocument(_ path: String) throws -> DocumentBackend {
-        try CoreDocumentBackend(library.openDocument(path: path), path: path)
+        do {
+            return try CoreDocumentBackend(library.openDocument(path: path), path: path)
+        } catch InksteadError.PdfPasswordRequired {
+            throw PDFPasswordError.required
+        }
+    }
+
+    func openPdfWithPassword(path: String, password: String?) throws -> DocumentBackend {
+        do {
+            return try CoreDocumentBackend(library.openPdfWithPassword(path: path, password: password), path: path)
+        } catch InksteadError.PdfPasswordIncorrect {
+            throw PDFPasswordError.incorrect
+        } catch InksteadError.PdfOpenCancelled {
+            throw PDFPasswordError.cancelled
+        }
     }
 
     func importWebPage(url: String, html: String, into parent: String) throws -> LibraryEntry {

@@ -303,18 +303,15 @@ final class LibraryStore {
                     // The notes' own editor choices go with them (batch 11: MarkdownModes red, a new
                     // "Untitled.md" opened in Advanced).
                     MarkdownEditorModel.forgetAllStoredModes()
-                    // A classic test profile switching to Lumen for the first time
-                    // must not inherit another test's last tab after relaunch.
-                    if TestSwitches.has("-lumen.fresh"), !LumenFlags.shared.shell {
-                        UserDefaults.standard.removeObject(forKey: LumenPhoneTab.lastKey)
-                    }
+                    // A fresh test library starts on Notes even after its launch arguments are removed.
+                    UserDefaults.standard.removeObject(forKey: LumenPhoneTab.lastKey)
                 }
                 #endif
                 folderUnreachable = !sharedOpen && LibraryPlace.folder != nil && !Self.isInFolder
                 // A new library on this iPad starts with the sample notebook;
                 // a picked folder or a shared library never gets it (UI-15).
                 if !sharedOpen, LibraryPlace.folder == nil, CoreBridge.isLinked,
-                   !TestSwitches.has("-demo.seed") {
+                   !TestSwitches.has("-demo.seed"), !TestSwitches.has("-demo.lecture") {
                     sample = SampleNotebook.install(in: LibraryPlace.deviceURL, language: AppSettings.shared.languageCode)
                 }
                 backend = try Perf.measure("launch: open library") {
@@ -322,6 +319,16 @@ final class LibraryStore {
                         path: Self.openLibraryURL.path(percentEncoded: false), cloudFolder: !sharedOpen && Self.isInFolder
                     )
                 }
+                #if DEBUG
+                if TestSwitches.has("-demo.lecture"), TestSwitches.has("-library.reset"),
+                   !sharedOpen, LibraryPlace.folder == nil, let backend {
+                    try DemoContent.seedLecture(backend, arabic: AppSettings.shared.languageCode == "ar")
+                }
+                if TestSwitches.has("-demo.perfLibrary"), TestSwitches.has("-library.reset"),
+                   !sharedOpen, LibraryPlace.folder == nil, let backend {
+                    try DemoContent.seedPerfLibrary(backend)
+                }
+                #endif
             }
             guard let backend else { return }
             // ORG-20: the actions for Siri and Shortcuts use this library.
@@ -932,6 +939,17 @@ final class LibraryStore {
 /// Sample content for screenshots and UI tests (`-demo.seed`). Only fills an
 /// empty library.
 enum DemoContent {
+    #if DEBUG
+    /// Seed once, then relaunch without the reset and seed arguments to measure the populated library.
+    static func seedPerfLibrary(_ backend: LibraryBackend) throws {
+        for number in 1...120 {
+            let title = "Field notes \(number)"
+            let task = number == 120 ? "- [ ] Compare measurements" : ""
+            try write(backend, in: "", title: title, text: "# \(title)\n\nObservations from the lake.\n\n\(task)\n")
+        }
+    }
+    #endif
+
     /// The performance notebook: 50 pages of handwriting, made by the core.
     static func seedPerfNotebook(_ backend: LibraryBackend) {
         #if canImport(InksteadCore)
@@ -1026,6 +1044,47 @@ enum DemoContent {
             _ = try backend.createNotebook(in: school.path, title: "Physics: lectures")
             _ = try backend.createNotebook(in: "", title: "Sketchbook")
 
+            let reader = TestSwitches.has("-demo.readerParity")
+            let results = reader ? """
+
+
+                > [!NOTE]
+                > Measure from the pivot to the centre of the bob.
+
+                ## Measurements
+
+                | Length | Ten swings | Period |
+                | --- | --- | --- |
+                | 0.25 m | 10.1 s | 1.01 s |
+                | 0.50 m | 14.2 s | 1.42 s |
+                | 1.00 m | 20.0 s | 2.00 s |
+
+                The longest string took almost twice as long as the shortest. Measure the distance to the centre of the bob before the next trial.
+                """ : ""
+            let arabic = reader ? """
+
+
+                > [!NOTE]
+                > نقيس طول الخيط من نقطة التعليق إلى مركز الكرة.
+
+                ## تجربة البندول
+
+                نعلّق كرة صغيرة بخيط خفيف، ثم نزيحها قليلاً عن موضع التوازن ونتركها تتحرك من دون دفع. نبدأ القياس عند عبورها المنتصف.
+
+                - [x] تثبيت الخيط وقياس طوله
+                - [ ] تسجيل زمن عشر ذبذبات
+                - [ ] تكرار القياس ثلاث مرات
+
+                ## النتائج
+
+                | طول الخيط | زمن عشر ذبذبات |
+                | --- | --- |
+                | ربع متر | ١٠ ثوانٍ |
+                | نصف متر | ١٤ ثانية |
+                | متر واحد | ٢٠ ثانية |
+
+                عندما زاد طول الخيط إلى أربعة أضعاف تضاعف الزمن الدوري تقريباً. سنقارن النتائج في المحاضرة المقبلة.
+                """ : ""
             try write(backend, in: labs.path, title: "The pendulum", text: """
                 ---
                 course: Physics 2
@@ -1049,7 +1108,7 @@ enum DemoContent {
                 The period of a small swing depends only on the length: **T = 2π√(L/g)**. Damping is covered in [[Damping]].
 
                 #lab #physics/mechanics
-                """)
+                """ + results)
             try write(backend, in: school.path, title: "Simple harmonic motion", text: """
                 # Simple harmonic motion
 
@@ -1072,7 +1131,7 @@ enum DemoContent {
                 الحركة التوافقية البسيطة هي حركة تتناسب فيها القوة المعيدة مع الإزاحة. راجع [[Simple harmonic motion]].
 
                 #فيزياء
-                """)
+                """ + arabic)
         } catch {
             // Sample content is best effort.
         }

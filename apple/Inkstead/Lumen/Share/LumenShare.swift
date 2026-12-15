@@ -36,6 +36,8 @@ struct LumenExportFormatPicker<Value: Hashable>: View {
     @Environment(\.inkColors) private var colors
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    var contrast = LumenControlContrast()
+
     private var chosen: LumenExportFormat<Value>? { formats.first { $0.value == selection } }
 
     var body: some View {
@@ -80,7 +82,7 @@ struct LumenExportFormatPicker<Value: Hashable>: View {
             .padding(.vertical, Tokens.Spacing.s2)
             .padding(.horizontal, Tokens.Spacing.s1)
             .inkSelected(isOn, in: RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous),
-                         unselectedFill: colors.surfaceRaised)
+                         unselectedFill: colors.surfaceRaised, selectedFill: colors.tintSoft, edgeWidth: contrast.edgeWidth)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(format.name)

@@ -2090,6 +2090,29 @@
         }
       }
     },
+    "Could not access the AI log." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذر الوصول إلى سجل الذكاء الاصطناعي."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not access the AI log."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het AI-log is niet toegankelijk."
+          }
+        }
+      }
+    },
     "Default format" : {
       "extractionState" : "manual",
       "localizations" : {

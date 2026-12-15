@@ -81,6 +81,21 @@ struct LumenImportBannerArt: View {
 /// The fixed colours of the Import board's source tiles (category colours with a white symbol, the same in every
 /// theme), by the board's own source.
 enum LumenImportArt {
+    static func history(_ source: String) -> (String, LumenTileHue) {
+        switch source {
+        case "folder": ("folder", .purple)
+        case "archive", "encrypted_archive", "backup", "pack": ("archivebox", .navy)
+        case "app_export": ("square.and.arrow.down", .green)
+        case "notebook": ("pencil.line", .blue)
+        case "onenote": ("book.closed", .purple)
+        case "office": ("display", .cobalt)
+        case "pdf-notebook", "pdf_export": ("doc.richtext", .red)
+        case "recording", "spoken_recording": ("waveform", .orange)
+        case "web_page": ("globe", .teal)
+        default: ("doc", .gray)
+        }
+    }
+
     // ink-content-begin: the Import board's source tiles, category colours that are the same in every theme
     static let symbol = Color(hex: 0xFFFFFF)
 
@@ -99,16 +114,19 @@ enum LumenImportArt {
 
 /// The two notebook formats need different pickers and recording options.
 enum LumenImportSource: Hashable {
-    case appleNotes, notebooks, app(ImportApp)
+    case appleNotes, notebooks, pdfs, archive, office, app(ImportApp)
 
     static let ordered: [Self] = [
-        .appleNotes, .app(.onenote), .notebooks, .app(.noteful), .app(.starnote),
-        .app(.obsidian), .app(.niman), .app(.evernote), .app(.other)
+        .appleNotes, .app(.onenote), .notebooks, .pdfs, .app(.obsidian), .app(.evernote),
+        .archive, .office, .app(.other)
     ]
+    static let additional: [Self] = [.app(.niman)]
+
 
     var routes: [ImportApp] {
         switch self {
-        case .appleNotes: [.other]
+        case .appleNotes, .archive, .office: [.other]
+        case .pdfs: [.noteful, .starnote]
         case .notebooks: [.goodnotes, .notability]
         case .app(let app): [app]
         }
@@ -116,9 +134,11 @@ enum LumenImportSource: Hashable {
 
     static func matching(_ query: String) -> [Self] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return ordered }
+        guard !needle.isEmpty else { return ordered + additional }
         let matches = Set(ImportApp.groups(matching: needle).flatMap(\.apps))
-        return ordered.filter { source in
+        return (ordered + additional).filter { source in
+            if source == .archive { return (LumenImportStrings.tr("Inkstead archive") + " zip age").localizedCaseInsensitiveContains(needle) }
+            if source == .office { return (LumenImportStrings.tr("Word, PowerPoint and Excel") + " docx pptx xlsx").localizedCaseInsensitiveContains(needle) }
             if source == .appleNotes {
                 return LumenImportStrings.tr("Apple Notes").localizedCaseInsensitiveContains(needle)
                     || "Apple Notes".localizedCaseInsensitiveContains(needle)
@@ -136,48 +156,55 @@ struct LumenImportSourceCard: View {
     let standing: Bool
     var source: LumenImportSource?
     var selected = false
+    var contrast = LumenControlContrast()
 
     private var title: String {
         switch source {
         case .appleNotes: LumenImportStrings.tr("Apple Notes")
         case .notebooks: LumenImportStrings.tr("Goodnotes and Notability")
+        case .pdfs: LumenImportStrings.tr("Noteful, StarNote and other PDFs")
+        case .archive: LumenImportStrings.tr("Inkstead archive")
+        case .office: LumenImportStrings.tr("Word, PowerPoint and Excel")
+        case .app(.obsidian): LumenImportStrings.tr("Obsidian or a Markdown folder")
         default: app.name
         }
     }
 
     @Environment(\.inkColors) private var colors
 
+    private var art: (String, Color) {
+        switch source {
+        case .appleNotes: ("note.text", LumenTileHue.yellow.fill)
+        case .archive: ("archivebox", LumenTileHue.navy.fill)
+        case .office: ("display", LumenTileHue.cobalt.fill)
+        default: (LumenImport.symbol(app), LumenImportArt.tile(app))
+        }
+    }
+
+    private var detail: String {
+        switch source {
+        case .appleNotes: LumenImportStrings.tr("PDF, Markdown or HTML")
+        case .archive: ".zip, .zip.age"
+        case .office: ".docx, .pptx, .xlsx"
+        case .pdfs: LumenImportStrings.tr("Exported PDF notebooks")
+        default: LumenImport.what(app)
+        }
+    }
+
     private var icon: some View {
-        Image(systemName: source == .appleNotes ? "note.text" : LumenImport.symbol(app))
-            .font(.system(size: 20, weight: .medium))
-            .foregroundStyle(LumenImportArt.symbol)
+        Image(systemName: art.0).font(.system(size: 20, weight: .medium))
+            .foregroundStyle(contrast.needsEdge ? colors.onSurface : LumenImportArt.symbol)
             .frame(width: 44, height: 44)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumenImportArt.tile(app)))
+            .background(contrast.needsEdge ? colors.surfaceSunken : art.1, in: RoundedRectangle(cornerRadius: 13))
             .accessibilityHidden(true)
     }
 
-    @ViewBuilder private var labels: some View {
-        if source == .appleNotes {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                Text(verbatim: LumenImportStrings.tr("PDF, Markdown or HTML"))
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(colors.onSurface)
-                Text(verbatim: LumenImport.what(app))
-                    .font(.footnote)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+    private var labels: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: title).font(.callout.weight(.semibold)).foregroundStyle(colors.onSurface)
+            Text(verbatim: detail).font(.footnote).foregroundStyle(colors.onSurfaceMuted)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {
@@ -196,8 +223,8 @@ struct LumenImportSourceCard: View {
         }
         .padding(standing ? 16 : 14)
         .frame(maxWidth: .infinity, minHeight: standing ? 132 : 68, alignment: .topLeading)
-        .inkSelected(selected, in: shape, unselectedFill: colors.surfaceRaised)
-        .overlay { if !selected { shape.strokeBorder(colors.outline, lineWidth: 1) } }
+        .inkSelected(selected, in: shape, unselectedFill: colors.surfaceRaised, selectedFill: colors.tintSoft, edgeWidth: contrast.edgeWidth)
+        .overlay { if !selected && contrast.needsEdge { shape.strokeBorder(colors.outlineStrong, lineWidth: 1) } }
         .contentShape(shape)
     }
 }

@@ -18,10 +18,19 @@ final class LumenShellTests: XCTestCase {
 
     // MARK: Flag off: the old shell, as it was
 
-    func testTheShellFlagIsOffByDefault() {
-        let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenShellTests")!, savedValues: [:], allOn: false, launched: [])
-        XCTAssertFalse(flags.shell)
-        XCTAssertTrue(flags.showsExtraPlaces, "without the Lumen shell every place shows")
+    func testLumenEdgesFollowContrastAndNonColourCues() {
+        for increased in [true, false] {
+            for differentiate in [true, false] {
+                for eink in [true, false] {
+                    XCTAssertEqual(LumenControlContrast.requiresEdge(increased: increased, differentiate: differentiate, eink: eink),
+                                   increased || differentiate || eink)
+                }
+            }
+        }
+    }
+
+    func testShellUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.shell)
     }
 
     func testTheOldSidebarAndTabsAreUnchanged() {
@@ -37,40 +46,22 @@ final class LumenShellTests: XCTestCase {
         XCTAssertEqual(PhoneSectionRoute.destination(.today).tab, .today)
     }
 
-    // MARK: Flags from launch arguments (Debug)
-
-    func testAreaArgumentsTurnSingleAreasOn() {
-        XCTAssertEqual(LumenFlags.argument(for: .shell), "-lumen.shell")
-        XCTAssertEqual(LumenFlags.argument(for: .extraPlaces), "-lumen.extraPlaces")
-        let arguments: Set = ["-lumen.shell"]
-        let launched = LumenFlags.launchedAreas(has: arguments.contains)
-        XCTAssertEqual(launched, [.shell])
-        let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenShellTests")!, savedValues: [:], allOn: false, launched: launched)
-        XCTAssertTrue(flags.shell)
-        XCTAssertFalse(flags.library)
-        XCTAssertFalse(flags.showsExtraPlaces, "the extra places hide under the Lumen shell")
-        let both = LumenFlags(defaults: UserDefaults(suiteName: "LumenShellTests")!, savedValues: [:], allOn: false,
-                              launched: LumenFlags.launchedAreas(has: ["-lumen.shell", "-lumen.extraPlaces"].contains))
-        XCTAssertTrue(both.showsExtraPlaces)
-        XCTAssertTrue(LumenFlags.launchedAreas(has: { _ in false }).isEmpty)
-    }
-
     // MARK: Places
 
-    func testTheSidebarShowsTheFirstReleasePlaces() {
+    func testTheSidebarKeepsTrashInBothLayouts() {
         XCTAssertEqual(LumenShellPlaces.topGroup, [.search, .today, .recent, .pinned, .allNotes])
         XCTAssertEqual(LumenShellPlaces.moreGroup(showsExtraPlaces: false), [.trash], "Trash stays: deleting stays undoable")
         XCTAssertFalse(LumenShellPlaces.showsTags(showsExtraPlaces: false))
-        XCTAssertFalse(LumenShellPlaces.showsKnowledge(showsExtraPlaces: false))
+        XCTAssertFalse(LumenShellPlaces.showsSavedViews(showsExtraPlaces: false))
         XCTAssertEqual(LumenShellPlaces.moreGroup(showsExtraPlaces: true), [.voiceNotes, .study, .tasks, .trash])
         XCTAssertTrue(LumenShellPlaces.showsTags(showsExtraPlaces: true))
-        XCTAssertTrue(LumenShellPlaces.showsKnowledge(showsExtraPlaces: true))
+        XCTAssertTrue(LumenShellPlaces.showsSavedViews(showsExtraPlaces: true))
     }
 
-    func testTheTabsAreTodayNotesSearch() {
+    func testFullAndReducedPhoneTabs() {
         XCTAssertEqual(LumenShellPlaces.phoneTabs(showsExtraPlaces: false), [.today, .notes, .search])
         XCTAssertEqual(LumenShellPlaces.phoneTabs(showsExtraPlaces: true),
-                       [.today, .notes, .search, .study, .tasks, .voice])
+                       [.today, .notes, .study, .tasks, .voice])
         for tab in LumenPhoneTab.allCases {
             XCTAssertFalse(tab.title.isEmpty, tab.rawValue)
             XCTAssertNotNil(UIImage(systemName: tab.systemImage), tab.systemImage)
@@ -94,6 +85,8 @@ final class LumenShellTests: XCTestCase {
         }
         XCTAssertEqual(dest(.today, false).0, .today)
         XCTAssertEqual(dest(.search, false).0, .search)
+        XCTAssertEqual(dest(.search, true).0, .notes)
+        XCTAssertEqual(dest(.search, true).1, [.section(.search)])
         XCTAssertEqual(dest(.allNotes, false).0, .notes)
         XCTAssertEqual(dest(.allNotes, false).1, [.folder("")])
         XCTAssertEqual(dest(.trash, false).1, [.section(.trash)])
@@ -127,6 +120,15 @@ final class LumenShellTests: XCTestCase {
     func testTheLumenPhoneShellBuildsWithTheExtraPlaces() throws {
         let window = try host(LumenPhoneRootView(showsExtraPlaces: true))
         XCTAssertGreaterThan(window.rootViewController?.view.subviews.count ?? 0, 0)
+    }
+
+    func testSidebarRowStacksAndCapsIconAtAccessibilitySizes() {
+        XCTAssertFalse(LumenSidebarLayout.stacksHeader(.large))
+        XCTAssertFalse(LumenSidebarLayout.stacksHeader(.xxxLarge))
+        XCTAssertTrue(LumenSidebarLayout.stacksHeader(.accessibility1))
+        XCTAssertTrue(LumenSidebarLayout.stacksHeader(.accessibility5))
+        XCTAssertEqual(LumenSidebarLayout.iconWidth(scaled: 22, typeSize: .large), 22)
+        XCTAssertEqual(LumenSidebarLayout.iconWidth(scaled: 68, typeSize: .accessibility5), LumenSidebarLayout.maxIconWidth)
     }
 
     func testTheLumenSidebarBuilds() throws {

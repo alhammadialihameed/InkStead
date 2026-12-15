@@ -19,6 +19,8 @@ enum LumenStudyStrings {
 /// Today's card (board `hero`): what waits and how long it takes, Start studying and Practice, and
 /// beside it the daily goal's ring and the streak. A card of content, so solid, never glass.
 struct LumenStudyHero<Actions: View>: View {
+    let wide: Bool
+    let deck: String?
     let waiting: Int
     let minutes: Int
     let new: Int
@@ -33,57 +35,65 @@ struct LumenStudyHero<Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     @Environment(\.inkColors) private var colors
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var stacked: Bool { sizeClass == .compact || typeSize.isAccessibilitySize }
-
     var body: some View {
-        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s4))
-                             : AnyLayout(HStackLayout(alignment: .center, spacing: Tokens.Spacing.s6))
-        layout {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                Group {
-                    if waiting > 0 {
-                        Text(SL.tr("\(waiting) cards are waiting, about \(minutes) minutes."))
-                    } else {
-                        Text(s: "All done for today.")
-                    }
+        VStack(spacing: 12) {
+            HStack(spacing: 24) {
+                workload
+                if wide {
+                    if goal > 0 { LumenGoalRing(done: goalDone, goal: goal) }
+                    if showsStreak { streakFacts }
                 }
-                .font(.title2.weight(.bold))
-                .foregroundStyle(colors.onSurface)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-                Text(verbatim: waiting > 0
-                     ? LumenStudyStrings.tr("\(new) new · \(learning) learning · \(due) to review")
-                     : (nextLine ?? ""))
-                    .font(.subheadline)
-                    .foregroundStyle(colors.onSurfaceMuted)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Tokens.Spacing.s3) { actions }
-                    HStack(spacing: Tokens.Spacing.s2) { actions }.labelStyle(.titleOnly)
-                    VStack(alignment: .leading, spacing: Tokens.Spacing.s3) { actions }
-                }
-                .padding(.top, Tokens.Spacing.s2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Tokens.Spacing.s5)
+            .padding(.horizontal, wide ? 26 : 20)
+            .padding(.vertical, wide ? 22 : 20)
             .background { LumenGlow() }
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             .lumenCard(radius: 28, padding: 0)
-            if goal > 0 || showsStreak {
-                let facts = typeSize.isAccessibilitySize || !stacked
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tokens.Spacing.s3))
-                    : AnyLayout(HStackLayout(spacing: Tokens.Spacing.s3))
+            if !wide && (goal > 0 || showsStreak) {
+                let facts = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(spacing: 12))
                 facts {
                     if showsStreak { streakFacts.frame(maxWidth: .infinity, alignment: .leading).lumenCard() }
-                    if goal > 0 { LumenGoalRing(done: goalDone, goal: goal).lumenCard() }
+                    if goal > 0 { LumenGoalRing(done: goalDone, goal: goal).frame(maxWidth: .infinity, alignment: .leading).lumenCard() }
                 }
-                .frame(maxWidth: stacked ? .infinity : 220)
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("study.hero")
+    }
+
+    private var workload: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: [KL.tr("Today"), deck].compactMap { $0 }.joined(separator: " · "))
+                .textCase(.uppercase).tracking(0.6).font(.caption.weight(.semibold))
+                .foregroundStyle(colors.onSurfaceMuted)
+            Group {
+                if waiting > 0 {
+                    Text(SL.tr("\(waiting) cards are waiting, about \(minutes) minutes."))
+                } else {
+                    Text(s: "All done for today.")
+                }
+            }
+            .font(wide ? .title.bold() : .title2.bold())
+            .foregroundStyle(colors.onSurface)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+            Text(verbatim: waiting > 0
+                 ? LumenStudyStrings.tr("\(new) new · \(learning) learning · \(due) to review")
+                 : (nextLine ?? ""))
+                .font(.subheadline)
+                .foregroundStyle(colors.onSurfaceMuted)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Tokens.Spacing.s3) { actions }
+                HStack(spacing: Tokens.Spacing.s2) { actions }.labelStyle(.titleOnly)
+                VStack(alignment: .leading, spacing: Tokens.Spacing.s3) { actions }
+            }
+            .padding(.top, Tokens.Spacing.s2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var streakFacts: some View {
@@ -155,7 +165,7 @@ struct LumenStudyTool: View {
 
     var body: some View {
         InkTapArea(action: action) {
-            VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
+            VStack(alignment: .leading, spacing: 4) {
                 LumenSettingsTile(systemImage, hue: hue)
                 title
                     .font(.subheadline.weight(.semibold))
@@ -167,7 +177,7 @@ struct LumenStudyTool: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(Tokens.Spacing.s4)
+            .padding(12)
             .lumenCard(radius: 22, padding: 0)
             .contentShape(Rectangle())
         }

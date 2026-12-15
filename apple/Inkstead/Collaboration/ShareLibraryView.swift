@@ -22,7 +22,8 @@ struct ShareLibraryView: View {
     private var canManage: Bool { store.myRole?.canManage ?? false }
     /// Sync is on, through a server or over this network.
     private var canShare: Bool {
-        store.syncInfo.isEnabled && (store.syncInfo.server != nil || LanPreference.isEnabled)
+        if LumenFlags.shared.share && (store.syncInfo.secretsMissing || store.syncInfo.secretsUnavailable) { return false }
+        return store.syncInfo.isEnabled && (store.syncInfo.server != nil || LanPreference.isEnabled)
     }
     /// No server: people join and work together over this network only.
     private var overLan: Bool { store.syncInfo.isEnabled && store.syncInfo.server == nil }
@@ -34,6 +35,12 @@ struct ShareLibraryView: View {
                     Section {
                         Label(CLB.tr("Sharing needs sync, with a server or over this network. Turn it on in Settings > Sync and devices."), systemImage: "server.rack")
                             .foregroundStyle(.inkMuted)
+                        if LumenFlags.shared.share {
+                            NavigationLink { SyncSettingsView() } label: {
+                                Label(LumenShareStrings.tr("Set up sync"), systemImage: "arrow.triangle.2.circlepath")
+                            }
+                            .accessibilityIdentifier("sharing.sync")
+                        }
                     }
                 } else if overLan {
                     Section {

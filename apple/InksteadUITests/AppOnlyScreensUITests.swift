@@ -161,9 +161,11 @@ final class AppOnlyScreensUITests: XCTestCase {
         shot("settings-about", app)
         licenses.tap()
         sleep(1)
-        scrollDown(2)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "adler2 ")).firstMatch.waitForExistence(timeout: 5),
-                      "the core's crates are not listed")
+        // The list draws rows as they come on screen; the packages above the core's section grew, so scroll until its
+        // first crate is there rather than a fixed number of times.
+        let firstCrate = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "adler2 ")).firstMatch
+        for _ in 0..<8 where !firstCrate.waitForExistence(timeout: 1) { scrollDown(1) }
+        XCTAssertTrue(firstCrate.waitForExistence(timeout: 5), "the core's crates are not listed")
         shot("settings-licenses", app)
     }
 

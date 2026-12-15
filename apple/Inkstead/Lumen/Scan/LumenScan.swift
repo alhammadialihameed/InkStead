@@ -3,10 +3,8 @@
 import SwiftUI
 
 // Scan in the Lumen design (boards/apple/iPad-Scan and iPhone-Scan), behind its Lumen flag, off by default. The
-// camera is the system's document camera and stays as it is; this restyles only the app's own surfaces around it:
-// Review scan's bar buttons (glass over the light surface) and page tools (solid, 26 pt corners, over the dark stage),
-// the start and camera-off card, and the save sheet's choices and buttons. Presentation only: the pages, the crop, the filters, saving and text recognition are
-// the ScanSession's, unchanged.
+// camera stays with the system. LumenScanReview places the editable page above the tools
+// and thumbnails. Both layouts use the same session, saved files and recognition jobs.
 
 /// The Lumen Scan words (table "LumenScan").
 enum LumenScanStrings {

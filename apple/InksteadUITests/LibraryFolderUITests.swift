@@ -21,6 +21,7 @@ final class LibraryFolderUITests: XCTestCase {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .landscapeLeft }
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
+        app.launchArguments += ["-lumen.fresh"]
         UITestLaunch.silenceLogs(app)
         app.launch()
         LibraryTestSteps.showAllNotes(app)

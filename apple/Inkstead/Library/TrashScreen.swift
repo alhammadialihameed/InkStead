@@ -55,6 +55,11 @@ private struct TrashContent: View {
     @State private var deleting: TrashItem?
     @State private var confirmsEmpty = false
 
+    private func displayName(_ item: TrashItem?) -> String {
+        guard let item else { return "" }
+        return LumenExtras.isOn && item.locked ? LumenExtrasStrings.tr("Locked") : item.name
+    }
+
     var body: some View {
         Group {
             if isLoaded, items.isEmpty, results.isEmpty, batch.isEmpty {
@@ -62,7 +67,8 @@ private struct TrashContent: View {
             } else if LumenExtras.isOn {
                 // Lumen (LumenFlags.extras): the same items and actions, drawn as the board's card of rows.
                 LumenTrashList(items: items, restore: restore, delete: { deleting = $0 },
-                               results: results, restoring: !batch.isEmpty, restoreAll: { confirmingRestore = true })
+                               results: results, restoring: !batch.isEmpty, restoreAll: { confirmingRestore = true },
+                               empty: { confirmsEmpty = true })
                     .disabled(!batch.isEmpty)
                     .inkAlert(
                         Text(verbatim: LumenExtrasStrings.tr("Restore all items?")),
@@ -125,7 +131,7 @@ private struct TrashContent: View {
         .navigationTitle(Text("Trash"))
         .toolbar {
             // An empty trash has nothing to empty: the button leaves the bar (trash-empty).
-            if !items.isEmpty {
+            if !LumenExtras.isOn, !items.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
                     InkBarButton("Empty trash", role: .destructive) { confirmsEmpty = true }
                         .disabled(!batch.isEmpty)
@@ -138,7 +144,7 @@ private struct TrashContent: View {
             Text("Delete permanently?"),
             isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             // Says what goes (trash-delete-one).
-            message: Text(verbatim: L10n.tr("“\(deleting?.name ?? "")” is deleted for good. This can't be undone.")),
+            message: Text(verbatim: L10n.tr("“\(displayName(deleting))” is deleted for good. This can't be undone.")),
             actions: [
                 InkAlertAction(Text("Cancel"), role: .cancel) { deleting = nil },
                 InkAlertAction(Text("Delete permanently"), role: .destructive) { [deleting] in
@@ -228,7 +234,7 @@ private struct TrashContent: View {
             try store.backend?.deleteTrash(id: item.id)
             store.changed()
             // No Undo: it is gone (trash-deleted).
-            store.show(L10n.tr("Deleted “\(item.name)” for good"))
+            store.show(L10n.tr("Deleted “\(displayName(item))” for good"))
         } catch {
             store.errorMessage = error.userMessage
         }

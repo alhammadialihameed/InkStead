@@ -203,12 +203,18 @@ final class MarkdownEditorModel {
 
     /// A change the user typed in the text view. `newText` is the view's text afterwards.
     func userEdited(range: NSRange, replacement: String, newText: String) {
+        guard !rejectRetiredEditor() else { return }
         firedNextEdit()
         do {
             try note.replace(start: range.location, length: range.length, with: replacement)
         } catch {
             // Fall back to a whole-text replace so the core stays in step.
-            try? note.setText(newText)
+            do {
+                try note.setText(newText)
+            } catch {
+                if !rejectRetiredEditor() { errorMessage = error.userMessage }
+                return
+            }
         }
         text = newText
         afterChange()
@@ -344,6 +350,7 @@ final class MarkdownEditorModel {
 
     /// Saves a version when the note closes, if it changed (ORG-12).
     func checkpoint() {
+        guard !rejectRetiredEditor() else { return }
         let library = library, path = path
         Task.detached(priority: .utility) {
             _ = try? library.history?.checkpointNote(path)
@@ -367,6 +374,7 @@ final class MarkdownEditorModel {
     /// share the core's note): takes its text, keeping the cursor on the
     /// same characters.
     func followOtherWindow() {
+        guard !rejectRetiredEditor() else { return }
         let coreText = note.text()
         guard let edit = WindowSync.edit(from: text, to: coreText) else { return }
         show(RemoteEdits.apply([edit], to: text, selection: selection))
@@ -408,6 +416,8 @@ final class MarkdownEditorModel {
         if text.contains(".svg"), let refs = library.knowledge?.inkBlockRefs(notePath: path, text: text) {
             found = RichBlockMerge.merge(found, inkBlocks: refs)
         }
+        let tables = KnowledgeCore.markdownTables(text)
+        found = RichBlockMerge.merge(found, tables: tables)
         blocks = found
         blockKeys = RichBlockStyler.keys(found)
         // `checklist: true` is the format (tasks-format.md); `type: checklist` is read too.
@@ -425,7 +435,7 @@ final class MarkdownEditorModel {
     }
 
     /// Replaces text without moving the cursor of the main text view: an
-    /// edit made in a column editor (MD-17).
+    /// edit made in a column editor (MD-17), a live table cell, or the slide split sheet.
     func replaceQuietly(range: NSRange, with replacement: String) {
         let ns = text as NSString
         guard range.location >= 0, NSMaxRange(range) <= ns.length else { return }
@@ -439,6 +449,11 @@ final class MarkdownEditorModel {
         } catch {
             errorMessage = error.userMessage
         }
+    }
+
+    /// Applies a core-computed UTF-16 patch without moving the main text view's cursor.
+    func applyCoreEdit(_ edit: CoreTextEdit) {
+        replaceQuietly(range: edit.range, with: edit.text)
     }
 
     /// Moves the cursor after an edit the app made elsewhere in the text, without scrolling.
@@ -551,7 +566,7 @@ final class MarkdownEditorModel {
     /// Inserts a handwriting block's embed line (MD-18) through the canvas hook.
     func insertInkBlock() {
         guard let create = InkBlockHost.create else { return }
-        saveNow()
+        guard saveBeforeMutation() else { return }
         do {
             let embed = try create(path, library)
             insertBlock(embed + "\n", caret: (embed as NSString).length + 1)
@@ -573,11 +588,38 @@ final class MarkdownEditorModel {
         let path = path
         Task { [weak self] in
             let marks = await Task.detached { (try? study.cardMarks(path)) ?? [] }.value
-            if self?.cardMarks != marks { self?.cardMarks = marks }
+            guard let self, !self.note.retiredByLock else { return }
+            if self.cardMarks != marks { self.cardMarks = marks }
         }
     }
 
     // MARK: Saving
+
+    /// A lock saves or seals pending edits in the core. An old window must
+    /// never acquire a new handle, even if the vault is already open again.
+    private func rejectRetiredEditor() -> Bool {
+        guard note.retiredByLock else { return false }
+        saveTask?.cancel()
+        suggestionTask?.cancel()
+        isDirty = false
+        text = ""
+        spans = []
+        properties = []
+        blocks = []
+        blockKeys = []
+        cardMarks = []
+        linkSuggestions = []
+        linkQuery = nil
+        slashQuery = nil
+        dateSuggestion = nil
+        canUndo = false
+        canRedo = false
+        selection = NSRange(location: 0, length: 0)
+        pendingSelection = selection
+        externalRevision += 1
+        errorMessage = EncryptionFailure.locked.message
+        return true
+    }
 
     /// Saves one second after the last edit.
     private func scheduleSave() {
@@ -591,15 +633,22 @@ final class MarkdownEditorModel {
     }
 
     func saveNow() {
+        _ = saveBeforeMutation()
+    }
+
+    private func saveBeforeMutation() -> Bool {
         saveTask?.cancel()
-        guard isDirty else { return }
+        guard !rejectRetiredEditor() else { return false }
+        guard isDirty else { return true }
         do {
             try note.save()
             isDirty = false
             Announcer.saved()
             refreshCardMarks()
+            return true
         } catch {
             errorMessage = error.userMessage
+            return false
         }
     }
 
@@ -632,8 +681,7 @@ final class MarkdownEditorModel {
     @discardableResult
     func rename(to newName: String, updateLinks: Bool = true) -> RenameOutcome? {
         let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name != title else { return nil }
-        saveNow()
+        guard !name.isEmpty, name != title, saveBeforeMutation() else { return nil }
         let oldPath = path
         let oldName = LibraryPath.stem(oldPath)
         let mentions = (try? library.backlinks(oldPath)) ?? []
@@ -704,7 +752,9 @@ final class MarkdownEditorModel {
     }
 
     private func reopen(at entry: LibraryEntry) throws {
+        guard !rejectRetiredEditor() else { return }
         let reopened = try library.openNote(entry.path)
+        guard !rejectRetiredEditor() else { return }
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey(entry.path))
         note = reopened
         path = entry.path
@@ -848,6 +898,7 @@ final class MarkdownEditorModel {
     /// The note a link points at, creating it in this note's folder when it
     /// does not exist yet (MD-05 step 5). Nil for attachments that are missing.
     func targetPath(for link: WikiLink) -> String? {
+        guard !rejectRetiredEditor() else { return nil }
         if link.target.isEmpty { return path }
         if let resolved = try? library.resolveLink(link.target, from: path) { return resolved }
         do {
@@ -887,6 +938,7 @@ final class MarkdownEditorModel {
     /// Turns an unlinked mention into a link (MD-08 step 3): the text becomes
     /// `[[Title]]`, or `[[Title|text]]` when its spelling differs.
     func link(_ mention: Mention) -> Bool {
+        guard !rejectRetiredEditor() else { return false }
         do {
             let other = try library.openNote(mention.sourcePath)
             let source = other.text() as NSString

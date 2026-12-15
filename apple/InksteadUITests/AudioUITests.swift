@@ -39,20 +39,7 @@ final class AudioUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
 
-        if !PhoneLibrary.usesTabletShell(app) {
-            // Tabs from an earlier run come back over the library (M9).
-            let library = app.buttons["workspace.library"]
-            if library.waitForExistence(timeout: 3) { library.tap() }
-            PhoneTabs.tab(app, "Notes").tap()
-            let allNotes = app.buttons["notes.allNotes"].firstMatch
-            XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
-            allNotes.tap()
-        }
-        let notebook = app.buttons["library.notebook"].firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
-        notebook.tap()
-        let canvas = app.otherElements["editor.canvas"].firstMatch
-        XCTAssertTrue(canvas.waitForExistence(timeout: 10), "canvas not shown")
+        let canvas = PhoneLibrary.openNotebook(app)
 
         // On iPhone the microphone is in the More menu (M9).
         if !isPad { app.buttons["editor.more"].firstMatch.tap() }
@@ -121,18 +108,7 @@ final class AudioUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
 
-        if !PhoneLibrary.usesTabletShell(app) {
-            let library = app.buttons["workspace.library"]
-            if library.waitForExistence(timeout: 3) { library.tap() }
-            PhoneTabs.tab(app, "Notes").tap()
-            let allNotes = app.buttons["notes.allNotes"].firstMatch
-            XCTAssertTrue(allNotes.waitForExistence(timeout: 5), "All notes row not found")
-            allNotes.tap()
-        }
-        let notebook = app.buttons["library.notebook"].firstMatch
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook")
-        notebook.tap()
-        XCTAssertTrue(app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 10), "canvas not shown")
+        PhoneLibrary.openNotebook(app)
 
         if !isPad { app.buttons["editor.more"].firstMatch.tap() }
         app.buttons["editor.record"].firstMatch.tap()

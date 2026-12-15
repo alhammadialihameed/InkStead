@@ -196,13 +196,15 @@ struct InkSegmentBody<Content: View>: View {
             .frame(maxWidth: .infinity, minHeight: (eink ? Tokens.Size.hitTargetEink : Tokens.Size.hitTarget) - 2 * InkSegmentedMetrics.inset)
             .background {
                 if let fill = look.thumb {
-                    thumbShape(shape, fill: fill, edge: look.edge)
+                    thumbShape(shape, fill: fill, edge: softEdges ? nil : look.edge)
                 }
             }
             .contentShape(shape)
             .modifier(InkFocusRing(shape: shape, color: palette.focus(colors), isFocused: focused))
             .scaleEffect(pressed && !chosen ? 0.97 : 1)
     }
+
+    @Environment(\.inkSoftControlEdges) private var softEdges
 
     @ViewBuilder
     private func thumbShape(_ shape: Capsule, fill: Color, edge: Color?) -> some View {

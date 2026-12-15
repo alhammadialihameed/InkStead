@@ -3021,6 +3021,29 @@
         }
       }
     },
+    "Could not verify the copy. The selection is still on the page.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر التحقق من النسخة. لا يزال التحديد على الصفحة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not verify the copy. The selection is still on the page."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De kopie kon niet worden gecontroleerd. De selectie staat nog op de pagina."
+          }
+        }
+      }
+    },
     "Copy": {
       "extractionState": "manual",
       "localizations": {

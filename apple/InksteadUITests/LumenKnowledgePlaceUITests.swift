@@ -28,7 +28,9 @@ final class LumenKnowledgePlaceUITests: XCTestCase {
             app.buttons["Daily notes"].firstMatch.tap()
         } else {
             PhoneLibrary.showNotes(app)
+            // Knowledge is in More, below the folders: with the seeded folders it starts below the fold.
             let row = any["notes.knowledge"].firstMatch
+            for _ in 0..<8 where !(row.waitForExistence(timeout: 1) && row.isHittable) { app.swipeUp() }
             XCTAssertTrue(row.waitForExistence(timeout: 15), "no Knowledge in Notes")
             row.tap()
             XCTAssertTrue(any["knowledge.go.graph"].firstMatch.waitForExistence(timeout: 10), "no Graph row")

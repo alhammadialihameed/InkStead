@@ -3,7 +3,7 @@
 import XCTest
 @testable import Inkstead
 
-/// The Lumen Study place (`LumenFlags.study`): off by default, its words in three languages, and presentation only:
+/// The Lumen Study place (`LumenFlags.study`): its words in three languages, and presentation only:
 /// the Lumen views reach no study, schedule (FSRS) or rating API; the screen starts sessions and opens its sheets as
 /// before.
 @MainActor
@@ -27,12 +27,9 @@ final class LumenStudyTests: XCTestCase {
         XCTAssertEqual(StudyModel.minutes(waiting: 1, msPerCard: 400), 1)
     }
 
-    func testTheStudyFlagIsOffByDefault() {
-        let suite = UserDefaults(suiteName: "LumenStudyTests")!
-        suite.removePersistentDomain(forName: "LumenStudyTests")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).study)
+    func testStudyUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.study)
         XCTAssertEqual(LumenArea.study.key, "lumen.study")
-        XCTAssertEqual(LumenFlags.argument(for: .study), "-lumen.study")
     }
 
     func testTheLumenViewsOnlyDraw() throws {

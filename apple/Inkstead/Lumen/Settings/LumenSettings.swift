@@ -30,8 +30,8 @@ enum LumenSettingsRoot {
     static let sections: [[SettingsGroup]] = [
         [.general],
         [.appearance, .pen],
-        [.toolbar, .gestures, .markdown, .documents],
-        [.audio, .study],
+        [.toolbar, .gestures, .markdown, .documents, .audio],
+        [.study],
         [.sync, .backup, .privacy],
         [.accessibility, .about],
     ]
@@ -41,18 +41,18 @@ extension SettingsGroup {
     /// The group's tile on the Lumen list: its symbol and hue (settings.js `PAGES`).
     var lumenTile: (symbol: String, hue: LumenTileHue) {
         switch self {
-        case .general: ("gearshape.fill", .gray)
+        case .general: ("gearshape", .gray)
         case .appearance: ("circle.lefthalf.filled", .blue)
-        case .pen: ("pencil.tip", .orange)
+        case .pen: ("pencil", .orange)
         case .toolbar: ("slider.horizontal.3", .slate)
-        case .gestures: ("hand.raised.fill", .teal)
-        case .markdown: ("doc.text.fill", .green)
-        case .documents: ("doc.richtext.fill", .red)
+        case .gestures: ("hand.raised", .teal)
+        case .markdown: ("doc.text", .green)
+        case .documents: ("doc.richtext", .red)
         case .audio: ("waveform", .pink)
-        case .study: ("graduationcap.fill", .yellow)
+        case .study: ("rectangle.stack", .yellow)
         case .sync: ("arrow.triangle.2.circlepath", .cobalt)
-        case .backup: ("archivebox.fill", .brown)
-        case .privacy: ("lock.fill", .navy)
+        case .backup: ("archivebox", .brown)
+        case .privacy: ("lock", .navy)
         case .accessibility: ("accessibility", .blue)
         case .about: ("info", .gray)
         }
