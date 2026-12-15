@@ -711,7 +711,7 @@ extension NotebookEditorModel {
 
     // MARK: Copy and paste (PEN-13)
 
-    func copySelection(cut: Bool = false) {
+    func copySelection(cut: Bool = false, pasteboard: UIPasteboard = .general) {
         guard let board, !canvasSelection.isEmpty else { return }
         do {
             let fragment = try board.copy(canvasSelection)
@@ -726,7 +726,12 @@ extension NotebookEditorModel {
                     }
                 }
             }
-            UIPasteboard.general.setItems([item])
+            pasteboard.setItems([item])
+            // A denied pasteboard read must never turn Cut into Delete.
+            if cut, pasteboard.data(forPasteboardType: CanvasPasteboard.fragmentType) != Data(fragment.utf8) {
+                errorMessage = CanvasL10n.tr("Could not verify the copy. The selection is still on the page.")
+                return
+            }
             let count = selectionCountPhrase
             if cut {
                 deleteSelection()
@@ -741,10 +746,9 @@ extension NotebookEditorModel {
     }
 
     /// Pastes ink, an image or text at a page point (PAG-14).
-    func paste(at point: CGPoint? = nil) {
+    func paste(at point: CGPoint? = nil, pasteboard: UIPasteboard = .general) {
         guard let board, !isReadOnly else { return }
         let at = point ?? defaultInsertPoint
-        let pasteboard = UIPasteboard.general
         do {
             if let data = pasteboard.data(forPasteboardType: CanvasPasteboard.fragmentType),
                let fragment = String(data: data, encoding: .utf8) {
