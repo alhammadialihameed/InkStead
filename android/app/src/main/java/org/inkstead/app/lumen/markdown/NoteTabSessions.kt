@@ -99,6 +99,25 @@ class NoteTabSessions(
         trim()
     }
 
+    /** Core moves the open handle too. Old editor disposal must not release the new editor's lease. */
+    fun relocated(from: String, to: String, expected: NoteSession) {
+        if (from == to) return
+        val tab = live[from] ?: return
+        if (tab.session !== expected) return
+        if (expected.retiredByLock) {
+            releaseWhere { it == from }
+            return
+        }
+        if (expected.path != to || to in live) return
+        closing.remove(from)
+        failedClose.remove(from)
+        holders.remove(from)
+        waiting.remove(from)
+        live.remove(from)
+        live[to] = tab
+        places.remove(from)?.let { places[to] = it }
+    }
+
     /** Remembers where the tab of [path] was left. */
     fun setPlace(path: String, place: NoteTabPlace, expected: NoteSession? = null) {
         if (expected != null && live[path]?.session !== expected) return

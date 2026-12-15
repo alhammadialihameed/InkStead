@@ -34,6 +34,9 @@ import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.waitForNoTag
 import org.inkstead.app.ui.waitForTag
 import org.inkstead.app.ui.waitOrSay
+import org.inkstead.app.ui.OpenDoc
+import org.inkstead.app.workspace.MemoryWorkspaceStore
+import org.inkstead.app.workspace.WorkspaceState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,7 +108,16 @@ class LumenNoteTabsTest {
                 CompositionLocalProvider(LocalNoteTabSessions provides holder, org.inkstead.app.encryption.LocalEncryption provides encryption) {
                     val path = shown.value
                     if (path != null) key(path) {
-                        MarkdownEditorScreen(library.repository, settings, path, null, false, NoteNavigation({}, { _, _ -> }, {}))
+                        MarkdownEditorScreen(library.repository, settings, path, null, false, NoteNavigation(
+                            {}, { _, _ -> }, {}, onRelocated = { from, to ->
+                                val state = WorkspaceState({ MemoryWorkspaceStore() }, scope, persistent = false)
+                                open.value.forEach { state.open(OpenDoc.Note(it)) }
+                                state.open(OpenDoc.Note(from))
+                                state.relocateNote(from, to)
+                                open.value = state.workspace.tabs.map { it.path }
+                                shown.value = state.workspace.activeTab?.let { (state.docOf(it.path) as? OpenDoc.Note)?.path }
+                            },
+                        ))
                     }
                 }
             }
@@ -124,6 +136,44 @@ class LumenNoteTabsTest {
         compose.onNodeWithTag("noteText").fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
 
     private fun onDisk(name: String) = library.root.resolve(name).readText()
+
+    @Test fun repeatedRenamePersistsOnlyTheFinalNoteAfterCloseAndReopen() {
+        val first = note("Untitled.md", "")
+        val other = note("Other.md", "unchanged\n")
+        start(first, other)
+        fun rename(name: String) {
+            compose.onNodeWithTag("noteMore").performClick()
+            compose.waitForTag("noteRename")
+            compose.onNodeWithTag("noteRename").performScrollTo().performClick()
+            compose.waitForTag("nameField")
+            compose.onNodeWithTag("nameField").performTextReplacement(name)
+            compose.onNodeWithTag("nameConfirm").performClick()
+            compose.waitOrSay("rename to $name") { shown.value == "$name.md" }
+            compose.waitForTag("noteText")
+            compose.runOnIdle {
+                assertEquals(listOf("$name.md", other), open.value)
+                assertEquals(setOf("$name.md"), tabs!!.openPaths)
+            }
+        }
+        compose.onNodeWithTag("noteText").performTextReplacement("first draft\n")
+        rename("Doughnut notes")
+        val text = "first draft\n75% water\n"
+        compose.onNodeWithTag("noteText").performTextReplacement(text)
+        rename("Sourdough ratios")
+        val last = "Sourdough ratios.md"
+        compose.runOnIdle {
+            shown.value = other
+            open.value = listOf(other)
+        }
+        compose.waitOrSay("final tab closed") { compose.runOnIdle { last !in tabs!!.openPaths } }
+        compose.runOnIdle { open.value = listOf(other, last) }
+        switchTo(last)
+        assertEquals(text, shownText().trimEnd('\n') + "\n")
+        assertEquals(text, onDisk(last))
+        assertEquals("unchanged\n", onDisk(other))
+        assertFalse(library.root.resolve(first).exists())
+        assertFalse(library.root.resolve("Doughnut notes.md").exists())
+    }
 
     @Test fun aTabSwitchSavesTheTextAndKeepsUndoAndTheCaret() {
         val a = note("Thesis outline.md", "# Thesis outline\nChapters.\n")

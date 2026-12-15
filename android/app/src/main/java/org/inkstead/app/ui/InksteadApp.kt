@@ -1363,7 +1363,7 @@ private fun AppFrameBody(
                             })
                         }) else null,
                 ) {
-                    DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, onTag = { tag ->
+                    DocScreen(repository, settings, d, dark, onClose, modifier, ::openNotebook, ::openPath, workspace::relocateNote, onTag = { tag ->
                         workspace.shown = false
                         go(Place.Tag(tag))
                     }, onTagBoard = { tag ->
@@ -1804,6 +1804,7 @@ private fun DocScreen(
     modifier: Modifier,
     openNotebook: (LibraryItem, String?) -> Unit,
     openPath: (String, Int?) -> Unit,
+    relocateNote: (String, String) -> Unit,
     onTag: (String) -> Unit,
     onTagBoard: (String) -> Unit,
     onPage: (String, String?) -> Unit,
@@ -1831,7 +1832,7 @@ private fun DocScreen(
                 path = doc.path,
                 line = doc.line,
                 dark = dark,
-                navigation = NoteNavigation(onBack = onClose, onOpenPath = openPath, onTag = onTag, onTagBoard = onTagBoard),
+                navigation = NoteNavigation(onBack = onClose, onOpenPath = openPath, onTag = onTag, onTagBoard = onTagBoard, onRelocated = relocateNote),
             )
             is OpenDoc.Knowledge -> org.inkstead.app.knowledge.KnowledgeDocHost(repository, doc, onClose = onClose, onOpenPath = openPath)
         }

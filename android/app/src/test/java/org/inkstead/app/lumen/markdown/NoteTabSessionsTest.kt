@@ -23,7 +23,7 @@ import org.junit.Test
 /** The sessions behind the Lumen document tabs: no typed text is lost on a switch, a close, the limit or a lock. */
 class NoteTabSessionsTest {
     /** A note as the core keeps it: text, an undo stack, what is on disk, and edits from another device. */
-    private class FakeNote(private val path: String, text: String) : NoteHandle {
+    private class FakeNote(var path: String, text: String) : NoteHandle {
         @Volatile var current = text
         @Volatile var disk = text
         @Volatile var failSave = false
@@ -95,6 +95,56 @@ class NoteTabSessionsTest {
         closed = { closedPaths += it },
         limit = limit,
     )
+
+    @Test fun repeatedRenameMoveAndUndoKeepOneSessionAndItsPlace() {
+        val n = note("A.md")
+        val tabs = tabs()
+        val tab = tabs.acquire(n.path)!!
+        val place = NoteTabPlace(2, 4, 17)
+        tabs.setPlace(n.path, place, tab.session)
+        for (next in listOf("B.md", "C.md", "Folder/C.md", "C.md", "B.md")) {
+            val old = n.path
+            tab.session.edit("edited before moving to $next")
+            tab.session.relocate(old) { n.path = next }
+            tabs.relocated(old, next, tab.session)
+            assertSame(tab, tabs.acquire(next))
+            tabs.leave(old, tab.session)
+            tabs.setPlace(old, NoteTabPlace(0, 0, 0), tab.session)
+            tabs.keepOnly(listOf(next))
+            assertEquals(setOf(next), tabs.openPaths)
+            assertEquals(mapOf(next to place), tabs.places())
+            assertEquals(tab.session.text, n.disk)
+            assertTrue(tab.session.canUndo)
+            assertTrue(tabs.isHeld(next))
+        }
+        tabs.leave(n.path)
+        tabs.releaseAll()
+        assertEquals(listOf("B.md"), closedPaths)
+        assertEquals(1, opens)
+    }
+
+    @Test fun failedSaveOrMoveKeepsEditsAndLockPreventsRelocation() {
+        val n = note("A.md")
+        val tabs = tabs()
+        val session = tabs.acquire(n.path)!!.session
+        session.edit("pending")
+        n.failSave = true
+        var attempted = false
+        assertTrue(runCatching { session.relocate(n.path) { attempted = true } }.isFailure)
+        assertFalse(attempted)
+        assertTrue(session.dirty)
+        n.failSave = false
+        assertTrue(runCatching { session.relocate(n.path) { throw IOException() } }.isFailure)
+        assertEquals("pending", n.disk)
+        assertEquals("pending", session.text)
+        assertEquals(setOf("A.md"), tabs.openPaths)
+        n.retired = true
+        assertTrue(runCatching { session.relocate(n.path) { attempted = true } }.isFailure)
+        assertFalse(attempted)
+        tabs.relocated(n.path, "B.md", session)
+        assertTrue(tabs.openPaths.isEmpty())
+        assertEquals("", session.text)
+    }
 
     @Test fun aTabSwitchSavesTheTypedTextAndKeepsTheSessionAndItsUndo() {
         note("Thesis outline.md"); note("Sourdough ratios.md")

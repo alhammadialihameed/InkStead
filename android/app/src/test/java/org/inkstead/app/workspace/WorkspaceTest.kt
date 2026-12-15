@@ -16,6 +16,20 @@ class WorkspaceTest {
     private fun Workspace.paths() = tabs.map { it.path }
 
     @Test
+    fun relocationKeepsOrderSelectionSplitAndGroups() {
+        val w = of("a.md", "b.md", "c.md").copy(
+            active = 2, split = 1, pip = 0,
+            groups = listOf(WorkspaceTabGroup("g", "Notes", listOf("a.md", "b.md"))),
+        )
+        val moved = w.relocated("b.md", "x.md").relocated("x.md", "Folder/x.md")
+        assertEquals(listOf("a.md", "Folder/x.md", "c.md"), moved.paths())
+        assertEquals(listOf("a.md", "Folder/x.md"), moved.groups.single().paths)
+        assertEquals(w, moved.relocated("Folder/x.md", "b.md"))
+        assertEquals(w, w.relocated("missing.md", "x.md"))
+        assertEquals(listOf("a.md", "c.md"), w.relocated("b.md", "c.md").paths())
+    }
+
+    @Test
     fun openingAddsATabInFrontOrActivatesItsTab() {
         val w = of("a.md", "b.ink", "c.pdf")
         assertEquals(listOf("a.md", "b.ink", "c.pdf"), w.paths())

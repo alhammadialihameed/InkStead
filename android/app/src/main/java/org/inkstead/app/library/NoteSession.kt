@@ -46,6 +46,8 @@ class NoteSession(
     @Volatile
     var onSaved: () -> Unit = {}
 
+    // A scheduled save belongs to the handle even if the core moves it before the timer fires.
+    private val saveKey = note.path()
     private val editVersion = AtomicLong(0L)
     private val savedVersion = AtomicLong(0L)
 
@@ -139,7 +141,7 @@ class NoteSession(
 
     private fun scheduleSave() {
         editVersion.incrementAndGet()
-        saver.schedule(note.path(), saveDelayMs) { saveNow() }
+        saver.schedule(saveKey, saveDelayMs) { saveNow() }
     }
 
     /** Takes the note's text again after the core changed it (a restored version, ORG-12). */
@@ -149,25 +151,35 @@ class NoteSession(
         return text
     }
 
+    /** Keep delayed saves out of the interval between moving the file and rebasing its open core handle. */
+    @Synchronized
+    internal fun <T> relocate(from: String, operation: () -> T): T {
+        check(!retiredByLock && path == from)
+        if (dirty) saveNow()
+        check(!dirty && !retiredByLock)
+        return operation()
+    }
+
     /** Saves on the calling thread. */
+    @Synchronized
     fun saveNow() {
         if (retiredByLock) return
         val version = editVersion.get()
         try {
             note.save()
             savedVersion.updateAndGet { maxOf(it, version) }
-            saver.saved(note.path(), true)
+            saver.saved(saveKey, true)
             onSaved()
         } catch (e: Exception) {
             if (retiredByLock) return
-            saver.saved(note.path(), false)
+            saver.saved(saveKey, false)
             onSaveFailed(e)
         }
     }
 
     /** Runs the pending save now (on the save thread), retrying if a previous save failed. */
     fun flush() {
-        if (dirty) saver.schedule(note.path(), 0) { saveNow() }
+        if (dirty) saver.schedule(saveKey, 0) { saveNow() }
         saver.flush()
     }
 

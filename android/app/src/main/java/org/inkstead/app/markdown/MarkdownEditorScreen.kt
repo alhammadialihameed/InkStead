@@ -194,6 +194,7 @@ class NoteNavigation(
     val onOpenPath: (path: String, line: Int?) -> Unit,
     val onTag: (String) -> Unit,
     val onTagBoard: ((String) -> Unit)? = null,
+    val onRelocated: (String, String) -> Unit = { _, to -> onOpenPath(to, null) },
 )
 
 /**
@@ -348,16 +349,35 @@ private fun NoteEditor(
     // `f3_md_more`: Rename and Move to… from the note's More.
     var renaming by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf<LibraryItem?>(null) }
+    val tabSessions = org.inkstead.app.lumen.markdown.LocalNoteTabSessions.current
+    suspend fun relocate(
+        operation: org.inkstead.app.ink.InkLibraryHandle.() -> LibraryItem,
+        notice: ((LibraryItem) -> RelocationNotice)? = null,
+    ) {
+        cells.flush()
+        // Once the core starts moving the file, finish updating the workspace even if this pane leaves.
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            runCatching { repository.io { session.relocate(path) { operation() } } }
+                .onSuccess { item ->
+                    tabSessions?.relocated(path, item.path, session)
+                    navigation.onRelocated(path, item.path)
+                    repository.changed()
+                    if (notice != null && !session.retiredByLock) NoteNotices.post(notice(item))
+                }
+        }
+        if (result.isFailure) snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed))
+    }
+
     // A message for this note after a rename or move reopened it here (NoteNotices). Watched, not keyed on: taking
     // it clears it, and a key change would cancel the toast it just started.
     LaunchedEffect(path) {
         androidx.compose.runtime.snapshotFlow { NoteNotices.pending.value }.collect {
             val n = NoteNotices.peekFor(path) ?: return@collect
             launch {
-                val r = snackbar.showSnackbar(n.text, actionLabel = n.actionLabel, duration = androidx.compose.material3.SnackbarDuration.Long)
+                val r = snackbar.showSnackbar(n.text, actionLabel = uiResources.getString(R.string.undo), duration = androidx.compose.material3.SnackbarDuration.Long)
                 // Shown to the end here: no other copy of this note shows it again.
                 NoteNotices.done(n)
-                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) n.action?.invoke()
+                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) relocate(n.undo)
             }
         }
     }
@@ -712,44 +732,26 @@ private fun NoteEditor(
 
     fun renameNote(rename: NoteRename) {
         scope.launch {
-            runCatching { repository.io { renameItem(path, rename.newName) } }
-                .onSuccess { item ->
-                    repository.changed()
-                    val text = if (rename.links == 0) {
-                        uiResources.getString(R.string.md_renamed)
-                    } else {
-                        context.resources.getQuantityString(R.plurals.md_renamed_links, rename.links, rename.links, rename.sourceNotes)
-                    }
-                    NoteNotices.post(Notice(item.path, text, uiResources.getString(R.string.undo)) {
-                        runCatching { repository.io { renameItem(item.path, rename.oldName) } }.onSuccess { back ->
-                            repository.changed()
-                            navigation.onOpenPath(back.path, null)
-                        }
-                    })
-                    navigation.onOpenPath(item.path, null)
+            relocate({ renameItem(path, rename.newName) }) { item ->
+                val text = if (rename.links == 0) {
+                    uiResources.getString(R.string.md_renamed)
+                } else {
+                    context.resources.getQuantityString(R.plurals.md_renamed_links, rename.links, rename.links, rename.sourceNotes)
                 }
-                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+                RelocationNotice(item.path, text) { renameItem(item.path, rename.oldName) }
+            }
         }
     }
 
-    /** Move to… (`f3_md_more`): the note goes to [target] and reopens there; Undo moves it back. */
     fun moveNote(target: String) {
         val from = LibraryPaths.parentOf(path)
         if (target == from) return
         scope.launch {
-            runCatching { repository.io { moveItem(path, target) } }
-                .onSuccess { item ->
-                    repository.changed()
-                    val place = if (target.isEmpty()) uiResources.getString(R.string.collab_my_library) else LibraryPaths.fileName(target)
-                    NoteNotices.post(Notice(item.path, uiResources.getString(R.string.toast_moved_to, isolate(title), isolate(place)), uiResources.getString(R.string.undo)) {
-                        runCatching { repository.io { moveItem(item.path, from) } }.onSuccess { back ->
-                            repository.changed()
-                            navigation.onOpenPath(back.path, null)
-                        }
-                    })
-                    navigation.onOpenPath(item.path, null)
-                }
-                .onFailure { snackbar.showSnackbar(uiResources.getString(R.string.toast_action_failed)) }
+            relocate({ moveItem(path, target) }) { item ->
+                val place = if (target.isEmpty()) uiResources.getString(R.string.collab_my_library) else LibraryPaths.fileName(target)
+                val text = uiResources.getString(R.string.toast_moved_to, isolate(title), isolate(place))
+                RelocationNotice(item.path, text) { moveItem(item.path, from) }
+            }
         }
     }
 

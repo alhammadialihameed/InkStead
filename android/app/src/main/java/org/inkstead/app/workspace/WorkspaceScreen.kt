@@ -182,6 +182,13 @@ class WorkspaceState(private val store: () -> WorkspaceStore, private val scope:
         }
     }
 
+    fun relocateNote(from: String, to: String) {
+        val next = workspace.relocated(from, to)
+        if (next == workspace) return
+        docs[to] = OpenDoc.Note(to)
+        update(next)
+    }
+
     /** Opens [doc] as a tab in front (or brings its tab there) and shows the workspace. */
     fun open(doc: OpenDoc) {
         val (path, page) = tabOf(doc)
