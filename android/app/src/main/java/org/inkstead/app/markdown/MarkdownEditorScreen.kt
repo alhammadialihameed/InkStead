@@ -1110,13 +1110,20 @@ private fun NoteEditor(
     ) {
         val width = WidthClass.of(maxWidth)
         val wide = width == WidthClass.Expanded
-        val sideInfo = wide || (settings.lumen.markdown && maxWidth >= 760.dp)
         // A fold across the editor (a half-open foldable): the title bar takes its phone form, so its buttons
         // keep to the halves (InkFold.kt).
         val fold = rememberFoldWatch()
         // The Lumen design of this editor while its flag is on (LumenFlags.markdown); off, everything as it was.
         val lumenLook = if (settings.lumen.markdown) org.inkstead.app.lumen.markdown.LumenMarkdownLook(wide = !(width.isCompact || fold.split)) else null
         val lumen = lumenLook != null
+        // maxWidth already excludes the shell rail or drawer and safe insets. Keep enough
+        // space for the editor beside Info, including when the outline is also open.
+        val infoWidth = 340.dp
+        val outlineWidth = if (wide && outlineOpen) 281.dp else 0.dp
+        val sideInfo = if (lumen) {
+            val textScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            !fold.split && maxWidth - outlineWidth >= infoWidth + 1.dp + 340.dp * textScale
+        } else wide
         CompositionLocalProvider(org.inkstead.app.lumen.markdown.LocalLumenMarkdown provides lumenLook) {
         // Lumen: the panels beside the note (outline, views, note info) sit on the grouped canvas, the note on the page.
         val panel = if (lumen) Modifier.background(ink.surfaceGrouped) else Modifier
@@ -1656,7 +1663,7 @@ private fun NoteEditor(
                 }
                 if (sideInfo && infoOpen && info != null) {
                     Spacer(Modifier.width(1.dp).fillMaxHeight().background(ink.outline))
-                    Column(Modifier.width(340.dp).fillMaxHeight().then(panel)) {
+                    Column(Modifier.width(infoWidth).fillMaxHeight().then(panel)) {
                         InfoTabs(infoTab, onTab = { infoTab = it }, onClose = { infoOpen = false }, lumen = settings.lumen.markdown)
                         if (settings.lumen.markdown && infoTab == InfoTab.Versions) {
                             InspectorVersions(repository, path, showsHistory, ::openHistory, Modifier.weight(1f))

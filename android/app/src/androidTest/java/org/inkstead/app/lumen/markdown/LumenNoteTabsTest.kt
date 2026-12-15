@@ -7,11 +7,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
@@ -52,7 +54,7 @@ class LumenNoteTabsTest {
         @org.junit.ClassRule @JvmField val orientation = org.inkstead.app.lumen.reader.ReaderOrientation()
     }
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val library = FlowLibrary("note-tabs")
     private val settings = defaultLumenSettings()
     private val shown = mutableStateOf<String?>(null)
@@ -187,21 +189,26 @@ class LumenNoteTabsTest {
     }
 
     @Test fun theTabletFrameShowsTheTabsAndTheSidebarAndThePhoneStaysAsItWas() {
-        val a = note("Thesis outline.md", "# Thesis outline\nChapters.\n")
+        val a = note("Thesis outline.md", ThesisSample.text)
         val b = note("Sourdough ratios.md", "# Sourdough ratios\n")
         val app = defaultLumenSettings()
+        val window = compose.activity.window
         compose.setContent {
             CompositionLocalProvider(LocalInkRepository provides library.repository, LocalAppSettings provides app) {
                 // The Lumen shell's layout: the rail from 600 dp (an upright tablet), the drawer from 840 dp.
                 val layout = org.inkstead.app.lumen.shell.LumenShell.appLayout(
                     org.inkstead.app.ui.WidthClass.of(androidx.compose.ui.unit.Dp(org.inkstead.app.ui.TestWindow.widthDp.toFloat())),
                 )
-                InksteadTheme { org.inkstead.app.ui.AppFrame(layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+                InksteadTheme {
+                    org.inkstead.app.ui.SystemBarIcons(window)
+                    org.inkstead.app.ui.AppFrame(layout) { CoreBridge.Version("9.9.9", isNative = true) }
+                }
             }
         }
         compose.waitForIdle()
         compose.runOnIdle { org.inkstead.app.knowledge.KnowledgeNav.openPath(a, null) }
         compose.waitForTag("noteText")
+        if (org.inkstead.app.ui.TestWindow.compact) checkpoint("phone")
         compose.runOnIdle { org.inkstead.app.knowledge.KnowledgeNav.openPath(b, null) }
         compose.waitOrSay("the second note in front") { runCatching { shownText().contains("Sourdough") }.getOrDefault(false) }
         if (org.inkstead.app.ui.TestWindow.widthDp < 600) {
@@ -225,21 +232,33 @@ class LumenNoteTabsTest {
         compose.waitOrSay("the second tab saved", 3_000) { onDisk(b).contains("75% water") }
         compose.onAllNodesWithTag("lumenDocTab")[1].performClick()
         compose.waitOrSay("the second tab with its words") { runCatching { shownText().contains("75% water") }.getOrDefault(false) }
+        compose.onAllNodesWithTag("lumenDocTab")[0].performClick()
+        compose.waitOrSay("the thesis is selected") { runCatching { shownText().contains("Chapters") }.getOrDefault(false) }
         checkpoint("tabs")
-        // Close the second tab: the first comes back to the front.
-        compose.onAllNodesWithTag("lumenDocTabClose")[1].performClick()
-        compose.waitOrSay("one tab left") { compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 1 }
-        assertTrue(shownText().contains("Chapters"))
 
-        // Note info panel: Info, Links and Versions tabs work in both landscape (side panel) and portrait (sheet).
+        // Keep both tabs in view while inspecting the thesis.
         compose.onNodeWithTag("toggleInfo").performClick()
         compose.waitForTag("infoPanel")
+        val pane = compose.onNodeWithTag("markdownEditor").fetchSemanticsNode().boundsInRoot
+        if (pane.width / compose.density.density >= 700f && compose.density.fontScale <= 1f) {
+            val editor = compose.onNodeWithTag("noteText").fetchSemanticsNode().boundsInRoot
+            val panel = compose.onNodeWithTag("infoPanel").fetchSemanticsNode().boundsInRoot
+            assertTrue("Info beside the editor", !editor.isEmpty && editor.right <= panel.left)
+        }
         checkpoint("info")
         compose.onNodeWithTag("infoTab-Links").performClick()
         compose.waitForTag("linksPanel")
         compose.onNodeWithTag("infoTab-Versions").performClick()
         compose.onNodeWithTag("infoClose").performClick()
         compose.waitForNoTag("infoTabs")
+        // The narrow landscape toolbar must scroll all the way to More.
+        compose.onNodeWithTag("fmtMore").performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithTag("lumenDocTab")[1].performClick()
+        compose.waitOrSay("back to the second tab") { runCatching { shownText().contains("75% water") }.getOrDefault(false) }
+        // Close the second tab: the first comes back to the front.
+        compose.onAllNodesWithTag("lumenDocTabClose")[1].performClick()
+        compose.waitOrSay("one tab left") { compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 1 }
+        assertTrue(shownText().contains("Chapters"))
 
         // Landscape sidebar collapses to the rail and expands back without losing the open editor.
         if (org.inkstead.app.ui.TestWindow.widthDp >= 840) {

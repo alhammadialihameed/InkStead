@@ -315,24 +315,9 @@ class LumenMarkdownLiveTest {
         folder.resolve("Thesis plan.md").writeText("Compare the chapters with [[Thesis outline]].")
         folder.resolve("Reading list.md").writeText("Check the sources before I finish the Thesis outline.")
         val file = folder.resolve("Thesis outline.md")
-        val paragraph = "Working title: *Finite-time Carnot engines with a single trapped bead*. Main question: does the **Carnot bound** still hold when the cycle runs in seconds? See [[Lab meeting 3 Dec]] and [[Reading list]]."
-        val body = """
-            # Thesis outline
-            $paragraph
-            ## Chapters
-
-            | Chapter | Status | Words |
-            | --- | --- | --- |
-            | 1 Introduction | Draft | 2140 |
-            | 2 Theory | Outline | 860 |
-            | 3 Setup | Notes | 410 |
-            | 4 Results | Waiting for data | - |
-
-            ## This week
-            - [x] Re-run the drift check
-            - [ ] Book the trap for Thursday
-        """.trimIndent()
-        file.writeText("---\nstatus: Drafting\ndue: 2027-02-01\nsupervisor: Dr. Okafor\ntags: [thesis, outline]\n---\n$body\n")
+        val paragraph = ThesisSample.paragraph
+        val body = ThesisSample.body
+        file.writeText(ThesisSample.text)
         val before = file.readBytes()
         val open = mutableStateOf(true)
         compose.setContent {
@@ -381,4 +366,25 @@ class LumenMarkdownLiveTest {
         compose.waitForNoTag("lumenNoteBar")
         assertArrayEquals(before, file.readBytes())
     }
+}
+
+internal object ThesisSample {
+    const val paragraph = "Working title: *Finite-time Carnot engines with a single trapped bead*. Main question: does the **Carnot bound** still hold when the cycle runs in seconds? See [[Lab meeting 3 Dec]] and [[Reading list]]."
+    val body = """
+        # Thesis outline
+        $paragraph
+        ## Chapters
+
+        | Chapter | Status | Words |
+        | --- | --- | --- |
+        | 1 Introduction | Draft | 2140 |
+        | 2 Theory | Outline | 860 |
+        | 3 Setup | Notes | 410 |
+        | 4 Results | Waiting for data | - |
+
+        ## This week
+        - [x] Re-run the drift check
+        - [ ] Book the trap for Thursday
+    """.trimIndent()
+    val text = "---\nstatus: Drafting\ndue: 2027-02-01\nsupervisor: Dr. Okafor\ntags: [thesis, outline]\n---\n$body\n"
 }
