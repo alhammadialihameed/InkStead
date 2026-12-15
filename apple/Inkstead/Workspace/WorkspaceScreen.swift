@@ -551,7 +551,25 @@ private struct WorkspaceTabStrip: View {
         let isFloating = tab.id == workspace.pipID
         let group = workspace.group(for: tab.path)
         return HStack(spacing: Tokens.Spacing.s1) {
-            InkTapArea { workspace.activate(tab.id) } label: {
+            InkTapArea {
+                guard workspace.activeID != tab.id else { return }
+                guard FrameClock.shared.isMeasuring else {
+                    workspace.activate(tab.id)
+                    return
+                }
+                let mark: StaticString = "switch document tab"
+                let destination: StaticString
+                switch tab.item {
+                case .notebook: destination = "switch to notebook"
+                case .note: destination = "switch to note"
+                default: destination = "switch to other document"
+                }
+                Perf.begin(mark)
+                Perf.begin(destination)
+                workspace.activate(tab.id)
+                Perf.endAtNextFrame(destination)
+                Perf.endAtNextFrame(mark)
+            } label: {
                 HStack(spacing: Tokens.Spacing.s1) {
                     if let group {
                         Text(verbatim: group.name)

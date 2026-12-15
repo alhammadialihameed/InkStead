@@ -37,10 +37,64 @@ final class PerfUITests: XCTestCase {
         return options
     }
 
+    @MainActor
+    func testScrollingLibraryPreviews() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The measured route uses the landscape tablet library.")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh().filter { $0 != "-perf.noWarmEditor" }
+            + ["-lumen.all", "-demo.perfLibrary", "-perf.frames"]
+        app.launch()
+        XCTAssertTrue(app.buttons["library.note"].firstMatch.waitForExistence(timeout: 60))
+        let window = app.windows.firstMatch
+        let top = window.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.23))
+        let bottom = window.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.78))
+        measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric], options: options) {
+            bottom.press(forDuration: 0.02, thenDragTo: top)
+            top.press(forDuration: 0.02, thenDragTo: bottom)
+            stopMeasuring()
+        }
+        XCTAssertTrue(app.buttons["library.note"].firstMatch.exists)
+    }
+
+    @MainActor
+    func testSwitchingDocumentTabs() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The measured route uses the landscape tablet library.")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication()
+        app.launchArguments = UITestLaunch.fresh().filter { $0 != "-perf.noWarmEditor" }
+            + ["-lumen.all", "-demo.liveMath", "-perf.frames"]
+        app.launch()
+        _ = PhoneLibrary.openNotebook(app, titled: "Live math")
+        app.buttons["editor.more"].firstMatch.tap()
+        app.buttons["editor.library"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["workspace.pill"].firstMatch.waitForExistence(timeout: 10))
+        LibraryTestSteps.newItem(app, "new.note").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["markdown.title"].firstMatch.waitForExistence(timeout: 10))
+        let tabs = app.buttons.matching(identifier: "workspace.tab")
+        XCTAssertEqual(tabs.count, 2)
+        // XCTest discards its warm-up. Keep the first round trip separately
+        // as a driver timing, never as the frame duration of either tap.
+        var roundTrips: [Duration] = []
+        let metrics = [interval("switch document tab"), interval("switch to notebook"), interval("switch to note")]
+        measure(metrics: metrics, options: options) {
+            let start = ContinuousClock.now
+            tabs.element(boundBy: 0).tap()
+            tabs.element(boundBy: 1).tap()
+            stopMeasuring()
+            roundTrips.append(ContinuousClock.now - start)
+        }
+        let timing = XCTAttachment(string: roundTrips.map { String(describing: $0) }.joined(separator: "\n"))
+        timing.name = "Tab round trips including driver overhead, warm-up first"
+        timing.lifetime = .keepAlways
+        add(timing)
+        XCTAssertTrue(app.descendants(matching: .any)["markdown.title"].firstMatch.exists)
+    }
+
     /// Scrolling down through the notebook and back up, with one finger.
     @MainActor
     func testScrollingTheNotebook() throws {
-        let (app, canvas) = try openPerfNotebook()
+        let (app, canvas) = try openPerfNotebook(warmEditor: true)
         let top = onWindow(app, canvas, CGVector(dx: 0.5, dy: 0.15))
         let bottom = onWindow(app, canvas, CGVector(dx: 0.5, dy: 0.85))
         measure(metrics: [XCTOSSignpostMetric.scrollingAndDecelerationMetric], options: options) {
@@ -139,11 +193,11 @@ final class PerfUITests: XCTestCase {
     }
 
     @MainActor
-    private func openPerfNotebook(fingerDrawing: String = "never") throws -> (XCUIApplication, XCUIElement) {
+    private func openPerfNotebook(fingerDrawing: String = "never", warmEditor: Bool = false) throws -> (XCUIApplication, XCUIElement) {
         if UIDevice.current.userInterfaceIdiom == .pad { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
         app.launchArguments += ["-pen.fingerDrawing", fingerDrawing, "-demo.perf", "-perf.frames"]
-        app.launchArguments += UITestLaunch.fresh()
+        app.launchArguments += UITestLaunch.fresh().filter { !warmEditor || $0 != "-perf.noWarmEditor" }
         app.launch()
         let notebook = perfNotebook(in: app)
         // A phone starts on the Notes home, where no notebook tile is shown: All notes first (an iPad starts there).
