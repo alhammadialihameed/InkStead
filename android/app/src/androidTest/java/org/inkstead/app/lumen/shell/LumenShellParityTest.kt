@@ -91,7 +91,7 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         }
         lib.markOpened(note.path)
         val settings = AppSettings.inMemory().apply {
-            LumenArea.entries.forEach { lumen.set(it, true) }
+            check(LumenArea.entries.all(lumen::isOn))
             updateReadyCard(false)
         }
         val phone = TestWindow.compact
@@ -182,7 +182,7 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
         lib.trashItem(lib.createNote("", "Old syllabus").path)
         lib.trashItem(lib.createNotebookIn("", "Lecture 9").path)
         val settings = AppSettings.inMemory().apply {
-            LumenArea.entries.forEach { lumen.set(it, true) }
+            check(LumenArea.entries.all(lumen::isOn))
             updateReadyCard(false)
         }
         val phone = TestWindow.compact
@@ -251,7 +251,9 @@ class LumenShellParityTest : org.inkstead.app.lumen.knowledge.OrganiseOrientatio
                     open(OpenDoc.Note("First.md"))
                 }
             }
-            CompositionLocalProvider(LocalLumenShell provides true) {
+            val settings = androidx.compose.runtime.remember { AppSettings.inMemory() }
+            check(LumenArea.entries.all(settings.lumen::isOn))
+            CompositionLocalProvider(LocalLumenShell provides true, LocalAppSettings provides settings) {
                 ReadingShot.Light.Theme {
                     WorkspaceScreen(state, TestWindow.compact, resolve = { null }, onNewTab = {}) { doc, _, modifier ->
                         Text((doc as OpenDoc.Note).path, modifier)

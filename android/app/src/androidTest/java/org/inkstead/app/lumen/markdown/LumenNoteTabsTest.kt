@@ -57,7 +57,7 @@ class LumenNoteTabsTest {
     @get:Rule val compose = createComposeRule()
     private val library = FlowLibrary("note-tabs")
     private val settings = AppSettings.inMemory().apply {
-        lumen.set(LumenArea.Markdown, true)
+        check(LumenArea.entries.all(lumen::isOn))
         editorModes.deviceDefault = EditorMode.Advanced
     }
     private val shown = mutableStateOf<String?>(null)
@@ -185,8 +185,7 @@ class LumenNoteTabsTest {
         val a = note("Thesis outline.md", "# Thesis outline\nChapters.\n")
         val b = note("Sourdough ratios.md", "# Sourdough ratios\n")
         val app = AppSettings.inMemory().apply {
-            lumen.set(LumenArea.Shell, true)
-            lumen.set(LumenArea.Markdown, true)
+            check(LumenArea.entries.all(lumen::isOn))
             editorModes.deviceDefault = EditorMode.Advanced
         }
         compose.setContent {
