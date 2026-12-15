@@ -18,7 +18,10 @@ enum LibraryTestSteps {
         if !PhoneLibrary.usesTabletShell(app) {
             PhoneLibrary.showNotes(app)
             let row = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "notes.folder", name)).firstMatch
-            for _ in 0..<3 where !row.waitForExistence(timeout: 3) { app.swipeUp() }
+            for _ in 0..<3 {
+                if row.waitForExistence(timeout: 3) { break }
+                app.swipeUp()
+            }
             return row
         }
         // On an iPad the sidebar shows beside the content in landscape; in portrait it is hidden until shown. (The
@@ -30,7 +33,8 @@ enum LibraryTestSteps {
         let row = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "sidebar.folder", name)).firstMatch
         // The system sidebar list makes only the rows on screen: scroll the list itself until the row is there.
         let list = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'sidebar.'")).firstMatch
-        for _ in 0..<6 where !(row.waitForExistence(timeout: 2) && row.isHittable) {
+        for _ in 0..<6 {
+            if row.waitForExistence(timeout: 2), row.isHittable { break }
             guard list.exists else { break }
             let frame = list.frame
             let visibleMinX = max(frame.minX, 0)
@@ -48,7 +52,8 @@ enum LibraryTestSteps {
     static func showSidebar(_ app: XCUIApplication) {
         let place = app.buttons["sidebar.allNotes"].firstMatch
         let toggle = sidebarToggle(app)
-        for _ in 0..<2 where !(place.waitForExistence(timeout: 2) && place.isHittable) {
+        for _ in 0..<2 {
+            if place.waitForExistence(timeout: 2), place.isHittable { break }
             guard toggle.exists, toggle.isHittable else { return }
             toggle.tap()
         }
@@ -70,7 +75,8 @@ enum LibraryTestSteps {
             format: "identifier BEGINSWITH 'audio.settings.' OR identifier == 'settings.speech' OR identifier == 'settings.ai'"
         )).firstMatch
         XCTAssertTrue(list.waitForExistence(timeout: 10), "the Audio and AI page did not open", file: file, line: line)
-        for _ in 0..<8 where !(ai.waitForExistence(timeout: 1) && ai.isHittable) {
+        for _ in 0..<8 {
+            if ai.waitForExistence(timeout: 1), ai.isHittable { break }
             let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
             from.press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
         }
@@ -192,7 +198,8 @@ enum LibraryTestSteps {
         // All notes is a lazy grid, newest first: the file can be below the screen, and not in the tree until then.
         let grid = app.scrollViews.containing(NSPredicate(format: "identifier IN %@", kinds)).firstMatch
         let allNotes = app.buttons["notes.allNotes"].firstMatch
-        for _ in 0..<8 where !(tile.waitForExistence(timeout: 2) && tile.isHittable) {
+        for _ in 0..<8 {
+            if tile.waitForExistence(timeout: 2), tile.isHittable { break }
             // Back on the iPhone's Notes home (r18b: All notes opened, then the Notes home showed again after a
             // freshly seeded launch): All notes again, not a swipe of the home.
             if allNotes.exists, allNotes.isHittable {
