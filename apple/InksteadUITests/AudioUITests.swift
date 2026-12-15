@@ -70,9 +70,10 @@ final class AudioUITests: XCTestCase {
         // confirmation must still be readable after the popover closes.
         sleep(5)
         // `rec-marked`: the toast names the mark's number and offers Rename (the card closes first).
-        app.buttons["Hide"].firstMatch.tap()
         let marked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Moment 1 marked at")).firstMatch
-        XCTAssertTrue(marked.waitForExistence(timeout: 3), "no numbered toast after Mark moment")
+        app.buttons["Hide"].firstMatch.tap()
+        // Check immediately. Event synthesis can consume most of the toast's lifetime.
+        XCTAssertTrue(marked.exists || marked.waitForExistence(timeout: 3), "no numbered toast after Mark moment")
         XCTAssertTrue(app.buttons["Rename"].firstMatch.isHittable, "Rename unavailable")
         capsule.tap()
         XCTAssertTrue(app.buttons["audio.stop"].firstMatch.waitForExistence(timeout: 5), "recording card not shown again")
@@ -93,7 +94,7 @@ final class AudioUITests: XCTestCase {
         let faster = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "25×", "25 times")).firstMatch
         XCTAssertTrue(faster.waitForExistence(timeout: 5), "no speed segments in the playback options")
         faster.tap()
-        XCTAssertTrue(faster.isSelected)
+        XCTAssertTrue(faster.wait(for: \.isSelected, toEqual: true, timeout: 5), "1.25× was not selected")
         // Follow first (R4), then Build up, Dim future and Off.
         let dim = app.buttons["Dim future"].firstMatch
         XCTAssertTrue(dim.exists, "no Show ink while playing segments")

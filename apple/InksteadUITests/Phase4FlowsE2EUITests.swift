@@ -35,11 +35,16 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         XCTAssertTrue(notebooks.firstMatch.waitForExistence(timeout: 15), "the new library has no sample notebook")
 
         EditorPage.openNewNotebook(app)
-        XCTAssertTrue(app.staticTexts["editor.pageNumber"].firstMatch.waitForExistence(timeout: 15), "the new notebook did not open")
+        // Wide Lumen trays move the page count out of the title into a navigation button.
+        let page = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier IN %@", ["editor.pageNumber", "editor.pagePill"])
+        ).firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 15), "the new notebook did not open")
         XCTAssertTrue(app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 10), "no page in the new notebook")
         let title = app.staticTexts["editor.title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5), "the new notebook has no title")
         let name = title.label
+        XCTAssertFalse(name.isEmpty, "the new notebook has an empty title")
 
         app.buttons["editor.back"].firstMatch.tap()
         // By its name: All notes is a lazy grid, newest first, so a count of tiles counts only what is on screen.

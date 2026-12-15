@@ -37,7 +37,6 @@ final class PhoneGateUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
         let canvas = PhoneLibrary.openNotebook(app, titled: titled)
-        XCTAssertTrue(app.buttons["tool.fan"].waitForExistence(timeout: 10), "no pen button")
         return (app, canvas)
     }
 
@@ -45,6 +44,7 @@ final class PhoneGateUITests: XCTestCase {
     @MainActor
     private func pick(_ app: XCUIApplication, _ id: String) {
         let fan = app.buttons["tool.fan"].firstMatch
+        XCTAssertTrue(fan.waitForExistence(timeout: 10), "no pen button")
         // The pen button names the tool in hand: the pick is checked by it, and tried once more. On the Duo's cover a
         // tap on the lasso's place left the highlighter in hand (batch 2); if that happens again the fan's frames
         // and a picture are kept, to tell the app's hit areas from the test.
@@ -372,18 +372,18 @@ final class PhoneGateUITests: XCTestCase {
         query.allElementsBoundByIndex.map(\.label).joined(separator: ", ")
     }
 
-    /// The Live math notebook, read when it opens; skipped when the simulator reads no math.
+    /// Wait for recognition before checking individual Live math answers.
     @MainActor
-    private func openLiveMath() throws -> XCUIApplication {
+    private func openLiveMath() -> XCUIApplication {
         let (app, _) = open(["-pen.fingerDrawing", "always", "-demo.liveMath"], titled: "Live math")
-        try XCTSkipUnless(answers(app).firstMatch.waitForExistence(timeout: 60), "the simulator read no math on the page")
+        XCTAssertTrue(answers(app).firstMatch.waitForExistence(timeout: 60), "the simulator read no math on the page")
         return app
     }
 
     /// Live math T4: rewriting a value recomputes what depends on it and says so in a toast.
     @MainActor
-    func testRewritingAValueShowsTheToastWithTheCountOnAPhone() throws {
-        let app = try openLiveMath()
+    func testRewritingAValueShowsTheToastWithTheCountOnAPhone() {
+        let app = openLiveMath()
         XCTAssertTrue(answer(app, "11").waitForExistence(timeout: 10), "no 11: \(labels(answers(app)))")
         let canvas = app.otherElements["editor.canvas"].firstMatch
         // "A = 11" in straight strokes on empty paper below the three lines: an A in three strokes, which
@@ -407,8 +407,8 @@ final class PhoneGateUITests: XCTestCase {
 
     /// Live math T6: a ? for a name that has no value opens a card that names the variable and says what to write.
     @MainActor
-    func testAMissingNameCardNamesTheVariableOnAPhone() throws {
-        let app = try openLiveMath()
+    func testAMissingNameCardNamesTheVariableOnAPhone() {
+        let app = openLiveMath()
         let missing = answer(app, "?")
         XCTAssertTrue(missing.waitForExistence(timeout: 10), "no ? after n + 1 =: \(labels(answers(app)))")
         missing.tap()
