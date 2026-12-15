@@ -187,9 +187,8 @@ final class LumenTodayTests: XCTestCase {
 
     // MARK: Flag on builds, flag off unchanged
 
-    func testTheTodayFlagIsOffByDefault() {
-        let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenTodayTests")!, savedValues: [:], allOn: false, launched: [])
-        XCTAssertFalse(flags.today, "the old Today shows until the flag is turned on")
+    func testTodayUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.today)
     }
 
     func testTheLumenTodayBuilds() throws {

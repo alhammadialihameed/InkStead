@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import Inkstead
 
-/// The Lumen library: behind its own flag (off by default, so the library stays as it was), its kind chips show only
+/// The Lumen library: behind its own flag (so the library stays as it was), its kind chips show only
 /// the kinds that are there, a tile carries one badge from the item's live state, Recent groups by day, the pieces
 /// build, and its own strings are in English, Dutch and Arabic.
 @MainActor
@@ -67,15 +67,8 @@ final class LumenLibraryTests: XCTestCase {
         XCTAssertFalse(LumenLibraryPrivacy(info).allows(entry("Journal.ink", .notebook)))
     }
 
-    func testTheFlagIsOffByDefaultSoTheLibraryStaysAsItWas() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.library, "flag off: the classic library")
-        flags.set(.library, true)
-        XCTAssertTrue(flags.library)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true).library, "-lumen.all")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.firstRun.key: true], allOn: false).library,
-                       "another area's flag leaves the library alone")
+    func testLibraryUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.library)
     }
 
     func testTheChipsOfferOnlyTheKindsThatAreThere() {

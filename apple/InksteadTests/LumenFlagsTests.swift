@@ -3,7 +3,7 @@
 import XCTest
 @testable import Inkstead
 
-/// The Lumen flags: one per area, off until turned on, kept on this device, and never set by a launch argument.
+/// Fresh and upgraded installations use every area without launch overrides.
 final class LumenFlagsTests: XCTestCase {
     private var suite: UserDefaults!
     private let suiteName = "LumenFlagsTests"
@@ -19,14 +19,14 @@ final class LumenFlagsTests: XCTestCase {
         super.tearDown()
     }
 
-    func testEveryAreaHasItsOwnFlagAndAllAreOff() {
+    func testEveryAreaIsOnByDefault() {
         XCTAssertEqual(LumenArea.allCases.map(\.rawValue),
                        ["shell", "firstRun", "library", "today", "search", "markdown", "settings", "notebook", "pdf", "sync", "share", "tasks", "study", "scan", "knowledge", "math", "ai", "whiteboard", "importer", "slides", "epub", "voice", "extras", "extraPlaces"])
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
+        let flags = LumenFlags()
         for area in LumenArea.allCases {
-            XCTAssertFalse(flags.isOn(area), area.rawValue)
+            XCTAssertTrue(flags.isOn(area), area.rawValue)
         }
-        XCTAssertTrue(flags.showsExtraPlaces, "without the Lumen shell every place shows")
+        XCTAssertTrue(flags.showsExtraPlaces)
     }
 
     /// UserDefaults reads names starting test., debug. or demo. from launch arguments too, and the release check fails on them.
@@ -41,63 +41,18 @@ final class LumenFlagsTests: XCTestCase {
         }
     }
 
-    func testAFlagIsSavedOnThisDevice() {
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        flags.set(.library, true)
-        XCTAssertTrue(flags.library)
-        XCTAssertTrue(suite.bool(forKey: LumenFlagKey.library))
-        let again = LumenFlags(defaults: suite, allOn: false)
-        XCTAssertTrue(again.library)
-        XCTAssertFalse(again.today)
-        again.set(.library, false)
-        XCTAssertFalse(LumenFlags(defaults: suite, allOn: false).library)
-    }
-
-    func testSavedValuesReadAsUserDefaultsWould() {
-        let flags = LumenFlags(defaults: suite, savedValues: [
-            LumenFlagKey.shell: true, LumenFlagKey.today: "YES", LumenFlagKey.pdf: 0, LumenFlagKey.search: "maybe",
-        ], allOn: false)
-        XCTAssertTrue(flags.shell)
-        XCTAssertTrue(flags.today)
-        XCTAssertFalse(flags.pdf)
-        XCTAssertFalse(flags.search)
-    }
-
-    /// A launch argument lands in UserDefaults' argument domain, which the flags never read: only what was saved counts.
-    func testALaunchArgumentDoesNotTurnAFlagOn() {
-        let flags = LumenFlags(defaults: .standard, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.shell)
-    }
-
-    func testAllOnForcesEveryPlaceForOneLaunchOnly() {
-        let saved = [LumenFlagKey.shell: true, LumenFlagKey.extraPlaces: false]
-        let flags = LumenFlags(defaults: suite, savedValues: saved, allOn: true, launched: [])
-        for area in LumenArea.allCases {
-            XCTAssertTrue(flags.isOn(area), area.rawValue)
-            XCTAssertTrue(flags.isForced(area), area.rawValue)
-        }
-        XCTAssertEqual(LumenFlags.allArgument, "-lumen.all")
-        XCTAssertTrue(flags.showsExtraPlaces)
+    func testUpgradeKeepsEditorChoicesAndEnablesEveryPlace() {
+        let modes = MarkdownEditorModeStore(defaults: suite)
+        modes.deviceDefault = .advanced
+        modes.choose(.simple, for: "Draft.md", forEveryNote: false)
+        for area in LumenArea.allCases { suite.set(false, forKey: area.key) }
+        let flags = LumenFlags()
+        for area in LumenArea.allCases { XCTAssertTrue(flags.isOn(area), area.rawValue) }
+        XCTAssertEqual(modes.openMode(for: "Draft.md"), .simple)
+        XCTAssertEqual(modes.openMode(for: "Other.md"), .advanced)
         XCTAssertEqual(LumenShellPlaces.phoneTabs(showsExtraPlaces: flags.showsExtraPlaces),
                        [.today, .notes, .study, .tasks, .voice])
         XCTAssertTrue(LumenShellPlaces.showsTags(showsExtraPlaces: flags.showsExtraPlaces))
-        XCTAssertTrue(flags.knowledge)
-        XCTAssertFalse(flags.saved.contains(.extraPlaces))
-        XCTAssertNil(suite.object(forKey: LumenFlagKey.extraPlaces))
-        let next = LumenFlags(defaults: suite, savedValues: saved, allOn: false, launched: [])
-        XCTAssertFalse(next.showsExtraPlaces)
-        XCTAssertFalse(next.isForced(.extraPlaces))
-    }
-
-    func testExtraPlacesHideOnlyUnderTheLumenShell() {
-        XCTAssertTrue(LumenFlags.showsExtraPlaces(shell: false, extraPlaces: false))
-        XCTAssertFalse(LumenFlags.showsExtraPlaces(shell: true, extraPlaces: false))
-        XCTAssertTrue(LumenFlags.showsExtraPlaces(shell: true, extraPlaces: true))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        flags.set(.shell, true)
-        XCTAssertFalse(flags.showsExtraPlaces)
-        flags.set(.extraPlaces, true)
-        XCTAssertTrue(flags.showsExtraPlaces)
     }
 
     func testEveryFlagHasATitle() {

@@ -7,7 +7,7 @@ import func InksteadCore.newDeviceId
 #endif
 @testable import Inkstead
 
-/// The Lumen chrome of the Markdown editor: behind its own flag (off by default, so the editor stays as it was), its
+/// The Lumen chrome of the Markdown editor: behind its own flag (so the editor stays as it was), its
 /// reading type only with the flag, the struck words of a checked task, the strike's time, and its own strings.
 @MainActor
 final class LumenMarkdownTests: XCTestCase {
@@ -35,14 +35,8 @@ final class LumenMarkdownTests: XCTestCase {
         }
     }
 
-    func testTheFlagIsOffByDefault() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.markdown, "the Markdown editor keeps its look until the flag is on")
-        flags.set(.markdown, true)
-        XCTAssertTrue(flags.markdown)
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).markdown,
-                       "another area's flag leaves the editor alone")
+    func testMarkdownUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.markdown)
     }
 
     func testLiveUsesScaledSansTypeWithoutAFontChoice() {

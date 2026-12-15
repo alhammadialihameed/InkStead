@@ -28,15 +28,10 @@ final class LumenCanvasReviewTests: XCTestCase {
     private func capture(_ name: String, _ view: some View, area: LumenArea,
                          ready: (UIWindow) -> Bool) throws {
         guard let directory = ProcessInfo.processInfo.environment["LUMEN_SHOTS_DIR"], !directory.isEmpty else { return }
-        let flags = LumenFlags.shared
-        let saved = flags.saved
         let settings = AppSettings.shared
         let language = settings.language
         let theme = settings.theme
-        let areas: Set<LumenArea> = area == .math ? [.math, .notebook] : [area]
-        for flag in areas { flags.set(flag, true) }
         defer {
-            for flag in areas { flags.set(flag, saved.contains(flag)) }
             settings.setLanguage(language)
             settings.setTheme(theme)
         }
@@ -77,10 +72,6 @@ final class LumenCanvasReviewTests: XCTestCase {
     func testBoardTrayStaysIdleDuringWritingAndDoesNotRepaintPaper() throws {
         let library = try library()
         let entry = try library.createWhiteboard(in: "", title: "Pen controls")
-        let flags = LumenFlags.shared
-        let saved = flags.saved.contains(.whiteboard)
-        flags.set(.whiteboard, true)
-        defer { flags.set(.whiteboard, saved) }
         let model = try NotebookEditorModel(library: library, notebookID: XCTUnwrap(entry.notebookID))
         let tray = LumenTrayState(store: LumenMemoryTrayStore(), classic: .floating)
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -162,10 +153,6 @@ final class LumenCanvasReviewTests: XCTestCase {
         _ = try page.addStroke(style: InkStyle(tool: .ballpoint, color: "#1B2547FF", width: 2), points: points)
         try page.save()
         XCTAssertEqual(try board.objects().filter(\.isSticky).count, 5)
-        let flags = LumenFlags.shared
-        let saved = flags.saved.contains(.whiteboard)
-        flags.set(.whiteboard, true)
-        defer { flags.set(.whiteboard, saved) }
         let model = try NotebookEditorModel(library: library, notebookID: book.id)
         XCTAssertEqual(model.boardMarkers.filter { $0.paper != nil }.count, 5)
         XCTAssertGreaterThan(model.strokeCount, 0)

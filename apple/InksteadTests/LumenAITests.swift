@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import Inkstead
 
-/// AI in Lumen (`LumenFlags.ai`): off by default, on with `-lumen.all`, and presentation only: the Lumen files reach
+/// AI in Lumen (`LumenFlags.ai`): on with `-lumen.all`, and presentation only: the Lumen files reach
 /// no AI service, model, engine, prompt, consent, network, key or Keychain API; the fixtures hold invented text only.
 @MainActor
 final class LumenAITests: XCTestCase {
@@ -64,13 +64,9 @@ final class LumenAITests: XCTestCase {
         XCTAssertTrue(actions().isEmpty)
     }
 
-    func testTheAIFlagIsOffByDefaultAndOnWithAll() {
-        let suite = UserDefaults(suiteName: "LumenAITests")!
-        suite.removePersistentDomain(forName: "LumenAITests")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).ai)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true, launched: []).ai)
+    func testAIUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.ai)
         XCTAssertEqual(LumenArea.ai.key, "lumen.ai")
-        XCTAssertEqual(LumenFlags.argument(for: .ai), "-lumen.ai")
     }
 
     func testExampleQuestionsAreDistinctAndLocalized() {
@@ -120,10 +116,6 @@ final class LumenAITests: XCTestCase {
 @MainActor
 final class LumenAskSheetShotsTests: XCTestCase {
     func testCaptureEmptyAndPopulatedAsk() async throws {
-        let flags = LumenFlags.shared
-        let saved = flags.saved.contains(.ai)
-        flags.set(.ai, true)
-        defer { flags.set(.ai, saved) }
         // The test host can inherit the language and theme of the preceding UI test.
         let settings = AppSettings.shared
         let environment = ProcessInfo.processInfo.environment

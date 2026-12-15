@@ -9,7 +9,7 @@ import func InksteadCore.newDeviceId
 #endif
 @testable import Inkstead
 
-/// Slides in Lumen (`LumenFlags.slides`): off by default and on with `-lumen.all`; the Lumen file only draws (no
+/// Slides in Lumen (`LumenFlags.slides`): the Lumen file only draws (no
 /// presentation, export, save or key call); its words in English, Dutch and Arabic; the chooser, the bar, the presenter's
 /// controls and the empty state build in both directions. With `LUMEN_SHOTS_DIR` the empty state and the presenter's
 /// controls (shown only with an external display, which a simulator does not have) are written there as PNGs.
@@ -23,15 +23,9 @@ final class LumenSlidesTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTheFlagIsOffByDefaultAndOnWithAll() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: "LumenSlidesTests"))
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).slides)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true, launched: []).slides)
-        XCTAssertEqual(LumenFlags.argument(for: .slides), "-lumen.slides")
+    func testSlidesUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.slides)
         XCTAssertEqual(LumenArea.slides.key, "lumen.slides")
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: [.slides]).slides)
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: [.markdown]).slides,
-                       "Markdown in Lumen leaves the slides classic")
     }
 
     /// The Lumen file draws; it does not present, export, save, share or touch keys. A word from this list in it would
@@ -242,12 +236,8 @@ final class LumenSlidesTests: XCTestCase {
     /// The empty state and the presenter view's controls, drawn as the slide show draws them.
     func testTheEmptyStateAndThePresenterControlsDraw() throws {
         let dir = ProcessInfo.processInfo.environment["LUMEN_SHOTS_DIR"]
-        let flags = LumenFlags.shared
-        let wasOn = flags.saved.contains(.slides)
         let language = AppSettings.shared.language
-        flags.set(.slides, true)
         defer {
-            flags.set(.slides, wasOn)
             AppSettings.shared.setLanguage(language)
         }
         let looks: [(String, ColorScheme, LayoutDirection, AppLanguage)] = [

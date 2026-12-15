@@ -2,12 +2,11 @@
 
 import XCTest
 
-/// Only the classic launch prepares a synthetic library. The following launches
+/// Only the first launch prepares a synthetic library. The following launches
 /// must use the profile the user just left, including its workspace and welcome.
 @MainActor
 final class LumenExistingLibraryUITests: XCTestCase {
     private let app = XCUIApplication()
-    private let switches = ["-lumen.all"]
 
     override func setUpWithError() throws { continueAfterFailure = false }
 
@@ -17,13 +16,13 @@ final class LumenExistingLibraryUITests: XCTestCase {
         return item
     }
 
-    private func classic() {
+    private func prepareLibrary() {
         UITestLaunch.silenceLogs(app)
         app.launchArguments = UITestLaunch.fresh(firstRunDone: false) + [
-            "-lumen.fresh", "-ui.onboarding.completed", "NO", "-pen.writingHand", ""
+            "-ui.onboarding.completed", "NO", "-pen.writingHand", ""
         ]
         app.launch()
-        for id in ["onboarding.start", "onboarding.next", "onboarding.skip", "onboarding.notNow"] {
+        for id in ["onboarding.start", "onboarding.next", "onboarding.skip", "onboarding.notNow", "onboarding.continue"] {
             element(id).tap()
         }
         XCTAssertTrue(app.buttons["onboarding.start"].firstMatch.waitForNonExistence(timeout: 10))
@@ -32,13 +31,13 @@ final class LumenExistingLibraryUITests: XCTestCase {
 
     private func resume(_ extra: [String] = []) {
         app.terminate()
-        app.launchArguments = switches + extra
+        app.launchArguments = extra
         app.launch()
         XCTAssertFalse(app.buttons["onboarding.start"].firstMatch.waitForExistence(timeout: 2))
     }
 
-    func testSwitchKeepsTheWelcomeAndTheFrontNotebook() {
-        classic()
+    func testRelaunchKeepsTheWelcomeAndTheFrontNotebook() {
+        prepareLibrary()
         PhoneLibrary.openNotebook(app)
         let title = element("editor.title").label
         let pad = UIDevice.current.userInterfaceIdiom == .pad
@@ -58,7 +57,7 @@ final class LumenExistingLibraryUITests: XCTestCase {
     }
 
     func testCrashPromptKeepsTheOpenDraftAvailable() throws {
-        classic()
+        prepareLibrary()
         LibraryTestSteps.showAllNotes(app)
         LibraryTestSteps.newItem(app, "new.note").tap()
         let marker = "Optics lab draft"
@@ -81,10 +80,10 @@ final class LumenExistingLibraryUITests: XCTestCase {
         expected.isStrict = false
         expected.issueMatcher = { $0.compactDescription.hasSuffix("org.inkstead.app crashed") }
         XCTExpectFailure("Intentional launch crash before recovering the draft", options: expected)
-        app.launchArguments = switches + ["-privacy.crashReports", "ask", "-crash.injectAtLaunch"]
+        app.launchArguments = ["-privacy.crashReports", "ask", "-crash.injectAtLaunch"]
         app.launch()
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 30))
-        app.launchArguments = switches + ["-privacy.crashReports", "ask"]
+        app.launchArguments = ["-privacy.crashReports", "ask"]
         app.launch()
         let later = element("crash.notNow")
         XCTAssertFalse(app.buttons["onboarding.start"].exists)
@@ -95,9 +94,9 @@ final class LumenExistingLibraryUITests: XCTestCase {
         XCTAssertTrue((recovered.value as? String)?.contains(marker) == true)
     }
 
-    func testFirstPhoneSwitchAndSubsequentTabRestoration() throws {
+    func testPhoneLaunchAndSubsequentTabRestoration() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Only the phone shell has a Voice tab")
-        classic()
+        prepareLibrary()
         resume()
         _ = element("notes.allNotes")
         let bar = app.tabBars.firstMatch
@@ -137,7 +136,7 @@ final class LumenExistingLibraryUITests: XCTestCase {
     func testNarrowTabletRetainsTheFrontTabThroughRotation() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "The sidebar belongs to the tablet shell")
         defer { XCUIDevice.shared.orientation = .portrait }
-        classic()
+        prepareLibrary()
         PhoneLibrary.openNotebook(app)
         // Back closes the current tab. Library keeps it while the second document opens.
         element("workspace.library").tap()

@@ -23,15 +23,9 @@ final class LumenSyncTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTheFlagIsOffByDefaultAndItsOwn() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.sync, "Sync and devices keeps its look until the flag is on")
-        flags.set(.sync, true)
-        XCTAssertTrue(flags.sync)
+    func testSyncUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.sync)
         XCTAssertEqual(LumenArea.sync.key, "lumen.sync")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).sync)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true).sync, "-lumen.all")
     }
 
     /// The Lumen files draw; they do not pair, sign in, revoke or touch keys. A word from this list in them would mean

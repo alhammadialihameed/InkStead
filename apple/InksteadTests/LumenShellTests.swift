@@ -29,10 +29,8 @@ final class LumenShellTests: XCTestCase {
         }
     }
 
-    func testTheShellFlagIsOffByDefault() {
-        let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenShellTests")!, savedValues: [:], allOn: false, launched: [])
-        XCTAssertFalse(flags.shell)
-        XCTAssertTrue(flags.showsExtraPlaces, "without the Lumen shell every place shows")
+    func testShellUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.shell)
     }
 
     func testTheOldSidebarAndTabsAreUnchanged() {
@@ -46,24 +44,6 @@ final class LumenShellTests: XCTestCase {
         XCTAssertEqual(PhoneSectionRoute.destination(.allNotes).routes, [.folder("")])
         XCTAssertEqual(PhoneSectionRoute.destination(.trash).routes, [.section(.trash)])
         XCTAssertEqual(PhoneSectionRoute.destination(.today).tab, .today)
-    }
-
-    // MARK: Flags from launch arguments (Debug)
-
-    func testAreaArgumentsTurnSingleAreasOn() {
-        XCTAssertEqual(LumenFlags.argument(for: .shell), "-lumen.shell")
-        XCTAssertEqual(LumenFlags.argument(for: .extraPlaces), "-lumen.extraPlaces")
-        let arguments: Set = ["-lumen.shell"]
-        let launched = LumenFlags.launchedAreas(has: arguments.contains)
-        XCTAssertEqual(launched, [.shell])
-        let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenShellTests")!, savedValues: [:], allOn: false, launched: launched)
-        XCTAssertTrue(flags.shell)
-        XCTAssertFalse(flags.library)
-        XCTAssertFalse(flags.showsExtraPlaces, "the extra places hide under the Lumen shell")
-        let both = LumenFlags(defaults: UserDefaults(suiteName: "LumenShellTests")!, savedValues: [:], allOn: false,
-                              launched: LumenFlags.launchedAreas(has: ["-lumen.shell", "-lumen.extraPlaces"].contains))
-        XCTAssertTrue(both.showsExtraPlaces)
-        XCTAssertTrue(LumenFlags.launchedAreas(has: { _ in false }).isEmpty)
     }
 
     // MARK: Places

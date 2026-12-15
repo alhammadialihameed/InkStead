@@ -59,30 +59,24 @@ final class LumenSettingsUITests: XCTestCase {
     }
 
     @MainActor
-    func testDeveloperHasTheLumenSwitchesWithExtraPlaces() {
+    func testDeveloperListsActiveAreasWithoutSwitches() {
         let app = launch()
         app.buttons["settings.open"].firstMatch.tap()
         let developer = app.buttons["settings.developer"].firstMatch
         scrollTo(developer, in: app)
         XCTAssertTrue(developer.exists, "no Developer in a Debug build")
         developer.tap()
-        let settingsFlag = app.switches["developer.lumen.settings"].firstMatch
-        XCTAssertTrue(settingsFlag.waitForExistence(timeout: 5), "no Lumen switches")
-        // The last switch; the list makes it once scrolled to.
-        let extra = app.switches["developer.lumen.extraPlaces"].firstMatch
-        // Dragged on the row of a Lumen switch in the middle of the screen, beside the switch: the list grows with
-        // each area, the first switch scrolls away after the first swipe, and the last one sits at the screen's edge.
-        let switches = app.switches.matching(NSPredicate(format: "identifier BEGINSWITH %@", "developer.lumen."))
-        for _ in 0..<8 where !(extra.exists && extra.isHittable) {
-            let visible = switches.allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
-            guard !visible.isEmpty else { break }
-            let row = visible[visible.count / 2]
-            let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -160, dy: 0))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: .slow,
-                        thenHoldForDuration: 0.2)
-            _ = extra.waitForExistence(timeout: 1)
+        let areas = app.descendants(matching: .any)
+        XCTAssertTrue(areas["developer.lumen.shell"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["developer.lumen.shell"].exists)
+        let extra = areas["developer.lumen.extraPlaces"].firstMatch
+        for _ in 0..<8 where !extra.isHittable {
+            let rows = areas.matching(NSPredicate(format: "identifier BEGINSWITH %@", "developer.lumen."))
+                .allElementsBoundByIndex.filter { $0.isHittable }
+            guard !rows.isEmpty else { break }
+            rows[rows.count / 2].swipeUp()
         }
-        XCTAssertTrue(extra.exists, "no Extra places switch")
+        XCTAssertTrue(extra.exists)
     }
 
     @MainActor

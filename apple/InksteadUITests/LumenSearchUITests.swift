@@ -14,7 +14,7 @@ final class LumenSearchUITests: XCTestCase {
     @MainActor
     func testTheLumenPlaceFindsShowsNothingFoundAndRemembers() throws {
         let app = launch(["-lumen.search"])
-        openSearch(app, lumenShell: false)
+        openSearch(app)
         XCTAssertTrue(lumenPage(app).waitForExistence(timeout: 10), "the Lumen place did not show")
         XCTAssertTrue(app.descendants(matching: .any)["search.kind.notebook"].firstMatch.exists, "the kind chips")
 
@@ -35,16 +35,12 @@ final class LumenSearchUITests: XCTestCase {
     }
 
     @MainActor
-    func testSearchHasItsOwnTabWithoutExtraPlaces() throws {
+    func testSearchOpensFromNotesBesideTheExtraPlaces() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Only the compact shell has tabs")
-        let app = launch(["-lumen.shell", "-lumen.search"])
-        // iOS 26 can draw the search-role tab without its identifier, as a plain "Search" button.
-        let search = app.buttons.matching(NSPredicate(
-            format: "identifier == 'lumen.tab.search' OR (identifier == '' AND label == 'Search')")).firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10), "no Search tab")
-        search.tap()
+        let app = launch([])
+        openSearch(app)
         XCTAssertTrue(app.searchFields["search.field"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(search.isSelected)
+        XCTAssertTrue(PhoneTabs.tab(app, "Notes").isSelected)
     }
 
     @MainActor
@@ -84,7 +80,7 @@ final class LumenSearchUITests: XCTestCase {
             return true
         }
         let app = launch(["-lumen.all", "-lumen.extraPlaces"] + arguments, language: language)
-        openSearch(app, lumenShell: true)
+        openSearch(app)
         XCTAssertTrue(lumenPage(app).waitForExistence(timeout: 10), "the Lumen place did not show")
         search(app, "pendulum", submit: true)
         XCTAssertTrue(app.buttons["search.result"].firstMatch.waitForExistence(timeout: 20))
@@ -113,21 +109,17 @@ final class LumenSearchUITests: XCTestCase {
     }
 
     @MainActor
-    private func openSearch(_ app: XCUIApplication, lumenShell: Bool) {
+    private func openSearch(_ app: XCUIApplication) {
         if PhoneLibrary.usesTabletShell(app) {
             LibraryTestSteps.showSidebar(app)
             let row = SidebarList.row(app, "sidebar.search")
             XCTAssertTrue(row.waitForExistence(timeout: 10), "no Search in the sidebar")
             row.tap()
-        } else if lumenShell {
+        } else {
             let search = app.buttons["lumen.notes.search"].firstMatch
             XCTAssertTrue(search.waitForExistence(timeout: 10), "no Search button in Notes")
             search.tap()
-        } else {
-            PhoneLibrary.showNotes(app)
-            let search = app.buttons["notes.search"].firstMatch
-            XCTAssertTrue(search.waitForExistence(timeout: 10), "no Search on the Notes tab")
-            search.tap()
+
         }
     }
 

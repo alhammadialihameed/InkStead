@@ -34,14 +34,9 @@ final class LumenImportTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTheFlagIsOffByDefaultAndItsOwn() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.importer, "Import keeps its look until the flag is on")
-        flags.set(.importer, true)
-        XCTAssertTrue(flags.importer)
+    func testImportUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.importer)
         XCTAssertEqual(LumenArea.importer.key, "lumen.import")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).importer)
     }
 
     func testPlainPDFDefaultsToOpeningAndOffersOnlyTheNotebookCopy() {

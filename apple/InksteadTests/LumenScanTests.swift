@@ -4,7 +4,7 @@ import UIKit
 import XCTest
 @testable import Inkstead
 
-/// Scan in Lumen (`LumenFlags.scan`): off by default, in `-lumen.all` like every area, and presentation only: the
+/// Scan in Lumen (`LumenFlags.scan`): in `-lumen.all` like every area, and presentation only: the
 /// Lumen file reaches no scan, camera, VisionKit, OCR or Keychain API.
 @MainActor
 final class LumenScanTests: XCTestCase {
@@ -98,13 +98,9 @@ final class LumenScanTests: XCTestCase {
         XCTAssertEqual(session.current?.turns, 3)
     }
 
-    func testTheScanFlagIsOffByDefaultAndOnWithAll() {
-        let suite = UserDefaults(suiteName: "LumenScanTests")!
-        suite.removePersistentDomain(forName: "LumenScanTests")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).scan)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true, launched: []).scan)
+    func testScanUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.scan)
         XCTAssertEqual(LumenArea.scan.key, "lumen.scan")
-        XCTAssertEqual(LumenFlags.argument(for: .scan), "-lumen.scan")
     }
 
     func testTheLumenFileOnlyDraws() throws {

@@ -4,7 +4,7 @@ import SwiftUI
 import XCTest
 @testable import Inkstead
 
-/// Lumen Settings (`LumenFlags.settings`): off by default, every group on the list once, the Lumen rows saving the same
+/// Lumen Settings (`LumenFlags.settings`): every group on the list once, the Lumen rows saving the same
 /// settings under the same keys as the classic rows, and the lock cover still covering everything with the flag on.
 @MainActor
 final class LumenSettingsTests: XCTestCase {
@@ -68,16 +68,9 @@ final class LumenSettingsTests: XCTestCase {
 
     // MARK: The flag
 
-    func testTheSettingsFlagIsOffByDefaultAndKeptOnThisDevice() {
-        let (suite, _) = freshSuite()
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: [])
-        XCTAssertFalse(flags.settings)
+    func testSettingsUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.settings)
         XCTAssertEqual(LumenArea.settings.key, "lumen.settings")
-        XCTAssertEqual(LumenFlags.argument(for: .settings), "-lumen.settings")
-        flags.set(.settings, true)
-        XCTAssertTrue(LumenFlags(defaults: suite, allOn: false, launched: []).settings)
-        // Developer also lists the switch for the full navigation layout.
-        XCTAssertTrue(LumenArea.allCases.contains(.extraPlaces))
         XCTAssertEqual(LumenArea.extraPlaces.title, expected("Extra places", nl: "Extra plekken", ar: "أماكن إضافية"))
         XCTAssertEqual(LumenSettingsStrings.tr("App lock"), expected("App lock", nl: "App-vergrendeling", ar: "قفل التطبيق"))
     }
@@ -191,9 +184,6 @@ final class LumenSettingsTests: XCTestCase {
     /// page, not one point of red shows through.
     func testLumenLockCoverAndShieldAreOpaque() throws {
         let flags = LumenFlags.shared
-        let wasOn = flags.saved.contains(.settings)
-        flags.set(.settings, true)
-        defer { flags.set(.settings, wasOn) }
         XCTAssertTrue(flags.settings)
 
         let controller = AppLockController(defaults: freshSuite().0)

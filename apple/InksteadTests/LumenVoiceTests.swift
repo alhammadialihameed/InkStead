@@ -53,14 +53,9 @@ final class LumenVoiceTests: XCTestCase {
     }
     #endif
 
-    func testTheFlagIsOffByDefaultAndItsOwn() throws {
-        let suite = try XCTUnwrap(UserDefaults(suiteName: suiteName))
-        let flags = LumenFlags(defaults: suite, savedValues: [:], allOn: false)
-        XCTAssertFalse(flags.voice, "voice keeps its look until the flag is on")
-        flags.set(.voice, true)
-        XCTAssertTrue(flags.voice)
+    func testVoiceUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.voice)
         XCTAssertEqual(LumenArea.voice.key, "lumen.voice")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [LumenArea.shell.key: true], allOn: false).voice)
     }
 
     /// The Lumen files draw; they do not record, play, transcribe or keep audio running in the background.

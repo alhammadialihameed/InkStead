@@ -51,7 +51,7 @@ final class StatesUITests: XCTestCase {
     func testASettingsSearchThatFindsNothingSaysSo() throws {
         let app = launch()
         tap(app.buttons["settings.open"], "no Settings")
-        let field = app.searchFields.firstMatch
+        let field = settingsSearchField(app)
         XCTAssertTrue(field.waitForExistence(timeout: 5), "no settings search field")
         field.tap()
         app.typeText("zqxjv")

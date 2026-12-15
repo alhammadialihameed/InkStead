@@ -224,13 +224,9 @@ final class LumenWhiteboardTests: XCTestCase {
         XCTAssertFalse(marker.contains("#123456FF"))
     }
 
-    func testTheWhiteboardHasItsOwnFlagOffByDefault() {
+    func testWhiteboardUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.whiteboard)
         XCTAssertEqual(LumenArea.whiteboard.key, "lumen.whiteboard")
-        let flags = LumenFlags(defaults: UserDefaults(suiteName: "LumenWhiteboardTests")!, savedValues: [:], allOn: false, launched: [])
-        XCTAssertFalse(flags.whiteboard)
-        XCTAssertTrue(LumenFlags(defaults: UserDefaults(suiteName: "LumenWhiteboardTests")!, savedValues: [:], allOn: true, launched: []).whiteboard,
-                      "-lumen.all turns the whiteboard on too")
-        XCTAssertEqual(LumenFlags.argument(for: .whiteboard), "-lumen.whiteboard")
     }
 
     func testMapAndZoomFitTogetherOnPhonesAndStackBesideANarrowDock() {

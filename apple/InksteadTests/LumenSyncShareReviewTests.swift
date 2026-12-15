@@ -102,12 +102,8 @@ final class LumenSyncShareReviewTests: XCTestCase {
         ]
         let dir = ProcessInfo.processInfo.environment["LUMEN_SHOTS_DIR"]
         // The Lumen look and each language for the drawing, put back as they were after it.
-        let flags = LumenFlags.shared
-        let wasOn = flags.saved.contains(.sync)
         let language = AppSettings.shared.language
-        flags.set(.sync, true)
         defer {
-            flags.set(.sync, wasOn)
             AppSettings.shared.setLanguage(language)
         }
         for (lookName, scheme, direction, code) in looks {

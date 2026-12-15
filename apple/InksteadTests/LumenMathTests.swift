@@ -3,18 +3,14 @@
 import XCTest
 @testable import Inkstead
 
-/// Math in Lumen (`LumenFlags.math`): off by default, on with `-lumen.all`, formulas kept left to right, and
+/// Math in Lumen (`LumenFlags.math`): on with `-lumen.all`, formulas kept left to right, and
 /// presentation only: the Lumen file reaches no math engine, recognition, insert, save or Keychain API, and works out
 /// nothing itself.
 @MainActor
 final class LumenMathTests: XCTestCase {
-    func testTheMathFlagIsOffByDefaultAndOnWithAll() {
-        let suite = UserDefaults(suiteName: "LumenMathTests")!
-        suite.removePersistentDomain(forName: "LumenMathTests")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).math)
-        XCTAssertTrue(LumenFlags(defaults: suite, savedValues: [:], allOn: true, launched: []).math)
+    func testMathUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.math)
         XCTAssertEqual(LumenArea.math.key, "lumen.math")
-        XCTAssertEqual(LumenFlags.argument(for: .math), "-lumen.math")
     }
 
     func testTypingLeavesCorrectedInkAndItsSourceIntact() {

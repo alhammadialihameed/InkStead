@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Foundation
-import Observation
 
-/// An area of the app that moves to the Lumen design on its own, behind its own flag.
+/// The areas included in the standard interface.
 enum LumenArea: String, CaseIterable, Identifiable, Sendable {
     case shell, firstRun, library, today, search, markdown, settings, notebook, pdf, sync, share, tasks, study, scan, knowledge, math, ai, whiteboard, importer, slides, epub, voice, extras
     /// Study, Tasks, Voice, Graph and Tags in the Lumen shell.
@@ -72,71 +71,13 @@ enum LumenArea: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// The Lumen redesign's flags: one per area, all off, so nothing changes until an area's screens are ready and a
-/// tester turns it on. Local to this device and never synced (`LumenFlagKey`).
-///
-/// A flag is read from what the app saved itself, never from a launch argument: UserDefaults answers from launch
-/// arguments first, and a Release build must not let `-lumen.shell YES` change what the app shows around the app lock
-/// and the library. Debug builds have switches of their own through `TestSwitches`: `-lumen.all` turns every area on,
-/// and `-lumen.<area>` one area (`-lumen.shell -lumen.extraPlaces`), for one start; Settings › Developer (Debug
-/// builds) turns single areas on and off and saves them.
-@Observable
-final class LumenFlags {
-    #if DEBUG
-    // A fresh test library does not clear local Developer settings. Let layout comparisons
-    // start from the factory defaults without changing switches saved on the device.
-    static let shared = LumenFlags(savedValues: TestSwitches.has("-lumen.fresh") ? [:] : nil)
-    #else
+/// All installations use the same interface. The old per-area defaults are retired:
+/// an upgrade never reads those switches or rewrites the library or editor preferences.
+struct LumenFlags: Sendable {
     static let shared = LumenFlags()
-    #endif
+    private let enabled = Set(LumenArea.allCases)
 
-    /// The Debug launch argument that turns every area on.
-    static let allArgument = "-lumen.all"
-
-    private let defaults: UserDefaults
-    /// The areas turned on and saved.
-    private(set) var saved: Set<LumenArea>
-    /// `-lumen.all` (Debug builds only): all areas and places on for this launch.
-    let allOn: Bool
-    /// The areas a `-lumen.<area>` argument turned on for this start (Debug builds only).
-    let launched: Set<LumenArea>
-
-    /// - Parameters:
-    ///   - savedValues: what the app saved, by key; nil reads the app's own saved settings (not the arguments).
-    init(defaults: UserDefaults = .standard, savedValues: [String: Any]? = nil,
-         allOn: Bool = TestSwitches.has(LumenFlags.allArgument),
-         launched: Set<LumenArea> = LumenFlags.launchedAreas()) {
-        self.defaults = defaults
-        self.allOn = allOn
-        self.launched = launched
-        let values = savedValues ?? Self.savedValues(of: defaults)
-        saved = Set(LumenArea.allCases.filter { Self.isOn(values[$0.key]) })
-    }
-
-    /// Whether `area` shows its Lumen screens.
-    func isOn(_ area: LumenArea) -> Bool {
-        isForced(area) || saved.contains(area)
-    }
-
-    /// Whether a launch argument holds `area` on for this start (`-lumen.all` for every area, or `-lumen.<area>`),
-    /// so its saved switch can't turn it off until the next start.
-    func isForced(_ area: LumenArea) -> Bool {
-        allOn || launched.contains(area)
-    }
-
-    /// The Debug launch argument that turns `area` on for one start: `-lumen.shell`, `-lumen.extraPlaces`.
-    static func argument(for area: LumenArea) -> String { "-lumen.\(area.rawValue)" }
-
-    /// The areas turned on by their launch argument; none in Release, where `TestSwitches` reads no argument.
-    static func launchedAreas(has: (String) -> Bool = TestSwitches.has) -> Set<LumenArea> {
-        Set(LumenArea.allCases.filter { has(argument(for: $0)) })
-    }
-
-    /// Turns `area` on or off on this device.
-    func set(_ area: LumenArea, _ on: Bool) {
-        if on { saved.insert(area) } else { saved.remove(area) }
-        defaults.set(on, forKey: area.key)
-    }
+    func isOn(_ area: LumenArea) -> Bool { enabled.contains(area) }
 
     var shell: Bool { isOn(.shell) }
     var firstRun: Bool { isOn(.firstRun) }
@@ -166,25 +107,7 @@ final class LumenFlags {
     /// the glass minimap, the zoom pill and the empty board.
     var whiteboard: Bool { isOn(.whiteboard) }
 
-    /// Classic always shows all places. The reduced shell remains available for isolated tests.
-    var showsExtraPlaces: Bool { Self.showsExtraPlaces(shell: shell, extraPlaces: isOn(.extraPlaces)) }
-
-    static func showsExtraPlaces(shell: Bool, extraPlaces: Bool) -> Bool {
-        !shell || extraPlaces
-    }
-
-    /// What the app saved in its standard defaults (under the bundle id), without the launch arguments. Other defaults
-    /// (a test's suite) answer as they are.
-    private static func savedValues(of defaults: UserDefaults) -> [String: Any] {
-        guard defaults === UserDefaults.standard else { return defaults.dictionaryRepresentation() }
-        // A shipped app always has a bundle id; without one nothing was saved.
-        return Bundle.main.bundleIdentifier.flatMap { defaults.persistentDomain(forName: $0) } ?? [:]
-    }
-
-    /// As `bool(forKey:)`: a number or a text such as "YES" counts, anything else is off.
-    private static func isOn(_ value: Any?) -> Bool {
-        (value as? NSNumber)?.boolValue ?? (value as? NSString)?.boolValue ?? false
-    }
+    var showsExtraPlaces: Bool { isOn(.extraPlaces) }
 }
 
 /// Strings of the Lumen flags and the Developer section, in Resources/Lumen.xcstrings (en, nl, ar), apart from the

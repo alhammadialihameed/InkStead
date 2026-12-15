@@ -4,14 +4,11 @@ import SwiftUI
 import XCTest
 @testable import Inkstead
 
-/// The remaining screens in Lumen: their own flag, off by default, and the trash's tiles by kind.
+/// The remaining screens in Lumen: their own flag, and the trash's tiles by kind.
 final class LumenExtrasTests: XCTestCase {
-    func testTheExtrasHaveTheirOwnFlagOffByDefault() {
+    func testExtrasUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.extras)
         XCTAssertEqual(LumenArea.extras.key, "lumen.extras")
-        XCTAssertEqual(LumenFlags.argument(for: .extras), "-lumen.extras")
-        let defaults = UserDefaults(suiteName: "LumenExtrasTests")!
-        XCTAssertFalse(LumenFlags(defaults: defaults, savedValues: [:], allOn: false, launched: []).extras)
-        XCTAssertTrue(LumenFlags(defaults: defaults, savedValues: [:], allOn: false, launched: [.extras]).extras)
     }
 
     func testTrashedItemsTakeTheTileOfTheirKind() {

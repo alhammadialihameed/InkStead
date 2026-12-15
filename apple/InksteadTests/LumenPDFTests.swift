@@ -7,15 +7,12 @@ import XCTest
 import InksteadCore
 #endif
 
-/// The Lumen PDF reader (`LumenFlags.pdf`): off by default, and its annotation tray is the notebook's tray, in the
+/// The Lumen PDF reader (`LumenFlags.pdf`): and its annotation tray is the notebook's tray, in the
 /// same place: one position per device class, kept through the core.
 @MainActor
 final class LumenPDFTests: XCTestCase {
-    func testThePDFFlagIsOffByDefault() {
-        let suite = UserDefaults(suiteName: "LumenPDFTests")!
-        suite.removePersistentDomain(forName: "LumenPDFTests")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).pdf)
-        XCTAssertEqual(LumenFlags.argument(for: .pdf), "-lumen.pdf")
+    func testPDFUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.pdf)
     }
 
     /// Read or Write: reading first, the two in the board's order, each with its own words.

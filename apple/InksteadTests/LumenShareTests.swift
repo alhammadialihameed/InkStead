@@ -3,7 +3,7 @@
 import XCTest
 @testable import Inkstead
 
-/// Share and export in Lumen (`LumenFlags.share`): off by default, the same choices as the classic sheets, and only
+/// Share and export in Lumen (`LumenFlags.share`): the same choices as the classic sheets, and only
 /// presentation: the export calls and the app lock's gates on the share sheets stay where they were.
 @MainActor
 final class LumenShareTests: XCTestCase {
@@ -22,12 +22,9 @@ final class LumenShareTests: XCTestCase {
         XCTAssertTrue(eligible("Private reading", .folder))
     }
 
-    func testTheShareFlagIsOffByDefault() {
-        let suite = UserDefaults(suiteName: "LumenShareTests")!
-        suite.removePersistentDomain(forName: "LumenShareTests")
-        XCTAssertFalse(LumenFlags(defaults: suite, savedValues: [:], allOn: false, launched: []).share)
+    func testShareUsesLumenByDefault() {
+        XCTAssertTrue(LumenFlags.shared.share)
         XCTAssertEqual(LumenArea.share.key, "lumen.share")
-        XCTAssertEqual(LumenFlags.argument(for: .share), "-lumen.share")
     }
 
     /// The tiles offer every format of the classic pickers, each once, in the same order.
