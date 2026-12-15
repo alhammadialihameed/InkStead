@@ -69,6 +69,26 @@ final class LumenSyncShareReviewTests: XCTestCase {
 
     // MARK: Views
 
+    func testSafeModePromptUsesThePresentedThemeWithoutStartingCrashCapture() throws {
+        let center = CrashCenter()
+        center.safeModeShown = true
+        for scheme in [ColorScheme.light, .dark] {
+            let window = try host(CrashPromptView(center: center), width: 390, scheme: scheme)
+            let view = try XCTUnwrap(window.rootViewController?.view)
+            XCTAssertNil(center.backend)
+            XCTAssertEqual(view.traitCollection.userInterfaceStyle, scheme == .dark ? .dark : .light)
+            if let dir = ProcessInfo.processInfo.environment["LUMEN_SHOTS_DIR"], !dir.isEmpty {
+                let folder = URL(fileURLWithPath: dir, isDirectory: true)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let picture = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+                    view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+                }
+                let name = scheme == .dark ? "safe-mode-dark.png" : "safe-mode-light.png"
+                try XCTUnwrap(picture.pngData()).write(to: folder.appendingPathComponent(name))
+            }
+        }
+    }
+
     func testTheKeyMissingCardAndTheExportFrameBuild() throws {
         let window = try host(NavigationStack {
             List {
