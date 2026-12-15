@@ -8,6 +8,7 @@ import android.app.UiAutomation
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
@@ -28,6 +29,7 @@ import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.design.LocalAppLocked
 import org.inkstead.app.editor.NotebookEditorScreen
 import org.inkstead.app.editor.SurfaceTouches
 import org.inkstead.app.editor.TouchTestSettings
@@ -90,6 +92,7 @@ class LumenNotebookTrayTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private val locked = mutableStateOf(false)
     private lateinit var controller: EditorController
     private val touches by lazy { SurfaceTouches(compose) }
 
@@ -110,7 +113,7 @@ class LumenNotebookTrayTest {
             controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = if (blank) null else StubCanvas)
         }
         compose.setContent {
-            CompositionLocalProvider(LocalAppSettings provides settings) {
+            CompositionLocalProvider(LocalAppSettings provides settings, LocalAppLocked provides locked.value) {
                 InksteadTheme { NotebookEditorScreen(controller, onBack = {}) }
             }
         }
@@ -441,6 +444,21 @@ class LumenNotebookTrayTest {
         compose.onNodeWithTag("tool-Highlighter").performScrollTo().performClick()
         compose.onNodeWithTag("watercolorTexture").assertDoesNotExist()
         compose.onNodeWithTag("watercolorWetness").assertDoesNotExist()
+    }
+
+    @Test
+    fun lockingDismissesThePenCardUntilExplicitlyReopened() {
+        open(cleanInstall = true, at = LumenTrayDock.Bottom)
+        val button = compose.onNodeWithTag("openPenBox")
+        button.performScrollTo().performClick()
+        val card = compose.onNodeWithTag("lumen.penCard")
+        card.assertIsDisplayed()
+        compose.runOnIdle { locked.value = true }
+        card.assertDoesNotExist()
+        compose.runOnIdle { locked.value = false }
+        card.assertDoesNotExist()
+        button.performScrollTo().performClick()
+        card.assertIsDisplayed()
     }
 
     @Test

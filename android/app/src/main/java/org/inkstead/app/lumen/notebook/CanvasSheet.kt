@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.notebook
 
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -27,6 +28,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import org.inkstead.app.R
 import org.inkstead.app.design.InkBottomSheet
 import org.inkstead.app.design.InkDialog
+import org.inkstead.app.design.LocalAppLocked
 import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.design.sheetSurface
 import org.inkstead.inkdesign.InkToolbarButton
@@ -40,6 +42,11 @@ internal fun CanvasSheet(
     panelWidth: Dp = 380.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalAppLocked.current) {
+        // Also clear the host's saved open state so unlocking cannot reopen the panel.
+        SideEffect { onClose() }
+        return
+    }
     val ink = LocalInkColors.current
     val close = stringResource(R.string.close)
     val body: @Composable () -> Unit = {
@@ -65,10 +72,10 @@ internal fun CanvasSheet(
         }
     } else {
         InkDialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-            // Keep the canvas legible behind the panel, as on the compact sheet.
+            // Draw the same tinted scrim as the compact sheet, without a second system dim layer.
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-            SideEffect { window?.setDimAmount(ink.scrim.alpha) }
-            Row(Modifier.fillMaxSize().imePadding()) {
+            SideEffect { window?.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
+            Row(Modifier.fillMaxSize().background(ink.scrim).imePadding()) {
                 Spacer(Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = close, onClick = onClose))
                 Surface(
                     Modifier.width(panelWidth.coerceAtMost(config.screenWidthDp.dp - 64.dp)).fillMaxHeight(),
