@@ -1,0 +1,227 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sync — Inkstead</title>
+<meta name="description" content="Five end-to-end encrypted ways to sync Inkstead across iPad, iPhone and Android: own cloud, local Wi-Fi, self-hosted server, or optional hosted sync.">
+<link rel="canonical" href="https://inkstead.org/sync/">
+<meta property="og:title" content="Sync — Inkstead">
+<meta property="og:description" content="Five end-to-end encrypted ways to sync Inkstead across iPad, iPhone and Android: own cloud, local Wi-Fi, self-hosted server, or optional hosted sync.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://inkstead.org/sync/">
+<meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
+<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/assets-v20261215/styles.css">
+<script src="https://stats.alhammadiali.com/api/script.js?siteId=ffe4d873e49e" defer></script>
+<script>
+(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
+</script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<nav class="ik-nav" aria-label="Main">
+  <div class="ik-nav-inner">
+    <a class="ik-brand" href="/" aria-label="Inkstead home"><svg viewBox="28 26 64 74" width="18" height="21" aria-hidden="true"><path d="M32 96V58a28 28 0 0 1 56 0v38z" fill="var(--ik-accent)"></path><path d="M52 96V72a8 8 0 0 1 16 0v24z" fill="#ffe14d"></path><circle cx="60" cy="46" r="5" fill="var(--ik-surface)"></circle></svg><span>Inkstead</span></a>
+    <div id="ik-nav-links" class="ik-nav-links" data-open="false">
+      <a href="/features/">Features</a><a href="/switch/">Switch</a><a href="/sync/" aria-current="page">Sync</a><a href="/#pricing">Pricing</a><a href="/docs/">Docs</a><a href="/security/">Security</a><a href="/download/">Status</a>
+    </div>
+    <div class="ik-nav-right">
+      <span class="ik-plat-switch" role="radiogroup" aria-label="Platform">
+  <button type="button" role="radio" aria-checked="true" data-platform-pick="apple" aria-label="Apple (iPadOS and iOS)">iOS</button>
+  <button type="button" role="radio" aria-checked="false" data-platform-pick="android" aria-label="Android">Android</button>
+</span>
+      <a class="ik-gh-btn" href="https://github.com/alhammadialihameed/InkStead" target="_blank" rel="noopener" aria-label="Inkstead on GitHub, open source"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>GitHub</a>
+      <span class="ik-theme-switch" role="radiogroup" aria-label="Theme">
+  <button type="button" role="radio" aria-checked="false" data-theme-pick="light" aria-label="Light theme" title="Light">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path></svg>
+  </button>
+  <button type="button" role="radio" aria-checked="false" data-theme-pick="dark" aria-label="Dark theme" title="Dark">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+  </button>
+  <button type="button" role="radio" aria-checked="true" data-theme-pick="system" aria-label="Match device theme" title="Match device">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 21h6M12 17v4"></path></svg>
+  </button>
+</span>
+      <button type="button" class="ik-nav-toggle" data-nav-toggle aria-label="Toggle menu" aria-expanded="false" aria-controls="ik-nav-links">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+      </button>
+    </div>
+  </div>
+</nav>
+<div class="ik-subbar">
+  <div class="ik-subbar-inner">
+    <span class="ik-subbar-title">Sync</span>
+    <div class="ik-subbar-links">
+      <a href="#choose">Five ways</a>
+      <a href="#offline">Offline-first</a>
+      <a href="#selfhost">Self-host</a>
+      <a href="#faq">FAQ</a>
+      <a class="ik-btn ik-btn-primary ik-btn-sm" href="/waitlist/">Join waitlist</a>
+    </div>
+  </div>
+</div>
+
+<main id="main">
+  <section class="ik-hero" style="padding-bottom:60px">
+    <div class="ik-blobs" aria-hidden="true"><span class="ik-blob1"></span><span class="ik-blob2"></span></div>
+    <div class="ik-wrap" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:16px">
+      <span class="ik-kicker">Sync</span>
+      <h1 class="ik-h1 ik-h1-sub">Write here.<br>It&rsquo;s already there.</h1>
+      <p class="ik-lead" style="max-width:56ch">Five ways to keep your library in step across iPad, iPhone and Android. End-to-end encrypted by default, with CRDT merging via <code>yrs</code>.</p>
+    </div>
+  </section>
+
+  <section id="choose" class="ik-sec ik-sec-surface">
+    <div class="ik-wrap" style="display:flex;flex-direction:column;gap:24px">
+      <h2 class="ik-h2">Pick the one that suits you.</h2>
+      <div class="ik-pills-row" role="group" aria-label="Sync options">
+        <button type="button" data-pick-group="sync-opt" data-pick-value="cloud" aria-pressed="true">Your own cloud</button><button type="button" data-pick-group="sync-opt" data-pick-value="wifi" aria-pressed="false">Local Wi-Fi</button><button type="button" data-pick-group="sync-opt" data-pick-value="selfhost" aria-pressed="false">Self-hosted server</button><button type="button" data-pick-group="sync-opt" data-pick-value="hosted" aria-pressed="false">Inkstead Sync</button><button type="button" data-pick-group="sync-opt" data-pick-value="plus" aria-pressed="false">Inkstead Sync Plus</button>
+      </div>
+      <div class="ik-card" data-panel-group="sync-opt" data-panel-value="cloud">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:12px">
+    <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">Your own cloud</h2>
+    <span class="ik-pill">Free</span>
+  </div>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">Sync end-to-end encrypted operations and attachments through your own Google Drive, Microsoft OneDrive, Dropbox, iCloud, or WebDAV/Nextcloud account.</p>
+  <p style="margin:0;font-size:15px;color:var(--ik-muted)">Direct device-to-cloud traffic. Inkstead servers are never involved. Google Drive uses only the isolated <code>drive.appdata</code> folder.</p>
+  <div style="display:flex;gap:16px;flex-wrap:wrap">
+    <a href="/docs/sync-and-encryption/" style="font-weight:600;text-decoration:none">Read sync &amp; encryption docs &rsaquo;</a>
+    <a href="/docs/pair-a-tablet/" style="text-decoration:none">Pair a second device &rsaquo;</a>
+  </div>
+</div><div class="ik-card" data-panel-group="sync-opt" data-panel-value="wifi" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:12px">
+    <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">Local Wi-Fi</h2>
+    <span class="ik-pill">Free</span>
+  </div>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">Sync devices directly on the same local network with Noise protocol encryption and zero external servers.</p>
+  <p style="margin:0;font-size:15px;color:var(--ik-muted)">Ideal for air-gapped workflows, classrooms, or home networks with no cloud account at all.</p>
+  <div style="display:flex;gap:16px;flex-wrap:wrap">
+    <a href="/docs/sync-and-encryption/" style="font-weight:600;text-decoration:none">Read sync &amp; encryption docs &rsaquo;</a>
+    <a href="/docs/pair-a-tablet/" style="text-decoration:none">Pair a second device &rsaquo;</a>
+  </div>
+</div><div class="ik-card" data-panel-group="sync-opt" data-panel-value="selfhost" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:12px">
+    <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">Self-hosted server</h2>
+    <span class="ik-pill">Free (AGPL-3.0)</span>
+  </div>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">Run your own <code>inkstead-sync</code> server on a VPS or home server. The exact same open-source server code we run for hosted sync.</p>
+  <p style="margin:0;font-size:15px;color:var(--ik-muted)">Full real-time CRDT sync under your own domain, with end-to-end encryption always enabled.</p>
+  <div style="display:flex;gap:16px;flex-wrap:wrap">
+    <a href="/docs/sync-and-encryption/" style="font-weight:600;text-decoration:none">Read sync &amp; encryption docs &rsaquo;</a>
+    <a href="/docs/pair-a-tablet/" style="text-decoration:none">Pair a second device &rsaquo;</a>
+  </div>
+</div><div class="ik-card" data-panel-group="sync-opt" data-panel-value="hosted" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:12px">
+    <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">Inkstead Sync</h2>
+    <span class="ik-pill">Planned · €3.99/mo</span>
+  </div>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">Optional hosted EU sync service with 100 GB encrypted storage and sub-second live sync across all your devices.</p>
+  <p style="margin:0;font-size:15px;color:var(--ik-muted)">No setup required. Cancel any time; your local plain-file library stays on every device.</p>
+  <div style="display:flex;gap:16px;flex-wrap:wrap">
+    <a href="/docs/sync-and-encryption/" style="font-weight:600;text-decoration:none">Read sync &amp; encryption docs &rsaquo;</a>
+    <a href="/docs/pair-a-tablet/" style="text-decoration:none">Pair a second device &rsaquo;</a>
+  </div>
+</div><div class="ik-card" data-panel-group="sync-opt" data-panel-value="plus" hidden>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:12px">
+    <h2 style="margin:0;font-size:clamp(26px,3.2vw,36px)">Inkstead Sync Plus</h2>
+    <span class="ik-pill">Planned · €7.99/mo</span>
+  </div>
+  <p style="margin:0;font-size:17px;color:var(--ik-body)">500 GB EU-hosted encrypted storage plus real-time collaborative spaces for up to 10 people per space.</p>
+  <p style="margin:0;font-size:15px;color:var(--ik-muted)">Built on the same CRDT + end-to-end encryption architecture.</p>
+  <div style="display:flex;gap:16px;flex-wrap:wrap">
+    <a href="/docs/sync-and-encryption/" style="font-weight:600;text-decoration:none">Read sync &amp; encryption docs &rsaquo;</a>
+    <a href="/docs/pair-a-tablet/" style="text-decoration:none">Pair a second device &rsaquo;</a>
+  </div>
+</div>
+    </div>
+  </section>
+
+  <section id="offline" class="ik-sec">
+    <div class="ik-wrap ik-grid-2">
+      <div class="ik-card ik-card-surface">
+        <span class="ik-kicker">Offline-first</span>
+        <h2 style="margin:0;font-size:28px">No signal? Keep writing.</h2>
+        <p style="margin:0;color:var(--ik-body)">Every note, stroke, PDF and index lives locally first. Edit on a flight or in a lecture hall; when you reconnect, CRDT logs merge cleanly without duplicate conflict copies.</p>
+      </div>
+      <div class="ik-card ik-card-surface">
+        <span class="ik-kicker">End-to-end encrypted</span>
+        <h2 style="margin:0;font-size:28px">Only your devices can read your notes.</h2>
+        <p style="margin:0;color:var(--ik-body)">Synced payloads use XChaCha20-Poly1305, X25519 and Ed25519. Device keys stay in Apple Keychain (<code>ThisDeviceOnly</code>) or Android Keystore.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="selfhost" class="ik-sec ik-sec-dark">
+    <div class="ik-wrap" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:36px;align-items:center">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <span class="ik-kicker">Open source server</span>
+        <h2 class="ik-h2">The same server, on your own box.</h2>
+        <p style="margin:0;color:#c8d6d7;font-size:17px">The <code>inkstead-sync</code> server is licensed under AGPL-3.0-or-later and lives in the same repository as the apps.</p>
+        <a href="https://github.com/alhammadialihameed/InkStead/tree/main/sync-server" target="_blank" rel="noopener" style="font-weight:600;text-decoration:none">Inspect sync-server on GitHub &rsaquo;</a>
+      </div>
+      <pre style="margin:0;padding:22px;border-radius:18px;background:#1b2223;box-shadow:inset 0 0 0 1px #2c3637;font-family:var(--ik-font-mono);font-size:13.5px;line-height:1.7;color:#c8d6d7;overflow-x:auto"><span style="color:#7a8788"># Run your own inkstead-sync instance</span>
+git clone https://github.com/alhammadialihameed/InkStead.git
+cd InkStead/sync-server
+cargo run --release</pre>
+    </div>
+  </section>
+
+  <section id="faq" class="ik-sec">
+    <div class="ik-wrap" style="display:flex;flex-direction:column;gap:24px">
+      <h2 class="ik-h2">Questions about sync</h2>
+      <div class="ik-faq">
+        <details><summary>Do I need an account to sync?</summary><div class="ik-faq-body">No. Local Wi-Fi sync and your own WebDAV or cloud storage require no Inkstead account at all.</div></details>
+        <details><summary>What happens if I cancel optional hosted Inkstead Sync?</summary><div class="ik-faq-body">Every note and file is already stored locally on your devices in open formats. You can switch to own-cloud, local Wi-Fi, or self-hosted sync at any time without losing a single page.</div></details>
+        <details><summary>Can Inkstead recover a lost recovery code?</summary><div class="ik-faq-body">No. Because encryption keys never leave your devices, neither Inkstead nor your cloud provider can decrypt your synced library without a paired device or your recovery code.</div></details>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="ik-footer">
+  <div class="ik-footer-grid">
+    <div class="ik-footer-col">
+      <strong>Features</strong>
+      <a href="/features/#pen">Pen and ink</a>
+      <a href="/features/#reading">PDF and EPUB</a>
+      <a href="/features/#markdown">Markdown</a>
+      <a href="/features/#audio">Audio and transcripts</a>
+      <a href="/features/#study">Study and tasks</a>
+      <a href="/features/#whiteboard">Whiteboard</a>
+    </div>
+    <div class="ik-footer-col">
+      <strong>Inkstead</strong>
+      <a href="/download/">Downloads and status</a>
+      <a href="/waitlist/">Join the waitlist</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/sync/">Sync</a>
+      <a href="/switch/">Switch to Inkstead</a>
+    </div>
+    <div class="ik-footer-col">
+      <strong>Help and docs</strong>
+      <a href="/docs/">Documentation</a>
+      <a href="/docs/getting-started/">Getting started</a>
+      <a href="/docs/pair-a-tablet/">Pair a tablet</a>
+      <a href="/docs/file-formats/">File formats</a>
+      <a href="mailto:support@inkstead.org">support@inkstead.org</a>
+    </div>
+    <div class="ik-footer-col">
+      <strong>Trust and legal</strong>
+      <a href="/security/">Privacy and security</a>
+      <a href="/privacy/">Privacy Policy</a>
+      <a href="/terms/">Terms of Service</a>
+      <a href="https://github.com/alhammadialihameed/InkStead" target="_blank" rel="noopener">Open source on GitHub</a>
+    </div>
+  </div>
+  <div class="ik-footer-bottom">
+    <span>Inkstead · Published by Ali Hameed Alhammadi (Belgium) · Apps GPL-3.0-or-later, Sync Server AGPL-3.0-or-later</span>
+    <span><a href="/privacy/">Privacy Policy</a> · <a href="/terms/">Terms of Service</a> · <a href="mailto:support@inkstead.org">support@inkstead.org</a></span>
+  </div>
+</footer>
+<script src="/assets-v20261215/app.js" defer></script>
+</body>
+</html>
