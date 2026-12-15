@@ -226,7 +226,10 @@ struct NotebookEditorView: View {
         .task(id: lumen) {
             if lumen, lumenTray == nil { lumenTray = LumenTrayState(store: LumenTrayStores.store(for: model.library)) }
         }
-        .background(lumen ? NotebookPageLook.page(colors, darkPages: AppSettings.shared.darkPages) : colors.surfaceSunken)
+        // Keep the system status bar on the themed surface above the light paper.
+        .background(lumen ? NotebookPageLook.page(colors, darkPages: AppSettings.shared.darkPages) : colors.surfaceSunken,
+                    ignoresSafeAreaEdges: lumen ? [.horizontal, .bottom] : .all)
+        .background(lumen ? colors.surface : Color.clear)
         .sheet(isPresented: Binding(get: { showsPanel && isCompact }, set: { showsPanel = $0 })) {
             NavigationStack {
                 PagePanel(model: model, onAddPage: { paperSheet = .add }, onChangePaper: { paperSheet = .change([$0]) },
