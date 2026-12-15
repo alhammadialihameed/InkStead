@@ -1,19 +1,19 @@
 # Architecture
 
-Inkstead is a notes app for pen tablets: iPad, Android tablets and Huawei tablets. Handwriting, Markdown, PDF and EPUB share one library, and that library is a folder of plain files.
+Inkstead stores handwriting, Markdown, PDFs and EPUB books in one local folder. Apple and Android are the active clients. HarmonyOS NEXT is paused and appears here for reference.
 
 ## Principles
 
-1. **Native UI on each platform.** The interface and the ink engine are written natively for iPadOS, Android and HarmonyOS. That is the only way to get ink latency close to the hardware limit and an app that behaves the way each platform expects.
-2. **One shared core.** Everything that isn't drawing pixels lives in a Rust core used by all three apps: files, Markdown, search, sync, the ink format, flashcards and templates. A core feature is written and tested once.
-3. **Your files, your format.** A library is a regular folder. You can open it in Obsidian, a text editor or a PDF reader. No database is needed to read your own notes.
-4. **Local first.** Everything works offline. Transcription, OCR and summaries run on the device. Using your own API key for a remote model is optional.
+1. **Native interfaces.** SwiftUI on iPhone and iPad and Jetpack Compose on Android handle controls, input capture and rendering.
+2. **Shared behavior.** The Rust core interprets touch input, computes stroke geometry and manages files, search, study and sync. UniFFI connects it to Swift and Kotlin.
+3. **Local files.** Only the core writes the library. Apps keep indexes and caches in private storage.
+4. **Offline use.** Writing and reading work offline. Remote model use is optional. Device credentials belong in the [platform secret store](docs/adr/0002-device-secrets-in-the-system-keystore.md).
 
 ## Overview
 
 ```
 ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐
-│  iPadOS / iOS    │  │  Android         │  │  HarmonyOS NEXT  │
+│  iPadOS / iOS    │  │  Android         │  │  NEXT (paused)   │
 │  Swift, SwiftUI  │  │  Kotlin, Compose │  │  ArkTS, ArkUI    │
 │  UITouch/Pencil  │  │  MotionEvent     │  │  Pen Kit         │
 │  Metal renderer  │  │  front buffer    │  │  XComponent      │
@@ -35,14 +35,13 @@ Inkstead is a notes app for pen tablets: iPad, Android tablets and Huawei tablet
 
 ### Why Rust for the core
 
-- It builds for all three targets: UniFFI generates Swift and Kotlin bindings, and ohos-rs covers HarmonyOS through N-API.
-- It is fast enough for very large Markdown files and an index of a million notes.
+- The active clients use UniFFI. The paused HarmonyOS NEXT client uses N-API.
 - The libraries we need already exist: comrak (CommonMark and GFM), SQLite, WebDAV, EPUB parsing, yrs.
-- Tests for shared logic run once instead of three times.
+- Shared tests cover behavior used by both active clients.
 
 ## Per platform
 
-| Area | iPad | Android | HarmonyOS NEXT |
+| Area | iPad and iPhone | Android | HarmonyOS NEXT (paused) |
 |---|---|---|---|
 | Language and UI | Swift, SwiftUI (UIKit where needed) | Kotlin, Jetpack Compose | ArkTS, ArkUI |
 | Pen input | Apple Pencil: pressure, tilt, hover, squeeze, double tap | MotionEvent with pressure and tilt, prediction via androidx.input | Pen Kit, touch events with pressure |
@@ -82,43 +81,16 @@ The search index and caches (SQLite) live in the app's private storage, never in
 
 - **Markdown:** CommonMark and GFM (GFM wins on conflicts), Obsidian-style wikilinks, KaTeX, Mermaid, Pandoc columns. An existing Obsidian vault works without changes.
 - **Ink (`.inkj`):** an open, versioned JSON format, one file per page. Spec in [docs/formats/ink-format.md](docs/formats/ink-format.md).
-- **Annotations** on PDF and EPUB are stored as Markdown next to the file (spec to follow in `docs/formats/`). The original file is never modified unless you export.
+- **Annotations** on PDF and EPUB are stored as Markdown next to the file ([annotation format](docs/formats/annotation-format.md)). The original file is never modified unless you export.
 
-## Live sync
+## Sync and backup
 
-Goal: what you write on the iPad shows up on your Android or Huawei tablet within a second, and the other way around. You can switch platforms at any time without converting anything.
+The [sync client](docs/formats/sync-client.md) uses yrs in the shared core to merge offline edits. The regular files remain readable outside the app.
 
-### How it works
-
-- Every change is a small operation, not a whole file: a stroke, a typed word, a moved object, a highlight.
-- The core keeps notes, ink pages, layers, annotations and flashcards as CRDTs (yrs, the Rust port of Yjs). Two devices can work offline at the same time and merge cleanly when they reconnect.
-- Since the CRDT lives in the shared core, all three platforms behave identically. There is nothing to translate between them.
-- Files stay readable. After each change the core writes the regular `.md`, `.inkj` and `.pdf.md` files. The CRDT log is kept per device in `.inkstead/crdt/`.
-
-### Sync server
-
-- `inkstead-sync` is a small open source server in Rust (WebSocket). It runs in Docker or on any VPS.
-- Data is end-to-end encrypted per library. The server stores and relays operations it cannot read.
-- Devices are paired with a QR code. No account with a company is required for self-hosting.
-- One server, two ways to use it: **Inkstead Sync** is our hosted, paid service for people who don't want to run anything. Anyone can run the same server for free. The app treats both the same way.
-- Devices on the same Wi-Fi network also sync directly, without a server.
-
-### Free sync through your own cloud
-
-People who don't want to pay or run a server can sync through their own Google Drive, OneDrive or Dropbox. Inkstead uses the provider's API and only writes the same small encrypted operation batches the server would relay, into an app folder it can't see outside of. Each device writes its own log files, so there are no conflict copies, and changes arrive within a few seconds. iCloud works the same way for libraries that only live on Apple devices. This costs the user nothing beyond their storage and costs the project nothing to run. Spec: SYN-29.
-
-### Switching devices
-
-- Same file format and same features on every platform. There is no iPad-only version of a note.
-- Settings sync too: pen presets, colors, toolbar layout, templates and theme.
-- The open note, page and scroll position follow you to the next device.
-- A new device is set up by scanning a QR code; the whole library comes down.
-
-### Backups and folder sync
-
-- WebDAV and Nextcloud for backups, or for people who don't want live sync.
-- A library can also live in iCloud Drive, Google Drive, OneDrive or Huawei Drive. Inkstead reads the folder; changes arrive when the folder syncs, not live.
-- Export the whole library as a .zip at any time.
+- **Self-hosting.** The [Rust server](sync-server/README.md) relays encrypted data. See [operations](sync-server/OPERATIONS.md) for deployment and recovery.
+- **Direct sync.** Devices can exchange changes over a [local network](docs/formats/lan-sync.md).
+- **Cloud storage.** The [cloud sync format](docs/formats/cloud-sync.md) describes how clients exchange encrypted changes through storage providers. Real-account iCloud validation is still open.
+- **Backup.** The core supports [encrypted archives](docs/formats/backup-encryption.md) and [WebDAV backups](docs/formats/webdav-backup.md).
 
 ## Repository layout
 
@@ -128,7 +100,7 @@ inkstead/
 ├── sync-server/   inkstead-sync (Rust, Docker)
 ├── apple/         Xcode project, iPadOS and iOS
 ├── android/       Gradle project
-├── harmony/       DevEco Studio project
+├── harmony/       HarmonyOS NEXT project (paused)
 ├── design/        design tokens (JSON) and HTML prototypes per flow
 ├── docs/          specs: ink format, library, sync, feature spec
 ├── ROADMAP.md
@@ -140,4 +112,4 @@ inkstead/
 
 - Core: unit tests plus fixture files (huge Markdown, real Obsidian vaults, corrupted files).
 - Apps: UI tests for the main flows, and pen latency measured on real tablets.
-- CI on GitHub Actions: a macOS runner for Apple, Linux for Android and the core. HarmonyOS builds run on a self-hosted machine with devices attached.
+- [GitHub workflows](.github/workflows/README.md) run manually. See the [contribution guide](CONTRIBUTING.md) for local checks.
