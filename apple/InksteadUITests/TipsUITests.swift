@@ -18,12 +18,8 @@ final class TipsUITests: XCTestCase {
         UITestLaunch.silenceLogs(app)
         app.launch()
 
-        let notebook = app.buttons["library.notebook"].firstMatch
-        // A phone starts on the Notes home, where no notebook tile is shown: All notes first.
-        if !notebook.waitForExistence(timeout: 5), !PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showAllNotes(app) }
-        XCTAssertTrue(notebook.waitForExistence(timeout: 10), "no notebook in All notes")
-        notebook.tap()
-        XCTAssertTrue(chooseLasso(app), "no lasso in the tray or in More tools")
+        PhoneLibrary.openNotebook(app)
+        chooseTool(app, "tool.lasso")
 
         let gotIt = app.buttons["tip.gotIt"].firstMatch
         XCTAssertTrue(gotIt.waitForExistence(timeout: 5), "the lasso tip did not show")
@@ -32,38 +28,28 @@ final class TipsUITests: XCTestCase {
         XCTAssertFalse(gotIt.waitForExistence(timeout: 1), "Got it did not put the tip away")
 
         // Not again, also after the app opens again.
-        app.buttons["tool.ballpoint"].firstMatch.tap()
-        XCTAssertTrue(chooseLasso(app), "no lasso the second time")
+        chooseTool(app, "tool.ballpoint")
+        chooseTool(app, "tool.lasso")
         XCTAssertFalse(gotIt.waitForExistence(timeout: 2))
         app.terminate()
         app.launchArguments.removeAll { $0 == "-ui.tips.seen" || $0 == "(pen)" || $0 == "-library.reset" }
         app.launch()
         // The notebook may open by itself (Open at startup: last notebook).
-        if !app.buttons["tool.ballpoint"].firstMatch.waitForExistence(timeout: 8) {
-            if !notebook.waitForExistence(timeout: 5), !PhoneLibrary.usesTabletShell(app) { LibraryTestSteps.showAllNotes(app) }
-            XCTAssertTrue(notebook.waitForExistence(timeout: 10))
-            notebook.tap()
+        if !app.otherElements["editor.canvas"].firstMatch.waitForExistence(timeout: 8) {
+            PhoneLibrary.openNotebook(app)
         }
-        XCTAssertTrue(chooseLasso(app), "no lasso after the app opened again")
+        chooseTool(app, "tool.lasso")
         XCTAssertFalse(gotIt.waitForExistence(timeout: 2), "a seen tip came back")
     }
 
-    /// Chooses the lasso: in the tray (the classic phone tray scrolls it into view), or in More tools where the
-    /// Lumen phone tray, which keeps whole tools only, moved it (train 6, 0c49adb7d).
+    /// The compact tray puts both tools in the pen fan.
     @MainActor
-    private func chooseLasso(_ app: XCUIApplication) -> Bool {
-        let lasso = app.buttons["tool.lasso"].firstMatch
-        if lasso.waitForExistence(timeout: 3) {
-            lasso.tap()
-            return true
-        }
-        let more = app.buttons["tool.moreTools"].firstMatch
-        guard more.waitForExistence(timeout: 5) else { return false }
-        more.tap()
-        let tile = MoreToolsPanel.tile(app, "tool.lasso")
-        guard tile.waitForExistence(timeout: 5) else { return false }
-        tile.tap()
-        return true
+    private func chooseTool(_ app: XCUIApplication, _ id: String) {
+        let fan = app.buttons["tool.fan"].firstMatch
+        if fan.exists { fan.tap() }
+        let tool = app.buttons[id].firstMatch
+        XCTAssertTrue(tool.waitForExistence(timeout: 5), "Missing tool: \(id)")
+        tool.tap()
     }
 
     /// Flow 2: "Write on the page. Tap the active pen again for its settings."

@@ -96,6 +96,12 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         color.tap()
         XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "the selection bar stayed after highlighting")
 
+        // A color opens the mark editor. Back is behind the sheet on a phone.
+        let done = app.buttons["pdf.highlight.done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+
         // Closed and opened again: the mark is kept.
         app.buttons["pdf.back"].firstMatch.tap()
         XCTAssertTrue(LibraryTestSteps.openFile(app, named: "Mechanics"), "Back did not reach the library")
@@ -107,7 +113,7 @@ final class Phase4FlowsE2EUITests: XCTestCase {
         let kind = app.otherElements["pdf.highlight.kind"].firstMatch
         XCTAssertTrue(kind.waitForExistence(timeout: 5), "the highlight is gone after the PDF closed")
         XCTAssertTrue(kind.buttons["Highlight"].isSelected, "the mark is not a highlight")
-        app.buttons["Done"].firstMatch.tap()
+        done.tap()
         XCTAssertTrue(kind.waitForNonExistence(timeout: 5), "the mark's menu stayed open")
     }
 

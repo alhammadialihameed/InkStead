@@ -145,7 +145,7 @@ struct SettingsSidebarSearch: ViewModifier {
                     .padding(.bottom, Tokens.Spacing.s2)
                 }
         } else {
-            content.searchable(text: $query, placement: .sidebar, prompt: Text("Search settings"))
+            content.searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search settings"))
         }
     }
 }
