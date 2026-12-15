@@ -15,7 +15,7 @@ import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.library.MarkdownEditing
 import org.inkstead.app.markdown.OutlinePanel
 import org.junit.Assert.assertEquals
@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 
 /**
  * The outline behind LumenFlags.markdown: like a line of the note, each heading goes the way its first strong letter
- * reads, whatever the app's language; the classic outline keeps the app's direction.
+ * reads, whatever the app's language.
  */
 @RunWith(AndroidJUnit4::class)
 class LumenOutlineDirectionTest {
@@ -38,13 +38,13 @@ class LumenOutlineDirectionTest {
         MarkdownEditing.Heading("ملاحظات", 2, 20),
     )
 
-    private fun show(lumen: Boolean, app: LayoutDirection) {
+    private fun show(app: LayoutDirection) {
         compose.setContent {
             CompositionLocalProvider(
                 LocalLayoutDirection provides app,
-                LocalLumenMarkdown provides if (lumen) LumenMarkdownLook(wide = true) else null,
+                LocalLumenMarkdown provides LumenMarkdownLook(wide = true),
             ) {
-                InksteadTheme { OutlinePanel(headings, onJump = {}, modifier = Modifier.width(280.dp)) }
+                LumenTestTheme { OutlinePanel(headings, onJump = {}, modifier = Modifier.width(280.dp)) }
             }
         }
         compose.waitForIdle()
@@ -61,7 +61,7 @@ class LumenOutlineDirectionTest {
 
     @Test
     fun lumenOutlineFollowsEachHeadingsFirstStrongLetterInAnEnglishApp() {
-        show(lumen = true, app = LayoutDirection.Ltr)
+        show(app = LayoutDirection.Ltr)
         val (english, arabic) = items()
         assertEquals(ResolvedTextDirection.Ltr, english.first)
         assertTrue("an English heading starts on the left", !english.second)
@@ -71,7 +71,7 @@ class LumenOutlineDirectionTest {
 
     @Test
     fun lumenOutlineFollowsEachHeadingsFirstStrongLetterInAnArabicApp() {
-        show(lumen = true, app = LayoutDirection.Rtl)
+        show(app = LayoutDirection.Rtl)
         val (english, arabic) = items()
         assertEquals(ResolvedTextDirection.Ltr, english.first)
         assertTrue("an English heading starts on the left", !english.second)
@@ -80,9 +80,9 @@ class LumenOutlineDirectionTest {
     }
 
     @Test
-    fun flagOffKeepsTheClassicOutline() {
-        show(lumen = false, app = LayoutDirection.Ltr)
+    fun lumenOutlineShowsBothItems() {
+        show(app = LayoutDirection.Ltr)
         assertEquals(1, compose.onAllNodesWithTag("outline").fetchSemanticsNodes().size)
-        assertTrue(compose.onAllNodesWithTag("outlineItem", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertEquals(2, items().size)
     }
 }

@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCore
@@ -123,7 +123,7 @@ class CloudFolderLeaveTest {
         }
         entered.await()
         try {
-            compose.setContent { InksteadTheme { LibraryLocationScreen({}, {}) } }
+            compose.setContent { LumenTestTheme { LibraryLocationScreen({}, {}) } }
             compose.onNodeWithTag("locationUseDevice").performScrollTo().performClick()
             compose.waitUntil(3_000) { CloudFolderSync.waitingForRun }
             compose.onNodeWithTag("locationCancelWait").performScrollTo().performClick()
@@ -218,7 +218,7 @@ class CloudFolderLeaveTest {
             assertEquals(location, locations.current)
             assertEquals(location.workingCopy, repository.ownLibraryPath)
         }
-        compose.setContent { InksteadTheme { LibraryLocationScreen({}, {}) } }
+        compose.setContent { LumenTestTheme { LibraryLocationScreen({}, {}) } }
         compose.onNodeWithTag("locationKept").assertDoesNotExist()
         compose.onNodeWithTag("locationGiveUp").assertDoesNotExist()
         assertTrue("visiting a shared library must not store the own copy as kept", locations.kept.isEmpty())
@@ -231,7 +231,7 @@ class CloudFolderLeaveTest {
             locations.keep(location)
             CloudFolderSync.refreshKept()
         }
-        compose.setContent { InksteadTheme { LibraryLocationScreen({}, {}) } }
+        compose.setContent { LumenTestTheme { LibraryLocationScreen({}, {}) } }
         compose.onNodeWithTag("locationGiveUp").assertDoesNotExist()
         withContext(Dispatchers.Main) {
             assertFalse(CloudFolderSync.giveUpAccess(locations.kept.single()))
@@ -311,7 +311,7 @@ class CloudFolderLeaveTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                InksteadTheme {
+                LumenTestTheme {
                     Box(Modifier.width(200.dp)) { LibraryLeaveActions({}, {}, {}) }
                 }
             }
@@ -337,7 +337,7 @@ class CloudFolderLeaveTest {
         entered.await()
         try {
             val restoration = StateRestorationTester(compose)
-            restoration.setContent { InksteadTheme { LibraryLocationScreen({}, {}) } }
+            restoration.setContent { LumenTestTheme { LibraryLocationScreen({}, {}) } }
             compose.onNodeWithTag("locationUseDevice").performScrollTo().performClick()
             compose.onNodeWithTag("locationUseDevice").assertIsNotEnabled()
 

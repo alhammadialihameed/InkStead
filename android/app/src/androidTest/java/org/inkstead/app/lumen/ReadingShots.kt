@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.Locale
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 
 /** Local resources keep the host FragmentActivity and the device language intact. */
 internal enum class ReadingShot(val file: String) {
@@ -29,7 +29,7 @@ internal enum class ReadingShot(val file: String) {
             LocalResources provides resources,
             LocalLayoutDirection provides if (this == Arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
         ) {
-            InksteadTheme(darkTheme = this == Dark, content = content)
+            LumenTestTheme(darkTheme = this == Dark, content = content)
         }
     }
 

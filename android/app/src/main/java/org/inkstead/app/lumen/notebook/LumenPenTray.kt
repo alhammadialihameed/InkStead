@@ -307,11 +307,6 @@ private fun LumenTrayGrip(
     val land by rememberUpdatedState(onLand)
     var gripCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val hit = InkTokens.Size.hitTarget
-    val gripWidth = when {
-        vertical -> hit
-        compact -> 22.dp
-        else -> hit
-    }
     val gripHeight = when {
         vertical -> hit
         compact -> 68.dp
@@ -320,8 +315,8 @@ private fun LumenTrayGrip(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            // Keep the touch target at least 48 dp high on phone horizontal trays while matching the board's 22-24 dp grip width.
-            .size(width = gripWidth, height = gripHeight)
+            // Keep the visual grip slim and reserve an independent drag target.
+            .size(width = hit, height = gripHeight)
             .onGloballyPositioned { gripCoords = it }
             // A fast drag on the grip by the screen's edge (a bottom tray's grip in Arabic is near the right edge) moves
             // the tray instead of starting the system's Back. The grip is far under Android's 200 dp per edge.

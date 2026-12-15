@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.whiteboard
 
+import org.inkstead.app.editor.assertAccessibleTray
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.size
@@ -36,7 +38,6 @@ import org.inkstead.app.ink.InkPoint
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.canvas.CanvasController
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.Rule
@@ -70,13 +71,12 @@ class LumenWhiteboardScreenTest {
         val library = notes.repository.library
         library.markOpened(library.listNotebooks().single().let { library.notebookItem(it.id).path })
         kotlinx.coroutines.runBlocking { repo.adopt(notes.root, library) }
-        org.inkstead.app.lumen.LumenFlags.ALL_FOR_THIS_RUN.forEach { settings.lumen.set(it, true) }
         settings.tips.turnOff()
         settings.updateReadyCard(false)
         settings.updateOnboardingCompleted(true)
     }
 
-    private fun open(enabled: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false) {
+    private fun open(cleanInstall: Boolean, board: Boolean = true, language: String = "en", dark: Boolean = false) {
         val repo = notes.repository
         val id = if (board) {
             var created: String? = null
@@ -132,7 +132,7 @@ class LumenWhiteboardScreenTest {
             line(305,643, 290,646, 286,660, 295,673, 312,670, 318,657, 312,646, 305,643)
             controller.setColor("#1B2547FF")
         }
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Whiteboard, enabled); tips.turnOff() }
+        val settings = lumenTestSettings(cleanInstall).apply { tips.turnOff() }
         val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val resources = compose.activity.createConfigurationContext(config).resources
         compose.setContent {
@@ -213,6 +213,7 @@ class LumenWhiteboardScreenTest {
     fun boardUsesNotebookTrayAndFit() {
         open(true)
         compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
+        compose.assertAccessibleTray()
         compose.onNodeWithTag("whiteboard.zoom").assertIsDisplayed()
         compose.onNodeWithTag("fitContent").assertDoesNotExist()
         boardAction("fit")
@@ -275,19 +276,20 @@ class LumenWhiteboardScreenTest {
     @Test fun lightArabic() = shot("light-ar", language = "ar")
 
     @Test
-    fun offKeepsClassicMap() {
+    fun upgradedWhiteboardScreenUsesLumen() {
         open(false)
-        compose.onNodeWithTag("fitContent").assertIsDisplayed()
-        compose.onNodeWithTag("minimap").assertIsDisplayed()
-        compose.onNodeWithTag("whiteboard.fit").assertDoesNotExist()
-        compose.onNodeWithTag("lumen.tray").assertDoesNotExist()
+        compose.onNodeWithTag("whiteboard.zoom").assertIsDisplayed()
+        if (compose.activity.resources.configuration.screenWidthDp >= 600) compose.onNodeWithTag("minimap").assertIsDisplayed()
+        else compose.onNodeWithTag("minimap").assertDoesNotExist()
+        compose.onNodeWithTag("whiteboard.fit").assertExists()
+        compose.onNodeWithTag("lumen.tray").assertExists()
     }
 
     @Test
-    fun paperIgnoresBoardFlag() {
+    fun paperUsesTheNotebookTray() {
         open(true, board = false)
         compose.onNodeWithTag("inkSurface").assertIsDisplayed()
         compose.onNodeWithTag("whiteboard.fit").assertDoesNotExist()
-        compose.onNodeWithTag("lumen.tray").assertDoesNotExist()
+        compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
     }
 }

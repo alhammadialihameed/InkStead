@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.slides
 
+import org.inkstead.app.lumen.lumenTestSettings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsSelected
@@ -21,7 +22,6 @@ import org.inkstead.app.knowledge.Slide
 import org.inkstead.app.knowledge.SlideDeck
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.slides.SlideBox
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.slides.SlidesScreen
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.FlowLibrary
@@ -45,7 +45,7 @@ class LumenSlidesScreenTest {
 
     @After fun cleanUp() = library.delete()
 
-    private fun open(enabled: Boolean, shot: ReadingShot? = null) {
+    private fun open(cleanInstall: Boolean, shot: ReadingShot? = null) {
         val slides = listOf(
             "Finite-time Carnot engines" to "How fast can a heat engine run? Work, heat and efficiency in a cycle.",
             "Why finite time?" to "A reversible process takes forever. A real engine must deliver power in finite time.",
@@ -63,52 +63,47 @@ class LumenSlidesScreenTest {
             val level = if (i % 3 == 0) "#" else "##"
             "$level $heading\n\n$body" + if (i == 0) "\n\n%%Private cue%%" else ""
         }.joinToString("\n\n---\n\n"))
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Slides, enabled) }
+        val settings = lumenTestSettings(cleanInstall)
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 (shot ?: ReadingShot.Light).Theme { SlidesScreen(library.repository, path, onClose = {}) }
             }
         }
-        if (enabled) {
-            compose.waitForTag("slidePick0")
-            compose.onNodeWithTag("slidesChangeSplit").performClick()
-            compose.waitForTag("presentSplitScrolling")
-            compose.onNodeWithTag("presentSplitManual").assertIsSelected()
-            if (shot != ReadingShot.Arabic) {
-                compose.onNodeWithTag("presentSplitManual").assertTextContains("10 slides")
-                compose.onNodeWithTag("presentSplitH1").assertTextContains("4 slides")
-                compose.onNodeWithTag("presentSplitH2").assertTextContains("7 slides")
-                compose.onNodeWithTag("presentSplitScrolling").assertTextContains("1 slide")
-            }
+        compose.waitForTag("slidePick0")
+        compose.onNodeWithTag("slidesChangeSplit").performClick()
+        compose.waitForTag("presentSplitScrolling")
+        compose.onNodeWithTag("presentSplitManual").assertIsSelected()
+        if (shot != ReadingShot.Arabic) {
+            compose.onNodeWithTag("presentSplitManual").assertTextContains("10 slides")
+            compose.onNodeWithTag("presentSplitH1").assertTextContains("4 slides")
+            compose.onNodeWithTag("presentSplitH2").assertTextContains("7 slides")
+            compose.onNodeWithTag("presentSplitScrolling").assertTextContains("1 slide")
         }
         compose.waitForTag("presentSplitManual")
-        if (enabled) compose.onNodeWithTag("lumen.slideSplit").assertExists()
-        else compose.onNodeWithTag("lumen.slideSplit").assertDoesNotExist()
+        compose.onNodeWithTag("lumen.slideSplit").assertExists()
         if (shot != null) {
             compose.waitForIdle()
             shot.save("slides", "split")
         }
         compose.onNodeWithTag("presentSplitManual").performClick()
-        if (enabled) {
-            compose.waitForTag("slidePick0")
-            if (shot != null) {
-                compose.waitForIdle()
-                shot.save("slides", "overview")
-                if (shot != ReadingShot.Dark) {
-                    val card = compose.onNodeWithTag("slideCard0").captureToImage().toPixelMap()
-                    // Sample the straight edge, away from the rounded corners and slide text.
-                    assertTrue(card[0, card.height / 2] != card[card.width / 2, card.height / 2])
-                }
+        compose.waitForTag("slidePick0")
+        if (shot != null) {
+            compose.waitForIdle()
+            shot.save("slides", "overview")
+            if (shot != ReadingShot.Dark) {
+                val card = compose.onNodeWithTag("slideCard0").captureToImage().toPixelMap()
+                // Sample the straight edge, away from the rounded corners and slide text.
+                assertTrue(card[0, card.height / 2] != card[card.width / 2, card.height / 2])
             }
-            val control = compose.onNodeWithTag("slidePick0").fetchSemanticsNode().config
-            org.junit.Assert.assertEquals(androidx.compose.ui.semantics.Role.Button, control[androidx.compose.ui.semantics.SemanticsProperties.Role])
-            org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
-            compose.onNodeWithTag("slidePick0").assertIsSelected()
-            compose.onNodeWithTag("slidesSource").assertIsDisplayed()
-            compose.onNodeWithTag("slidePick1").performClick().assertIsSelected()
-            compose.onNodeWithTag("slidePick0").performClick()
-            compose.onNodeWithTag("slidesPresent").performClick()
         }
+        val control = compose.onNodeWithTag("slidePick0").fetchSemanticsNode().config
+        org.junit.Assert.assertEquals(androidx.compose.ui.semantics.Role.Button, control[androidx.compose.ui.semantics.SemanticsProperties.Role])
+        org.junit.Assert.assertTrue(control[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].isNotEmpty())
+        compose.onNodeWithTag("slidePick0").assertIsSelected()
+        compose.onNodeWithTag("slidesSource").assertIsDisplayed()
+        compose.onNodeWithTag("slidePick1").performClick().assertIsSelected()
+        compose.onNodeWithTag("slidePick0").performClick()
+        compose.onNodeWithTag("slidesPresent").performClick()
         compose.waitForTag("slideCounter")
         if (shot != null) {
             // The slide HTML loads asynchronously after the controls appear.
@@ -125,7 +120,7 @@ class LumenSlidesScreenTest {
 
     private fun deck(name: String, text: String): java.io.File {
         val file = library.root.resolve("$name.md").apply { writeText(text) }
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Slides, true) }
+        val settings = AppSettings.inMemory()
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {
                 ReadingShot.Light.Theme { SlidesScreen(library.repository, "$name.md", onClose = {}) }
@@ -224,9 +219,9 @@ class LumenSlidesScreenTest {
         compose.onNodeWithTag("speakerNotes").assertDoesNotExist()
     }
 
-    @Test fun classicBarStaysByDefault() {
+    @Test fun upgradedSlidesScreenUsesLumen() {
         open(false)
-        compose.onNodeWithTag("lumen.slideBar").assertDoesNotExist()
+        compose.onNodeWithTag("lumen.slideBar").assertExists()
         compose.onNodeWithTag("slidesClose").assertExists()
     }
 

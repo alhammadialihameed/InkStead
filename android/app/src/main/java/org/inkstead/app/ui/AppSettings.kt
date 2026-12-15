@@ -4,6 +4,8 @@ package org.inkstead.app.ui
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.inkstead.app.lumen.LumenArea
+import org.inkstead.app.lumen.LumenFlags
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,8 +108,16 @@ class AppSettings(private val prefs: SharedPreferences?) {
         lumenOn = { lumen.markdown },
     )
 
-    /** The Lumen design, one area at a time: this device only, never synced, all off by default. */
-    val lumen = org.inkstead.app.lumen.LumenFlags(::read, { key, value -> if (value == null) remove(key) else write(key, value) })
+    // Retire only rollout switches. Other lumen.* keys can contain personal editor choices.
+    // Debug switches now last only for this settings instance.
+    val lumen = run {
+        if (prefs != null && LumenArea.entries.any { prefs.contains(it.key) }) {
+            val edit = prefs.edit()
+            LumenArea.entries.forEach { edit.remove(it.key) }
+            edit.apply()
+        }
+        LumenFlags()
+    }
 
     var theme: ThemeChoice by mutableStateOf(ThemeChoice.entries.firstOrNull { it.name == read(KEY_THEME) } ?: ThemeChoice.System)
         private set

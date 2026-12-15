@@ -13,7 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.lumen.settings.AppIconChoices
 import org.inkstead.app.lumen.settings.LumenAppIconPicker
 import org.junit.Rule
@@ -22,9 +22,13 @@ import org.junit.Test
 class LauncherPickerTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun flagOffHidesPicker() {
-        compose.setContent { InksteadTheme { LumenAppIconPicker() } }
-        compose.onNodeWithTag("lumenAppIcons").assertDoesNotExist()
+    @Test fun lumenSettingsShowPicker() {
+        compose.setContent { LumenTestTheme {
+            androidx.compose.runtime.CompositionLocalProvider(org.inkstead.app.lumen.settings.LocalLumenSettings provides true) {
+                LumenAppIconPicker()
+            }
+        } }
+        compose.onNodeWithTag("lumenAppIcons").assertExists()
     }
 
     @Test fun eachChoiceIsNamedLargeAndSelectable() {
@@ -32,7 +36,7 @@ class LauncherPickerTest {
         val choice = mutableStateOf(LauncherIcon.Lumen)
         val enabled = mutableStateOf(true)
         compose.setContent {
-            InksteadTheme { AppIconChoices(choice.value, enabled.value) { choice.value = it } }
+            LumenTestTheme { AppIconChoices(choice.value, enabled.value) { choice.value = it } }
         }
         for (icon in LauncherIcon.entries) {
             compose.onNodeWithTag("appIcon-${icon.alias}")

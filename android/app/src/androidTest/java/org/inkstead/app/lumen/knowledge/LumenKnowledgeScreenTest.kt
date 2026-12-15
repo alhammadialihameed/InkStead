@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.knowledge
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.os.Handler
@@ -41,8 +42,6 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.ink.StubCore
-import org.inkstead.app.lumen.LumenArea
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -66,7 +65,7 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
 
     private val destination = mutableStateOf("graph")
 
-    private fun show(enabled: Boolean, language: String = "en", dark: Boolean = false, scale: Float = 1f) {
+    private fun show(cleanInstall: Boolean, language: String = "en", dark: Boolean = false, scale: Float = 1f) {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(StubCore(), folder.path, null, { null }, { handler.post(it) })
         // The graph fixture has fixed coordinates. Calendar and local-graph queries need the matching core handle and index.
@@ -138,11 +137,7 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
         Thread.sleep(5)
         places.library.markOpened("Waves.md")
         places.knowledge.calendarAdd("calendar.txt", java.time.LocalDate.now().toString(), "09:00 Seminar")
-        val settings = AppSettings.inMemory().apply {
-            lumen.set(LumenArea.Library, enabled)
-            lumen.set(LumenArea.Knowledge, enabled)
-            lumen.set(LumenArea.Extras, enabled)
-        }
+        val settings = lumenTestSettings(cleanInstall)
         val config = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
         val localized = context.createConfigurationContext(config)
         compose.setContent {
@@ -170,10 +165,10 @@ class LumenKnowledgeScreenTest : org.inkstead.app.lumen.knowledge.OrganiseOrient
     }
 
     @Test
-    fun classic() {
+    fun upgradedKnowledgeScreenUsesLumen() {
         show(false)
         compose.onNodeWithTag("graphCenter").assertIsDisplayed()
-        compose.onNodeWithTag("lumenGraph").assertDoesNotExist()
+        compose.onNodeWithTag("lumenGraph").assertExists()
     }
 
     @Test

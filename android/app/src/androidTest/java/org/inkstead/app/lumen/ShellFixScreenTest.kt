@@ -42,10 +42,10 @@ class ShellFixScreenTest {
     @Test fun dark() = capture(ReadingShot.Dark)
     @Test fun arabic() = capture(ReadingShot.Arabic)
 
-    @Test fun classicInspectorKeepsGraph() {
-        compose.setContent { ReadingShot.Light.Theme { InfoTabs(InfoTab.Info, {}) } }
-        compose.onNodeWithTag("infoTab-Graph").assertExists()
-        compose.onNodeWithTag("infoTab-Versions").assertDoesNotExist()
+    @Test fun lumenInspectorOffersVersions() {
+        compose.setContent { ReadingShot.Light.Theme { InfoTabs(InfoTab.Info, {}, lumen = true) } }
+        compose.onNodeWithTag("infoTab-Graph").assertDoesNotExist()
+        compose.onNodeWithTag("infoTab-Versions").assertExists()
     }
 
     private fun capture(shot: ReadingShot) {
@@ -55,7 +55,6 @@ class ShellFixScreenTest {
         compose.runOnIdle { repo.refreshSync() }
         val settings = AppSettings.inMemory().apply {
             updateReadyCard(true)
-            LumenArea.entries.forEach { lumen.set(it, true) }
         }
         val page = mutableStateOf(0)
         val tab = mutableStateOf(InfoTab.Info)

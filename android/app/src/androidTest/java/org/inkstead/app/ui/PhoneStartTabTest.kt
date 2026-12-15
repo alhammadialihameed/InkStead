@@ -2,10 +2,8 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
@@ -43,7 +41,7 @@ class PhoneStartTabTest {
         compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun tab(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag("bottomBar")), useUnmergedTree = true)
+    private fun tab(label: String) = compose.onNodeWithTag("tab-$label")
 
     @Test
     fun anEmptyLibraryOpensOnNotesEvenAfterToday() {
@@ -63,10 +61,10 @@ class PhoneStartTabTest {
     }
 
     @Test
-    fun notesIsFirstAndTodaySecond() {
+    fun todayIsFirstAndNotesSecond() {
         start()
         waitForTag("bottomBar")
-        val x = listOf("Notes", "Today", "Study", "Tasks", "Voice").map { tab(it).fetchSemanticsNode().boundsInRoot.left }
+        val x = listOf("Today", "Notes", "Study", "Tasks", "Voice").map { tab(it).fetchSemanticsNode().boundsInRoot.left }
         assertEquals(x.sorted(), x)
         assertTrue(x.distinct().size == 5)
     }

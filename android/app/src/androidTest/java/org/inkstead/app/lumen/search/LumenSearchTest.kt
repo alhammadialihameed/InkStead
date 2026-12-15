@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.search
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,8 +26,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.lumen.LumenArea
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.SearchScreen
 import org.inkstead.app.ui.SearchState
@@ -37,7 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** Search with lumen.search on is the Lumen screen on the same search; off, the screen stays as it was. */
+/** Lumen Search on clean installs and upgrades. */
 @RunWith(AndroidJUnit4::class)
 class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     @get:Rule
@@ -52,13 +51,13 @@ class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
 
     private val state = SearchState()
 
-    private fun show(lumen: Boolean, shot: ReadingShot = ReadingShot.Light): InkRepository {
+    private fun show(cleanInstall: Boolean, shot: ReadingShot = ReadingShot.Light): InkRepository {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = File(context.filesDir, "lumen-search-${System.nanoTime()}").apply { mkdirs() }
         dir = root
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(CoreBridge.core, File(root, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
-        val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Search, lumen) }
+        val settings = lumenTestSettings(cleanInstall)
         compose.activityRule.scenario.onActivity {
             it.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { shot == ReadingShot.Dark })
         }
@@ -77,7 +76,7 @@ class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
 
     @Test
     fun flagOnShowsTheLumenSearchWithItsHomeAndResults() {
-        val repository = show(lumen = true)
+        val repository = show(cleanInstall = true)
         waitFor(hasTestTag("lumenSearch"))
         // An empty field shows the home (a new library may already hold the welcome notebook) or, when the library
         // holds nothing at all, the empty state; never a blank screen.
@@ -148,7 +147,7 @@ class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
 
     @Test
     fun pendingReplacesOldHitsDuringDebounce() {
-        val repository = show(lumen = true)
+        val repository = show(cleanInstall = true)
         repository.library.createNote("", "Carnot cycle")
         repository.changed()
         compose.onNodeWithTag("searchField").performTextInput("carnot")
@@ -167,9 +166,9 @@ class LumenSearchTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     }
 
     @Test
-    fun flagOffKeepsTheSearchAsItWas() {
-        show(lumen = false)
-        waitFor(hasTestTag("searchLibraryScope"))
-        assertTrue(compose.onAllNodes(hasTestTag("lumenSearch")).fetchSemanticsNodes().isEmpty())
+    fun upgradedSearchUsesLumen() {
+        show(cleanInstall = false)
+        waitFor(hasTestTag("lumenSearchHome") or hasTestTag("lumenSearchNothingYet"), 30_000)
+        assertTrue(compose.onAllNodes(hasTestTag("lumenSearch")).fetchSemanticsNodes().isNotEmpty())
     }
 }

@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
 
 /**
  * The first run behind LumenFlags.firstRun: on, the Lumen welcome (the mark and its aura) leads through the same
- * steps to the same endings; off, the screen is the one it was.
+ * steps to the same endings after installation and upgrade.
  */
 @RunWith(AndroidJUnit4::class)
 class LumenFirstRunTest {
@@ -51,11 +51,9 @@ class LumenFirstRunTest {
         }
     }
 
-    private fun lumenOn() = AppSettings.inMemory().also { it.lumen.set(LumenArea.FirstRun, true) }
-
     @Test
     fun flagOnShowsTheLumenWelcomeAndEndsInTheLibrary() {
-        val settings = lumenOn()
+        val settings = AppSettings.inMemory()
         var ended: FirstRunEnd? = null
         show(settings) { ended = it }
         compose.onNodeWithTag("lumenFirstRunMark").assertIsDisplayed()
@@ -88,7 +86,7 @@ class LumenFirstRunTest {
     @Test
     fun flagOnPicksSyncAndPairLikeBefore() {
         var picked: SyncPick? = null
-        show(lumenOn(), onSync = { picked = it }) { }
+        show(AppSettings.inMemory(), onSync = { picked = it }) { }
         compose.onNodeWithTag("onboardingStart").performScrollTo().performClick()
         compose.onNodeWithTag("onboardingNext").performScrollTo().performClick()
         compose.onNodeWithTag("onboardingSkip").performClick()
@@ -100,7 +98,7 @@ class LumenFirstRunTest {
 
     @Test
     fun flagOnAnotherDeviceEndsInPairing() {
-        val settings = lumenOn()
+        val settings = AppSettings.inMemory()
         var ended: FirstRunEnd? = null
         show(settings) { ended = it }
         compose.onNodeWithTag("onboardingStart").performScrollTo().performClick()
@@ -115,16 +113,16 @@ class LumenFirstRunTest {
     }
 
     @Test
-    fun flagOffKeepsTheFirstRunAsItWas() {
-        show(AppSettings.inMemory()) { }
-        assertTrue(compose.onAllNodesWithTag("lumenFirstRunMark").fetchSemanticsNodes().isEmpty())
-        assertTrue(compose.onAllNodesWithTag("lumenFirstRunAura").fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithTag("onboardingStep").assertTextContains("Step 1 of 3")
-        compose.onNodeWithText("Your notes, by pen, in plain files.").assertIsDisplayed()
+    fun upgradedFirstRunUsesLumen() {
+        show(lumenTestSettings(false)) { }
+        assertTrue(compose.onAllNodesWithTag("lumenFirstRunMark").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodesWithTag("lumenFirstRunAura").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("onboardingStep").assertDoesNotExist()
+        compose.onNodeWithText("Your notes, by pen,\nin plain files.").assertIsDisplayed()
     }
 
     @Test fun chooseLanguageBeforeStartingOrPairing() {
-        show(lumenOn()) {}
+        show(AppSettings.inMemory()) {}
         val chooser = compose.onNodeWithTag("onboardingLanguage").fetchSemanticsNode()
         val start = compose.onNodeWithTag("onboardingStart").fetchSemanticsNode()
         assertTrue(chooser.positionInRoot.y < start.positionInRoot.y)

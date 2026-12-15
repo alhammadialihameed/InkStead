@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorTool
@@ -62,7 +62,7 @@ class TextBoxToolTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
-                InksteadTheme { NotebookEditorScreen(controller, onBack = {}) }
+                LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) }
             }
         }
         compose.waitForIdle()

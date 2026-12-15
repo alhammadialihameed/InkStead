@@ -15,7 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
 import org.inkstead.app.canvas.CanvasPrefsStore
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EraserMode
 import org.inkstead.app.ink.ExecutorSaveScheduler
@@ -60,7 +60,7 @@ class HeldFingerTest {
         compose.runOnUiThread {
             controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = StubCanvas)
         }
-        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
         compose.runOnUiThread { seeded = controller.scene.strokes().map { it.id }.toSet() }
     }

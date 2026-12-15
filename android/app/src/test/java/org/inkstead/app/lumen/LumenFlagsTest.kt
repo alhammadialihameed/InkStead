@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen
 
+import org.inkstead.app.encryption.FakePrefs
+import org.inkstead.app.markdown.EditorMode
 import org.inkstead.app.lumen.shell.LumenShell
 import org.inkstead.app.lumen.shell.LumenTab
 import org.inkstead.app.ui.AppSettings
@@ -41,6 +43,26 @@ class LumenFlagsTest {
         assertTrue(flags.showsExtraPlaces)
         assertTrue(AppSettings.inMemory().lumen.shell)
         assertTrue(flags(debug = false).anyOn)
+    }
+
+    @Test
+    fun appSettingsRetireOnlyRolloutKeysAndKeepEditorModesAcrossRestarts() {
+        val prefs = FakePrefs()
+        val fresh = AppSettings(prefs)
+        for (area in LumenArea.entries) assertTrue(area.key, fresh.lumen.isOn(area))
+        assertEquals(EditorMode.Advanced, fresh.editorModes.deviceDefault)
+        fresh.editorModes.deviceDefault = EditorMode.Simple
+        fresh.editorModes.choose(EditorMode.Advanced, "Lab.md", forEveryNote = false)
+        prefs.edit().putString("lumen.tray.position", "left").apply()
+        val personal = prefs.all.toMap()
+        LumenArea.entries.forEach { prefs.edit().putString(it.key, "false").apply() }
+        repeat(2) {
+            val settings = AppSettings(prefs)
+            for (area in LumenArea.entries) assertTrue(area.key, settings.lumen.isOn(area))
+            assertEquals(EditorMode.Simple, settings.editorModes.openMode("Other.md"))
+            assertEquals(EditorMode.Advanced, settings.editorModes.openMode("Lab.md"))
+            assertEquals(personal, prefs.all)
+        }
     }
 
     @Test

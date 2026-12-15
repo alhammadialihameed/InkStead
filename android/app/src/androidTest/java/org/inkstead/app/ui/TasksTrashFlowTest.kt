@@ -2,6 +2,7 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -56,15 +57,17 @@ class TasksTrashFlowTest {
         compose.openPlace("Tasks", text(R.string.tasks))
         compose.waitForTag("tasksScreen")
 
-        // New task is in the bar beside the list, the FAB on a phone.
-        compose.waitUntil(10_000) { exists("newTask") || exists("newButton") }
-        compose.onNodeWithTag(if (exists("newTask")) "newTask" else "newButton").performClick()
-        compose.waitForTag("newTaskText")
+        compose.waitForTag("taskTileToday")
+        if (compose.onAllNodesWithTag("taskTileGrid").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("taskTileAll").performScrollTo().performClick()
+        }
+        compose.waitForTag("quickTaskText")
+        compose.onNodeWithTag("newTask").assertDoesNotExist()
         val name = "Buy graph paper"
-        compose.onNodeWithTag("newTaskText").performTextInput(name)
-        compose.onNodeWithTag("addTask").performClick()
-        compose.waitForNoTag("newTaskText")
-
+        compose.onNodeWithTag("quickTaskText").performScrollTo().performTextInput(name)
+        compose.onNodeWithTag("quickTaskAdd").performScrollTo().performClick()
+        compose.waitForTag("editTask")
+        compose.onNodeWithTag("taskList").performScrollToNode(hasContentDescription(name))
         // The row's box is a checkbox named after the task; ticking it says so.
         val box = hasContentDescription(name) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Role)
         compose.waitUntil(10_000) { compose.onAllNodes(box).fetchSemanticsNodes().isNotEmpty() }

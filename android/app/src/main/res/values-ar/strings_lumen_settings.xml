@@ -7,7 +7,7 @@
     <string name="lumen_settings_warm_paper_detail">واجهة وصفحات بلون كريمي في الوضع الفاتح.</string>
     <string name="lumen_settings_quick_note">ملاحظة سريعة</string>
     <string name="lumen_settings_developer">المطوّر</string>
-    <string name="lumen_settings_developer_footer">يشغّل التصميم الجديد قسمًا بعد قسم، على هذا الجهاز فقط.</string>
+    <string name="lumen_settings_developer_footer">تسري التغييرات على هذه الجلسة فقط. تبدأ كل الأقسام بتصميم Lumen.</string>
     <string name="lumen_settings_all_on">كل أقسام Lumen مفعّلة في هذا التشغيل (lumen.all).</string>
     <string name="lumen_area_shell">هيكل Lumen</string>
     <string name="lumen_area_first_run">التشغيل الأول</string>

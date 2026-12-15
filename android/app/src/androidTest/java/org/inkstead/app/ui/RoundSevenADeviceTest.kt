@@ -22,7 +22,6 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.knowledge.know
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.waitForDrawnText
 import org.junit.After
 import org.junit.Rule
@@ -31,7 +30,7 @@ import org.junit.Test
 class RoundSevenADeviceTest {
     @get:Rule val compose = createComposeRule()
     private val library = FlowLibrary("round-seven-a")
-    private val settings = AppSettings.inMemory().apply { LumenArea.entries.forEach { lumen.set(it, true) } }
+    private val settings = AppSettings.inMemory()
 
     @After fun cleanUp() = library.delete()
 

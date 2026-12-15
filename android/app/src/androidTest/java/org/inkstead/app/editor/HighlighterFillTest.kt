@@ -16,7 +16,7 @@ import org.inkstead.app.R
 import org.inkstead.app.canvas.CanvasBridge
 import org.inkstead.app.canvas.CanvasController
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.CanvasObject
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorTool
@@ -65,7 +65,7 @@ class HighlighterFillTest {
         compose.runOnUiThread {
             controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) }, canvas = CanvasBridge.support)
         }
-        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
         compose.waitForIdle()
     }
 

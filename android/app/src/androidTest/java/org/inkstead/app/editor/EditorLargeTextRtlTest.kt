@@ -23,14 +23,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCanvas
 import org.inkstead.app.ink.StubCore
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,7 +66,7 @@ class EditorLargeTextRtlTest {
                 LocalDensity provides Density(density.density, fontScale),
                 LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                InksteadTheme { NotebookEditorScreen(controller, onBack = {}) }
+                LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) }
             }
         }
         compose.waitForIdle()
@@ -199,6 +198,7 @@ class EditorLargeTextRtlTest {
         open(rtl)
         waitFor("toolTray")
         assertClean(audit("tool tray", "toolTray"))
+        compose.assertAccessibleTray()
     }
 
     private fun more(rtl: Boolean) {
@@ -226,7 +226,7 @@ class EditorLargeTextRtlTest {
 
     private fun moreTools(rtl: Boolean) {
         open(rtl)
-        compose.onNodeWithTag("tool-More").performClick()
+        compose.moreToolsButton().performClick()
         waitFor("moreToolsMenu", "moreToolsSheet")
         assertClean(audit("More tools", if (exists("moreToolsSheet")) "moreToolsSheet" else "moreToolsMenu"))
     }
@@ -236,13 +236,7 @@ class EditorLargeTextRtlTest {
         open(rtl)
         compose.runOnUiThread { controller.selectTool(tool) }
         compose.waitForIdle()
-        if (exists("phonePen")) {
-            // A phone's docked toolbar: the pen in hand opens its pen box (A6).
-            compose.onNodeWithTag("phonePen").performClick()
-        } else {
-            assumeTrue("${tool.name} is not in this tray", exists("tool-${tool.name}"))
-            compose.onNodeWithTag("tool-${tool.name}").performClick()
-        }
+        compose.tapTool(tool.name)
         waitFor("penBox")
         assertClean(audit("${tool.name} pen box", "penBox"))
     }
@@ -286,8 +280,8 @@ class EditorLargeTextRtlTest {
     @Test
     fun theBarsMirrorRightToLeft() {
         open(rtl = true, fontScale = 1f)
-        // A phone docks its tools across the whole width (A6): there is no tray to mirror.
-        assumeTrue("the floating tray", !compose.hasPhoneToolbar())
+        // The Lumen tray mirrors its tools on phones and tablets.
+        compose.onNodeWithTag("lumen.tray").assertExists()
         waitFor("toolTray")
         val root = compose.onAllNodes(isRoot()).fetchSemanticsNodes().first().boundsInRoot
         val back = compose.onNodeWithTag("notebookBack").fetchSemanticsNode().boundsInRoot

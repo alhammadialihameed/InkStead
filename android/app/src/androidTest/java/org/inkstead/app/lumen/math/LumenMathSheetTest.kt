@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.math
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,7 +36,6 @@ import org.inkstead.app.ui.FlowLibrary
 import org.inkstead.app.ui.waitForTag
 import org.inkstead.app.ink.StubCanvas
 import org.inkstead.app.ink.StubCore
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.math.MathRequest
 import org.inkstead.app.math.MathSheets
 import org.inkstead.app.ui.AppSettings
@@ -65,7 +65,7 @@ class LumenMathSheetTest {
         notes?.delete()
     }
 
-    private fun show(enabled: Boolean) {
+    private fun show(cleanInstall: Boolean) {
         val core = StubCore()
         val library = core.openLibrary("test", null)
         val notebook = library.openNotebook(library.createNotebook("Math").id)
@@ -80,7 +80,7 @@ class LumenMathSheetTest {
             setLocale(if (arabic) Locale.forLanguageTag("ar") else Locale.ENGLISH)
         }
         val resources = context.createConfigurationContext(config).resources
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Math, enabled) }
+        val settings = lumenTestSettings(cleanInstall)
         compose.setContent {
             CompositionLocalProvider(
                 LocalAppSettings provides settings,
@@ -98,11 +98,11 @@ class LumenMathSheetTest {
     }
 
     @Test
-    fun classicSheet() {
+    fun upgradedMathSheetUsesLumen() {
         show(false)
-        compose.onNodeWithTag("mathSymbol-2").assertDoesNotExist()
-        compose.onNodeWithText("= 5").assertExists()
-        compose.onNodeWithTag("lumenMathResult").assertDoesNotExist()
+        compose.onNodeWithTag("mathSymbol-2").assertExists()
+        compose.onNodeWithText("\u2066= 5\u2069").assertExists()
+        compose.onNodeWithTag("lumenMathResult").assertExists()
     }
 
     @Test
@@ -124,8 +124,6 @@ class LumenMathSheetTest {
         val repo = library.repository
         val id = repo.createNotebook("Quadratic equations").id
         val settings = AppSettings.inMemory().apply {
-            lumen.set(LumenArea.Math, true)
-            lumen.set(LumenArea.Notebook, true)
             tips.turnOff()
         }
         val controller = compose.runOnIdle {

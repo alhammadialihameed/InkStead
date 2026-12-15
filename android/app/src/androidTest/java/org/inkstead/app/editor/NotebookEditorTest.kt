@@ -13,7 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StubCore
@@ -42,7 +42,7 @@ class NotebookEditorTest {
         compose.runOnUiThread {
             controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) })
         }
-        compose.setContent { InksteadTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
     }
 
     /** Sends a stylus stroke across the middle of the ink surface. */
@@ -68,6 +68,7 @@ class NotebookEditorTest {
 
     @Test
     fun stylusStrokeIsAddedAndUndone() {
+        compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
         compose.onNodeWithTag("toolTray").assertIsDisplayed()
         compose.onNodeWithTag("undo").assertIsNotEnabled()
         drawWithStylus()

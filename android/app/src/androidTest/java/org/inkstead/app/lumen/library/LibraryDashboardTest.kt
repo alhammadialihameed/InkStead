@@ -20,7 +20,6 @@ import org.inkstead.app.library.SortOrder
 import org.inkstead.app.lumen.today.workload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.lumen.today.TodayPlace
 import org.inkstead.app.study.StudyScreen
@@ -35,9 +34,6 @@ class LibraryDashboardTest {
     private val repo = fixture.repository
     private val settings = AppSettings.inMemory().apply {
         updateReadyCard(false)
-        for (area in listOf(LumenArea.Shell, LumenArea.Library, LumenArea.Today, LumenArea.Study, LumenArea.ExtraPlaces)) {
-            lumen.set(area, true)
-        }
     }
 
     private var rotated = false

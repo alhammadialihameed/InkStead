@@ -13,7 +13,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.test.platform.app.InstrumentationRegistry
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.math.failureText
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
@@ -26,7 +25,7 @@ class RoundSevenMathTest {
         val language = InstrumentationRegistry.getArguments().getString("mathLanguage") ?: "ar"
         val config = Configuration(context.resources.configuration).apply { setLocale(java.util.Locale.forLanguageTag(language)) }
         val resources = context.createConfigurationContext(config).resources
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Math, true) }
+        val settings = AppSettings.inMemory()
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings, LocalConfiguration provides config, LocalResources provides resources) {
                 InksteadTheme { androidx.compose.material3.Text(failureText("parse", "Unexpected token")) }

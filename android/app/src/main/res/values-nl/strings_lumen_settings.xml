@@ -7,7 +7,7 @@
     <string name="lumen_settings_warm_paper_detail">Crèmekleurige interface en pagina\'s in Licht.</string>
     <string name="lumen_settings_quick_note">Snelle notitie</string>
     <string name="lumen_settings_developer">Ontwikkelaar</string>
-    <string name="lumen_settings_developer_footer">Zet het nieuwe ontwerp per onderdeel aan, alleen op dit apparaat.</string>
+    <string name="lumen_settings_developer_footer">Schakelaars gelden alleen voor deze sessie. Alle onderdelen starten in Lumen.</string>
     <string name="lumen_settings_all_on">Elk Lumen-onderdeel staat aan voor deze start (lumen.all).</string>
     <string name="lumen_area_shell">Lumen-schil</string>
     <string name="lumen_area_first_run">Eerste start</string>

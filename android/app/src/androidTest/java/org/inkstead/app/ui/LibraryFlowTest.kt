@@ -18,7 +18,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.inkstead.app.core.CoreBridge
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -41,7 +41,7 @@ class LibraryFlowTest {
 
     @Before
     fun phone() {
-        compose.setContent { InksteadTheme { AppFrame(AppLayout.BottomBar) { version } } }
+        compose.setContent { LumenTestTheme { AppFrame(AppLayout.BottomBar) { version } } }
         waitForTag("notesHome")
     }
 

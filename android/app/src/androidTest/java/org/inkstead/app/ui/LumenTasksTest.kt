@@ -2,6 +2,8 @@
 
 package org.inkstead.app.ui
 
+import androidx.compose.ui.test.assertIsEnabled
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.activity.BackEventCompat
@@ -56,7 +58,6 @@ import org.inkstead.app.design.LocalInkColors
 import org.inkstead.app.knowledge.KnowledgeSettings
 import org.inkstead.app.knowledge.TaskFilter
 import org.inkstead.app.knowledge.know
-import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.lumen.ReadingShot
 import org.inkstead.app.tasks.Reminders
 import org.inkstead.app.tasks.TaskGroups
@@ -106,12 +107,12 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         compose.waitForTag("quickTaskText")
     }
 
-    private fun show(lumen: Boolean, language: String? = null, dark: Boolean = false, scale: Float? = null) {
+    private fun show(cleanInstall: Boolean, language: String? = null, dark: Boolean = false, scale: Float? = null) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val config = Configuration(context.resources.configuration)
         if (language != null) config.setLocale(Locale.forLanguageTag(language))
         val resources = context.createConfigurationContext(config).resources
-        val settings = AppSettings.inMemory().also { it.lumen.set(LumenArea.Tasks, lumen) }
+        val settings = lumenTestSettings(cleanInstall)
         val window = compose.activity.window
         restoration.setContent {
             CompositionLocalProvider(
@@ -132,13 +133,13 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
     }
 
     @Test
-    fun flagOffKeepsTheOriginalHeaderAndDialog() {
+    fun upgradedTasksUsesLumen() {
         show(false)
-        compose.onNodeWithTag("tasksSubtitle").assertIsDisplayed()
-        compose.onNodeWithTag("lumenTasks").assertDoesNotExist()
-        compose.onNodeWithTag("quickTaskText").assertDoesNotExist()
-        compose.onNodeWithTag("newButton").performClick()
-        compose.waitForTag("newTaskText")
+        openAll()
+        compose.onNodeWithTag("lumenTasks").assertExists()
+        compose.onNodeWithTag("quickTaskText").assertExists()
+        compose.onNodeWithTag("quickTaskText").performTextInput("Review")
+        compose.onNodeWithTag("quickTaskAdd").performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -308,7 +309,7 @@ class LumenTasksTest : org.inkstead.app.lumen.knowledge.OrganiseOrientation() {
         val handler = android.os.Handler(android.os.Looper.getMainLooper())
         val repo = org.inkstead.app.editor.InkRepository(org.inkstead.app.ink.StubCore(),
             library.root.path, null, { null }, { handler.post(it) })
-        val settings = AppSettings.inMemory().apply { lumen.set(LumenArea.Tasks, true) }
+        val settings = AppSettings.inMemory()
         val window = compose.activity.window
         compose.setContent {
             CompositionLocalProvider(LocalAppSettings provides settings) {

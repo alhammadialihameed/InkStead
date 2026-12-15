@@ -2,6 +2,7 @@
 
 package org.inkstead.app.lumen.today
 
+import org.inkstead.app.lumen.lumenTestSettings
 import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
@@ -24,12 +25,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import java.util.Locale
-import org.inkstead.app.R
 import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.InkRepository
-import org.inkstead.app.lumen.LumenArea
-import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,7 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Today switches on its Lumen flag: on, the Lumen Today; off, the Today screen as it was. */
+/** Lumen Today on clean installs and upgrades. */
 @RunWith(AndroidJUnit4::class)
 class TodayLumenTest {
     @get:Rule
@@ -52,10 +50,10 @@ class TodayLumenTest {
         dir.deleteRecursively()
     }
 
-    private fun show(lumen: Boolean, language: String = "en", bar: TodayBar? = null) {
+    private fun show(cleanInstall: Boolean, language: String = "en", bar: TodayBar? = null) {
         val handler = Handler(Looper.getMainLooper())
         val repository = InkRepository(CoreBridge.core, File(dir, "Library").apply { mkdirs() }.path, null, { null }, { handler.post(it) })
-        val settings = AppSettings.inMemory().apply { this.lumen.set(LumenArea.Today, lumen) }
+        val settings = lumenTestSettings(cleanInstall)
         compose.setContent {
             val configuration = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) }
             val localized = context.createConfigurationContext(configuration)
@@ -82,7 +80,7 @@ class TodayLumenTest {
 
     @Test
     fun flagOnShowsTheLumenTodayWithItsEmptyState() {
-        show(lumen = true)
+        show(cleanInstall = true)
         waitForTag("todayLumen")
         // A new library has nothing to continue, no note, no task and no agenda.
         waitForTag("todayLumenEmpty")
@@ -90,15 +88,16 @@ class TodayLumenTest {
     }
 
     @Test
-    fun flagOffKeepsTheTodayScreen() {
-        show(lumen = false)
-        waitForTag("todayScreen")
-        assertTrue(compose.onAllNodesWithTag("todayLumen").fetchSemanticsNodes().isEmpty())
+    fun upgradedTodayLumenUsesLumen() {
+        show(cleanInstall = false)
+        waitForTag("todayLumen")
+        assertTrue(compose.onAllNodesWithTag("todayScreen").fetchSemanticsNodes().isEmpty())
+        waitForTag("openDaily")
     }
 
     /** The calendar icon stands on the title's baseline; the Arabic line is taller and used to push it down. */
     private fun iconStandsOnTheBaseline(language: String) {
-        show(lumen = true, language)
+        show(cleanInstall = true, language)
         waitForTag("todayLumenTitle")
         val title = compose.onNodeWithTag("todayLumenTitle", useUnmergedTree = true).fetchSemanticsNode()
         val button = compose.onNodeWithTag("todayGoToDate").fetchSemanticsNode()
@@ -116,7 +115,7 @@ class TodayLumenTest {
 
     @Test
     fun theWeekStripHasOnlyTheCalendarButtonAndItsDialogTheOptions() {
-        show(lumen = true)
+        show(cleanInstall = true)
         waitForTag("todayGoToDate")
         assertTrue(compose.onAllNodesWithTag("todayMenu").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("todayGoToDate").performClick()
@@ -130,7 +129,7 @@ class TodayLumenTest {
     @Test
     fun withThePhonesBarThereIsNoMoreMenuAndTheDialogHasTheOptions() {
         val bar = TodayBar()
-        show(lumen = true, bar = bar)
+        show(cleanInstall = true, bar = bar)
         waitForTag("todayGoToDate")
         assertTrue(compose.onAllNodesWithTag("todayMenu").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("todayGoToDate").performClick()

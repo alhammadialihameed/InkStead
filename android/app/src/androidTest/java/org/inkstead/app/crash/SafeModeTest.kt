@@ -10,7 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.inkstead.app.R
-import org.inkstead.app.design.InksteadTheme
+import org.inkstead.app.lumen.LumenTestTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,7 +78,7 @@ class SafeModeTest {
         assertEquals(2, CrashCenter.service!!.reports().count { it.kind == "kotlin-exception" && it.early })
 
         instrumentation.waitForIdleSync()
-        compose.setContent { InksteadTheme { CrashPromptGate() } }
+        compose.setContent { LumenTestTheme { CrashPromptGate() } }
         compose.onNodeWithText(app.getString(R.string.crash_prompt_safe_mode)).assertIsDisplayed()
         compose.onNodeWithTag("crashSend").assertIsDisplayed()
         compose.onNodeWithTag("crashNotNow").performClick()

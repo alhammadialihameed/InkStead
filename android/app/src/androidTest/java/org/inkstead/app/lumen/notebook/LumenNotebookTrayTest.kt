@@ -2,6 +2,8 @@
 
 package org.inkstead.app.lumen.notebook
 
+import org.inkstead.app.editor.assertAccessibleTray
+import org.inkstead.app.lumen.lumenTestSettings
 import android.app.UiAutomation
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
@@ -49,7 +51,7 @@ import org.junit.runner.RunWith
 /**
  * The Lumen notebook (LumenArea.Notebook) on a device: the pen tray floating in the middle of the page lets the pen
  * write right beside it, just above it and just below it, and stays put; the grip docks and folds it; the inspector
- * opens; with the flag off the editor keeps its classic tray. The stub library has no core store, so the tray's place
+ * opens; upgrades keep the Lumen tray. The stub library has no core store, so the tray's place
  * is the run's own (LumenTrayBridge.fallback); where it lands is still the core's answer when the core is in the build.
  */
 @RunWith(AndroidJUnit4::class)
@@ -95,13 +97,12 @@ class LumenNotebookTrayTest {
         get() = LumenTrayDeviceClass.of(InstrumentationRegistry.getInstrumentation().targetContext.resources.configuration.smallestScreenWidthDp)
 
     /** [blank] leaves out the stub canvas, which puts a text box and a drawn rectangle on every page. */
-    private fun open(lumen: Boolean, at: LumenTrayDock? = null, blank: Boolean = false) {
+    private fun open(cleanInstall: Boolean, at: LumenTrayDock? = null, blank: Boolean = false) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         TouchTestSettings.reset(context)
         LumenTrayWrites.inline = true
         at?.let { LumenTrayBridge.fallback.setPosition(deviceClass, it) }
-        val settings = AppSettings.inMemory()
-        settings.lumen.set(LumenArea.Notebook, lumen)
+        val settings = lumenTestSettings(cleanInstall)
         val core = StubCore()
         val lib = core.openLibrary("test", null)
         val nb = lib.openNotebook(lib.createNotebook("Tray").id)
@@ -129,7 +130,6 @@ class LumenNotebookTrayTest {
         val repo = notes.repository
         val id = repo.createNotebook("Lecture 14 — Thermodynamics").id
         val settings = AppSettings.inMemory().apply {
-            lumen.set(LumenArea.Notebook, true)
             if (!captureHint) tips.turnOff()
         }
         compose.runOnIdle {
@@ -167,16 +167,16 @@ class LumenNotebookTrayTest {
         }
         checkState("bottom")
         val favorites = compose.runOnIdle { trayFavorites(controller.state.lastPen, controller.state.presets) }
-        favorites.take(2).forEach { compose.onNodeWithTag("lumen.color.$it").assertIsDisplayed() }
-        compose.onNodeWithTag("openPenBox").assertIsDisplayed()
+        favorites.take(2).forEach { compose.onNodeWithTag("lumen.color.$it").performScrollTo().assertIsDisplayed() }
+        compose.onNodeWithTag("openPenBox").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("editor.fingerDrawing").assertIsDisplayed()
-        compose.onNodeWithTag("tool-Fountain").performClick()
+        compose.onNodeWithTag("tool-Fountain").performScrollTo().performClick()
         compose.onNodeWithTag("lumen.penCard").assertIsDisplayed()
         checkState("card")
         compose.onNodeWithTag("lumen.penCard.close").performClick()
         if (shots) {
             compose.runOnIdle { controller.selectTool(EditorTool.Watercolor) }
-            compose.onNodeWithTag("tool-Watercolor").performClick()
+            compose.onNodeWithTag("tool-Watercolor").performScrollTo().performClick()
             compose.onNodeWithTag("watercolorWetness").assertExists()
             checkState("watercolor")
             compose.onNodeWithTag("lumen.penCard.close").performClick()
@@ -237,7 +237,7 @@ class LumenNotebookTrayTest {
 
     @Test
     fun penInputReachesTheCanvasAroundAFloatingTray() {
-        open(lumen = true, at = LumenTrayDock.Floating(0.5, 0.5))
+        open(cleanInstall = true, at = LumenTrayDock.Floating(0.5, 0.5))
         compose.onNodeWithTag("lumen.tray").assertIsDisplayed()
         val tray = bounds("lumen.tray")
         val surface = bounds("inkSurface")
@@ -269,7 +269,7 @@ class LumenNotebookTrayTest {
 
     @Test
     fun theGripDocksTheTrayAtAnEdgeAndFoldsIt() {
-        open(lumen = true, at = LumenTrayDock.Bottom)
+        open(cleanInstall = true, at = LumenTrayDock.Bottom)
         val surface = bounds("inkSurface")
         val grip = bounds("lumen.tray.grip")
         // Drag the grip to the left edge: the core docks the tray there.
@@ -291,7 +291,7 @@ class LumenNotebookTrayTest {
 
     @Test
     fun theInspectorOpensWithPenPageAndInfo() {
-        open(lumen = true)
+        open(cleanInstall = true)
         compose.onNodeWithTag("lumen.title").assertIsDisplayed()
         // The inspector remains reachable through More.
         if (compose.onAllNodesWithTag("editor.inspector").fetchSemanticsNodes().isNotEmpty()) {
@@ -309,11 +309,12 @@ class LumenNotebookTrayTest {
     }
 
     @Test
-    fun withTheFlagOffTheEditorKeepsItsClassicTray() {
-        open(lumen = false)
+    fun upgradedNotebookTrayUsesLumen() {
+        open(cleanInstall = false)
+        compose.assertAccessibleTray()
         compose.onNodeWithTag("toolTray").assertIsDisplayed()
-        listOf("lumen.tray", "lumen.title", "editor.inspector").forEach { tag ->
-            assertTrue(tag, compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty())
+        listOf("lumen.tray", "lumen.title", "tool-Highlighter", "tool-Eraser", "tool-Lasso").forEach { tag ->
+            assertTrue(tag, compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty())
         }
     }
 
@@ -329,7 +330,7 @@ class LumenNotebookTrayTest {
 
     @Test
     fun theTrayCropsBarrelsAtItsOuterEdgeInEveryDock() {
-        open(lumen = true, at = LumenTrayDock.Bottom)
+        open(cleanInstall = true, at = LumenTrayDock.Bottom)
         val depth = 68f * density
         listOf(
             R.string.lumen_nb_dock_bottom to "bottom",
@@ -341,12 +342,10 @@ class LumenNotebookTrayTest {
             val tray = bounds("lumen.tray")
             val vertical = name == "left" || name == "right"
             assertEquals("depth at $name", depth, if (vertical) tray.width else tray.height, 1f)
+            compose.onNodeWithTag("tool-Highlighter").performScrollTo()
             val slot = bounds("tool-Highlighter")
             assertEquals("barrel reaches the $name edge", depth, if (vertical) slot.width else slot.height, 1f)
-            // A tablet's slots are 48 dp both ways; a phone's bottom and top rows take the board's narrower slots so
-            // the whole row fits, and keep 48 dp and more to touch in depth.
-            val phoneRow = !vertical && compose.activity.resources.configuration.smallestScreenWidthDp < 600
-            val target = if (phoneRow) slot.height else minOf(slot.width, slot.height)
+            val target = minOf(slot.width, slot.height)
             assertTrue("48 dp target at $name: $slot", target >= 48 * density - 1)
             compose.onNodeWithTag("lumen.tray.grip").performClick()
             compose.onNodeWithTag("lumen.tray.mini").performClick()
@@ -355,7 +354,7 @@ class LumenNotebookTrayTest {
 
     @Test
     fun fullWidthPaperMapsThePenToBothEdges() {
-        open(lumen = true, at = LumenTrayDock.Bottom, blank = true)
+        open(cleanInstall = true, at = LumenTrayDock.Bottom, blank = true)
         val surface = bounds("inkSurface")
         assertEquals(surface.left, pageLeft(), 1f)
         assertEquals(surface.right, pageRight(), 1f)
@@ -388,7 +387,7 @@ class LumenNotebookTrayTest {
 
     @Test
     fun theGripKeepsTheSystemBackGestureOffIt() {
-        open(lumen = true, at = LumenTrayDock.Bottom)
+        open(cleanInstall = true, at = LumenTrayDock.Bottom)
         listOf(R.string.lumen_nb_dock_bottom, R.string.lumen_nb_dock_right, R.string.lumen_nb_dock_left).forEach { action ->
             dockBy(action)
             val grip = bounds("lumen.tray.grip")
@@ -404,7 +403,7 @@ class LumenNotebookTrayTest {
 
     @Test
     fun theFirstHintStaysClearOfTheTray() {
-        open(lumen = true, at = LumenTrayDock.Top, blank = true)
+        open(cleanInstall = true, at = LumenTrayDock.Top, blank = true)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("firstNotebookHint").fetchSemanticsNodes().isNotEmpty() }
         listOf(
             R.string.lumen_nb_dock_top to "top",
@@ -423,7 +422,7 @@ class LumenNotebookTrayTest {
     fun theWriteHintStaysClearOfTheTray() {
         // Earlier tests can already have used the one tip allowed per app session.
         org.inkstead.app.ui.TipSession.app.newOpen()
-        open(lumen = true, at = LumenTrayDock.Top)
+        open(cleanInstall = true, at = LumenTrayDock.Top)
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("writeHint").fetchSemanticsNodes().isNotEmpty() }
         val hint = bounds("writeHint")
         assertFalse("the hint $hint over the tray", hint.overlaps(bounds("lumen.tray")))
@@ -431,22 +430,22 @@ class LumenNotebookTrayTest {
 
     @Test
     fun onlyWatercolorOffersTextureAndWetness() {
-        open(lumen = true, at = LumenTrayDock.Bottom)
+        open(cleanInstall = true, at = LumenTrayDock.Bottom)
         compose.runOnIdle { controller.selectTool(EditorTool.Watercolor) }
-        compose.onNodeWithTag("tool-Watercolor").performClick()
+        compose.onNodeWithTag("tool-Watercolor").performScrollTo().performClick()
         compose.onNodeWithTag("watercolorWetness").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("watercolorTexture").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("highlighterMode").assertDoesNotExist()
         compose.onNodeWithTag("lumen.penCard.close").performClick()
-        compose.onNodeWithTag("tool-Highlighter").performClick()
-        compose.onNodeWithTag("tool-Highlighter").performClick()
+        compose.onNodeWithTag("tool-Highlighter").performScrollTo().performClick()
+        compose.onNodeWithTag("tool-Highlighter").performScrollTo().performClick()
         compose.onNodeWithTag("watercolorTexture").assertDoesNotExist()
         compose.onNodeWithTag("watercolorWetness").assertDoesNotExist()
     }
 
     @Test
     fun thePenSheetKeepsSavedPensReachable() {
-        open(lumen = true, at = LumenTrayDock.Bottom)
+        open(cleanInstall = true, at = LumenTrayDock.Bottom)
         // The stub's saved pens have short names; give them the core's, the ones that did not fit.
         compose.runOnUiThread {
             mapOf(
@@ -459,7 +458,7 @@ class LumenNotebookTrayTest {
             ).forEach { (id, name) -> controller.renamePreset(id, name) }
         }
         compose.onNodeWithTag("editor.fingerDrawing").assertIsDisplayed()
-        compose.onNodeWithTag("openPenBox").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("openPenBox").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("lumen.penCard").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("widthPicker").assertIsDisplayed()
         compose.onNodeWithTag("watercolorWetness").assertDoesNotExist()
