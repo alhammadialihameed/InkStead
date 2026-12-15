@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -80,8 +81,13 @@ class PdfPasswordFlowTest {
     private fun openItem(name: String) {
         compose.openAllNotes()
         val item = hasTagStarting("item-$name")
-        compose.waitOrSay("library item $name") { compose.onAllNodes(item).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(item).performClick()
+        // In compact height the recent strip can fill the viewport before the grid composes.
+        val recent = hasTestTag("recent-$name.pdf")
+        compose.waitOrSay("library item $name") {
+            compose.onAllNodes(item or recent).fetchSemanticsNodes().isNotEmpty()
+        }
+        val visible = if (compose.onAllNodes(recent).fetchSemanticsNodes().isNotEmpty()) recent else item
+        compose.onNode(visible).performClick()
     }
 
     private fun expectPrompt() {
