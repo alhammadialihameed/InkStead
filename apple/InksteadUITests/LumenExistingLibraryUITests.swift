@@ -151,8 +151,10 @@ final class LumenExistingLibraryUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = .portrait }
         prepareLibrary()
         PhoneLibrary.openNotebook(app)
-        // Back closes the current tab. Library keeps it while the second document opens.
-        element("workspace.library").tap()
+        // A single notebook has no tab strip. Library in More keeps the tab open.
+        element("editor.more").tap()
+        element("editor.library").tap()
+        _ = element("workspace.pill")
         LibraryTestSteps.newItem(app, "new.note").tap()
         _ = element("markdown.title")
         XCTAssertEqual(app.buttons.matching(identifier: "workspace.tab").count, 2)
