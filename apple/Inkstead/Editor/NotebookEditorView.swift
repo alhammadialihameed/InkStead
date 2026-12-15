@@ -403,7 +403,6 @@ struct NotebookEditorView: View {
         .sheet(item: $model.reviewedMathLine) { line in
             LiveMathReviewSheet(line: line)
         }
-        .onChange(of: model.isReadOnly) { if model.isReadOnly { model.reviewedMathLine = nil } }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active {
                 model.reviewedMathLine = nil
@@ -2008,6 +2007,7 @@ private struct EditorPageHooks: ViewModifier {
         let _ = EditorBodies.ran(.pageHooks)
         let synced: WorkspaceScrollSync? = pane?.syncedScroll
         content
+            .onChange(of: model.isReadOnly) { if model.isReadOnly { model.reviewedMathLine = nil } }
             .onChange(of: model.currentPage?.id, initial: true) { _, id in
                 if let pane {
                     pane.onPage(id)
