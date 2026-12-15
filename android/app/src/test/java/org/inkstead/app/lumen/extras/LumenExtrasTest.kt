@@ -21,7 +21,7 @@ class LumenExtrasTest {
 
     @Test
     fun theFlagIsIndependentAndIncludedInAll() {
-        val flags = LumenFlags({ null }, { _, _ -> }, debugBuild = true)
+        val flags = LumenFlags({ "false" }, { _, _ -> }, debugBuild = true)
         assertFalse(flags.extrasEnabled)
         flags.set(LumenArea.ExtraPlaces, true)
         assertFalse(flags.extrasEnabled)

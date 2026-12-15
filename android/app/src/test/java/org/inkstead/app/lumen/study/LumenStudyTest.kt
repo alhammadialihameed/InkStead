@@ -41,7 +41,7 @@ class LumenStudyTest {
 
     @Test
     fun studyHasItsOwnSwitch() {
-        val flags = AppSettings.inMemory().lumen
+        val flags = AppSettings.inMemory().lumen.apply { LumenArea.entries.forEach { set(it, false) } }
         assertFalse(flags.study)
         assertEquals(setOf(LumenArea.Study), LumenFlags.areasIn("lumen.study"))
         assertTrue(LumenArea.Study in LumenFlags.ALL_FOR_THIS_RUN)
