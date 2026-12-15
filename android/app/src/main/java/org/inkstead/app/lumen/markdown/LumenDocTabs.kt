@@ -117,21 +117,11 @@ fun isEncryptedNotePath(path: String, status: EncryptionStatus?): Boolean {
 @Composable
 fun lockedSinceOpened(repository: InkRepository, path: String): Boolean {
     val revision = repository.encryptionRevision
-    var openedAt by remember(path) { androidx.compose.runtime.mutableIntStateOf(revision) }
     val model = org.inkstead.app.encryption.LocalEncryption.current?.model
-    val status = model?.status
-    if (status != null && !status.unlocked && isEncryptedNotePath(path, status)) return true
-    if (revision == openedAt) return false
-    // The status is read again after the change, off the main thread: until that read is in, the old status may
-    // still say "unlocked". Only a status read after the change may open the note again.
-    val readAtChange = remember(path, revision) { model?.revision }
-    if (!isEncryptedNotePath(path, status)) return false
-    if (model != null && readAtChange != null && model.revision > readAtChange && status?.unlocked == true) {
-        // Unlocked again: the tab opens its note afresh from the core (its old session was closed at the lock).
-        SideEffect { openedAt = revision }
-        return false
-    }
-    return true
+    if (!isEncryptedNotePath(path, model?.status)) return false
+    // A read can finish before or after this composition. A stale unlocked
+    // status must never uncover the editor while a newer lock is pending.
+    return model?.unlockedAt(revision) != true
 }
 
 /**

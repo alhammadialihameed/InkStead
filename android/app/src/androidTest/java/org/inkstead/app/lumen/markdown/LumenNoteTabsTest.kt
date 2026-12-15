@@ -20,6 +20,8 @@ import org.inkstead.app.core.CoreBridge
 import org.inkstead.app.design.InksteadTheme
 import org.inkstead.app.editor.LocalInkRepository
 import org.inkstead.app.encryption.EncryptionBridge
+import org.inkstead.app.ink.ExecutorSaveScheduler
+import org.inkstead.app.library.NoteSession
 import org.inkstead.app.lumen.LumenArea
 import org.inkstead.app.markdown.EditorMode
 import org.inkstead.app.markdown.MarkdownEditorScreen
@@ -251,25 +253,66 @@ class LumenNoteTabsTest {
         compose.waitOrSay("new note tab added") { compose.onAllNodesWithTag("lumenDocTab").fetchSemanticsNodes().size == 2 }
     }
 
+    @Test fun aFailedEncryptedFileWriteLocksAndReopensFromTheNativeLog() {
+        assumeTrue("needs the native core", CoreBridge.core.isNative)
+        kotlinx.coroutines.runBlocking { library.repository.start() }
+        val lib = library.repository.library
+        val encryption = checkNotNull(EncryptionBridge.support?.service(lib))
+        val plain = lib.createNote("", "Journal").path
+        val password = "correct horse battery staple"
+        encryption.setUp(password, recoveryCode = false)
+        val path = encryption.encrypt(plain).path
+        val file = library.root.resolve(path)
+        val original = file.readBytes()
+        val tabs = NoteTabSessions(open = {
+            val saver = ExecutorSaveScheduler()
+            NoteTabSession(NoteSession(lib.openNote(it), saver, saveDelayMs = 60_000), saver)
+        })
+        val session = checkNotNull(tabs.acquire(path)).session
+        val draft = "# Journal\nBefore locking\n"
+        session.edit(draft)
+        assertTrue(session.dirty)
+        assertTrue(file.delete())
+        assertTrue(file.mkdir())
+        try {
+            assertTrue(runCatching { encryption.lock() }.isFailure)
+            assertFalse(encryption.status().unlocked)
+            tabs.releaseWhere { it == path }
+            assertTrue(tabs.openPaths.isEmpty())
+            assertEquals("", session.text)
+            assertTrue(runCatching { lib.openNote(path) }.isFailure)
+        } finally {
+            assertTrue(file.delete())
+            file.writeBytes(original)
+        }
+        encryption.unlock(password)
+        assertEquals(draft, lib.openNote(path).text())
+    }
+
     @Test fun aLockHidesAnEncryptedTabAtOnceAndClosesItsNote() {
         assumeTrue("needs the native core", CoreBridge.core.isNative)
+        kotlinx.coroutines.runBlocking { library.repository.start() }
         val lib = library.repository.library
         val encryption = EncryptionBridge.support?.service(lib)
         assumeTrue("needs encryption in the core", encryption != null)
         encryption!!
-        // Open as the app opens it, so the encryption model reads the library's status.
-        kotlinx.coroutines.runBlocking { library.repository.start() }
-        val plain = note("Diary.md", "# Diary\nopen words\n")
+        val plain = lib.createNote("", "Diary").path
         encryption.setUp("correct horse battery staple", recoveryCode = false)
         val sealed = encryption.encrypt(plain).path
         start(sealed)
         compose.onNodeWithTag("noteText").performTextReplacement("# Diary\nopen words\ntyped before the lock\n")
+        val old = compose.runOnIdle { tabs!!.acquire(sealed)!!.also { tabs!!.leave(sealed) }.session }
         val before = compose.runOnIdle { library.repository.encryptionRevision }
         encryption.lock()
         compose.waitOrSay("the lock to reach the app", 10_000) { library.repository.encryptionRevision > before }
         compose.waitForTag("noteTabLocked")
         assertTrue("no text of the locked note", compose.onAllNodesWithTag("noteText").fetchSemanticsNodes().isEmpty())
-        compose.runOnIdle { assertFalse(sealed in tabs!!.openPaths) }
+        compose.runOnIdle {
+            assertFalse(sealed in tabs!!.openPaths)
+            assertTrue(old.retiredByLock)
+            assertEquals("", old.text)
+            assertTrue(tabs!!.place(sealed) == null)
+        }
         // Nothing typed was lost: the core saved the open note before it locked.
         encryption.unlock("correct horse battery staple")
         assertTrue(lib.openNote(sealed).text().contains("typed before the lock"))

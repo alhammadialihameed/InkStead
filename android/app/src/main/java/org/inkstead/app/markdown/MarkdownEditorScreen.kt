@@ -216,13 +216,17 @@ fun MarkdownEditorScreen(
     val scope = rememberCoroutineScope()
     // Lumen's document tabs on a tablet keep the note open behind its tab (NoteTabSessions); null everywhere else.
     val tabs = org.inkstead.app.lumen.markdown.LocalNoteTabSessions.current?.takeIf { settings.lumen.markdown }
-    if (tabs != null && org.inkstead.app.lumen.markdown.lockedSinceOpened(repository, path)) {
+    val encryption = org.inkstead.app.encryption.LocalEncryption.current?.model
+    val encrypted = org.inkstead.app.lumen.markdown.isEncryptedNotePath(path, encryption?.status)
+    if (encrypted && org.inkstead.app.lumen.markdown.lockedSinceOpened(repository, path)) {
         // Locked while its tab was open: nothing of the note shows, and its editor leaves so the note closes.
         Box(modifier.fillMaxSize().background(LocalInkColors.current.surface).testTag("noteTabLocked"))
         return
     }
     val saveFailed: (Throwable) -> Unit = { scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.toast_note_save_failed)) } }
-    val opened = remember(path, tabs) {
+    // A lock and unlock can arrive in one frame, without composing the cover.
+    val generation = if (encrypted) repository.encryptionRevision else 0
+    val opened = remember(path, tabs, generation) {
         if (tabs != null) {
             tabs.acquire(path)?.let { it.session to it.saver }
         } else {
@@ -236,9 +240,12 @@ fun MarkdownEditorScreen(
     }
     val (session, saver) = opened
     // A kept note first takes in what changed while its tab was in the back, so the caret lands on the same words.
-    val place = remember(session) { tabs?.let { org.inkstead.app.lumen.markdown.NoteTabSessions.catchUp(session, it.place(path)) } }
+    val caughtUp = remember(session) {
+        runCatching { tabs?.let { org.inkstead.app.lumen.markdown.NoteTabSessions.catchUp(session, it.place(path)) } }
+    }
+    val place = caughtUp.getOrNull()
     val view = androidx.compose.ui.platform.LocalView.current
-    DisposableEffect(session) {
+    DisposableEffect(session, generation) {
         session.onSaved = { view.post { org.inkstead.app.a11y.Announcer.saved(view) } }
         tabs?.onSaveFailed = saveFailed
         onDispose {
@@ -246,7 +253,10 @@ fun MarkdownEditorScreen(
             tabs?.resetSaveFailed(saveFailed)
             if (tabs != null) {
                 // The tab only goes to the back: what is pending is saved now, and the note stays open with its undo.
-                tabs.leave(path)
+                tabs.leave(path, session)
+            } else if (session.retiredByLock) {
+                session.clearAfterLock()
+                saver.shutdown()
             } else {
                 saver.shutdown()
                 // Closing the note saves a version when it changed (ORG-12).
@@ -255,6 +265,11 @@ fun MarkdownEditorScreen(
                 repository.nameFromHeading(session.path, uiResources.getString(R.string.new_note_name))
             }
         }
+    }
+    if (caughtUp.isFailure) {
+        BackHandler(onBack = navigation.onBack)
+        PlaceholderScreen(text = stringResource(R.string.note_error))
+        return
     }
     LaunchedEffect(session) {
         runCatching { repository.markRecent(path) }
@@ -268,11 +283,13 @@ fun MarkdownEditorScreen(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    NoteEditor(
-        repository, settings, session, line, dark, snackbar, navigation, modifier,
-        place = place,
-        onPlace = tabs?.let { t -> { p: org.inkstead.app.lumen.markdown.NoteTabPlace -> t.setPlace(path, p) } },
-    )
+    androidx.compose.runtime.key(session) {
+        NoteEditor(
+            repository, settings, session, line, dark, snackbar, navigation, modifier,
+            place = place,
+            onPlace = tabs?.let { t -> { p: org.inkstead.app.lumen.markdown.NoteTabPlace -> t.setPlace(path, p, session) } },
+        )
+    }
 }
 
 /** What the formatting bar puts before a line: a heading, a quote or a list. */

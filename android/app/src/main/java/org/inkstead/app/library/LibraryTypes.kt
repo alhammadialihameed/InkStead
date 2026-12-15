@@ -150,6 +150,7 @@ object TagActions {
  * [save] writes the file atomically and updates the search index.
  */
 interface NoteHandle {
+    fun retiredByLock(): Boolean = false
     fun path(): String
     fun title(): String
     fun text(): String

@@ -533,6 +533,7 @@ private class NativeNote(private val note: InkNote) : NoteHandle {
 
     override fun title(): String = note.title()
 
+    override fun retiredByLock(): Boolean = note.retiredByLock()
     override fun text(): String = note.text()
 
     override fun replace(start: Int, len: Int, text: String) = note.replace(start.toUInt(), len.toUInt(), text)

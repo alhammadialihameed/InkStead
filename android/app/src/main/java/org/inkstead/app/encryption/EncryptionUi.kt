@@ -92,6 +92,7 @@ object EncryptionModels {
             models.getOrPut(repository) {
                 EncryptionModel(
                     support = support,
+                    encryptionRevision = { repository.encryptionRevision },
                     // Not before the library is open: the getter would open it on this thread.
                     service = { if (repository.ready) runCatching { support.service(repository.library) }.getOrNull() else null },
                     onTreeChanged = { repository.changed() },
@@ -137,6 +138,16 @@ fun EncryptionEffects(repository: InkRepository, actions: EncryptionActions, sna
     val uiResources = androidx.compose.ui.platform.LocalResources.current
     val model = actions.model
     LaunchedEffect(model, repository.encryptionRevision, repository.ready, repository.revision) { model.refresh() }
+    LaunchedEffect(model.lockSaveFailed) {
+        if (model.lockSaveFailed) {
+            val result = snackbar.showSnackbar(
+                message = uiResources.getString(R.string.enc_lock_save_failed),
+                actionLabel = uiResources.getString(R.string.enc_unlock),
+                duration = androidx.compose.material3.SnackbarDuration.Indefinite,
+            )
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) model.startUnlock()
+        }
+    }
     LaunchedEffect(model.message) {
         val text = when (model.takeMessage() ?: return@LaunchedEffect) {
             EncryptionMessage.Encrypted -> R.string.enc_toast_encrypted

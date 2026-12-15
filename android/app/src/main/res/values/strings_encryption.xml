@@ -81,4 +81,5 @@
     <string name="enc_biometric_use">Use fingerprint or face</string>
     <string name="enc_biometric_prompt_title">Unlock encrypted notes</string>
     <string name="enc_biometric_invalidated">Your fingerprint or face can no longer open your encrypted notes. Enter your password.</string>
+    <string name="enc_lock_save_failed">Some changes may be unsaved. Keep Inkstead open, free up storage and unlock to retry.</string>
 </resources>

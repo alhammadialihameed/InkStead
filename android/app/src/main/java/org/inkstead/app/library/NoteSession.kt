@@ -21,11 +21,18 @@ class NoteSession(
 ) {
     init {
         // The text read next already holds everything other devices sent so far.
-        runCatching { note.takeRemoteEdits() }
+        note.takeRemoteEdits()
     }
 
     var text: String = note.text()
         private set
+
+    val retiredByLock: Boolean get() = note.retiredByLock()
+
+    fun clearAfterLock() {
+        onSaved = {}
+        text = ""
+    }
 
     val path: String get() = note.path()
 
@@ -48,7 +55,13 @@ class NoteSession(
     /** Applies the text field's new text. Returns false when nothing changed. */
     fun edit(newText: String): Boolean {
         val change = MarkdownEditing.diff(text, newText) ?: return false
-        note.replace(change.start, change.len, change.inserted)
+        try {
+            note.replace(change.start, change.len, change.inserted)
+        } catch (e: Exception) {
+            if (!retiredByLock) throw e
+            clearAfterLock()
+            return false
+        }
         text = newText
         scheduleSave()
         return true
@@ -94,8 +107,16 @@ class NoteSession(
      * Takes in a change the core made to the open note itself (AUD-23: a view copied to its end, one undo step in the
      * note). Returns false when the text is the same.
      */
-    fun takeCoreEdit(): Boolean {
-        runCatching { note.takeRemoteEdits() }
+    fun takeCoreEdit(): Boolean = try {
+        note.takeRemoteEdits()
+        readCoreText()
+    } catch (e: Exception) {
+        if (!retiredByLock) onSaveFailed(e)
+        false
+    }
+
+    /** The caller already consumed remote edits and handles a failed read. */
+    internal fun readCoreText(): Boolean {
         val actual = note.text()
         if (actual == text) return false
         text = actual
@@ -130,6 +151,7 @@ class NoteSession(
 
     /** Saves on the calling thread. */
     fun saveNow() {
+        if (retiredByLock) return
         val version = editVersion.get()
         try {
             note.save()
@@ -137,6 +159,7 @@ class NoteSession(
             saver.saved(note.path(), true)
             onSaved()
         } catch (e: Exception) {
+            if (retiredByLock) return
             saver.saved(note.path(), false)
             onSaveFailed(e)
         }

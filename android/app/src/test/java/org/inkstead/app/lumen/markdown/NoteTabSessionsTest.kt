@@ -27,6 +27,9 @@ class NoteTabSessionsTest {
         @Volatile var current = text
         @Volatile var disk = text
         @Volatile var failSave = false
+        var retired = false
+        var failRemote = false
+        override fun retiredByLock() = retired
         @Volatile var onSaveEntered: (() -> Unit)? = null
         val undo = ArrayDeque<String>()
         val remote = ArrayList<RemoteTextEdit>()
@@ -42,7 +45,10 @@ class NoteTabSessionsTest {
         override fun redo() = false
         override fun canUndo() = undo.isNotEmpty()
         override fun canRedo() = false
-        override fun takeRemoteEdits(): List<RemoteTextEdit> = remote.toList().also { remote.clear() }
+        override fun takeRemoteEdits(): List<RemoteTextEdit> {
+            if (failRemote) throw IOException("remote unavailable")
+            return remote.toList().also { remote.clear() }
+        }
         override fun save() {
             onSaveEntered?.invoke()
             if (failSave) throw IOException("disk unavailable")
@@ -453,23 +459,66 @@ class NoteTabSessionsTest {
         assertFalse(a.session.dirty)
     }
 
-    @Test fun lockDropsEncryptedTabEvenWhenSaveThrows() {
-        val secret = note("Diary.md.age", "# Diary\n")
-        val plain = note("Plain.md", "# Plain\n")
-        val tabs = tabs()
-        tabs.acquire("Diary.md.age")!!.session.edit("# Diary\nprivate")
-        tabs.setPlace("Diary.md.age", NoteTabPlace(8, 8, 12))
-        tabs.leave("Diary.md.age")
-        tabs.acquire("Plain.md")!!.session.edit("# Plain\npublic")
-        tabs.leave("Plain.md")
-
-        // After lock, saving the encrypted note throws; it must still be dropped from memory immediately.
+    @Test fun aSettingsChangeCannotDropADirtyLiveHandle() {
+        val path = "Diary.md.age"
+        val secret = note(path)
         secret.failSave = true
-        tabs.releaseWhere { it.endsWith(".md.age") }
-        assertFalse("Diary.md.age" in tabs.openPaths)
-        assertNull(tabs.place("Diary.md.age"))
-        assertEquals(setOf("Plain.md"), tabs.openPaths)
-        assertEquals("# Plain\npublic", plain.disk)
+        val tabs = tabs()
+        val session = tabs.acquire(path)!!.session
+        session.edit("private")
+        tabs.leave(path)
+        tabs.releaseWhere { it == path }
+        assertEquals(setOf(path), tabs.unsavedPaths)
+        secret.failSave = false
+        tabs.flushAll()
+        assertEquals("private", secret.disk)
+        assertTrue(tabs.openPaths.isEmpty())
+    }
+
+    @Test fun aRetiredHandleClearsImmediatelyAndLateLeaveCannotReleaseTheNewEditor() {
+        val path = "Diary.md.age"
+        val secret = note(path)
+        val tabs = tabs()
+        val session = tabs.acquire(path)!!.session
+        session.edit("private")
+        tabs.setPlace(path, NoteTabPlace(1, 1, 12))
+        secret.retired = true
+        secret.onSaveEntered = { error("saving after lock") }
+        tabs.releaseWhere { it == path }
+        assertEquals("", session.text)
+        assertNull(tabs.place(path))
+        assertTrue(tabs.openPaths.isEmpty())
+        assertTrue(closedPaths.isEmpty())
+        note(path, "recovered")
+        val fresh = tabs.acquire(path)!!
+        tabs.leave(path, session)
+        assertTrue(tabs.isHeld(path))
+        assertEquals("recovered", fresh.session.text)
+    }
+
+    @Test fun aStaleCompletionCannotConsumeANewerCloseOfTheSameSession() {
+        val path = "A.md"
+        val saver = Saver()
+        val tab = NoteTabSession(NoteSession(note(path), saver), saver)
+        val callbacks = ArrayDeque<() -> Unit>()
+        val tabs = NoteTabSessions(open = { tab }, dispatch = { callbacks.addLast(it) })
+        repeat(2) {
+            tabs.acquire(path)
+            tabs.leave(path)
+            tabs.release(path)
+        }
+        callbacks.removeFirst()()
+        assertFalse(saver.down)
+        callbacks.removeFirst()()
+        assertTrue(saver.down)
+    }
+
+    @Test(expected = IOException::class)
+    fun catchUpReportsUnreadableRemoteChanges() {
+        val n = note("A.md")
+        val session = tabs().acquire("A.md")!!.session
+        n.failRemote = true
+        NoteTabSessions.catchUp(session, null)
     }
 
     @Test fun concurrentEditDuringAsyncSaveKeepsSessionDirtyUntilLatestSaves() {

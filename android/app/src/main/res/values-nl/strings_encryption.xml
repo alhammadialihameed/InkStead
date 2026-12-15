@@ -81,4 +81,5 @@
     <string name="enc_biometric_use">Vingerafdruk of gezicht gebruiken</string>
     <string name="enc_biometric_prompt_title">Versleutelde notities ontgrendelen</string>
     <string name="enc_biometric_invalidated">Je vingerafdruk of gezicht kan je versleutelde notities niet meer openen. Voer je wachtwoord in.</string>
+    <string name="enc_lock_save_failed">Sommige wijzigingen zijn mogelijk niet opgeslagen. Houd Inkstead open, maak opslagruimte vrij en ontgrendel om opnieuw te proberen.</string>
 </resources>
