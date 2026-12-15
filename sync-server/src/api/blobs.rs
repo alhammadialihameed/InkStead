@@ -121,6 +121,12 @@ async fn receive(
         .open(&part)
         .await
         .map_err(io_error)?;
+    // Extending a lost or truncated part would silently replace ciphertext with zeros.
+    if file.metadata().await.map_err(io_error)?.len() < offset {
+        return Err(ApiError::conflict(
+            "upload prefix missing; restart with PUT",
+        ));
+    }
     file.set_len(offset).await.map_err(io_error)?;
     file.seek(SeekFrom::Start(offset)).await.map_err(io_error)?;
     let mut written = offset;
