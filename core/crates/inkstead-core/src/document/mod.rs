@@ -246,6 +246,8 @@ enum Recorded {
 
 /// An open PDF or EPUB.
 pub struct Document {
+    #[cfg(feature = "pdfium")]
+    password_protected: bool,
     kind: DocKind,
     item: ItemId,
     root: PathBuf,
@@ -356,20 +358,45 @@ impl Library {
     /// Opens a PDF or EPUB by item path. Opening it again while it is open
     /// returns the same document.
     pub fn open_document(&self, path: &str) -> Result<Arc<Document>> {
+        self.open_document_inner(path, None)
+    }
+
+    /// Retry a PDF challenge. Cancellation never touches the library.
+    #[cfg(feature = "pdfium")]
+    pub fn open_pdf_with_password(
+        &self,
+        path: &str,
+        password: Option<&str>,
+    ) -> Result<Arc<Document>> {
+        self.open_document_inner(path, Some(password.ok_or(Error::PdfOpenCancelled)?))
+    }
+
+    fn open_document_inner(&self, path: &str, password: Option<&str>) -> Result<Arc<Document>> {
         let rel = paths::normalize(path)?;
         let kind = DocKind::of(&rel)
             .ok_or_else(|| Error::InvalidArgument(format!("{path:?} is not a PDF or EPUB")))?;
         let item = self
             .item_id(&rel)
             .ok_or_else(|| Error::NotFound(format!("document {rel}")))?;
-        if let Some(doc) = lock(registry())
-            .get(&reg_key(self.root(), &item))
-            .and_then(Weak::upgrade)
-        {
-            return Ok(doc);
+        if password.is_some() && kind != DocKind::Pdf {
+            return Err(Error::InvalidArgument("expected a PDF".into()));
         }
         let abs = paths::fs_path(self.root(), &rel);
+        let cached = lock(registry())
+            .get(&reg_key(self.root(), &item))
+            .and_then(Weak::upgrade);
+        if let Some(doc) = cached {
+            // A live annotation session is not proof of access for another reader.
+            #[cfg(feature = "pdfium")]
+            if doc.password_protected || password.is_some() {
+                PdfFile::open_with_password(&abs, password)?;
+            }
+            return Ok(doc);
+        }
         let source = match kind {
+            #[cfg(feature = "pdfium")]
+            DocKind::Pdf => Source::Pdf(PdfFile::open_with_password(&abs, password)?),
+            #[cfg(not(feature = "pdfium"))]
             DocKind::Pdf => Source::Pdf(PdfFile::open(&abs)?),
             DocKind::Epub => Source::Epub(Box::new(Epub::open(&abs)?)),
         };
@@ -391,6 +418,8 @@ impl Library {
             .map(|v| serde_json::from_str::<String>(&v).unwrap_or(v))
             .unwrap_or_else(|| "en".to_owned());
         let doc = Arc::new(Document {
+            #[cfg(feature = "pdfium")]
+            password_protected: password.is_some(),
             kind,
             item: item.clone(),
             root: self.root().to_path_buf(),
