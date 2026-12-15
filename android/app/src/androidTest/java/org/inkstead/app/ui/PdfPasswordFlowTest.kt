@@ -21,12 +21,12 @@ import org.inkstead.app.document.DocRect
 import org.inkstead.app.document.DocumentHandle
 import org.inkstead.app.document.StubDocuments
 import org.inkstead.app.editor.LocalInkRepository
+import org.inkstead.app.lumen.LumenArea
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,7 +44,7 @@ class PdfPasswordFlowTest {
 
     @Before
     fun setUp() {
-        assumeTrue("needs the native core", CoreBridge.core.isNative)
+        assertTrue("needs the native core", CoreBridge.core.isNative)
         assertFalse("needs native document bindings", DocumentBridge.documents is StubDocuments)
         library = FlowLibrary("pdf-password")
     }
@@ -59,6 +59,22 @@ class PdfPasswordFlowTest {
         val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { it.readBytes() }
         library.root.resolve(name).writeBytes(bytes)
         return bytes
+    }
+
+    private fun startReaderApp(locked: () -> Boolean = { false }) {
+        val settings = AppSettings.inMemory()
+        for (area in LumenArea.entries) {
+            assertTrue("Expected Lumen by default for $area", settings.lumen.isOn(area))
+        }
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalAppSettings provides settings,
+                LocalInkRepository provides library.repository,
+                LocalAppLocked provides locked(),
+            ) {
+                InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+            }
+        }
     }
 
     private fun openItem(name: String) {
@@ -81,6 +97,7 @@ class PdfPasswordFlowTest {
 
     private fun expectReader() {
         compose.waitForTag("pdfReader", 20_000)
+        compose.waitForTag("lumen.pagePill", 20_000)
         compose.waitForTag("inkSurface", 20_000)
         compose.onNodeWithTag("pdfPasswordPrompt").assertDoesNotExist()
     }
@@ -97,7 +114,7 @@ class PdfPasswordFlowTest {
     @Test
     fun ownerOnlyRestrictionsDoNotPromptForAReaderPassword() {
         val original = install("locked.pdf")
-        compose.startApp(library)
+        startReaderApp()
         openItem("locked")
         expectReader()
         compose.onNodeWithTag("pdfBack").performClick()
@@ -109,9 +126,14 @@ class PdfPasswordFlowTest {
     fun cancelRetryAndReopenPreserveTheHighlightAndEncryptedBytes() {
         val original = install("protected.pdf")
         val file = library.root.resolve("protected.pdf")
-        compose.startApp(library)
+        startReaderApp()
         openItem("protected")
         expectPrompt()
+        // Leave the empty prompt visible for external design review only when requested.
+        if (InstrumentationRegistry.getArguments().getString("reviewPdfPrompt") == "true") {
+            compose.waitForIdle()
+            Thread.sleep(45_000)
+        }
         compose.onNodeWithTag("pdfPasswordField").performTextInput("unfinished")
         compose.onNodeWithTag("pdfPasswordCancel").performClick()
         compose.waitForNoTag("pdfPasswordPrompt")
@@ -151,11 +173,7 @@ class PdfPasswordFlowTest {
     fun appLockClearsPendingInputAndEndsTheUnlockedSession() {
         val original = install("protected.pdf")
         val locked = mutableStateOf(false)
-        compose.setContent {
-            CompositionLocalProvider(LocalInkRepository provides library.repository, LocalAppLocked provides locked.value) {
-                InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
-            }
-        }
+        startReaderApp { locked.value }
         openItem("protected")
         expectPrompt()
         compose.onNodeWithTag("pdfPasswordField").performTextInput("unfinished")

@@ -208,8 +208,13 @@ private fun PdfOpenScreen(repository: InkRepository, item: LibraryItem, startPag
     when {
         s != null -> PdfReader(s, item, onBack)
         locked -> ReaderMessage(stringResource(R.string.enc_toast_locked), onBack)
-        prompt != null -> ReaderStateFrame(item.path, onBack) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        prompt != null -> {
+            BackHandler(onBack = onBack)
+            Box(
+                Modifier.fillMaxSize().background(LocalInkColors.current.surface)
+                    .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 // Also exclude the text field's internal editing state from activity restoration.
                 CompositionLocalProvider(LocalSaveableStateRegistry provides null) {
                     PdfPasswordPrompt(

@@ -3,7 +3,14 @@
 package org.inkstead.app.reader
 
 import android.content.Context
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
@@ -104,7 +111,7 @@ internal fun PdfPasswordPrompt(
     var password by remember { mutableStateOf("") }
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(focus) { focus.requestFocus() }
+    LaunchedEffect(wrongPassword) { if (wrongPassword) focus.requestFocus() }
     fun submit() {
         val entered = password
         if (entered.isEmpty()) return
@@ -114,22 +121,33 @@ internal fun PdfPasswordPrompt(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.s4),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s3),
         modifier = Modifier
             .widthIn(max = 420.dp)
             .fillMaxWidth()
             .imePadding()
             .verticalScroll(rememberScrollState())
+            .padding(vertical = 24.dp)
             .testTag("pdfPasswordPrompt"),
     ) {
+        Icon(
+            painterResource(R.drawable.ic_lock),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(72.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp))
+                .padding(20.dp),
+        )
         Text(
             stringResource(R.string.pdf_password_title, LibraryPaths.fileName(path)),
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.titleLarge,
             color = ink.onSurface,
             modifier = Modifier.semantics { heading() },
         )
         Text(
             stringResource(R.string.pdf_password_body),
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             color = ink.onSurfaceMuted,
         )
@@ -142,25 +160,25 @@ internal fun PdfPasswordPrompt(
             error = if (wrongPassword) stringResource(R.string.pdf_password_wrong) else null,
             keyboardActions = KeyboardActions(onDone = { submit() }),
             fieldModifier = Modifier.focusRequester(focus).testTag("pdfPasswordField"),
-            modifier = Modifier.semantics {
+            modifier = Modifier.widthIn(max = 260.dp).semantics {
                 if (wrongPassword) liveRegion = LiveRegionMode.Polite
             },
         )
         Row(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.Center),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            InkButton(
-                stringResource(R.string.cancel),
-                onClick = onCancel,
-                style = InkButtonStyle.Quiet,
-                modifier = Modifier.testTag("pdfPasswordCancel"),
-            )
             InkButton(
                 stringResource(R.string.open),
                 onClick = ::submit,
                 enabled = password.isNotEmpty(),
                 modifier = Modifier.testTag("pdfPasswordOpen"),
+            )
+            InkButton(
+                stringResource(R.string.cancel),
+                onClick = onCancel,
+                style = InkButtonStyle.Quiet,
+                modifier = Modifier.testTag("pdfPasswordCancel"),
             )
         }
     }
