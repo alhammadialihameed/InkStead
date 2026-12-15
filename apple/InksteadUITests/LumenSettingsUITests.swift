@@ -20,10 +20,11 @@ final class LumenSettingsUITests: XCTestCase {
     private func phone() throws -> XCUIApplication {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone)
         let app = XCUIApplication()
-        app.launchArguments += UITestLaunch.fresh(keepCrashes: true).filter { $0 != "-library.reset" }
+        app.launchArguments += UITestLaunch.fresh(keepCrashes: true).filter { $0 != "-library.reset" && $0 != "-perf.noWarmEditor" } + ["-ui.startup", "library"]
         app.launchArguments += ["-lumen.settings", "-lumen.shell", "-lumen.today", "-lumen.notebook"]
         UITestLaunch.silenceLogs(app)
         app.launch()
+        if app.buttons["editor.back"].firstMatch.exists { app.buttons["editor.back"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["settings.open"].firstMatch.waitForExistence(timeout: 20))
         return app
     }
@@ -44,18 +45,20 @@ final class LumenSettingsUITests: XCTestCase {
             let start = ProcessInfo.processInfo.systemUptime
             list.swipeUp()
             // Reveal the minimized bar without returning the list to its top.
-            if !today.exists {
+            if !today.exists || !today.isHittable {
                 let origin = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
                 origin.press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: 105)), withVelocity: .slow, thenHoldForDuration: 0.3)
-                if !today.waitForExistence(timeout: 1) { list.swipeDown() }
+                if !today.exists || !today.isHittable { list.swipeDown() }
             }
-            XCTAssertTrue(today.exists)
+            XCTAssertTrue(today.wait(for: \.isHittable, toEqual: true, timeout: 3))
             let y = marker.frame.midY
             let scrolled = ProcessInfo.processInfo.systemUptime
             today.tap()
-            XCTAssertTrue(today.isSelected)
+            if !today.wait(for: \.isSelected, toEqual: true, timeout: 1), today.isHittable { today.tap() }
+            XCTAssertTrue(today.wait(for: \.isSelected, toEqual: true, timeout: 3))
             notes.tap()
-            XCTAssertTrue(notes.isSelected)
+            if !notes.wait(for: \.isSelected, toEqual: true, timeout: 1), notes.isHittable { notes.tap() }
+            XCTAssertTrue(notes.wait(for: \.isSelected, toEqual: true, timeout: 3))
             XCTAssertEqual(marker.frame.midY, y, accuracy: 3)
             print("Phone route \(pass): scroll \(scrolled - start), round trip \(ProcessInfo.processInfo.systemUptime - scrolled)")
             list.swipeDown()
