@@ -1,6 +1,6 @@
 # Additional permission for app stores
 
-Inkstead is licensed under the GNU General Public License, version 3 or (at your option) any later version. The text is in [LICENSE](LICENSE). This file applies to everything in this repository except `sync-server/`, which is licensed under the GNU Affero General Public License version 3 or later (see [sync-server/LICENSE](sync-server/LICENSE)).
+This additional permission applies to Inkstead code distributed under [GPL-3.0-or-later](LICENSE). The [sync server](sync-server/LICENSE) uses AGPL-3.0-or-later. The [protocol crate](proto/Cargo.toml) uses MIT OR Apache-2.0. This permission does not change those separate licenses.
 
 ## Additional permission under GNU GPL version 3 section 7
 

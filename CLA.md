@@ -51,5 +51,8 @@ warranties or conditions of any kind. The Maintainer does not have to include an
 
 ## 6. How you agree
 
-You agree to this agreement by posting the sentence the CLA check asks for in a comment on your first pull
-request. The check records your GitHub account and the date. You only need to do this once.
+To agree, read this agreement and post the following sentence as a comment on your first pull request.
+
+> I have read the CLA Document and I hereby sign the CLA
+
+You only need to do this once. The dated comment under your GitHub account records your agreement. The maintainer verifies the comment before merging. If you have already signed, link to your earlier comment or signature record.
