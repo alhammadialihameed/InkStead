@@ -103,11 +103,14 @@ final class PerfUITests: XCTestCase {
     @MainActor
     func testWritingWithAFinger() throws {
         let (app, canvas) = try openPerfNotebook(fingerDrawing: "always")
+        // Keep accessibility tree walks out of the measured strokes, as in the scroll test.
+        let lines = (0..<6).map { line in
+            let y = 0.3 + Double(line) * 0.05
+            return (onWindow(app, canvas, CGVector(dx: 0.15, dy: y)),
+                    onWindow(app, canvas, CGVector(dx: 0.85, dy: y + 0.01)))
+        }
         measure(metrics: [XCTClockMetric()], options: options) {
-            for line in 0..<6 {
-                let y = 0.3 + Double(line) * 0.05
-                let start = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: y))
-                let end = canvas.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: y + 0.01))
+            for (start, end) in lines {
                 start.press(forDuration: 0.05, thenDragTo: end, withVelocity: 400, thenHoldForDuration: 0)
             }
             stopMeasuring()
