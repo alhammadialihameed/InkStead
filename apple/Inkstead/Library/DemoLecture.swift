@@ -9,8 +9,12 @@ extension DemoContent {
         let entry = try library.createNotebook(in: "", title: arabic ? "المحاضرة ١٤" : "Lecture 14")
         guard let id = entry.notebookID else { return }
         let book = try library.openNotebook(id: id)
-        guard let first = try book.pages().first else { return }
-        let page = try book.openPage(id: first.id)
+        let review = TestSwitches.has("-demo.readerParity")
+        let pageCount = review ? 12 : 4
+        for index in 1..<pageCount { _ = try book.addPage(at: index, template: "lined") }
+        let pages = try book.pages()
+        guard let target = pages.dropFirst(review ? 2 : 0).first else { return }
+        let page = try book.openPage(id: target.id)
         guard let board = page as? CanvasPageBackend else { return }
         let blue = "#2457C5FF", red = "#C8372DFF", ink = "#1B2547FF"
         func line(_ value: String, _ y: CGFloat, _ size: Int, _ color: String) throws {
@@ -49,7 +53,48 @@ extension DemoContent {
         try line(arabic ? "ثابت الحرارة  PV = C" : "Isothermal     PV = constant", 665, 24, blue)
         try line(arabic ? "كظوم  PVᵞ = C" : "Adiabatic       PVᵞ = constant", 710, 24, red)
         try page.save()
-        for index in 1...3 { _ = try book.addPage(at: index, template: "lined") }
+        if review, let documents = library as? DocumentLibrary {
+            try seedKineticTheory(documents, library: library)
+        }
+    }
+
+    /// Keep the two-page Mechanics fixture unchanged for selection and retention tests.
+    private static func seedKineticTheory(_ documents: DocumentLibrary, library: LibraryBackend) throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Ch. 3 — Kinetic theory.pdf")
+        let bounds = CGRect(origin: .zero, size: Units.a4)
+        let font = UIFont(name: "Georgia", size: 15) ?? .systemFont(ofSize: 15)
+        try UIGraphicsPDFRenderer(bounds: bounds).writePDF(to: url) { context in
+            for number in 1...38 {
+                context.beginPage()
+                let title = number == 12 ? "3.2  The pressure of an ideal gas" : "Kinetic theory"
+                ("CHAPTER 3    /    KINETIC THEORY                                    \(number)" as NSString)
+                    .draw(at: CGPoint(x: 60, y: 44), withAttributes: [.font: UIFont.systemFont(ofSize: 12)])
+                (title as NSString).draw(at: CGPoint(x: 60, y: 86), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 22)])
+                guard number == 12 else { continue }
+                let lines = [
+                    "Gas molecules transfer momentum to the walls of their container.",
+                    "Each collision contributes to the pressure on the wall.",
+                    "Consider a molecule of mass m moving towards a wall.",
+                    "Its momentum changes direction when it rebounds.",
+                    "The force is the rate of change of momentum.",
+                    "Pressure is the force divided by the area of the wall.",
+                    "The mean free path is the average distance a molecule",
+                    "travels between two collisions.",
+                    "At a fixed temperature this distance decreases as density rises."
+                ]
+                for (index, line) in lines.enumerated() {
+                    (line as NSString).draw(at: CGPoint(x: 60, y: 146 + index * 42), withAttributes: [.font: font])
+                }
+            }
+        }
+        let entry = try library.importFile(at: url.path(percentEncoded: false), into: "")
+        let pdf = try documents.openDocument(entry.path)
+        try pdf.setReadingPage(11)
+        try pdf.addBookmark(page: 11, href: nil, title: "The pressure of an ideal gas")
+        try pdf.close()
     }
 }
 #endif
