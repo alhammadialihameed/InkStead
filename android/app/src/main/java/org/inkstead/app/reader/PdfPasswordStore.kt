@@ -165,7 +165,7 @@ internal fun PdfPasswordPrompt(
             },
         )
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.Center),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s2, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(Spacing.s2),
             modifier = Modifier.fillMaxWidth(),
         ) {
