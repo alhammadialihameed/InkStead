@@ -153,6 +153,7 @@
 
   const menu = document.getElementById('ik-nav-links');
   const menuButton = document.querySelector('[data-nav-toggle]');
+  if (!menu || !menuButton) return;
   // Keep platform selection beside the star count on narrow phones.
   const themeSwitch = document.querySelector('.ik-theme-switch');
   const narrow = matchMedia('(max-width: 540px)');
@@ -217,7 +218,8 @@
         return;
       }
       form.reset();
-      status.textContent = 'Check your email and click the link to confirm.';
+      status.textContent = 'Open the link in your email, then select “Confirm my spot” on the page.';
+      window.rybbit?.event?.('waitlist_signup', { device: data.device });
     } catch {
       status.textContent = 'Could not confirm your signup. Please try again.';
     } finally {

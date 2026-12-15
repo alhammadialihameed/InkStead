@@ -1,0 +1,115 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join the Inkstead alpha waitlist</title>
+<meta name="description" content="Sign up to test Inkstead on iPad, iPhone or Android. Choose your device and confirm your email to join the alpha waitlist.">
+<link rel="canonical" href="https://inkstead.org/waitlist/">
+<meta property="og:title" content="Join the Inkstead alpha waitlist">
+<meta property="og:description" content="Be among the first to try handwritten notes and Markdown in one local library.">
+<meta property="og:url" content="https://inkstead.org/waitlist/">
+<meta property="og:image" content="https://inkstead.org/assets-v20261215/og-inkstead.jpg">
+<link rel="icon" type="image/svg+xml" href="/assets-v20261215/mark.svg?v=20261215b">
+<link rel="stylesheet" href="/assets-v20261215/styles.css?v=20261215h">
+<script>
+(function(){try{var t=localStorage.getItem('ik-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.platform=localStorage.getItem('ik-platform')==='android'?'android':'apple';if(d)document.documentElement.classList.add('ik-theme-dark');}catch(e){}})();
+</script>
+<style>
+  .ik-nav-inner { max-width: 1080px; }
+  .ik-brand span { display: inline; }
+  #get { position: relative; overflow: hidden; text-align: center; padding-top: clamp(32px, 6vh, 76px); }
+  .signup { position: relative; display: grid; justify-items: center; gap: 18px; }
+  .signup h1 { margin: 0; font: 600 clamp(36px, 5vw, 64px)/1.12 var(--ik-font-read); letter-spacing: -.045em; text-wrap: balance; }
+  .signup img { border-radius: 22%; box-shadow: 0 10px 24px #1236b82b; }
+  .signup .ik-lead { max-width: 44ch; font-size: 18px; text-wrap: balance; margin: 0 0 6px; }
+  .signup .alpha-form { min-width: 0; }
+  .signup [role=status] { text-align: center; }
+  .signature { margin-top: 0; }
+</style>
+<script src="https://stats.alhammadiali.com/api/script.js?siteId=ffe4d873e49e" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#get">Skip to sign up</a>
+<nav class="ik-nav" aria-label="Main">
+  <div class="ik-nav-inner">
+    <a class="ik-brand" href="/" aria-label="Inkstead home"><img src="/assets-v20261215/mark.svg?v=20261215b" width="28" height="28" alt=""><span>Inkstead</span></a>
+    <span class="ik-theme-switch" role="radiogroup" aria-label="Theme">
+  <button type="button" role="radio" aria-checked="false" data-theme-pick="light" aria-label="Light theme" title="Light">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path></svg>
+  </button>
+  <button type="button" role="radio" aria-checked="false" data-theme-pick="dark" aria-label="Dark theme" title="Dark">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+  </button>
+  <button type="button" role="radio" aria-checked="true" data-theme-pick="system" aria-label="Match device theme" title="Match device">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM9 21h6M12 17v4"></path></svg>
+  </button>
+</span>
+  </div>
+</nav>
+<main id="get" class="ik-sec">
+  <div class="ik-blobs" aria-hidden="true">
+    <span class="ik-blob1"></span><span class="ik-blob2"></span><span class="ik-blob3"></span>
+  </div>
+  <div class="signup">
+    <img src="/assets-v20261215/mark.svg?v=20261215b" width="68" height="68" alt="">
+    <h1 id="alpha-heading">Test Inkstead early.</h1>
+    <p class="ik-lead">Choose your device and confirm your email to join the alpha waitlist. We’ll email you when a spot opens up.</p>
+      <form class="alpha-form" aria-labelledby="alpha-heading" aria-describedby="alpha-consent" hidden novalidate>
+        <label>Email address
+          <input type="email" name="email" autocomplete="email" required placeholder="you@example.com">
+        </label>
+        <label>Your device
+          <select name="device" required>
+            <option value="">Your device</option>
+            <option value="ipad">iPad</option>
+            <option value="android-tablet">Android tablet</option>
+            <option value="iphone">iPhone</option>
+            <option value="android-phone">Android phone</option>
+            <option value="harmonyos">HarmonyOS</option>
+          </select>
+        </label>
+        <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-999rem">
+        <p id="alpha-consent">We only email you about Inkstead. <a href="/privacy/#waitlist">What we store</a></p>
+        <button class="ik-btn ik-btn-primary" type="submit">Join the alpha waitlist</button>
+        <p role="status" aria-atomic="true"></p>
+      </form>
+    <noscript>Enable JavaScript to sign up or contact <a href="mailto:support@inkstead.org">support@inkstead.org</a>.</noscript>
+  </div>
+  <div class="signature" aria-hidden="true">Inkstead</div>
+</main>
+<footer class="endbar">
+  <span style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 16px">
+    © 2026 Inkstead
+    <bdi style="display:inline-flex;align-items:center;gap:8px;color:var(--ik-ink)">
+      <svg id="eu-flag" width="21" height="14" viewBox="0 0 24 16" aria-hidden="true">
+        <rect width="24" height="16" rx="1.5" fill="#003399"/>
+        <g fill="#ffcc00">
+          <path id="eu-star" d="M0-1 .225-.31 .951-.309 .364.118 .588.809 0 .382-.588.809-.364.118-.951-.309-.225-.31Z" transform="translate(12 2.67)"/>
+          <use href="#eu-star" x="2.67" y=".71"/>
+          <use href="#eu-star" x="4.62" y="2.67"/>
+          <use href="#eu-star" x="5.33" y="5.33"/>
+          <use href="#eu-star" x="4.62" y="8"/>
+          <use href="#eu-star" x="2.67" y="9.95"/>
+          <use href="#eu-star" y="10.66"/>
+          <use href="#eu-star" x="-2.67" y="9.95"/>
+          <use href="#eu-star" x="-4.62" y="8"/>
+          <use href="#eu-star" x="-5.33" y="5.33"/>
+          <use href="#eu-star" x="-4.62" y="2.67"/>
+          <use href="#eu-star" x="-2.67" y=".71"/>
+        </g>
+      </svg>
+      Made in Europe, Belgium
+    </bdi>
+  </span>
+  <nav aria-label="Footer" style="display:flex;justify-content:center;flex-wrap:wrap;gap:4px clamp(12px,3vw,24px)">
+    <a href="/">Home</a>
+    <a href="mailto:support@inkstead.org">Support</a>
+    <a href="/privacy/">Privacy</a>
+    <a href="/terms/">Terms</a>
+  </nav>
+</footer>
+<script src="/assets-v20261215/app.js?v=20261215h" defer></script>
+</body>
+</html>
