@@ -49,6 +49,10 @@ The SwiftUI and Jetpack Compose apps share a Rust core through UniFFI. The core 
 
 Start with the [build and contribution guide](CONTRIBUTING.md). The [architecture](ARCHITECTURE.md) explains how the apps fit together. The [product specification](docs/spec/00-overview.md) covers design goals, including work still in progress.
 
+## Support
+
+For help, email [support@inkstead.org](mailto:support@inkstead.org). Follow the [security policy](SECURITY.md) to report a vulnerability privately.
+
 ## License
 
 The apps and the core are licensed under GPL-3.0-or-later, with an additional permission for distribution through app stores (see [LICENSE](LICENSE) and [APP-STORE-EXCEPTION.md](APP-STORE-EXCEPTION.md)). The sync server is licensed under AGPL-3.0-or-later.

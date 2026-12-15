@@ -1,13 +1,17 @@
 # Roadmap to 1.0
 
-Every feature in the [spec](docs/spec/00-overview.md) ships in 1.0. We get there in milestones, and each milestone ends with a build you can install and test. Feature IDs in the spec point back to these milestones.
+## Current status (15 December 2026)
 
-Order inside a milestone: core first, then iPad, Android and HarmonyOS in parallel. A milestone is done when it works on iPad and Android. HarmonyOS lands in the same milestone or the next one.
+Inkstead **0.1.0 is a pre-release**. Lumen is the default interface on iPhone, iPad and Android phones and tablets. The shared Rust core, local library, handwriting, Markdown, PDF tools, search, sync and recovery are on the main branch.
 
-An item is ticked as soon as it is built and tested (unit and UI tests, the simulator or the emulator). Trying it on
-real devices and with real accounts doesn't keep it open: that is tracked under [Before release](#before-release).
+- **In progress:** compact layouts, Android retesting and release validation. Hardware checks, iCloud testing with real accounts, store signing and beta feedback remain open. See [Before release](#before-release) and the [release checklist](docs/release/ready-for-1.0.md).
+- **Android targets:** BOOX, ChromeOS and Huawei devices running HarmonyOS 2–4 use the Android app. Hardware coverage is still being verified.
+- **Paused:** HarmonyOS NEXT. Earlier HarmonyOS milestones below record past work or deferred plans. They do not block 1.0.
+- **After 1.0:** M11 covers native desktop apps. Apple Silicon support through Designed for iPad uses the iPad app.
 
-## The way to 1.0 (16 November 2026)
+The [specification](docs/spec/00-overview.md) describes the intended product. A checked milestone records implementation and testing at the time. It does not imply store availability or hardware certification.
+
+## Original phase plan (16 November 2026)
 
 The design is finished and signed off (13 flows; Apple, Android and HarmonyOS each drawn on their own). The app is
 built to it in phases; a phase starts only when the gate of the one before holds. The release checklist is
@@ -37,28 +41,6 @@ built to it in phases; a phase starts only when the gate of the one before holds
 - [ ] **Phase 5, one product**: whole journeys end to end, accessibility, Arabic, large text, reduced motion, the
   budgets over the whole app, a week of daily use. Gate: the release checklist is green.
 - [ ] **Beta and release**: real users on real devices for at least two weeks, then the stores.
-
-## Where we stand (8 December 2026 — 1.0 Release Candidate 1 `7bc972d5c`)
-
-M1 to M10 and M12 core/Apple/Android work (including Apple `UI-27` and `UI-28` in `#1090`), all active 1.0 parity rows of [owner-kept-rows.md](docs/release/owner-kept-rows.md) on both Apple (116/116: `#1064`–`#1085`) and Android (114/114 applicable rows: `#1058`–`#1087`, zero Google Play Services), and all RustSec dependency upgrades (`#1089`) are merged on `main`. HarmonyOS NEXT (`harmony/`, `core/crates/inkstead-ohos/`) is paused/deferred.
-
-Verified on integrated `main` (`7bc972d5c`):
-- **Rust core & sync server (`#1089`):** `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` pass; `cargo audit` reports **0 vulnerabilities** in `core/` (9 upstream-unmaintained warnings with no upstream fix) and **0 vulnerabilities, 0 warnings** in `sync-server/`. `cargo test --workspace --no-fail-fast` passes **1,605/1,605** in `core/` (32 suites; 23 intentionally ignored) and **26/26** in `sync-server/`.
-- **Apple (iPadOS / iOS):** M12 `UI-27` (More fonts) and `UI-28` (Selection tools) merged (`#1090`); full `InksteadTests` suite **1,243/1,243** passed, `./apple/scripts/touch-replay.sh` **10/10** stub and **10/10** core match. Optimized Release Candidates built with fresh `--release` 0-vulnerability `InksteadFFI.xcframework` and `PDFium.xcframework` (`270 MB` arm64 `Release-iphoneos/Inkstead.app` and `272 MB` `Release-iphonesimulator/Inkstead.app`). Live E2E passed with **0 crashes** on both iPad (`Inkstead 1025 iPad Air 11`, iOS 26.5) and iPhone (`Inkstead 1016 Release gate`, iPhone 17, iOS 26.5), covering Library, Search All libraries, Notebook/Ink/Lasso/Export, Markdown + font catalog, PDFium reader + annotations, Voice notes, Settings › Audio and AI (off by default, toggled on then off), Privacy/App Lock, `.zip.age` Backup, Sync, and Accessibility. TestFlight build 3 (`archive-release.sh 3 --upload`) is staged and awaiting owner approval on the Mac build host. A partial `InksteadUITests` run reached 74 passed / 8 failed (0 crashes: 4 `AccessibilityUITests` audit/Arabic checks, `AppOnlyScreensUITests.testSettingsPages` core crate list, `AudioUITests.testRecordMarkStopAndPlay` speed label `"1 times speed"` vs `"1×"`, `FirstRunUITests.testFirstRunOpensTheLibraryAndComesBackFromSettings`, and `IPadSizesUITests.testTheEditorFitsANarrowRegularWindow` 778 pt vs 760.5 pt); these 8 UI test items remain tracked for follow-up.
-- **Android:** Optimized Release Candidate APK (`app-release.apk`, **287.4 MB**, full R8/ProGuard `minifyReleaseWithR8`, 34 reflective adapters checked, zero Google Play Services) built with fresh `--release` 0-vulnerability `arm64-v8a` & `x86_64` `libinkstead_ffi.so` and `libpdfium.so`; `lintDebug` 0 errors, `lintVitalRelease` 0 errors, **422/422** unit tests passed (0 failed, 0 skipped across 70 suites). Live E2E passed with **0 crashes** on both Tablet (`Inkstead_Pixel_Tablet_API_36`, Android 16.0) and Phone (`Inkstead_Pixel_9_API_36`, Android 16.0), covering onboarding, Library, Notebook, live PDF export, Search All libraries, Settings › Audio and AI (off by default, toggled on then off), `.zip.age` Backup, Privacy/App Lock, and Accessibility.
-- **Tokens, elements & design gates:** all 13 repo-root checks pass (`tools/tokens` 46/46 incl. `test_contrast.py`, `tools/design` 60/60, 0 raw controls, 0 platform-word violations, 0 unreasoned skips).
-
-What is left before 1.0 release falls into four groups:
-
-- **Remaining Apple UI-test polish:** resolve the 8 failed `InksteadUITests` items noted above (including the 700 pt narrow Split View toolbar overflow and Arabic/a11y audit checks).
-- **Accounts and keys** (only the owner can do these): the Apple, Google, Dropbox, Microsoft, AppGallery and Play
-  accounts and app ids are set up (8 November); left are the signed model list with `INKSTEAD_MODEL_MANIFEST_KEY` (speech, language,
-  embedding and speaker models), a symbolicated report on the GlitchTip server (running in the EU since
-  8 November), the Inkstead Sync server with accounts and subscriptions, and the privacy policy and store pages.
-- **Real devices & owner QA:** pen latency and the 1 second sync target, two tablets on one note, phones, an e-ink tablet, a Mac, VoiceOver and TalkBack spoken through, crash reports, motion on devices, and a week of daily use by the owner (plus HarmonyOS on a real device once resumed).
-- **Beta and stores:** TestFlight (build 3 staged for upload approval) and Google Play internal/open beta with real users for at least two weeks, then store release.
-
-M11, the desktop apps, comes after 1.0.
 
 ## M0: Foundation
 
@@ -675,7 +657,7 @@ Steps:
 ## After 1.0
 
 - Full vault graph
-- HarmonyOS NEXT in mainland China, and Simplified Chinese
+- Simplified Chinese. HarmonyOS NEXT remains paused.
 - Our own handwriting recognition model, Arabic first
 - BOOX pen SDK, Excalidraw drawings (read-only), federation between sync servers
 - A public read-only link to a note with a web viewer, the key in the link (Q-ORG-11); web search in Ask (Q-AUD-14)
