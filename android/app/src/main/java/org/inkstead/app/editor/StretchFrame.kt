@@ -29,7 +29,8 @@ class StretchFrame(context: Context, val ink: InkSurfaceView) : FrameLayout(cont
 
     /** The fingers moved the page [dx], [dy] px past an end, at ([x], [y]). */
     private fun pull(dx: Float, dy: Float, x: Float, y: Float) {
-        if (width == 0 || height == 0) return
+        // No stretch in e-ink mode: it is drawn frame by frame, each a refresh of the panel.
+        if (width == 0 || height == 0 || ink.eInk) return
         // Pulling down at the top: the page would move down, past its first edge.
         if (dy > 0) top.pullBy(dy / height, x / width)
         if (dy < 0) bottom.pullBy(-dy / height, 1f - x / width)
@@ -40,6 +41,7 @@ class StretchFrame(context: Context, val ink: InkSurfaceView) : FrameLayout(cont
 
     /** The fingers lifted ([vx], [vy] 0), or a fling reached an end at that speed in px/s. */
     private fun release(vx: Float, vy: Float) {
+        if (ink.eInk && top.isFinished && bottom.isFinished && left.isFinished && right.isFinished) return
         if (vx == 0f && vy == 0f) {
             for (e in listOf(top, bottom, left, right)) e.onRelease()
         } else {
