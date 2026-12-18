@@ -198,6 +198,7 @@ fun SyncSettingsScreen(
                                 }
                             },
                             onDiagnostics = { diagnostics = true },
+                            onJoin = { page = SyncPage.Join },
                             onRevoked = { name -> scope.launch { snackbar.showSnackbar(uiResources.getString(R.string.sync_revoked, isolate(name))) } },
                             onFailed = ::failed,
                             onShareLibrary = onShareLibrary,
@@ -367,6 +368,7 @@ private fun SyncOn(
     onAddDevice: () -> Unit,
     onRecovery: () -> Unit,
     onDiagnostics: () -> Unit,
+    onJoin: () -> Unit,
     onRevoked: (String) -> Unit,
     onFailed: (Throwable) -> Unit,
     onShareLibrary: (() -> Unit)? = null,
@@ -464,6 +466,10 @@ private fun SyncOn(
                             HorizontalDivider(color = ink.outline)
                         }
                         NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery", LumenTileHue.Navy)
+                        HorizontalDivider(color = ink.outline)
+                        // A device that started its own library first still joins the one on the other device; the
+                        // library it has now stays on this device (InkRepository.finishJoin).
+                        NavRow(R.drawable.ic_device, stringResource(R.string.sync_join_title), stringResource(R.string.sync_join_leave_detail), onJoin, "syncJoin", LumenTileHue.Blue)
                         HorizontalDivider(color = ink.outline)
                         NavRow(R.drawable.ic_server, stringResource(R.string.sync_move_server), stringResource(R.string.sync_move_server_detail), { moveServer = true }, "syncMoveServer", LumenTileHue.Slate)
                         HorizontalDivider(color = ink.outline)

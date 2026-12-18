@@ -83,4 +83,5 @@
     <string name="sync_keys_missing_title">مفاتيح المزامنة لهذا الجهاز مفقودة</string>
     <string name="sync_keys_missing_body">ملاحظاتك موجودة هنا كملفات. لمزامنة هذه المكتبة مجددًا، استعِدها برمز الاسترداد.</string>
     <string name="sync_keys_locked">لا يمكن قراءة مفاتيح المزامنة بعد. افتح قفل هذا الجهاز.</string>
+    <string name="sync_join_leave_detail">اترك هذه المكتبة واستخدم المكتبة التي على جهازك الآخر</string>
 </resources>
