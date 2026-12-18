@@ -9,12 +9,29 @@
     <!-- Only to read the pairing QR code (SYN-06). Devices without a camera type the code. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- CAMERA alone makes Play require a back camera with autofocus, which left out devices
+         without one (BOOX Tab X). Declared here, they stay optional; hasCamera checks at run time. -->
     <uses-feature
         android:name="android.hardware.camera.any"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+    <!-- Not every device has a touchscreen: ChromeOS with a mouse (docs/spec/10-platforms.md). -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
         android:required="false" />
     <!-- LAN sync (SYN-09): NsdManager finds the other devices; the multicast lock lets mDNS
          answers in while browsing. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- The permission would make Wi-Fi required; LAN sync also works over Ethernet, and
+         NsdLanAdapter goes on without a multicast lock when there is no Wi-Fi. -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
     <!-- M6: task reminders (exact alarms, kept after a restart) and slides that hide speaker
          notes while the screen is recorded (LRN-11). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
