@@ -881,6 +881,7 @@ final class CoreLibraryObserver: LibraryObserver, @unchecked Sendable {
 extension CoreLibraryBackend {
     func syncStatus() -> SyncInfo {
         var info = (try? SyncInfo(library.syncStatus())) ?? .off
+        info.configured = library.configuredTransports().map(SyncTransport.init)
         info.secretsMissing = library.syncSecretsMissing()
         info.secretsUnavailable = library.syncSecretsUnavailable()
         return info

@@ -237,8 +237,15 @@ protocol SyncTransportBackend: AnyObject {
 }
 
 extension SyncInfo {
-    /// The cloud services this library syncs through right now.
-    var clouds: [CloudService] { transports.compactMap(\.cloud) }
+    /// The ways this device is set up to sync through, in a fixed order: the
+    /// chosen ones, also while none of them is connected. What Settings lists
+    /// as the way to sync; `transports` is what the status shows right now.
+    var ways: [SyncTransport] {
+        SyncTransport.allCases.filter { configured.contains($0) || transports.contains($0) }
+    }
+
+    /// The cloud services this library is set up to sync through, connected or not.
+    var clouds: [CloudService] { ways.compactMap(\.cloud) }
 
     /// Whether the active ways include the same Wi-Fi.
     var isDirect: Bool { transports.contains(.lan) }

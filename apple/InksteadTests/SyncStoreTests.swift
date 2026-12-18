@@ -104,6 +104,18 @@ final class SyncStoreTests: XCTestCase {
         XCTAssertFalse(store.syncInfo.clouds.contains(.iCloud))
     }
 
+    /// After a launch the iCloud link is set up but not connected yet: the restart that tells the core where the
+    /// container is now still runs. It used to wait for the next time the app came to the front.
+    func testICloudRestartRunsBeforeTheCloudAnswers() async throws {
+        _ = try backend.enableFolderSync(.iCloud, folder: "/synthetic")
+        backend.pauseSync()
+        await store.updateSyncStatus()
+        XCTAssertFalse(store.syncInfo.transports.contains(.iCloud))
+        XCTAssertTrue(store.syncInfo.clouds.contains(.iCloud))
+        let restart = await store.iCloudBackendForRestart()
+        XCTAssertTrue(restart === backend)
+    }
+
     func testSafeModeDoesNotRestartICloud() async throws {
         _ = try backend.enableFolderSync(.iCloud, folder: "/synthetic")
         let old = SafeMode.active

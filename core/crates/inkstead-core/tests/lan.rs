@@ -685,3 +685,40 @@ fn folder_looks_and_pins_travel_over_the_lan() {
         });
     }
 }
+
+/// "Same Wi-Fi only" on a device that is alone on the network: nothing is
+/// connected, yet the way stays set up, also after the library opens again
+/// (a cold start of the app). The apps list the ways from
+/// `configured_transports`, not from the status's connected ones.
+#[test]
+fn a_lan_only_device_alone_keeps_its_way_after_reopening() {
+    pdfium::use_test_library();
+    let net = Arc::new(Net::default());
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let open = || {
+        Library::open_shared(
+            root.path(),
+            OpenOptions {
+                device_id: None,
+                app_data_dir: Some(data.path().to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    };
+    let lib = open();
+    lib.set_lan_adapter(Some(net.adapter(&lib)));
+    lib.enable_sync("", "Study iPhone", "ios").unwrap();
+    assert!(lib.sync_status().transports.is_empty());
+    assert_eq!(lib.configured_transports(), [Transport::Lan]);
+    lib.set_lan_adapter(None);
+    drop(lib);
+
+    let lib = open();
+    lib.set_lan_adapter(Some(net.adapter(&lib)));
+    let status = lib.sync_status();
+    assert_ne!(status.state, inkstead_core::SyncState::Off);
+    assert!(status.transports.is_empty());
+    assert_eq!(lib.configured_transports(), [Transport::Lan]);
+}
