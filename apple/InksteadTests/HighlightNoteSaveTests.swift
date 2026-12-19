@@ -45,6 +45,20 @@ final class HighlightNoteSaveTests: XCTestCase {
         XCTAssertEqual(backend.currentHighlight(id: highlight.id)?.note, "")
     }
 
+    /// The sheet swiped away while the file can't be written: the note isn't lost, the next sheet shows it again,
+    /// and once it is saved nothing is kept any more.
+    func testANoteThatFailsToSaveComesBackInTheNextSheet() throws {
+        let (model, backend, highlight) = try reader()
+        backend.failsHighlightUpdates = true
+        XCTAssertNotNil(model.saveNote(highlight, note: "Check this", loaded: ""))
+        XCTAssertEqual(model.noteDrafts.note(for: highlight.id), "Check this", "the typed note was lost")
+
+        backend.failsHighlightUpdates = false
+        XCTAssertNil(model.saveNote(highlight, note: "Check this", loaded: ""))
+        XCTAssertNil(model.noteDrafts.note(for: highlight.id))
+        XCTAssertEqual(backend.currentHighlight(id: highlight.id)?.note, "Check this")
+    }
+
     func testAnUnchangedNoteSavesNothing() throws {
         let (model, backend, highlight) = try reader()
         backend.failsHighlightUpdates = true

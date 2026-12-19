@@ -31,7 +31,8 @@ struct HighlightEditorSheet: View {
         // since the reader loaded its highlights.
         let fresh = model.backend.currentHighlight(id: highlight.id)?.note ?? highlight.note
         loadedNote = fresh
-        _note = State(initialValue: fresh)
+        // A note that couldn't be saved last time comes back, to be saved with Done (#1224).
+        _note = State(initialValue: model.noteDrafts.note(for: highlight.id) ?? fresh)
     }
 
     private var current: DocHighlight {

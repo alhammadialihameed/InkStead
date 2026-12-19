@@ -323,9 +323,7 @@ final class EpubReaderModel: EpubNavigatorEvents {
     @discardableResult
     func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) -> Bool {
         do {
-            try backend.updateHighlight(id: highlight.id, color: color, note: note, fallback: highlight)
-            reloadHighlights()
-            if activeHighlight?.id == highlight.id { activeHighlight = highlights.first { $0.id == highlight.id } }
+            try write(highlight, color: color, note: note)
             return true
         } catch {
             errorMessage = error.localizedDescription
@@ -333,17 +331,31 @@ final class EpubReaderModel: EpubNavigatorEvents {
         }
     }
 
+    private func write(_ highlight: DocHighlight, color: String?, note: String?) throws {
+        try backend.updateHighlight(id: highlight.id, color: color, note: note, fallback: highlight)
+        reloadHighlights()
+        if activeHighlight?.id == highlight.id { activeHighlight = highlights.first { $0.id == highlight.id } }
+    }
+
+    /// Notes typed in the highlight sheet that couldn't be saved: the sheet shows them again (#1224).
+    @ObservationIgnored var noteDrafts = HighlightNoteDrafts()
+
     /// Saves the note typed in the highlight sheet (#1224). "Note saved" shows only once the note is in the file; a
-    /// failed save returns its message for the sheet to show, and the reader stays quiet behind it. nil: saved, or
-    /// nothing to save.
+    /// failed save returns its message for the sheet to show, and keeps the note for the next time the sheet opens.
+    /// nil: saved, or nothing to save.
     @discardableResult
     func saveNote(_ highlight: DocHighlight, note: String, loaded: String) -> String? {
-        guard note != loaded else { return nil }
-        guard update(highlight, note: note) else {
-            let message = errorMessage ?? ""
-            errorMessage = nil
-            return message
+        guard note != loaded else {
+            noteDrafts.clear(highlight.id)
+            return nil
         }
+        do {
+            try write(highlight, color: nil, note: note)
+        } catch {
+            noteDrafts.keep(note, for: highlight.id)
+            return error.localizedDescription
+        }
+        noteDrafts.clear(highlight.id)
         toast = note.isEmpty ? nil : L10n.tr("Note saved")
         return nil
     }
@@ -2305,7 +2317,8 @@ struct EpubHighlightSheet: View {
         // since the reader loaded its highlights.
         let fresh = model.backend.currentHighlight(id: highlight.id)?.note ?? highlight.note
         loadedNote = fresh
-        _note = State(initialValue: fresh)
+        // A note that couldn't be saved last time comes back, to be saved with Done (#1224).
+        _note = State(initialValue: model.noteDrafts.note(for: highlight.id) ?? fresh)
     }
 
     private var current: DocHighlight { model.highlights.first { $0.id == highlight.id } ?? highlight }
