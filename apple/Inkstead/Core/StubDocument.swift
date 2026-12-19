@@ -18,6 +18,14 @@ private final class StubDocumentState {
     var inserted: [(after: Int, id: String)] = []
     var margins: [Int: CGFloat] = [:]
     var formValues: [String: String] = [:]
+    /// For tests: made-up fields by page, and reads or writes of them that fail.
+    var formFields: [Int: [DocFormField]] = [:]
+    var formReadFails = false
+    var formWriteFails = false
+    /// For tests: the stored answer isn't what was sent, as a field that changes what it's given.
+    var formWriteChanges = false
+    /// For tests: the calls in order ("set <id>", "export").
+    var formCalls: [String] = []
     var position: EpubPosition?
     var readingPage: Int?
     /// One notebook page per PDF page, as ink layers.
@@ -303,15 +311,43 @@ final class StubDocumentBackend: DocumentBackend {
         locked { state.bookmarks.removeAll { $0.id == id } }
     }
 
-    func formFields(_ page: Int) throws -> [DocFormField] { [] }
+    func formFields(_ page: Int) throws -> [DocFormField] {
+        try locked {
+            if state.formReadFails { throw StubError.notFound("form") }
+            return (state.formFields[page] ?? []).map { field in
+                var field = field
+                if let value = state.formValues[field.id] { field.value = value }
+                return field
+            }
+        }
+    }
 
     func setFormValue(fieldID: String, value: String) throws {
-        locked { state.formValues[fieldID] = value }
+        try locked {
+            if state.formWriteFails { throw StubError.notFound(fieldID) }
+            state.formValues[fieldID] = state.formWriteChanges ? value + " (changed)" : value
+            state.formCalls.append("set " + fieldID)
+        }
     }
 
     func exportPDF(to destination: String, flatten: Bool) throws {
+        locked { state.formCalls.append("export") }
         try StubPDF.blankDocument().write(to: URL(fileURLWithPath: destination))
     }
+
+    /// For tests: made-up form fields, and failures.
+    func setUpForm(fields: [Int: [DocFormField]], readFails: Bool = false, writeFails: Bool = false, writeChanges: Bool = false) {
+        locked {
+            state.formFields = fields
+            state.formReadFails = readFails
+            state.formWriteFails = writeFails
+            state.formWriteChanges = writeChanges
+        }
+    }
+
+    /// For tests: what was set and exported, in order, and the stored values.
+    var formCalls: [String] { locked { state.formCalls } }
+    var storedFormValues: [String: String] { locked { state.formValues } }
 
     func excerpt(page: Int, rect: CGRect, png: Data, notePath: String) throws -> String {
         guard let library else { throw StubError.notFound(notePath) }
@@ -348,7 +384,12 @@ final class StubDocumentBackend: DocumentBackend {
         locked { state.readingPage = page }
     }
 
-    func save() throws {}
+    /// Tests: every save of the document fails, as a full disk would.
+    var failsSaves = false
+
+    func save() throws {
+        if failsSaves { throw StubError.invalid("the document could not be written") }
+    }
 
     func close() throws {}
 }

@@ -218,6 +218,13 @@ final class PDFReaderModel {
     private(set) var hasForm = false
     var showsFormFields = true
     private var fieldsByPage: [Int: [DocFormField]] = [:]
+    /// Pages whose fields couldn't be read: they're never cached as "no fields", and nothing on them can be edited.
+    private(set) var unreadableFieldPages: Set<Int> = []
+    @ObservationIgnored private var lastReadFields: [Int: [DocFormField]] = [:]
+    /// Typed text the core hasn't accepted yet, by field id. A rebuilt field shows it, so typing is never only on screen.
+    @ObservationIgnored private(set) var fieldDrafts: [String: FieldDraft] = [:]
+    /// Why the core didn't take an answer, by field id.
+    private(set) var fieldProblems: [String: String] = [:]
 
     /// Margin widths per page, read by MarginPDFPage on PDFKit's threads.
     @ObservationIgnored let marginTable = MarginTable()
@@ -289,6 +296,8 @@ final class PDFReaderModel {
         self.styles = styles
         bookmarks = initial.bookmarks
         bookmarkedPages = Set(initial.bookmarks.compactMap(\.page))
+        // Answers that weren't taken when this form was last open come back into their fields.
+        fieldDrafts = FormDrafts.shared.take(draftKey)
     }
 
     // MARK: Loading
@@ -311,10 +320,11 @@ final class PDFReaderModel {
             }
             margins.replace(widths)
             // A form shows on its first pages in practice; look at up to 20.
+            // A page whose fields can't be read is left out: it is not "no fields", and the page asks again (#1225).
             var fields: [Int: [DocFormField]] = [:]
+            var unreadable: Set<Int> = []
             for page in 0..<min(pageCount, 20) {
-                let list = (try? backend.formFields(page)) ?? []
-                fields[page] = list
+                do { fields[page] = try backend.formFields(page) } catch { unreadable.insert(page) }
             }
             await MainActor.run {
                 guard let self else { return }
@@ -324,6 +334,9 @@ final class PDFReaderModel {
                 // Loading outlines and forms can finish after the first edit.
                 if self.highlightRevision == initialRevision { self.setHighlights(highlights) }
                 self.fieldsByPage.merge(fields) { _, new in new }
+                self.lastReadFields.merge(fields) { _, new in new }
+                self.unreadableFieldPages.subtract(fields.keys)
+                self.unreadableFieldPages.formUnion(unreadable)
                 self.hasForm = self.fieldsByPage.values.contains { !$0.isEmpty }
                 if !widths.isEmpty { self.display?.reloadLayout() }
                 self.display?.refreshOverlays(pages: nil)
@@ -956,26 +969,108 @@ final class PDFReaderModel {
 
     // MARK: Forms (DOC-15)
 
-    func formFields(onPage page: Int) -> [DocFormField] {
+    /// A page's fields, or nil when they couldn't be read. A failed read isn't cached, so the next look asks again.
+    func readFormFields(onPage page: Int) -> [DocFormField]? {
         if let cached = fieldsByPage[page] { return cached }
-        let fields = (try? backend.formFields(page)) ?? []
-        fieldsByPage[page] = fields
-        if !fields.isEmpty { hasForm = true }
-        return fields
+        do {
+            let fields = try backend.formFields(page)
+            fieldsByPage[page] = fields
+            lastReadFields[page] = fields
+            unreadableFieldPages.remove(page)
+            if !fields.isEmpty { hasForm = true }
+            return fields
+        } catch {
+            unreadableFieldPages.insert(page)
+            return nil
+        }
     }
 
-    func setValue(_ value: String, for field: DocFormField) {
-        guard !field.readOnly else { return }
+    func formFields(onPage page: Int) -> [DocFormField] {
+        readFormFields(onPage: page) ?? []
+    }
+
+    /// The person typed in a field: kept until the core takes it.
+    func draftChanged(_ text: String, for field: DocFormField) {
+        fieldDrafts[field.id] = FieldDraft(field: field, text: text)
+    }
+
+    func fieldDraft(_ fieldID: String) -> String? {
+        fieldDrafts[fieldID]?.text
+    }
+
+    /// Sends an answer and checks that the core took it: a text answer must read back as typed. Otherwise the text
+    /// stays as a draft, with the reason.
+    @discardableResult
+    func setValue(_ value: String, for field: DocFormField) -> Bool {
+        guard !field.readOnly else { return true }
         do {
             try backend.setFormValue(fieldID: field.id, value: value)
+            if field.kind == .text {
+                let kept = try backend.formFields(field.page).first { $0.id == field.id }?.value
+                guard kept == value else { throw FormAnswerError.notKept }
+            }
+            fieldDrafts[field.id] = nil
+            fieldProblems[field.id] = nil
             // Fields that share a name share a value, and radio buttons clear each other.
             let affected = fieldsByPage.filter { $0.value.contains { $0.name == field.name } }.map(\.key)
             for page in affected { fieldsByPage[page] = nil }
             display?.refreshOverlays(pages: Set(affected))
             scheduleSave()
+            return true
         } catch {
+            if field.kind == .text { fieldDrafts[field.id] = FieldDraft(field: field, text: value) }
+            fieldProblems[field.id] = error.localizedDescription
             errorMessage = error.localizedDescription
+            return false
         }
+    }
+
+    /// Ends typing and sends every answer that isn't in the core yet. False when one wasn't taken: its text stays, and
+    /// whatever needed it (a share, an export) doesn't go ahead.
+    @discardableResult
+    func commitFieldDrafts() -> Bool {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        var allTaken = true
+        for draft in fieldDrafts.values.sorted(by: { $0.field.id < $1.field.id }) where !setValue(draft.text, for: draft.field) {
+            allTaken = false
+        }
+        // What wasn't taken outlives this reader, so closing or leaving it never loses an answer (kept in memory only).
+        if allTaken { FormDrafts.shared.clear(draftKey) } else { FormDrafts.shared.keep(draftKey, fieldDrafts) }
+        return allTaken
+    }
+
+    /// Where this form's answers that weren't taken are kept: by library and path, so the same form in another library
+    /// never gets them.
+    var draftKey: String {
+        FormDrafts.key(libraryID: library.encryptionLibraryID, path: path, file: library.fileURL(for: path))
+    }
+
+    /// The fields a page last showed, for when reading them again fails: shown read-only, never gone.
+    func lastFields(onPage page: Int) -> [DocFormField] {
+        lastReadFields[page] ?? []
+    }
+
+    /// Before Close: typed answers go to the core, and a form is saved now. Nil when it may close; otherwise why not,
+    /// and the reader stays open. A PDF without a form closes as before, saved on the way out.
+    func prepareClose() -> String? {
+        guard commitFieldDrafts() else {
+            // The close alert says it; the reader's own error alert would compete with it.
+            errorMessage = nil
+            return L10n.tr("Some answers in this form aren't saved yet.")
+        }
+        guard hasForm else { return nil }
+        let backend = backend
+        var failure: Error?
+        queue.sync {
+            do { try backend.save() } catch { failure = error }
+        }
+        if let failure { return L10n.tr("This form couldn't be saved.") + " " + failure.localizedDescription }
+        return nil
+    }
+
+    /// The answers that weren't taken, as text to copy: each field's name and the typed answer.
+    var untakenAnswers: String {
+        fieldDrafts.values.sorted { $0.field.id < $1.field.id }.map { "\($0.field.name): \($0.text)" }.joined(separator: "\n")
     }
 
     // MARK: Margin (DOC-05)
@@ -1250,16 +1345,35 @@ final class PDFReaderModel {
         toast = L10n.tr("Page \(page + 1) copied as an image")
     }
 
-    /// The page alone as a PDF in a temporary folder, for the share sheet.
+    /// The page alone as a PDF in a temporary folder, for the share sheet. It comes from the same flattened export as the
+    /// whole document, so it has the same answers; the reader's own copy of the PDF is never written. Typed answers are
+    /// sent first; if one isn't taken, there's no page.
     func exportPage(_ page: Int) -> URL? {
-        guard let pdfPage = pdf.page(at: page)?.copy() as? PDFPage else { return nil }
-        let single = PDFDocument()
-        single.insert(pdfPage, at: 0)
+        guard commitFieldDrafts() else { return nil }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let name = L10n.tr("\(LibraryPath.stem(path)), p. \(page + 1)") + ".pdf"
-        let url = dir.appendingPathComponent(name)
-        return single.write(to: url) ? url : nil
+        do {
+            // Protected while the device is locked: the flattened copy holds every answer, even if a crash leaves it.
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true,
+                                                    attributes: [.protectionKey: FileProtectionType.complete])
+            // The whole flattened document has every answer: it doesn't stay in the temporary folder, also after an error.
+            let whole = dir.appendingPathComponent("whole.pdf")
+            defer { try? FileManager.default.removeItem(at: whole) }
+            try backend.exportPDF(to: whole.path(percentEncoded: false), flatten: true)
+            try? FileManager.default.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: whole.path(percentEncoded: false))
+            let data = try Data(contentsOf: whole)
+            guard let exported = PDFDocument(data: data), let pdfPage = exported.page(at: page)?.copy() as? PDFPage else {
+                throw FormAnswerError.noPage
+            }
+            let single = PDFDocument()
+            single.insert(pdfPage, at: 0)
+            let name = L10n.tr("\(LibraryPath.stem(path)), p. \(page + 1)") + ".pdf"
+            let url = dir.appendingPathComponent(name)
+            guard single.write(to: url) else { throw FormAnswerError.noPage }
+            return url
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
     }
 
     // MARK: Flashcards (flow 4, Mark A1)
@@ -1301,15 +1415,33 @@ final class PDFReaderModel {
         let pages = Array(inkPages.values)
         let backend = backend
         let page = currentPage
-        queue.async {
+        queue.async { [weak self] in
             for page in pages { try? page.save() }
             try? backend.setReadingPage(page)
-            try? backend.save()
+            do {
+                try backend.save()
+            } catch {
+                // An answer the core took is in the document only once this works: say so.
+                let message = error.localizedDescription
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.errorMessage = self.hasForm ? L10n.tr("This form couldn't be saved.") + " " + message : message
+                }
+            }
         }
+    }
+
+    /// Before an export of the whole document: typed answers go to the core and the document is saved. False when an
+    /// answer wasn't taken: then nothing may be exported, and the reader says which.
+    func prepareExport() -> Bool {
+        guard commitFieldDrafts() else { return false }
+        saveNow()
+        return true
     }
 
     /// Waits for the writes `saveNow` started, before version history reads them.
     func flushSaves() {
+        commitFieldDrafts()
         saveNow()
         queue.sync {}
     }
@@ -1317,8 +1449,11 @@ final class PDFReaderModel {
     /// True when the document keeps versions of its annotations and ink (the core does).
     var hasHistory: Bool { backend.history != nil }
 
-    /// Like `saveNow`, and puts the reading position in `File.pdf.md`; when the reader closes.
-    func closeNow() {
+    /// Like `saveNow`, and puts the reading position in `File.pdf.md`; when the reader closes. `sendingAnswers`
+    /// false: Close anyway, after Close already sent them and one wasn't taken; it stays kept, and nothing is said.
+    func closeNow(sendingAnswers: Bool = true) {
+        // An answer still being typed goes to the core first; one it doesn't take stays and is said.
+        if sendingAnswers { commitFieldDrafts() }
         // The page on screen right now, before the close animation moves anything.
         if let page = display?.visiblePageIndex() { pageDidChange(to: page) }
         isClosing = true
@@ -1597,6 +1732,61 @@ enum FlashcardDeck {
     static func tag(for deck: String) -> String {
         let part = String(deck.map { $0.isWhitespace ? "-" : $0 }.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" })
         return part.isEmpty ? "#flashcards" : "#flashcards/\(part)"
+    }
+}
+
+/// An answer typed in a form field that the core hasn't taken yet.
+struct FieldDraft: Equatable {
+    let field: DocFormField
+    let text: String
+}
+
+enum FormAnswerError: LocalizedError {
+    /// The core took the answer, but it doesn't read back as typed.
+    case notKept
+    case noPage
+    /// An answer still being typed wasn't taken, so the share has nothing to send.
+    case notTaken
+
+    var errorDescription: String? {
+        switch self {
+        case .notKept: L10n.tr("This answer wasn't kept as typed. It's still in the field.")
+        case .notTaken: L10n.tr("Some answers in this form aren't saved yet.")
+        case .noPage: L10n.tr("This page couldn't be exported.")
+        }
+    }
+}
+
+/// Answers typed in a form that the core didn't take, by library and document, kept when its reader closes or goes away so they come
+/// back the next time it opens. In memory only: never written, synced or logged; gone when the app ends.
+final class FormDrafts: @unchecked Sendable {
+    static let shared = FormDrafts()
+
+    /// One form in one library: the library's id, where it is on this device (the form's own file, so two copies of
+    /// one library are two keys), and the form's path. The same path in another library, or another copy, is another key.
+    static func key(libraryID: String, path: String, file: URL? = nil) -> String {
+        [libraryID, file?.path(percentEncoded: false) ?? "", path].joined(separator: "\u{0}")
+    }
+
+    private let lock = NSLock()
+    private var byKey: [String: [String: FieldDraft]] = [:]
+
+    func keep(_ key: String, _ drafts: [String: FieldDraft]) {
+        lock.lock()
+        defer { lock.unlock() }
+        byKey[key] = drafts.isEmpty ? nil : drafts
+    }
+
+    func take(_ key: String) -> [String: FieldDraft] {
+        lock.lock()
+        defer { lock.unlock() }
+        return byKey[key] ?? [:]
+    }
+
+    func clear(_ key: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        byKey[key] = nil
     }
 }
 

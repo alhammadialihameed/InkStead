@@ -822,7 +822,11 @@ struct PDFExportSheet: View {
             pageLabels[page] = model.pageLabel(page)
         }
         let scanBackend = library as? ScanTextBackend
-        model.saveNow()
+        // Typed answers go to the core first; if one isn't taken, nothing is exported, and the reader says which.
+        guard model.prepareExport() else {
+            working = false
+            return
+        }
 
         Task {
             let result: Result<URL, Error> = await Task.detached(priority: .userInitiated) {
