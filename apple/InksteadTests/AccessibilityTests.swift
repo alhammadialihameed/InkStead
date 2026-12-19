@@ -14,6 +14,8 @@ final class AccessibilityTests: XCTestCase {
     }
 
     func testValueStartsWithTheStrokeCountAndAddsTheHandwriting() {
+        // Compares English strings; the library can be left in another language (TestLanguage).
+        TestLanguage.pinEnglish(for: self)
         let value = PageDescription.value(strokes: 12, recognized: "Shopping list\nmilk")
         XCTAssertTrue(value.hasPrefix("12 "), value)
         XCTAssertTrue(value.contains("Shopping list. milk"), value)

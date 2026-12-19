@@ -31,6 +31,8 @@ final class Flow5Phase4Tests: XCTestCase {
     // MARK: Recordings in this notebook (`recordings`)
 
     func testARecordingsLineHasTheDayTheTimeAndTheLength() throws {
+        // Compares English strings; the library can be left in another language (TestLanguage).
+        TestLanguage.pinEnglish(for: self)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
         let locale = Locale(identifier: "en_GB")

@@ -462,6 +462,8 @@ final class InkToolsTests: XCTestCase {
     /// nothing for a hidden answer or a declaration.
     @MainActor
     func testChangedAnswersAreReadOut() {
+        // Compares English strings; the library can be left in another language (TestLanguage).
+        TestLanguage.pinEnglish(for: self)
         func line(_ n: Int, _ status: String, _ answer: String, shows: Bool = true) -> LiveMathLine {
             LiveMathLine(line: n, text: "", bbox: .zero, name: nil, nameSpan: nil, showsAnswer: shows, status: status,
                          answer: answer, answerAt: .zero, missing: [], loopLines: [], duplicates: [], active: true,
@@ -524,6 +526,8 @@ final class InkToolsTests: XCTestCase {
     }
 
     func testHandwrittenLinesGetAnswers() throws {
+        // Compares English strings; the library can be left in another language (TestLanguage).
+        TestLanguage.pinEnglish(for: self)
         let (_, notebook, page, pageID) = try coreNotebook()
         try XCTUnwrap(notebook as? InkToolsNotebookBackend).setLiveMathMode(pageID: pageID, mode: .page)
         let style = InkStyle(tool: .ballpoint, color: "#1A1A1AFF", width: 2.2)
