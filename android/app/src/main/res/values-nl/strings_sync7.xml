@@ -75,5 +75,5 @@
     <string name="sync_keys_missing_title">De synchronisatiesleutels van dit apparaat ontbreken</string>
     <string name="sync_keys_missing_body">Je notities staan hier als bestanden. Herstel deze bibliotheek met je herstelcode om weer te synchroniseren.</string>
     <string name="sync_keys_locked">De synchronisatiesleutels zijn nog niet leesbaar. Ontgrendel dit apparaat.</string>
-    <string name="sync_join_leave_detail">Verlaat deze bibliotheek en gebruik die van je andere apparaat</string>
+    <string name="sync_join_switch_detail">Stap over op de bibliotheek van je andere apparaat. Je notities hier blijven bewaard.</string>
 </resources>

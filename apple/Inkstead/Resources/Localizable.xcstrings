@@ -18449,29 +18449,6 @@
         }
       }
     },
-    "Leave this library and use the one on your other device": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اترك هذه المكتبة واستخدم المكتبة التي على جهازك الآخر"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave this library and use the one on your other device"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verlaat deze bibliotheek en gebruik die van je andere apparaat"
-          }
-        }
-      }
-    },
     "Left hand": {
       "extractionState": "manual",
       "localizations": {
@@ -33118,6 +33095,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stap over naar een andere inkstead-sync-server zonder notities te verliezen"
+          }
+        }
+      }
+    },
+    "Switch to the library on your other device. Your notes here are kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتقل إلى مكتبة جهازك الآخر. تبقى ملاحظاتك هنا محفوظة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to the library on your other device. Your notes here are kept."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stap over op de bibliotheek van je andere apparaat. Je notities hier blijven bewaard."
           }
         }
       }

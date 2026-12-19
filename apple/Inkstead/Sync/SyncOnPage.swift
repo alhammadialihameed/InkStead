@@ -215,7 +215,7 @@ struct SyncOnPage: View {
                 JoinLibraryView()
             } label: {
                 SyncOptionLine(title: "Join a library from another device",
-                               detail: "Leave this library and use the one on your other device")
+                               detail: "Switch to the library on your other device. Your notes here are kept.")
             }
             .disabled(isWorking)
             .accessibilityIdentifier("sync.join")
