@@ -75,4 +75,6 @@
     <string name="sync_keys_missing_title">This device\'s sync keys are missing</string>
     <string name="sync_keys_missing_body">Your notes are here as files. To sync this library again, restore it with your recovery code.</string>
     <string name="sync_keys_locked">Sync keys aren\'t readable yet. Unlock this device.</string>
+    <!-- The status line with Same Wi-Fi only and no other device on the network: not offline, nothing is wrong. -->
+    <string name="sync_line_no_device_nearby">No other device on this network right now</string>
 </resources>

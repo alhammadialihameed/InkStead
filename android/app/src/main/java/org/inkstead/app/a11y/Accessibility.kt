@@ -189,7 +189,7 @@ object AnnouncementPolicy {
     fun sync(lastSpoken: SyncText.Line?, now: SyncText.Line): SyncNews? {
         val troubled = lastSpoken != null && lastSpoken.isTrouble()
         return when (now) {
-            SyncText.Line.Off, SyncText.Line.Syncing, SyncText.Line.Connecting -> null
+            SyncText.Line.Off, SyncText.Line.Syncing, SyncText.Line.Connecting, SyncText.Line.NoDeviceNearby -> null
             SyncText.Line.UpToDate -> if (troubled) SyncNews.UpToDate else null
             SyncText.Line.Offline, SyncText.Line.OfflineWaiting ->
                 if (lastSpoken == SyncText.Line.Offline || lastSpoken == SyncText.Line.OfflineWaiting) null else SyncNews.Offline
