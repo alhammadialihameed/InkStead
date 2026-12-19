@@ -775,16 +775,35 @@ final class PDFReaderModel {
         }
     }
 
-    func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) {
+    /// Returns whether the change is in the file; on failure `errorMessage` says why.
+    @discardableResult
+    func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) -> Bool {
         do {
             try backend.updateHighlight(id: highlight.id, color: color, note: note, fallback: highlight)
             reloadHighlights(pages: highlight.page.map { [$0] })
             if activeHighlight?.id == highlight.id {
                 activeHighlight = highlights.first { $0.id == highlight.id }
             }
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
+    }
+
+    /// Saves the note typed in the highlight sheet (#1224). "Note saved" shows only once the note is in the file; a
+    /// failed save returns its message for the sheet to show, and the reader stays quiet behind it. nil: saved, or
+    /// nothing to save.
+    @discardableResult
+    func saveNote(_ highlight: DocHighlight, note: String, loaded: String) -> String? {
+        guard note != loaded else { return nil }
+        guard update(highlight, note: note) else {
+            let message = errorMessage ?? ""
+            errorMessage = nil
+            return message
+        }
+        toast = note.isEmpty ? nil : L10n.tr("Note saved")
+        return nil
     }
 
     func delete(_ highlight: DocHighlight) {

@@ -319,14 +319,33 @@ final class EpubReaderModel: EpubNavigatorEvents {
 
     // MARK: Highlights
 
-    func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) {
+    /// Returns whether the change is in the file; on failure `errorMessage` says why.
+    @discardableResult
+    func update(_ highlight: DocHighlight, color: String? = nil, note: String? = nil) -> Bool {
         do {
             try backend.updateHighlight(id: highlight.id, color: color, note: note, fallback: highlight)
             reloadHighlights()
             if activeHighlight?.id == highlight.id { activeHighlight = highlights.first { $0.id == highlight.id } }
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
+    }
+
+    /// Saves the note typed in the highlight sheet (#1224). "Note saved" shows only once the note is in the file; a
+    /// failed save returns its message for the sheet to show, and the reader stays quiet behind it. nil: saved, or
+    /// nothing to save.
+    @discardableResult
+    func saveNote(_ highlight: DocHighlight, note: String, loaded: String) -> String? {
+        guard note != loaded else { return nil }
+        guard update(highlight, note: note) else {
+            let message = errorMessage ?? ""
+            errorMessage = nil
+            return message
+        }
+        toast = note.isEmpty ? nil : L10n.tr("Note saved")
+        return nil
     }
 
     func delete(_ highlight: DocHighlight) {
@@ -2272,6 +2291,10 @@ struct EpubHighlightSheet: View {
     @FocusState private var noteFocused: Bool
     /// The note as the sheet loaded it: only a note typed here is saved.
     private let loadedNote: String
+    /// Why the last Done could not save the note; the sheet stays open with the note in it.
+    @State private var saveError: String?
+    /// Done or Delete closed the sheet: nothing is left to save when it goes.
+    @State private var closed = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
 
@@ -2331,6 +2354,12 @@ struct EpubHighlightSheet: View {
                         .accessibilityIdentifier("epub.highlight.note")
                 } header: {
                     Text("Note · shows as an icon in the margin")
+                } footer: {
+                    if let saveError {
+                        Text(verbatim: saveError)
+                            .foregroundStyle(colors.danger)
+                            .accessibilityIdentifier("epub.highlight.noteError")
+                    }
                 }
             }
             .navigationTitle("Edit highlight")
@@ -2338,6 +2367,11 @@ struct EpubHighlightSheet: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         }
         .highlightSheetPresentation(noteFocused: noteFocused)
+        .onDisappear {
+            // A swipe down or a tap outside closes the sheet too: keep what was typed (#1224).
+            guard !closed, let error = model.saveNote(current, note: note, loaded: loadedNote) else { return }
+            model.errorMessage = error
+        }
         .accessibilityIdentifier("epub.highlightEditor")
         .sheet(item: $flashcard) { pick in
             FlashcardSheet(draft: pick.draft, source: model.sourceLine(href: pick.href)) { front, back in
@@ -2351,6 +2385,7 @@ struct EpubHighlightSheet: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             InkButton(variant: .quietDanger, role: .destructive) {
+                closed = true
                 model.delete(current)
                 dismiss()
             } label: {
@@ -2389,10 +2424,11 @@ struct EpubHighlightSheet: View {
     }
 
     private func save() {
-        if note != loadedNote {
-            model.update(current, note: note)
-            model.toast = note.isEmpty ? nil : L10n.tr("Note saved")
+        if let error = model.saveNote(current, note: note, loaded: loadedNote) {
+            saveError = error
+            return
         }
+        closed = true
         dismiss()
     }
 }
