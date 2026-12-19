@@ -17,6 +17,10 @@ struct HighlightEditorSheet: View {
     @FocusState private var noteFocused: Bool
     /// The note as the sheet loaded it: only a note typed here is saved.
     private let loadedNote: String
+    /// Why the last Done could not save the note; the sheet stays open with the note in it.
+    @State private var saveError: String?
+    /// Done or Delete closed the sheet: nothing is left to save when it goes.
+    @State private var closed = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.inkColors) private var colors
 
@@ -27,7 +31,8 @@ struct HighlightEditorSheet: View {
         // since the reader loaded its highlights.
         let fresh = model.backend.currentHighlight(id: highlight.id)?.note ?? highlight.note
         loadedNote = fresh
-        _note = State(initialValue: fresh)
+        // A note that couldn't be saved last time comes back, to be saved with Done (#1224).
+        _note = State(initialValue: model.noteDrafts.note(for: highlight.id) ?? fresh)
     }
 
     private var current: DocHighlight {
@@ -80,6 +85,12 @@ struct HighlightEditorSheet: View {
                         .accessibilityIdentifier("pdf.highlight.note")
                 } header: {
                     Text("Note · shows as an icon in the margin")
+                } footer: {
+                    if let saveError {
+                        Text(verbatim: saveError)
+                            .foregroundStyle(colors.danger)
+                            .accessibilityIdentifier("pdf.highlight.noteError")
+                    }
                 }
             }
             .navigationTitle("Edit highlight")
@@ -87,6 +98,11 @@ struct HighlightEditorSheet: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { actions }
         }
         .highlightSheetPresentation(noteFocused: noteFocused)
+        .onDisappear {
+            // A swipe down or a tap outside closes the sheet too: keep what was typed (#1224).
+            guard !closed, let error = model.saveNote(current, note: note, loaded: loadedNote) else { return }
+            model.errorMessage = error
+        }
         .sheet(item: $flashcard) { draft in
             FlashcardSheet(draft: draft, source: L10n.tr("\(model.title), p. \(draft.page + 1)")) { front, back in
                 model.addFlashcard(front: front, back: back, page: draft.page)
@@ -99,6 +115,7 @@ struct HighlightEditorSheet: View {
     private var actions: some View {
         HStack(spacing: Tokens.Spacing.s2) {
             InkButton(variant: .quietDanger, role: .destructive) {
+                closed = true
                 model.delete(current)
                 dismiss()
             } label: {
@@ -138,10 +155,11 @@ struct HighlightEditorSheet: View {
     }
 
     private func save() {
-        if note != loadedNote {
-            model.update(current, note: note)
-            model.toast = note.isEmpty ? nil : L10n.tr("Note saved")
+        if let error = model.saveNote(current, note: note, loaded: loadedNote) {
+            saveError = error
+            return
         }
+        closed = true
         dismiss()
     }
 }

@@ -115,6 +115,8 @@ final class StubDocumentBackend: DocumentBackend {
     let path: String
     private let documentKind: DocumentKind
     private let state: StubDocumentState
+    /// Tests: every highlight update fails, as a full disk or a file another app holds would.
+    var failsHighlightUpdates = false
 
     init(library: StubLibraryBackend, path: String, kind: DocumentKind) {
         self.library = library
@@ -273,6 +275,7 @@ final class StubDocumentBackend: DocumentBackend {
     }
 
     func updateHighlight(id: String, color: String, note: String) throws {
+        if failsHighlightUpdates { throw StubError.invalid("the file could not be written") }
         try locked {
             guard let index = state.highlights.firstIndex(where: { $0.id == id }) else { throw StubError.notFound(id) }
             state.highlights[index].color = color
