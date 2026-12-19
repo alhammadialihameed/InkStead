@@ -11,7 +11,7 @@
     <string name="wd_failed">Inloggen lukte niet: %1$s</string>
     <string name="wd_browser_failed">de browser ging niet open</string>
     <string name="backup_folder_title">Back-up naar een map</string>
-    <string name="backup_folder_body">Een map op deze tablet, een USB-stick, of een map die een cloud-app aanbiedt. Back-ups komen er direct in.</string>
+    <string name="backup_folder_body">Een map op dit apparaat, een USB-stick, of een map die een cloud-app aanbiedt. Back-ups komen er direct in.</string>
     <string name="backup_folder_choose">Kies een map</string>
     <string name="backup_folder_change">Kies een andere map</string>
     <string name="backup_location">Back-uplocatie</string>

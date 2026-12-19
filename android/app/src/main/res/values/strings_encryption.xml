@@ -51,7 +51,7 @@
     <string name="enc_value_locked">Locked</string>
     <string name="enc_value_unlocked">Unlocked</string>
     <string name="enc_on">On</string>
-    <string name="enc_settings_intro">Encrypt notes, notebooks or folders with a password. They stay unreadable on this tablet, in backups and in cloud folders until you unlock them. PDFs and other files can\'t be encrypted yet.</string>
+    <string name="enc_settings_intro">Encrypt notes, notebooks or folders with a password. They stay unreadable on this device, in backups and in cloud folders until you unlock them. PDFs and other files can\'t be encrypted yet.</string>
     <string name="enc_status_section">Status</string>
     <string name="enc_lock_now">Lock now</string>
     <string name="enc_lock_after">Lock after</string>

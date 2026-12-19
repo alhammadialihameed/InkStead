@@ -8,7 +8,7 @@
     <string name="location_new_folder">مكتبة جديدة في مجلد…</string>
     <string name="location_name_label">الاسم</string>
     <string name="location_confirm_title">فتح هذه المكتبة؟</string>
-    <string name="location_confirm_text">تبقى المكتبة الموجودة على هذا الجهاز اللوحي كما هي. يمكنك العودة إليها من هنا.</string>
+    <string name="location_confirm_text">تبقى المكتبة الموجودة على هذا الجهاز كما هي. يمكنك العودة إليها من هنا.</string>
     <string name="location_open">فتح</string>
     <string name="location_opening">جارٍ الفتح…</string>
     <string name="location_open_failed">تعذّر على Inkstead فتح مكتبة في هذا المجلد.</string>
@@ -32,11 +32,11 @@
         <item quantity="other">جارٍ التحقق من %d تغيير</item>
     </plurals>
     <string name="location_check_now">التحقق الآن</string>
-    <string name="location_use_device">استخدام المكتبة الموجودة على هذا الجهاز اللوحي</string>
+    <string name="location_use_device">استخدام المكتبة الموجودة على هذا الجهاز</string>
     <string name="location_unreachable">لم يعد بإمكان Inkstead الوصول إلى هذا المجلد.</string>
     <string name="location_pick_again">اختره مرة أخرى</string>
     <string name="location_footer">تفتح الأجهزة الأخرى المجلد نفسه لمشاركة هذه المكتبة. تُدمج التعديلات من كل جهاز، وعندما يتغيّر ملف في مكانين يُحتفظ بالنسختين.</string>
-    <string name="location_footer_android">يحتفظ Android بنسخة عمل على هذا الجهاز اللوحي وينسخ التغييرات في الاتجاهين كل دقيقة. لا يتيح Google Drive وOneDrive المجلدات للتطبيقات الأخرى على Android؛ استخدم المزامنة عبرهما بدلًا من ذلك.</string>
+    <string name="location_footer_android">يحتفظ Android بنسخة عمل على هذا الجهاز وينسخ التغييرات في الاتجاهين كل دقيقة. لا يتيح Google Drive وOneDrive المجلدات للتطبيقات الأخرى على Android؛ استخدم المزامنة عبرهما بدلًا من ذلك.</string>
     <!-- Leaving a cloud folder whose changes may not be copied yet, and kept copies. Provisional until approved. -->
     <string name="location_leave_title">قد لا تكون بعض التغييرات في المجلد السحابي بعد</string>
     <string name="location_leave_text">إذا غادرت، ستبقى النسخة على هذا الجهاز ولن يُحذف شيء. ستجدها تحت «النسخ المحفوظة» في هذه الشاشة، وسيحتفظ Inkstead بالوصول إلى مجلدها.</string>
