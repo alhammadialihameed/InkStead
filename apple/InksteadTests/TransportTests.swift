@@ -186,6 +186,10 @@ final class TransportTests: XCTestCase {
         info.transports = [.server, .lan]
         XCTAssertEqual(info.realServer, "https://sync.example.nl")
         XCTAssertTrue(info.offersRecoveryCode)
+        // Keys not readable yet (before the first unlock): the code cannot be read either.
+        info.secretsUnavailable = true
+        XCTAssertFalse(info.offersRecoveryCode)
+        info.secretsUnavailable = false
         // Sync off has nothing to offer.
         info.phase = .off
         XCTAssertFalse(info.offersRecoveryCode)

@@ -650,6 +650,24 @@ mod secret_store_tests {
     }
 
     #[test]
+    fn the_server_is_read_from_the_file_without_the_keys() {
+        let (_tmp, dir) = data_dir();
+        assert_eq!(SyncConfig::server_in_file(&dir), None, "no file");
+        // Saved through a keystore: the file holds no keys, the address is still there.
+        let mut cfg = config();
+        cfg.save_with(&dir, Some(&MemoryStore::default())).unwrap();
+        assert_eq!(
+            SyncConfig::server_in_file(&dir).as_deref(),
+            Some("https://sync.example")
+        );
+        for none in ["", " ", "lan", "LAN"] {
+            cfg.shared.server_url = none.into();
+            cfg.save_with(&dir, None).unwrap();
+            assert_eq!(SyncConfig::server_in_file(&dir), None, "{none:?}");
+        }
+    }
+
+    #[test]
     fn keys_not_readable_yet_say_so_and_start_later() {
         let tmp = tempfile::tempdir().unwrap();
         let options = crate::library::OpenOptions {
@@ -676,6 +694,7 @@ mod secret_store_tests {
             status.message.as_deref(),
             Some("Sync keys aren't readable yet. Unlock this device.")
         );
+        assert_eq!(status.server, None, "a Same Wi-Fi library named a server");
 
         // Unlocked: the next resume starts sync with the same keys.
         lib.retry_sync_if_unavailable().unwrap();

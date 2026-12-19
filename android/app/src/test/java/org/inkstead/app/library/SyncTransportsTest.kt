@@ -65,6 +65,8 @@ class SyncTransportsTest {
         assertTrue(TransportText.offersRecoveryCode(status("https://a.example", Transport.Server, Transport.GoogleDrive)))
         // Sync off offers nothing.
         assertFalse(TransportText.offersRecoveryCode(status("https://a.example", Transport.Server).copy(state = SyncState.Off)))
+        // Keys not readable yet (before the first unlock): the code cannot be read either.
+        assertFalse(TransportText.offersRecoveryCode(status("https://a.example", state = SyncState.Offline).copy(secretsUnavailable = true)))
     }
 
     @Test

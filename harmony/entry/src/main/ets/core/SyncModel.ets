@@ -87,11 +87,12 @@ export class SyncView {
 
   /**
    * The recovery code (SYN-08) brings a library back from its server. With no server, over the same Wi-Fi or only
-   * a cloud, there is nothing to bring it back from, so it is not offered.
+   * a cloud, there is nothing to bring it back from, so it is not offered. Before the first unlock the keys cannot
+   * be read, and the code with them.
    */
   offersRecoveryCode(): boolean {
     const server = this.server.trim().toLowerCase();
-    return this.isOn() && server.length > 0 && server !== 'lan';
+    return this.isOn() && server.length > 0 && server !== 'lan' && !this.secretsUnavailable;
   }
 
   /**

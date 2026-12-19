@@ -545,10 +545,14 @@ impl Library {
                     .and_then(|dir| SyncConfig::server_in_file(&dir)),
                 ..transport::status_off()
             },
-            // Waiting for the first unlock, not off: sync starts at the next resume.
+            // Waiting for the first unlock, not off: sync starts at the next resume. The server comes from sync.json
+            // too, so the page names the way this library syncs, not "Same Wi-Fi only".
             None if self.sync_secrets_unavailable() => SyncStatus {
                 state: SyncState::Offline,
                 message: Some(Error::SecretsUnavailable.to_string()),
+                server: self
+                    .data_dir()
+                    .and_then(|dir| SyncConfig::server_in_file(&dir)),
                 ..transport::status_off()
             },
             None => transport::status_off(),

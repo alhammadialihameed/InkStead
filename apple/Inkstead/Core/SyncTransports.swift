@@ -261,7 +261,8 @@ extension SyncInfo {
     /// The recovery code (SYN-08) brings a library back from its server. With
     /// no server, over Same Wi-Fi or only cloud folders, there is nothing to
     /// bring it back from, so it is not offered; it works once a server is added.
-    var offersRecoveryCode: Bool { realServer != nil }
+    /// Before the first unlock the keys cannot be read, and the code with them.
+    var offersRecoveryCode: Bool { realServer != nil && !secretsUnavailable }
 
     /// With this device's keys gone (`secretsMissing`, sync not running) the
     /// core still names the server from the library's sync settings: only then

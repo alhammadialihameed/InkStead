@@ -168,9 +168,11 @@ object TransportText {
     /**
      * The recovery code (SYN-08) brings a library back from its server. With no server, over Same
      * Wi-Fi or only cloud folders, there is nothing to bring it back from, so it is not offered;
-     * it works once a server is added.
+     * it works once a server is added. Before the first unlock the keys cannot be read, and the
+     * code with them.
      */
-    fun offersRecoveryCode(status: SyncStatus): Boolean = status.isOn && serverOf(status) != null
+    fun offersRecoveryCode(status: SyncStatus): Boolean =
+        status.isOn && serverOf(status) != null && !status.secretsUnavailable
 
     /** The real server address, or null for none and for "Same Wi-Fi only". */
     fun serverOf(status: SyncStatus): String? =

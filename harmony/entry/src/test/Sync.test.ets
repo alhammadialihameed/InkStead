@@ -84,6 +84,10 @@ export default function syncTest() {
       v.server = 'https://sync.example.nl';
       v.transports = ['server', 'lan'];
       expect(v.offersRecoveryCode()).assertTrue();
+      // Keys not readable yet (before the first unlock): the code cannot be read either.
+      v.secretsUnavailable = true;
+      expect(v.offersRecoveryCode()).assertFalse();
+      v.secretsUnavailable = false;
       v.state = 'off';
       expect(v.offersRecoveryCode()).assertFalse();
     });
