@@ -996,6 +996,50 @@ fn test_connection_and_the_managed_setting() {
 }
 
 #[test]
+fn a_refused_token_field_or_temperature_is_sent_again_without_it() {
+    // As newer OpenAI models answer: max_tokens and a set temperature are
+    // refused with a 400.
+    let fake = Fake::start(Arc::new(|seen: &Seen| {
+        let body = seen.json();
+        if body.get("max_tokens").is_some() {
+            return Reply::Json(400, json!({"error": {"message": "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.", "type": "invalid_request_error", "param": "max_tokens", "code": "unsupported_parameter"}}).to_string());
+        }
+        if body.get("temperature").is_some() {
+            return Reply::Json(400, json!({"error": {"message": "Unsupported value: 'temperature' does not support 0.3 with this model. Only the default (1) value is supported.", "type": "invalid_request_error", "param": "temperature", "code": "unsupported_value"}}).to_string());
+        }
+        Reply::Json(
+            200,
+            json!({"choices": [{"message": {"content": "OK"}}]}).to_string(),
+        )
+    }));
+    let (_dir, lib) = library();
+    let ai = external(&lib, &fake.base, "");
+    let cfg = ai.engine_config(None);
+    assert_eq!(ai.test_connection(&cfg, Some(KEY.into())).unwrap(), "OK");
+    let sent = fake.requests();
+    assert_eq!(sent.len(), 3);
+    let last = sent[2].json();
+    assert!(last.get("max_tokens").is_none());
+    assert!(last.get("temperature").is_none());
+    assert!(last["max_completion_tokens"].as_u64().is_some());
+
+    // Another 400 is not sent again.
+    let other = Fake::start(Arc::new(|_: &Seen| {
+        Reply::Json(
+            400,
+            json!({"error": {"message": "The model `nope` does not exist"}}).to_string(),
+        )
+    }));
+    let ai = external(&lib, &other.base, "");
+    let cfg = ai.engine_config(None);
+    assert!(matches!(
+        ai.test_connection(&cfg, Some(KEY.into())),
+        Err(AiError::Http { status: 400, .. })
+    ));
+    assert_eq!(other.requests().len(), 1);
+}
+
+#[test]
 fn questions_cite_sources_or_say_not_found() {
     let (_dir, lib) = library();
     let ai = Assistant::new(Arc::clone(&lib));
