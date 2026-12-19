@@ -164,7 +164,10 @@ class AppSettings(private val prefs: SharedPreferences?) {
     }
 
     private fun pushLanguage(choice: LanguageChoice) {
-        syncWriter?.invoke(SyncedSettings.LANGUAGE, SyncedSettings.jsonString(choice.synced))
+        val writer = syncWriter ?: return
+        // Remembered, so the value coming back is known as this device's own and not another device's choice.
+        write(KEY_LANGUAGE_SYNCED_SENT, choice.synced)
+        writer(SyncedSettings.LANGUAGE, SyncedSettings.jsonString(choice.synced))
     }
 
     /**
@@ -173,27 +176,40 @@ class AppSettings(private val prefs: SharedPreferences?) {
      * synced value that differs from this device's language does not by itself mean another device
      * chose it. Only a value that changed since this device last read it is applied; when it did not
      * change, this device's language was picked here and goes out to the other devices instead.
-     * What this device sends is not remembered as read: the write lands later, and a read from
-     * before it must not undo the choice.
+     * What this device sends is remembered apart: a read from before the write lands must not undo
+     * the choice, and the value coming back is this device's own, also when the language changed
+     * again in between (Dutch, then System default, before a round read the Dutch back).
      */
     private fun applySyncedLanguage(json: String) {
         val synced = SyncedSettings.parseString(json) ?: return
         val choice = LanguageChoice.fromSynced(synced) ?: return
         val seen = read(KEY_LANGUAGE_SYNCED_SEEN)
-        if (seen != null && seen == choice.synced) {
+        val own = read(KEY_LANGUAGE_SYNCED_SENT) == choice.synced
+        if (own || (seen != null && seen == choice.synced)) {
+            if (own) write(KEY_LANGUAGE_SYNCED_SEEN, choice.synced)
             val local = language
             if (local != choice) pushLanguage(local)
             return
         }
         write(KEY_LANGUAGE_SYNCED_SEEN, choice.synced)
+        // Another device's choice: what this one sent before is no longer what comes back.
+        remove(KEY_LANGUAGE_SYNCED_SENT)
         applyLanguage(choice)
     }
 
     /**
      * Takes in the synced theme and language, read through [read] (key to JSON). A setting that
-     * was never synced gets this device's value, so the first device seeds the others.
+     * was never synced gets this device's value, so the first device seeds the others. [library]
+     * names the library they belong to: what was read in one says nothing about another, so after
+     * a join the device takes the joined library's language in.
      */
-    fun applySynced(read: (String) -> String?) {
+    fun applySynced(library: String? = null, read: (String) -> String?) {
+        // [read] here is the synced settings; this device's own values are read with this.read.
+        if (library != null && this.read(KEY_LANGUAGE_SYNCED_LIBRARY) != library) {
+            remove(KEY_LANGUAGE_SYNCED_SEEN)
+            remove(KEY_LANGUAGE_SYNCED_SENT)
+            write(KEY_LANGUAGE_SYNCED_LIBRARY, library)
+        }
         val theme = read(SyncedSettings.THEME)
         if (theme == null) {
             syncWriter?.invoke(SyncedSettings.THEME, SyncedSettings.jsonString(this.theme.synced))
@@ -636,6 +652,12 @@ class AppSettings(private val prefs: SharedPreferences?) {
 
         /** The synced language this device last read, to tell another device's choice from a local one. */
         private const val KEY_LANGUAGE_SYNCED_SEEN = "ui.language.syncedSeen"
+
+        /** The language this device last sent, to know it when it comes back. */
+        private const val KEY_LANGUAGE_SYNCED_SENT = "ui.language.syncedSent"
+
+        /** The library [KEY_LANGUAGE_SYNCED_SEEN] and [KEY_LANGUAGE_SYNCED_SENT] belong to. */
+        private const val KEY_LANGUAGE_SYNCED_LIBRARY = "ui.language.syncedLibrary"
         private const val KEY_DARK_PAGES = "ui.theme.darkPages"
         private const val KEY_ONBOARDING = "ui.onboarding.completed"
         private const val KEY_READY_CARD = "library.readyCard"

@@ -453,11 +453,11 @@ private fun AppFrameBody(
     val syncOn = repository.syncStatus.isOn
     // TalkBack hears when sync goes offline, needs attention, or recovers (UI-20).
     org.inkstead.app.a11y.SyncAnnouncements(repository.syncStatus)
-    LaunchedEffect(repository.settingsRevision, syncOn) {
+    LaunchedEffect(repository.settingsRevision, syncOn, repository.librarySwitches) {
         if (!syncOn) return@LaunchedEffect
         val keys = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE, org.inkstead.app.display.DisplaySettings.EYE_COMFORT_KEY) + AppSettings.SYNCED_KEYS
         val values = withContext(Dispatchers.IO) { keys.associateWith { repository.setting(it) } }
-        settings.applySynced { values[it] }
+        settings.applySynced(repository.libraryRoot) { values[it] }
     }
 
     // A new device asking to be added while Add a device is closed (own cloud, SYN-29).

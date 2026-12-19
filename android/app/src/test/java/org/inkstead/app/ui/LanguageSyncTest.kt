@@ -26,7 +26,10 @@ class LanguageSyncTest {
             it.syncWriter = { k, v -> synced[k] = v }
         }
 
-        fun syncRound() = settings.applySynced { synced[it] }
+        /** The library this device syncs; another library has its own synced language. */
+        var library = "library-a"
+
+        fun syncRound() = settings.applySynced(library) { synced[it] }
 
         fun syncedLanguage(): String? = synced[SyncedSettings.LANGUAGE]?.let(SyncedSettings::parseString)
     }
@@ -96,6 +99,55 @@ class LanguageSyncTest {
         assertEquals("nl", s.syncedLanguage())
         s.syncRound()
         assertEquals(LanguageChoice.Dutch, s.settings.language)
+    }
+
+    /** Found on the tablet: Dutch, then System default on the system page, went back to Dutch. */
+    @Test
+    fun goingBackToTheSystemLanguageRightAfterAnotherChoiceStays() {
+        val s = Setup()
+        s.syncRound()
+        s.locales.current = "nl"
+        s.syncRound()
+        assertEquals("nl", s.syncedLanguage())
+        // Before a round reads that "nl" back, System default is picked on the system page.
+        s.locales.current = null
+        s.syncRound()
+        assertEquals(LanguageChoice.System, s.settings.language)
+        assertEquals("system", s.syncedLanguage())
+        s.syncRound()
+        assertEquals(LanguageChoice.System, s.settings.language)
+    }
+
+    /** What this device sent once is not mistaken for its own echo after another device changed it. */
+    @Test
+    fun anotherDeviceGoingBackToWhatThisOneSentFollows() {
+        val s = Setup()
+        s.syncRound()
+        s.locales.current = "nl"
+        s.syncRound()
+        s.syncRound()
+        s.synced[SyncedSettings.LANGUAGE] = SyncedSettings.jsonString("ar")
+        s.syncRound()
+        assertEquals(LanguageChoice.Arabic, s.settings.language)
+        s.synced[SyncedSettings.LANGUAGE] = SyncedSettings.jsonString("nl")
+        s.syncRound()
+        assertEquals(LanguageChoice.Dutch, s.settings.language)
+        assertEquals("nl", s.syncedLanguage())
+    }
+
+    /** What was read in one library says nothing about another: a joined library's language is taken in. */
+    @Test
+    fun anotherLibraryStartsWithNothingRead() {
+        val s = Setup()
+        s.syncRound()
+        s.syncRound()
+        // Sync off, Dutch picked here, then this device joins a library that follows the system language.
+        s.locales.current = "nl"
+        s.library = "library-b"
+        s.synced[SyncedSettings.LANGUAGE] = SyncedSettings.jsonString("system")
+        s.syncRound()
+        assertEquals(LanguageChoice.System, s.settings.language)
+        assertEquals("system", s.syncedLanguage())
     }
 
     @Test
