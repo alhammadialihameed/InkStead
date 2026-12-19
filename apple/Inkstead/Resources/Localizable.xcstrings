@@ -4671,6 +4671,29 @@
         }
       }
     },
+    "Add a server": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة خادم"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a server"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een server toevoegen"
+          }
+        }
+      }
+    },
     "Add card": {
       "extractionState": "manual",
       "localizations": {
@@ -4895,6 +4918,29 @@
         }
       }
     },
+    "Add this server": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة هذا الخادم"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add this server"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze server toevoegen"
+          }
+        }
+      }
+    },
     "Add to a note…": {
       "localizations": {
         "ar": {
@@ -5031,6 +5077,29 @@
         }
       }
     },
+    "Adding asks for Face ID or your passcode first.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تطلب الإضافة أولاً Face ID أو رمز الدخول الخاص بك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding asks for Face ID or your passcode first."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toevoegen vraagt eerst om Face ID of je toegangscode."
+          }
+        }
+      }
+    },
     "Adding did not work": {
       "extractionState": "manual",
       "localizations": {
@@ -5050,6 +5119,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toevoegen is niet gelukt"
+          }
+        }
+      }
+    },
+    "Adding the server…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ إضافة الخادم…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding the server…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server toevoegen…"
           }
         }
       }
@@ -5330,6 +5422,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ook opslaan als Markdown-notitie"
+          }
+        }
+      }
+    },
+    "Also sync through your own inkstead-sync server, without losing notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زامِن أيضًا عبر خادم inkstead-sync الخاص بك دون فقدان الملاحظات"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also sync through your own inkstead-sync server, without losing notes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchroniseer ook via je eigen inkstead-sync-server, zonder notities te verliezen"
           }
         }
       }
@@ -9210,6 +9325,29 @@
         }
       }
     },
+    "Could not add this server": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذرت إضافة هذا الخادم"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not add this server"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze server toevoegen is mislukt"
+          }
+        }
+      }
+    },
     "Could not be read: %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -11470,6 +11608,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voer het HTTPS-adres van de nieuwe inkstead-sync-server in."
+          }
+        }
+      }
+    },
+    "Enter the HTTPS address of your inkstead-sync server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدخل عنوان HTTPS لخادم inkstead-sync الخاص بك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the HTTPS address of your inkstead-sync server."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voer het HTTPS-adres van je inkstead-sync-server in."
           }
         }
       }
@@ -18422,6 +18583,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Laat leeg als de nieuwe server geen uitnodiging vereist."
+          }
+        }
+      }
+    },
+    "Leave empty if the server does not require an invite.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتركه فارغًا إذا كان الخادم لا يتطلب دعوة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave empty if the server does not require an invite."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laat leeg als de server geen uitnodiging vereist."
           }
         }
       }
@@ -30651,6 +30835,29 @@
         }
       }
     },
+    "Server added": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت إضافة الخادم"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server added"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server toegevoegd"
+          }
+        }
+      }
+    },
     "Server address": {
       "extractionState": "manual",
       "localizations": {
@@ -33411,6 +33618,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Synchronisatie blijft uit. Zet hem later aan in Instellingen › Synchronisatie en apparaten."
+          }
+        }
+      }
+    },
+    "Sync through a server too": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زامِن عبر خادم أيضًا"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync through a server too"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchroniseer ook via een server"
           }
         }
       }
@@ -40749,6 +40979,29 @@
         }
       }
     },
+    "Your devices keep syncing as they do now. A server also keeps them in step while they are apart, and makes your recovery code work.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تواصل أجهزتك المزامنة كما تفعل الآن. ويُبقيها الخادم متزامنة أيضًا حين تكون بعيدة عن بعضها، ويجعل رمز الاسترداد يعمل."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your devices keep syncing as they do now. A server also keeps them in step while they are apart, and makes your recovery code work."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je apparaten blijven synchroniseren zoals nu. Een server houdt ze ook bij elkaar als ze niet in de buurt zijn, en laat je herstelcode werken."
+          }
+        }
+      }
+    },
     "Your devices sync directly whenever they are on the same network, also without internet. No server and no account.": {
       "extractionState": "manual",
       "localizations": {
@@ -40906,6 +41159,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Je notitieboeken, pennen en instellingen komen mee. Geen account of wachtwoord nodig."
+          }
+        }
+      }
+    },
+    "Your notes are here as files. This library syncs without a server, so a recovery code cannot bring it back. Turn off sync here, then add this device again from one of your other devices.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملاحظاتك موجودة هنا كملفات. تتم مزامنة هذه المكتبة دون خادم، لذا لا يمكن لرمز الاسترداد استعادتها. أوقف المزامنة هنا، ثم أضِف هذا الجهاز مجددًا من أحد أجهزتك الأخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your notes are here as files. This library syncs without a server, so a recovery code cannot bring it back. Turn off sync here, then add this device again from one of your other devices."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je notities staan hier als bestanden. Deze bibliotheek synchroniseert zonder server, dus een herstelcode kan haar niet terughalen. Zet synchronisatie hier uit en voeg dit apparaat daarna opnieuw toe vanaf een van je andere apparaten."
           }
         }
       }

@@ -103,8 +103,15 @@ class StubSync(
             if (online) clouds.forEach { add(TransportText.transportOf(it)) }
             if (online && webDav != null) add(Transport.WebDav)
         }
+        // What is set up, connected or not, as the core's configured_transports.
+        val configured = buildList {
+            if (TransportText.serverOf(status) != null) add(Transport.Server)
+            if (lanEnabled) add(Transport.Lan)
+            clouds.forEach { add(TransportText.transportOf(it)) }
+            if (webDav != null) add(Transport.WebDav)
+        }
         val nearby = if (lanEnabled) 1 else 0
-        return status.copy(transports = transports, lanPeers = nearby, deviceCount = status.deviceCount + nearby)
+        return status.copy(transports = transports, configured = configured, lanPeers = nearby, deviceCount = status.deviceCount + nearby)
     }
 
     override fun enableSync(serverUrl: String, deviceName: String, platform: String): SyncStatus {

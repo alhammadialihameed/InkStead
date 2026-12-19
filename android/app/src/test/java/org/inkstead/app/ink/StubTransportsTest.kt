@@ -49,6 +49,18 @@ class StubTransportsTest {
     }
 
     @Test
+    fun aCloudStaysSetUpWhileOffline() {
+        val sync = StubSync()
+        val request = sync.cloudAuthStart(CloudProvider.Dropbox, "client", redirect)
+        sync.cloudAuthFinish("$redirect?code=c&state=${request.state}", "Tab", "android")
+        sync.setOnline(false)
+        val status = sync.syncStatus()
+        assertFalse(Transport.Dropbox in status.transports)
+        assertEquals(listOf(Transport.Lan, Transport.Dropbox), status.configured)
+        assertTrue(TransportText.usesCloud(status, CloudProvider.Dropbox))
+    }
+
+    @Test
     fun turningLanOffDropsThePeerAndTellsTheObserver() {
         val sync = StubSync()
         val changes = mutableListOf<LibraryChange>()

@@ -154,7 +154,84 @@ final class TransportTests: XCTestCase {
         XCTAssertEqual(info.transportSummary, "\(SyncTransport.lan.label) · Dropbox")
     }
 
+    /// The cloud that is set up counts as the library's cloud before it answers after a launch: Change method shows
+    /// it with Disconnect, not "Use your iCloud" again, and the iCloud restart finds it.
+    func testCloudsAreTheSetUpOnesAlsoWhileNotConnected() {
+        var info = SyncInfo.off
+        info.phase = .connecting
+        info.configured = [.iCloud, .webDav]
+        XCTAssertEqual(info.clouds, [.iCloud])
+        XCTAssertEqual(info.ways, [.iCloud, .webDav])
+        XCTAssertFalse(info.isDirect)
+        XCTAssertNil(info.transportSummary)
+    }
+
+    /// The recovery code needs a server to recover from: Same Wi-Fi and cloud
+    /// folders keep no copy there, so it is offered only with a server.
+    func testTheRecoveryCodeIsOfferedOnlyWithAServer() {
+        var info = SyncInfo.off
+        info.phase = .offline
+        info.server = "lan"
+        info.configured = [.lan]
+        XCTAssertNil(info.realServer)
+        XCTAssertFalse(info.offersRecoveryCode)
+        info.server = nil
+        info.transports = [.lan]
+        XCTAssertFalse(info.offersRecoveryCode)
+        info.server = " "
+        info.configured = [.lan, .dropbox, .webDav]
+        XCTAssertFalse(info.offersRecoveryCode, "cloud folders keep no recovery copy")
+        // A server, alone or next to the others, does.
+        info.server = "https://sync.example.nl"
+        info.transports = [.server, .lan]
+        XCTAssertEqual(info.realServer, "https://sync.example.nl")
+        XCTAssertTrue(info.offersRecoveryCode)
+        // Keys not readable yet (before the first unlock): the code cannot be read either.
+        info.secretsUnavailable = true
+        XCTAssertFalse(info.offersRecoveryCode)
+        info.secretsUnavailable = false
+        // Sync off has nothing to offer.
+        info.phase = .off
+        XCTAssertFalse(info.offersRecoveryCode)
+    }
+
+    /// Adding a device needs this device's running sync: not with the keys missing or not readable yet.
+    func testAddDeviceNeedsReadableKeys() {
+        var info = SyncInfo.off
+        XCTAssertFalse(info.canAddDevice)
+        info.phase = .online
+        XCTAssertTrue(info.canAddDevice)
+        info.secretsUnavailable = true
+        XCTAssertFalse(info.canAddDevice)
+        info.secretsUnavailable = false
+        info.secretsMissing = true
+        XCTAssertFalse(info.canAddDevice)
+    }
+
+    /// With this device's keys gone, the recovery code is the way back only when the library has a server (SYN-08).
+    func testMissingKeysRestoreWithTheCodeOnlyWithAServer() {
+        var info = SyncInfo.off
+        info.phase = .error
+        info.secretsMissing = true
+        XCTAssertFalse(info.restoresWithRecoveryCode)
+        info.server = "lan"
+        XCTAssertFalse(info.restoresWithRecoveryCode)
+        info.server = "https://sync.example.nl"
+        XCTAssertTrue(info.restoresWithRecoveryCode)
+    }
+
     // MARK: Stub
+
+    func testStubLanOnlyKeepsItsWayWithNoDeviceNearby() throws {
+        let library = StubLibraryBackend()
+        _ = try library.enableLanOnlySync(deviceName: "Test iPhone", platform: "ios")
+        library.pauseSync()
+        let status = library.syncStatus()
+        XCTAssertTrue(status.isEnabled)
+        XCTAssertTrue(status.transports.isEmpty)
+        XCTAssertEqual(status.configured, [.lan])
+        XCTAssertEqual(status.ways, [.lan])
+    }
 
     func testStubLanOnlyShowsOnePeer() throws {
         let library = StubLibraryBackend()
