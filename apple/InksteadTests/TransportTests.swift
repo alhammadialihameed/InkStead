@@ -191,6 +191,18 @@ final class TransportTests: XCTestCase {
         XCTAssertFalse(info.offersRecoveryCode)
     }
 
+    /// With this device's keys gone, the recovery code is the way back only when the library has a server (SYN-08).
+    func testMissingKeysRestoreWithTheCodeOnlyWithAServer() {
+        var info = SyncInfo.off
+        info.phase = .error
+        info.secretsMissing = true
+        XCTAssertFalse(info.restoresWithRecoveryCode)
+        info.server = "lan"
+        XCTAssertFalse(info.restoresWithRecoveryCode)
+        info.server = "https://sync.example.nl"
+        XCTAssertTrue(info.restoresWithRecoveryCode)
+    }
+
     // MARK: Stub
 
     func testStubLanOnlyKeepsItsWayWithNoDeviceNearby() throws {

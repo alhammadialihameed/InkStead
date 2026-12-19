@@ -93,6 +93,16 @@ export class SyncView {
     const server = this.server.trim().toLowerCase();
     return this.isOn() && server.length > 0 && server !== 'lan';
   }
+
+  /**
+   * With this device's keys gone (secretsMissing, sync not running) the core still names the server from the
+   * library's sync settings: only then can the recovery code bring it back. Without one, sync is turned off here and
+   * set up again from another device.
+   */
+  restoresWithRecoveryCode(): boolean {
+    const server = this.server.trim().toLowerCase();
+    return server.length > 0 && server !== 'lan';
+  }
 }
 
 /** The keystore's two states (ADR 0002), which the status does not carry, from the core; neither from an older one. */

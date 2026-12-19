@@ -88,6 +88,17 @@ export default function syncTest() {
       expect(v.offersRecoveryCode()).assertFalse();
     });
 
+    it('restoresWithTheRecoveryCodeOnlyWithAServer', 0, () => {
+      const v = new SyncView();
+      v.state = 'error';
+      v.secretsMissing = true;
+      expect(v.restoresWithRecoveryCode()).assertFalse();
+      v.server = 'lan';
+      expect(v.restoresWithRecoveryCode()).assertFalse();
+      v.server = 'https://sync.example.nl';
+      expect(v.restoresWithRecoveryCode()).assertTrue();
+    });
+
     it('mapsStatusToTheIcon', 0, () => {
       const v = new SyncView();
       expect(statusKind(v)).assertEqual('local');

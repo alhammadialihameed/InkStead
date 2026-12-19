@@ -263,6 +263,15 @@ extension SyncInfo {
     /// bring it back from, so it is not offered; it works once a server is added.
     var offersRecoveryCode: Bool { realServer != nil }
 
+    /// With this device's keys gone (`secretsMissing`, sync not running) the
+    /// core still names the server from the library's sync settings: only then
+    /// can a recovery code bring the library back. Without one, sync is turned
+    /// off here and set up again from another device.
+    var restoresWithRecoveryCode: Bool {
+        guard let value = server?.trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
+        return !value.isEmpty && value.lowercased() != "lan"
+    }
+
     /// "Server · Same Wi-Fi": the active ways, in a fixed order.
     var transportSummary: String? {
         let active = SyncTransport.allCases.filter { transports.contains($0) }

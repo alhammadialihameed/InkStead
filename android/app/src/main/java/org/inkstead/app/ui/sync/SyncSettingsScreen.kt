@@ -183,9 +183,29 @@ fun SyncSettingsScreen(
                     .padding(horizontal = if (mainPage && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 32.dp else Spacing.s4, vertical = Spacing.s4),
             ) {
                 when (page) {
-                    // ADR 0002: this device's keys are gone from the Keystore; the recovery code brings it back in.
+                    // ADR 0002: this device's keys are gone from the Keystore. With a server the recovery code brings
+                    // it back in; without one (SYN-08) there is nothing to restore from, so sync is turned off here
+                    // and set up again from another device.
                     SyncPage.Main -> if (status.secretsMissing) {
-                        if (lumen) LumenSyncKeyMissingCard(onRecover = { page = SyncPage.Recover }) else KeysMissing(onRecover = { page = SyncPage.Recover })
+                        val withCode = TransportText.serverOf(status) != null
+                        var confirmsOff by remember { mutableStateOf(false) }
+                        val wayBack: () -> Unit = if (withCode) { { page = SyncPage.Recover } } else { { confirmsOff = true } }
+                        if (lumen) LumenSyncKeyMissingCard(withCode, wayBack) else KeysMissing(withCode, wayBack)
+                        if (confirmsOff) {
+                            ConfirmDialog(
+                                title = stringResource(R.string.sync_turn_off),
+                                text = stringResource(R.string.sync_turn_off_text),
+                                confirmLabel = stringResource(R.string.sync_turn_off_confirm),
+                                onDismiss = { confirmsOff = false },
+                                onConfirm = {
+                                    confirmsOff = false
+                                    scope.launch {
+                                        runCatching { repository.io { disableSync() } }.onFailure(::failed)
+                                        repository.refreshSync()
+                                    }
+                                },
+                            )
+                        }
                     } else if (status.isOn) {
                         SyncOn(
                             repository = repository,
@@ -897,15 +917,18 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     JoinThroughWebDav(needsHttps = failure?.isInsecureTransport() == true, onSignedIn = ::joinThroughWebDav)
 }
 
-/** The sync keys are gone from the Keystore (ADR 0002): the notes stay; the recovery code syncs the library again. */
+/**
+ * The sync keys are gone from the Keystore (ADR 0002): the notes stay. [withCode] (a server): the recovery code syncs
+ * the library again. Without a server: turn sync off here and set it up again from another device.
+ */
 @Composable
-private fun KeysMissing(onRecover: () -> Unit) {
+private fun KeysMissing(withCode: Boolean, onAction: () -> Unit) {
     org.inkstead.inkdesign.InkBanner(
         title = stringResource(R.string.sync_keys_missing_title),
         kind = org.inkstead.inkdesign.InkBannerKind.Warning,
-        message = stringResource(R.string.sync_keys_missing_body),
-        actionLabel = stringResource(R.string.sync_recover_title),
-        onAction = onRecover,
+        message = stringResource(if (withCode) R.string.sync_keys_missing_body else R.string.sync_keys_missing_no_server_body),
+        actionLabel = stringResource(if (withCode) R.string.sync_recover_title else R.string.sync_turn_off),
+        onAction = onAction,
         modifier = Modifier.fillMaxWidth().testTag("syncKeysMissing"),
     )
 }

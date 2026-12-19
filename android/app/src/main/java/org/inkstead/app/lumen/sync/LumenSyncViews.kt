@@ -213,10 +213,11 @@ fun LumenSyncOffCard() {
 
 /**
  * This device's sync keys are gone (ADR 0002, the state the app already knows): what happened, what stays, and the
- * classic page's own way back, Restore with a recovery code. Nothing here reads, makes or replaces a key.
+ * classic page's own way back: Restore with a recovery code when [withCode] (a server), else Turn off sync, to set it
+ * up again from another device. Nothing here reads, makes or replaces a key.
  */
 @Composable
-fun LumenSyncKeyMissingCard(onRecover: () -> Unit) {
+fun LumenSyncKeyMissingCard(withCode: Boolean, onAction: () -> Unit) {
     val ink = LocalInkColors.current
     LumenCard(Modifier.fillMaxWidth().testTag("syncKeysMissing")) {
         Column(Modifier.padding(20.dp)) {
@@ -235,7 +236,7 @@ fun LumenSyncKeyMissingCard(onRecover: () -> Unit) {
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
-                        stringResource(R.string.sync_keys_missing_body),
+                        stringResource(if (withCode) R.string.sync_keys_missing_body else R.string.sync_keys_missing_no_server_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = ink.onSurfaceMuted,
                         modifier = Modifier.padding(top = Spacing.s1),
@@ -243,9 +244,9 @@ fun LumenSyncKeyMissingCard(onRecover: () -> Unit) {
                 }
             }
             InkButton(
-                stringResource(R.string.sync_recover_title),
-                onRecover,
-                modifier = Modifier.padding(top = Spacing.s4).testTag("lumenSyncRecover"),
+                stringResource(if (withCode) R.string.sync_recover_title else R.string.sync_turn_off),
+                onAction,
+                modifier = Modifier.padding(top = Spacing.s4).testTag(if (withCode) "lumenSyncRecover" else "lumenSyncTurnOff"),
             )
         }
     }

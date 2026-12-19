@@ -186,6 +186,16 @@ class LumenSyncScreenTest {
         waitForTag("recoverCode")
     }
 
+    /** SYN-08: without a server there is no recovery bundle, so the way back is turning sync off, not a code. */
+    @Test
+    fun missingKeysWithoutAServerOfferTurningOff() {
+        show(cleanInstall = true, status = SyncStatus(SyncState.Error, null, 0, 0, 1, null, secretsMissing = true))
+        waitForTag("syncKeysMissing")
+        assertFalse(exists("lumenSyncRecover"))
+        compose.onNodeWithTag("lumenSyncTurnOff").performClick()
+        compose.onNodeWithText("Turn off").assertIsDisplayed()
+    }
+
     @Test
     fun offlineSaysWhatWaitsOnAPlainCard() {
         show(cleanInstall = true, status = SyncStatus(SyncState.Offline, "https://sync.example.org", 4, 1, 2, null))

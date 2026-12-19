@@ -153,6 +153,16 @@ impl SyncConfig {
         self.save_with(data_dir, crate::secrets::current().as_deref())
     }
 
+    /// The server's address from the file alone, without the keystore: None without a server (Same Wi-Fi only, or
+    /// only cloud folders) or without a readable file. With the keys gone it tells whether a recovery code can bring
+    /// the library back, since only a server keeps the recovery bundle.
+    pub(crate) fn server_in_file(data_dir: &Path) -> Option<String> {
+        let bytes = fs::read(Self::path(data_dir)).ok()?;
+        let cfg: Self = serde_json::from_slice(&bytes).ok()?;
+        let url = cfg.shared.server_url.trim();
+        (!url.is_empty() && !url.eq_ignore_ascii_case("lan")).then(|| url.to_owned())
+    }
+
     /// The device's secrets are in this file (not yet moved, or no keystore).
     fn has_file_secrets(&self) -> bool {
         !self.device_seed.is_empty()
@@ -528,6 +538,11 @@ mod secret_store_tests {
             "the app is not told to offer the recovery code"
         );
         assert_eq!(lib.sync_status().state, crate::sync::SyncState::Error);
+        assert_eq!(
+            lib.sync_status().server.as_deref(),
+            Some("https://sync.example"),
+            "the app cannot tell that a recovery code can bring it back"
+        );
         assert_eq!(file_json(&dir)["device_seed"], "", "keys were made up");
 
         // Turning sync on again would make new keys and orphan the library: refused, and the file stays as it was.
@@ -540,6 +555,36 @@ mod secret_store_tests {
             "new keys were saved over the lost ones"
         );
         assert!(lib.sync_engine().is_none());
+    }
+
+    #[test]
+    fn a_library_without_a_server_whose_keys_are_gone_names_no_server() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("library");
+        let app = tmp.path().join("app");
+        let options = || crate::library::OpenOptions {
+            app_data_dir: Some(app.clone()),
+            ..Default::default()
+        };
+        let lib = crate::library::Library::open_shared(&root, options()).unwrap();
+        let dir = lib.data_dir().unwrap();
+        drop(lib);
+        // Same Wi-Fi only (or only cloud folders): no server keeps a recovery bundle for it.
+        let mut cfg = config();
+        cfg.shared.server_url = String::new();
+        cfg.save_with(&dir, Some(&MemoryStore::default())).unwrap();
+
+        let lib = crate::library::Library::open_shared(&root, options()).unwrap();
+        assert!(lib.sync_secrets_missing());
+        assert_eq!(
+            lib.sync_status().server,
+            None,
+            "the app would offer a recovery code that cannot work"
+        );
+        // The way back without a server: turn sync off here, then set it up again from another device.
+        lib.disable_sync().unwrap();
+        assert!(!lib.sync_secrets_missing());
+        assert_eq!(lib.sync_status().state, crate::sync::SyncState::Off);
     }
 
     #[test]

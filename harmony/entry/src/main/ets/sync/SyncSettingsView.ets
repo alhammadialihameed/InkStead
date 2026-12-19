@@ -168,8 +168,9 @@ export struct SyncSettingsView {
     }))
   }
 
-  // ADR 0002: the keystore was reset and this device's sync keys are gone. The notes are here; the recovery code
-  // brings the device back into the library. New keys are never made.
+  // ADR 0002: the keystore was reset and this device's sync keys are gone. The notes are here. With a server the
+  // recovery code brings the device back into the library; without one (SYN-08) there is nothing to restore from, so
+  // sync is turned off here and set up again from another device. New keys are never made.
 
   @Builder
   keysMissingContent() {
@@ -177,7 +178,8 @@ export struct SyncSettingsView {
       InkBanner({
         kind: InkBannerKind.WARNING,
         title: $r('app.string.sync_keys_missing_title'),
-        message: $r('app.string.sync_keys_missing_body'),
+        message: this.view.restoresWithRecoveryCode() ? $r('app.string.sync_keys_missing_body') :
+          $r('app.string.sync_keys_missing_no_server_body'),
         closable: false,
         controlId: 'syncKeysMissing'
       })
@@ -186,10 +188,24 @@ export struct SyncSettingsView {
     .padding({ top: Spacing.s4, bottom: Spacing.s4 })
 
     Column() {
-      this.linkRow(IconPaths.key, $r('app.string.sync_recover_entry'), $r('app.string.sync_recover_entry_body'),
-        'syncKeysMissingRecover', () => {
-          this.page = 'recover';
-        })
+      if (this.view.restoresWithRecoveryCode()) {
+        this.linkRow(IconPaths.key, $r('app.string.sync_recover_entry'), $r('app.string.sync_recover_entry_body'),
+          'syncKeysMissingRecover', () => {
+            this.page = 'recover';
+          })
+      } else {
+        Row() {
+          Text($r('app.string.turn_off_sync'))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().danger)
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+        .onClick(() => this.confirmTurnOff())
+        .id('syncKeysMissingTurnOff')
+      }
     }
     .width('100%')
     .borderRadius(Radius.l)

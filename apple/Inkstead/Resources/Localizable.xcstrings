@@ -41117,6 +41117,29 @@
         }
       }
     },
+    "Your notes are here as files. This library syncs without a server, so a recovery code cannot bring it back. Turn off sync here, then add this device again from one of your other devices.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملاحظاتك موجودة هنا كملفات. تتم مزامنة هذه المكتبة دون خادم، لذا لا يمكن لرمز الاسترداد استعادتها. أوقف المزامنة هنا، ثم أضِف هذا الجهاز مجددًا من أحد أجهزتك الأخرى."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your notes are here as files. This library syncs without a server, so a recovery code cannot bring it back. Turn off sync here, then add this device again from one of your other devices."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je notities staan hier als bestanden. Deze bibliotheek synchroniseert zonder server, dus een herstelcode kan haar niet terughalen. Zet synchronisatie hier uit en voeg dit apparaat daarna opnieuw toe vanaf een van je andere apparaten."
+          }
+        }
+      }
+    },
     "Your notes are here as files. To sync this library again, restore it with your recovery code.": {
       "extractionState": "manual",
       "localizations": {
