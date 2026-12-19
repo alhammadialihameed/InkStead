@@ -372,9 +372,18 @@ object SyncText {
     }
 
     /** What the status line says, before translation. */
-    enum class Line { Off, UpToDate, Syncing, Connecting, Offline, OfflineWaiting, Attention }
+    enum class Line { Off, UpToDate, Syncing, Connecting, Offline, OfflineWaiting, NoDeviceNearby, Attention }
 
-    fun line(status: SyncStatus): Line = when (status.state) {
+    /**
+     * Same Wi-Fi is the only way set up and no other device is on this network. The core calls that offline (and
+     * connecting in the first seconds after a launch), but nothing is wrong and nothing can be sent yet: the changes
+     * go as soon as another device of the library shows up.
+     */
+    fun aloneOnWifi(status: SyncStatus): Boolean =
+        (status.state == SyncState.Offline || status.state == SyncState.Connecting) && !status.secretsUnavailable &&
+            status.lanPeers == 0 && TransportText.ways(status) == listOf(Transport.Lan)
+
+    fun line(status: SyncStatus): Line = if (aloneOnWifi(status)) Line.NoDeviceNearby else when (status.state) {
         SyncState.Off -> Line.Off
         SyncState.Connecting -> Line.Connecting
         SyncState.Online -> if (status.pending > 0) Line.Syncing else Line.UpToDate

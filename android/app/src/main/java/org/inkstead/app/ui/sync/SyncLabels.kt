@@ -34,6 +34,7 @@ fun syncIcon(status: SyncStatus): Int = when (SyncText.line(status)) {
     SyncText.Line.UpToDate -> R.drawable.ic_synced
     SyncText.Line.Syncing, SyncText.Line.Connecting -> R.drawable.ic_syncing
     SyncText.Line.Offline, SyncText.Line.OfflineWaiting -> R.drawable.ic_offline
+    SyncText.Line.NoDeviceNearby -> R.drawable.ic_wifi
     SyncText.Line.Attention -> R.drawable.ic_alert
 }
 
@@ -56,6 +57,7 @@ fun syncTitle(status: SyncStatus): String = when (SyncText.line(status)) {
     SyncText.Line.Syncing -> stringResource(R.string.sync_line_syncing)
     SyncText.Line.Connecting -> stringResource(R.string.sync_line_connecting)
     SyncText.Line.Offline, SyncText.Line.OfflineWaiting -> stringResource(R.string.sync_line_offline)
+    SyncText.Line.NoDeviceNearby -> stringResource(R.string.lan_title)
     SyncText.Line.Attention -> stringResource(R.string.sync_line_attention)
 }
 
@@ -68,6 +70,7 @@ fun syncDetail(status: SyncStatus, nowMs: Long): String = when (SyncText.line(st
     SyncText.Line.Connecting -> stringResource(R.string.sync_line_connecting_detail, connectingTarget(status))
     SyncText.Line.Offline -> stringResource(if (status.secretsUnavailable) R.string.sync_keys_locked else R.string.sync_line_offline_detail)
     SyncText.Line.OfflineWaiting -> pluralStringResource(R.plurals.sync_changes_waiting, status.pending, status.pending)
+    SyncText.Line.NoDeviceNearby -> stringResource(R.string.sync_line_no_device_nearby)
     SyncText.Line.Attention -> if (status.secretsMissing) {
         stringResource(R.string.sync_keys_missing_title)
     } else {

@@ -31,11 +31,13 @@ fun lumenSyncOn(): Boolean = LocalAppSettings.current?.lumen?.sync == true
 object LumenSync {
     /**
      * Whether the status card is the glowing hero: in step, or on its way there. Offline and a problem get a plain
-     * card, so the light never sits behind a warning.
+     * card, so the light never sits behind a warning; so does Same Wi-Fi with no other device nearby, which is not
+     * on its way anywhere until one shows up.
      */
     fun isHero(line: SyncText.Line): Boolean = when (line) {
         SyncText.Line.UpToDate, SyncText.Line.Syncing, SyncText.Line.Connecting -> true
-        SyncText.Line.Off, SyncText.Line.Offline, SyncText.Line.OfflineWaiting, SyncText.Line.Attention -> false
+        SyncText.Line.Off, SyncText.Line.Offline, SyncText.Line.OfflineWaiting, SyncText.Line.NoDeviceNearby,
+        SyncText.Line.Attention -> false
     }
 
     /** A device's tile by its platform, the same colours as on Apple Lumen. */

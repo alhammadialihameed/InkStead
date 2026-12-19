@@ -64,6 +64,7 @@ import org.inkstead.app.library.SyncMethod
 import org.inkstead.app.library.SyncOffer
 import org.inkstead.app.library.SyncState
 import org.inkstead.app.library.SyncStatus
+import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.Transport
 import org.inkstead.app.library.TransportText
 import org.inkstead.app.lumen.sync.LumenSync
@@ -642,6 +643,8 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
 fun transportsSummary(status: SyncStatus): String {
     val labels = TransportText.active(status).map { transportLabel(it, status) }
     if (labels.isNotEmpty()) return labels.joinToString(" · ")
+    // Same Wi-Fi with no other device nearby still syncs that way, not "nothing right now".
+    if (SyncText.aloneOnWifi(status)) return stringResource(R.string.lan_title)
     val server = TransportText.serverOf(status)
     return when {
         server != null -> "\u2066${hostOf(server)}\u2069"
