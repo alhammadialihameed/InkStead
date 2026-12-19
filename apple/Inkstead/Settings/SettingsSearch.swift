@@ -188,7 +188,7 @@ enum SettingsSearch {
             entry(SL.tr("Show scratch area"), .study, L10n.tr("flashcards, review, cards"), .row("settings.studyScratch")),
             entry(SL.tr("Show next interval on buttons"), .study, L10n.tr("flashcards, review, cards"), .row("settings.studyIntervals")),
             entry(L10n.tr("Sync and devices"), .sync,
-                  L10n.tr("devices, pair, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code")),
+                  L10n.tr("devices, pair, join, library, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code")),
             entry(L10n.tr("Backup"), .backup, L10n.tr("webdav, nextcloud, export, restore, copy")),
             entry(EL.tr("Lock Inkstead"), .privacy, L10n.tr("passcode, PIN, Face ID, fingerprint, password, biometrics"), .row("applock.toggle")),
             entry(L10n.tr("Allow quick capture while locked"), .privacy, L10n.tr("widget, shortcut"), .row("applock.quickCapture")),

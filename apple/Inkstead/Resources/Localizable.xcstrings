@@ -33306,6 +33306,29 @@
         }
       }
     },
+    "Switch to the library on your other device. Your notes here are kept.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتقل إلى مكتبة جهازك الآخر. تبقى ملاحظاتك هنا محفوظة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to the library on your other device. Your notes here are kept."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stap over op de bibliotheek van je andere apparaat. Je notities hier blijven bewaard."
+          }
+        }
+      }
+    },
     "Switch view": {
       "extractionState": "manual",
       "localizations": {
@@ -42002,25 +42025,25 @@
         }
       }
     },
-    "devices, pair, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code": {
+    "devices, pair, join, library, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الأجهزة، الإقران، السحابة، الخادم، واي فاي، Google Drive، OneDrive، Dropbox، iCloud، رمز الاسترداد"
+            "value": "الأجهزة، الإقران، الانضمام، المكتبة، السحابة، الخادم، واي فاي، Google Drive، OneDrive، Dropbox، iCloud، رمز الاسترداد"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "devices, pair, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code"
+            "value": "devices, pair, join, library, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, recovery code"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "apparaten, koppelen, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, herstelcode"
+            "value": "apparaten, koppelen, deelnemen, bibliotheek, cloud, server, wifi, Google Drive, OneDrive, Dropbox, iCloud, herstelcode"
           }
         }
       }

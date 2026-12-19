@@ -214,6 +214,16 @@ struct SyncOnPage: View {
                 }
                 .accessibilityIdentifier("sync.recoveryCode")
             }
+            // A device that started its own library first still joins the one on the other device: its notes
+            // come along in a folder (LibrarySwitch), as when sync is off.
+            NavigationLink {
+                JoinLibraryView()
+            } label: {
+                SyncOptionLine(title: "Join a library from another device",
+                               detail: "Switch to the library on your other device. Your notes here are kept.")
+            }
+            .disabled(isWorking)
+            .accessibilityIdentifier("sync.join")
             NavigationLink {
                 DiagnosticsView()
             } label: {

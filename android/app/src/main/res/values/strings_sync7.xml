@@ -76,4 +76,5 @@
     <string name="sync_keys_missing_body">Your notes are here as files. To sync this library again, restore it with your recovery code.</string>
     <string name="sync_keys_missing_no_server_body">Your notes are here as files. This library syncs without a server, so a recovery code cannot bring it back. Turn off sync here, then add this device again from one of your other devices.</string>
     <string name="sync_keys_locked">Sync keys aren\'t readable yet. Unlock this device.</string>
+    <string name="sync_join_switch_detail">Switch to the library on your other device. Your notes here are kept.</string>
 </resources>
