@@ -155,8 +155,15 @@ object TransportText {
     fun active(status: SyncStatus): List<Transport> =
         if (!status.isOn) emptyList() else status.transports.distinct().sortedBy { it.ordinal }
 
-    /** True when the library syncs through [provider] now. */
-    fun usesCloud(status: SyncStatus, provider: CloudProvider): Boolean = transportOf(provider) in active(status)
+    /**
+     * The ways this device is set up to sync through, in a fixed order: the chosen ones, also while none of them
+     * is connected. What Settings lists as the way to sync; [active] is what the status shows right now.
+     */
+    fun ways(status: SyncStatus): List<Transport> =
+        if (!status.isOn) emptyList() else (status.configured + status.transports).distinct().sortedBy { it.ordinal }
+
+    /** True when the library is set up to sync through [provider], connected or not. */
+    fun usesCloud(status: SyncStatus, provider: CloudProvider): Boolean = transportOf(provider) in ways(status)
 
     /** The real server address, or null for none and for "Same Wi-Fi only". */
     fun serverOf(status: SyncStatus): String? =

@@ -22,6 +22,12 @@ data class SyncStatus(
     val message: String?,
     /** The ways this library syncs right now (M2b part 2): server, LAN, own cloud. */
     val transports: List<Transport> = emptyList(),
+    /**
+     * The ways this device is set up to sync through, connected or not (the core's `configured_transports`).
+     * Same Wi-Fi with no other device nearby, or a cloud that has not answered yet after a launch, is here but
+     * not in [transports]. Settings lists these, so a chosen way stays after a restart.
+     */
+    val configured: List<Transport> = emptyList(),
     /** Devices of this library found on the local network (SYN-09). */
     val lanPeers: Int = 0,
     /**

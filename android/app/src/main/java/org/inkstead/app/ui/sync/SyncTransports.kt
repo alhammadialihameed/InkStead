@@ -511,7 +511,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             }
             HorizontalDivider(color = ink.outline)
         }
-        val webDavInUse = Transport.WebDav in active || webDavLine != null
+        val webDavInUse = Transport.WebDav in TransportText.ways(status) || webDavLine != null
         if (webDavInUse || moreWays || webDavOpen) TransportRow(
             icon = R.drawable.ic_server,
             hue = LumenTileHue.Slate,
