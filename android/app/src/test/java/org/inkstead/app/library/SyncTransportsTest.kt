@@ -31,6 +31,27 @@ class SyncTransportsTest {
     }
 
     @Test
+    fun chosenWaysStayListedWhileNoneIsConnected() {
+        // Same Wi-Fi only with no other device nearby, after a restart: nothing connected, the way still chosen.
+        val lan = status(TransportText.LAN_ONLY_SERVER).copy(configured = listOf(Transport.Lan))
+        assertEquals(emptyList<Transport>(), TransportText.active(lan))
+        assertEquals(listOf(Transport.Lan), TransportText.ways(lan))
+        assertEquals(SyncMethod.Wifi, SyncWays.methodOf(lan))
+        assertNull(AddDeviceWay.cloud(lan))
+        // A cloud before its first round after a launch.
+        val cloud = status(null, state = SyncState.Offline).copy(configured = listOf(Transport.Dropbox))
+        assertTrue(TransportText.usesCloud(cloud, CloudProvider.Dropbox))
+        assertFalse(TransportText.usesCloud(cloud, CloudProvider.GoogleDrive))
+        assertEquals(CloudProvider.Dropbox, SyncWays.cloudOf(cloud))
+        assertEquals(SyncMethod.Cloud, SyncWays.methodOf(cloud))
+        assertEquals(Transport.Dropbox, AddDeviceWay.cloud(cloud))
+        // Set up and connected ways together, in order and once; nothing with sync off.
+        val both = status("https://a.example", Transport.Lan, Transport.Server).copy(configured = listOf(Transport.WebDav, Transport.Server))
+        assertEquals(listOf(Transport.Server, Transport.Lan, Transport.WebDav), TransportText.ways(both))
+        assertEquals(emptyList<Transport>(), TransportText.ways(both.copy(state = SyncState.Off)))
+    }
+
+    @Test
     fun lanOnlyHasNoServer() {
         assertNull(TransportText.serverOf(status(TransportText.LAN_ONLY_SERVER, Transport.Lan)))
         assertNull(TransportText.serverOf(status("LAN")))
