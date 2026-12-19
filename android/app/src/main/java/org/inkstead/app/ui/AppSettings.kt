@@ -191,7 +191,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         applySyncedChoice(read, KEY_STREAK_SYNCED, showStreak.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyShowStreak) }
         applySyncedChoice(read, KEY_ANNOUNCE_TOOL, announceToolChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceTool) }
         applySyncedChoice(read, KEY_ANNOUNCE_REMOTE, announceRemoteChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceRemote) }
-        applySyncedChoice(read, KEY_READ_HANDWRITING, readHandwritingAloud.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyReadHandwritingAloud) }
+        applySyncedChoice(read, KEY_READ_HANDWRITING_SYNCED, readHandwritingAloud.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyReadHandwritingAloud) }
         applySyncedChoice(read, KEY_REMINDER_SYNCED, StudyReminderTime.encode(studyReminder)) { v -> applyStudyReminder(StudyReminderTime.decode(v)) }
     }
 
@@ -465,7 +465,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
 
     fun updateReadHandwritingAloud(on: Boolean) {
         applyReadHandwritingAloud(on)
-        writeSynced(KEY_READ_HANDWRITING, on.toString())
+        writeSynced(KEY_READ_HANDWRITING_SYNCED, on.toString())
     }
 
     private fun applyReadHandwritingAloud(on: Boolean) {
@@ -651,8 +651,11 @@ class AppSettings(private val prefs: SharedPreferences?) {
         /** true or false: TalkBack's "New content from …" (UI-20); the same key on this device. */
         const val KEY_ANNOUNCE_REMOTE = "a11y.announceRemoteChanges"
 
-        /** true or false: TalkBack reads recognized handwriting on ink pages (UI-20). */
+        /** true or false: TalkBack reads recognized handwriting on ink pages (UI-20). This device's own copy. */
         const val KEY_READ_HANDWRITING = "a11y.readHandwritingAloud"
+
+        /** The same choice in the library: the key the iPad and HarmonyOS apps use, so it follows between them. */
+        const val KEY_READ_HANDWRITING_SYNCED = "a11y.readHandwriting"
 
         /** "19:00", or "off" (docs/spec LRN-05: off, or a daily time). */
         const val KEY_REMINDER_SYNCED = "study.dailyReminder"
@@ -660,9 +663,13 @@ class AppSettings(private val prefs: SharedPreferences?) {
         /** The synced keys the app frame reads when they change. */
         val SYNCED_KEYS = listOf(
             KEY_STARTUP_SYNCED, KEY_RESUME_SYNCED, KEY_TWO_TAP_SYNCED, KEY_THREE_TAP_SYNCED,
-            KEY_TEXT_SCALE_SYNCED, KEY_TAP_TIMEOUT_SYNCED, KEY_REDUCE_MOTION_SYNCED, KEY_STREAK_SYNCED, KEY_REMINDER_SYNCED,
-            KEY_ANNOUNCE_TOOL, KEY_ANNOUNCE_REMOTE, KEY_READ_HANDWRITING,
+            KEY_TEXT_SCALE_SYNCED, KEY_TAP_TIMEOUT_SYNCED, KEY_REDUCE_MOTION_SYNCED, KEY_REDUCE_MOTION_OFF, KEY_STREAK_SYNCED,
+            KEY_REMINDER_SYNCED, KEY_ANNOUNCE_TOOL, KEY_ANNOUNCE_REMOTE, KEY_READ_HANDWRITING_SYNCED,
         )
+
+        /** Every synced key [applySynced] reads. The app frame fetches exactly these, so none is read without being fetched. */
+        val READ_SYNCED_KEYS: List<String>
+            get() = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE, org.inkstead.app.display.DisplaySettings.EYE_COMFORT_KEY) + SYNCED_KEYS
 
         /** This device's settings file, for readers outside Compose such as the page's touch input. */
         fun prefs(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
