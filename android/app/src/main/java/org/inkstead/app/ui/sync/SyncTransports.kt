@@ -401,7 +401,7 @@ class CloudSignInState internal constructor(
         working = provider
         // onDone runs before this coroutine suspends again: the screen may leave composition
         // as soon as the new status shows.
-        runCatching { repository.cloudAuthFinish(url) }.onSuccess { onDone(it) }.onFailure(onFailed)
+        runCatching { repository.cloudAuthFinish(url) }.onSuccess { onDone(null) }.onFailure(onFailed)
         working = null
     }
 }

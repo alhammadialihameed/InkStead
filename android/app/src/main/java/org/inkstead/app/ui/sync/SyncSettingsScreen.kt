@@ -464,12 +464,21 @@ private fun SyncOn(
                             )
                             HorizontalDivider(color = ink.outline)
                         }
-                        // Same Wi-Fi alone keeps no copy on a server, so there is no recovery code to show.
-                        if (!TransportText.sameWifiOnly(status)) {
+                        // Without a server no copy is kept to recover from, so there is no recovery code to show.
+                        if (TransportText.offersRecoveryCode(status)) {
                             NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery", LumenTileHue.Navy)
                             HorizontalDivider(color = ink.outline)
                         }
-                        NavRow(R.drawable.ic_server, stringResource(R.string.sync_move_server), stringResource(R.string.sync_move_server_detail), { moveServer = true }, "syncMoveServer", LumenTileHue.Slate)
+                        // Without a server, the same dialog adds one.
+                        val addsServer = TransportText.serverOf(status) == null
+                        NavRow(
+                            R.drawable.ic_server,
+                            stringResource(if (addsServer) R.string.sync_add_server else R.string.sync_move_server),
+                            stringResource(if (addsServer) R.string.sync_add_server_detail else R.string.sync_move_server_detail),
+                            { moveServer = true },
+                            "syncMoveServer",
+                            LumenTileHue.Slate,
+                        )
                         HorizontalDivider(color = ink.outline)
                         NavRow(R.drawable.ic_info, stringResource(R.string.diag_title), stringResource(R.string.sync_diagnostics_detail), onDiagnostics, "syncDiagnostics", LumenTileHue.Gray)
                     }

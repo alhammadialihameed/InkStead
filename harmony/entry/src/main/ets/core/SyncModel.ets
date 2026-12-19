@@ -84,6 +84,15 @@ export class SyncView {
   isOn(): boolean {
     return this.state !== 'off' && this.state !== 'unavailable';
   }
+
+  /**
+   * The recovery code (SYN-08) brings a library back from its server. With no server, over the same Wi-Fi or only
+   * a cloud, there is nothing to bring it back from, so it is not offered.
+   */
+  offersRecoveryCode(): boolean {
+    const server = this.server.trim().toLowerCase();
+    return this.isOn() && server.length > 0 && server !== 'lan';
+  }
 }
 
 /** The keystore's two states (ADR 0002), which the status does not carry, from the core; neither from an older one. */

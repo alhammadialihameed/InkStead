@@ -107,17 +107,16 @@ extension LibraryStore {
     }
 
     /// Syncs through the iCloud container, turning sync on first when it was
-    /// off. Returns the recovery code on a first device.
+    /// off. No recovery code: it recovers from a server, and iCloud keeps no
+    /// copy to recover from (SYN-08); it is offered once a server is added.
     func connectICloud() async -> SyncSetupResult {
         guard let backend else { return .failed }
-        let wasOff = !syncInfo.isEnabled
         let generation = iCloudGeneration
         guard await connectICloud(backend) else { return .failed }
-        let code = wasOff ? (try? backend.recoveryCode()) : nil
         await updateSyncStatus()
         guard self.backend === backend, generation == iCloudGeneration else { return .cancelled }
         AppSettings.shared.attach(backend)
-        return .done(recoveryCode: code)
+        return .done(recoveryCode: nil)
     }
 
     @discardableResult

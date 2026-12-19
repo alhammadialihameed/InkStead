@@ -166,25 +166,29 @@ final class TransportTests: XCTestCase {
         XCTAssertNil(info.transportSummary)
     }
 
-    /// Same Wi-Fi alone keeps no copy on a server, so the recovery code is not offered there.
-    func testSameWiFiAloneOffersNoRecoveryCode() {
+    /// The recovery code needs a server to recover from: Same Wi-Fi and cloud
+    /// folders keep no copy there, so it is offered only with a server.
+    func testTheRecoveryCodeIsOfferedOnlyWithAServer() {
         var info = SyncInfo.off
         info.phase = .offline
         info.server = "lan"
         info.configured = [.lan]
-        XCTAssertTrue(info.isSameWiFiOnly)
+        XCTAssertNil(info.realServer)
+        XCTAssertFalse(info.offersRecoveryCode)
         info.server = nil
         info.transports = [.lan]
-        XCTAssertTrue(info.isSameWiFiOnly)
-        // A server or a cloud next to it, or sync off, is not Same Wi-Fi alone.
-        var server = info
-        server.server = "https://sync.example.nl"
-        server.transports = [.server, .lan]
-        XCTAssertFalse(server.isSameWiFiOnly)
-        var cloud = info
-        cloud.configured = [.lan, .dropbox]
-        XCTAssertFalse(cloud.isSameWiFiOnly)
-        XCTAssertFalse(SyncInfo.off.isSameWiFiOnly)
+        XCTAssertFalse(info.offersRecoveryCode)
+        info.server = " "
+        info.configured = [.lan, .dropbox, .webDav]
+        XCTAssertFalse(info.offersRecoveryCode, "cloud folders keep no recovery copy")
+        // A server, alone or next to the others, does.
+        info.server = "https://sync.example.nl"
+        info.transports = [.server, .lan]
+        XCTAssertEqual(info.realServer, "https://sync.example.nl")
+        XCTAssertTrue(info.offersRecoveryCode)
+        // Sync off has nothing to offer.
+        info.phase = .off
+        XCTAssertFalse(info.offersRecoveryCode)
     }
 
     // MARK: Stub

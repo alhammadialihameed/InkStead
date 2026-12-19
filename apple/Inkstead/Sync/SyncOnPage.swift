@@ -203,8 +203,8 @@ struct SyncOnPage: View {
     private var optionsSection: some View {
         Section {
             SyncStopToggle()
-            // Same Wi-Fi alone keeps no copy on a server, so there is no recovery code to show.
-            if !info.isSameWiFiOnly {
+            // Without a server no copy is kept to recover from, so there is no recovery code to show.
+            if info.offersRecoveryCode {
                 NavigationLink {
                     RecoveryCodeView(mode: .reveal)
                 } label: {
@@ -221,10 +221,18 @@ struct SyncOnPage: View {
             if AppLockController.shared.allowsSensitiveUI {
                 InkTapArea(inList: true, action: onMoveServer) {
                     HStack(spacing: Tokens.Spacing.s2) {
-                        SyncOptionLine(
-                            title: "Move to another server",
-                            detail: "Switch to another inkstead-sync server without losing notes"
-                        )
+                        // Without a server, the same page adds one.
+                        if info.realServer == nil {
+                            SyncOptionLine(
+                                title: "Add a server",
+                                detail: "Also sync through your own inkstead-sync server, without losing notes"
+                            )
+                        } else {
+                            SyncOptionLine(
+                                title: "Move to another server",
+                                detail: "Switch to another inkstead-sync server without losing notes"
+                            )
+                        }
                         Spacer(minLength: Tokens.Spacing.s2)
                         Image(systemName: "chevron.forward")
                             .font(.footnote.weight(.semibold))

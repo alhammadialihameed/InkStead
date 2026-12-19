@@ -56,6 +56,7 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.encryption.AppLockController
 import org.inkstead.app.encryption.AppLockGuards
 import org.inkstead.app.library.MoveServerResult
+import org.inkstead.app.library.TransportText
 import org.inkstead.app.library.MoveSyncServerValidation
 import org.inkstead.app.library.SyncErrors
 import org.inkstead.app.sync.DeviceAuth
@@ -71,7 +72,8 @@ import org.inkstead.inkdesign.InkTextField
  * Settings › Sync and devices › Move to another server (Flow 7, SYN-27).
  * Uploads the encrypted library to a new inkstead-sync server, reports any files not present
  * locally, optionally removes the copy on the old server, and offers a retry if old-server
- * deletion fails.
+ * deletion fails. A library without a server (Same Wi-Fi, cloud folders) adds one here: the
+ * same move, from no server, with nothing to delete.
  */
 @Composable
 fun MoveSyncServerDialog(
@@ -85,7 +87,11 @@ fun MoveSyncServerDialog(
     val appLocked = org.inkstead.app.design.LocalAppLocked.current || appLock.locked
     val scope = rememberCoroutineScope()
 
-    val currentServer = repository.syncStatus.server?.takeIf { it.isNotBlank() }
+    val currentServer = TransportText.serverOf(repository.syncStatus)
+    // Set when the move starts, so the result keeps saying "added" once the new server is the current one.
+    var startedWithoutServer by remember { mutableStateOf<Boolean?>(null) }
+    // No server yet: this dialog adds one.
+    val adds = startedWithoutServer ?: (currentServer == null)
     var server by rememberSaveable { mutableStateOf("") }
     var inviteToken by rememberSaveable { mutableStateOf("") }
     var deleteFromOldServer by rememberSaveable { mutableStateOf(true) }
@@ -107,9 +113,10 @@ fun MoveSyncServerDialog(
         if (!canMove) return
         val token = inviteToken.trim().ifEmpty { null }
         val shouldDeleteOld = deleteFromOldServer && currentServer != null
-        DeviceAuth.confirm(context, uiResources.getString(R.string.sync_move_server)) {
+        DeviceAuth.confirm(context, uiResources.getString(if (adds) R.string.sync_add_server else R.string.sync_move_server)) {
             if (!AppLockGuards.canMoveSyncServer(appLock.locked)) return@confirm
             errorMessage = null
+            startedWithoutServer = adds
             isMoving = true
             scope.launch {
                 runCatching {
@@ -166,7 +173,7 @@ fun MoveSyncServerDialog(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(
-                        stringResource(R.string.sync_move_server),
+                        stringResource(if (adds) R.string.sync_add_server else R.string.sync_move_server),
                         style = MaterialTheme.typography.titleLarge,
                         color = ink.onSurface,
                         modifier = Modifier.semantics { heading() },
@@ -192,7 +199,7 @@ fun MoveSyncServerDialog(
                     val outcome = result
                     if (outcome == null) {
                         Text(
-                            stringResource(R.string.sync_move_server_intro),
+                            stringResource(if (adds) R.string.sync_add_server_intro else R.string.sync_move_server_intro),
                             style = MaterialTheme.typography.bodyMedium,
                             color = ink.onSurfaceMuted,
                         )
@@ -201,7 +208,7 @@ fun MoveSyncServerDialog(
                         }
                         errorMessage?.let { msg ->
                             InkBanner(
-                                title = stringResource(R.string.sync_move_failed_title),
+                                title = stringResource(if (adds) R.string.sync_add_server_failed_title else R.string.sync_move_failed_title),
                                 kind = InkBannerKind.Danger,
                                 message = msg,
                                 modifier = Modifier.testTag("moveServerError"),
@@ -241,7 +248,8 @@ fun MoveSyncServerDialog(
                             modifier = Modifier.fillMaxWidth().testTag("moveServerInviteField"),
                         )
                         val switchEnabled = !isMoving && currentServer != null
-                        Row(
+                        // Adding a server leaves no old copy to remove.
+                        if (!adds) Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -273,13 +281,13 @@ fun MoveSyncServerDialog(
                             )
                         }
                         Text(
-                            stringResource(R.string.sync_move_asks_lock),
+                            stringResource(if (adds) R.string.sync_add_server_asks_lock else R.string.sync_move_asks_lock),
                             style = MaterialTheme.typography.bodySmall,
                             color = ink.onSurfaceMuted,
                         )
                     } else {
                         InkBanner(
-                            title = stringResource(R.string.sync_move_success_title),
+                            title = stringResource(if (adds) R.string.sync_add_server_success_title else R.string.sync_move_success_title),
                             kind = InkBannerKind.Success,
                             message = stringResource(R.string.sync_move_success_message, outcome.newServer),
                             modifier = Modifier.testTag("moveServerSuccess"),
@@ -369,7 +377,14 @@ fun MoveSyncServerDialog(
                             CircularProgressIndicator(Modifier.padding(end = Spacing.s2).size(18.dp), strokeWidth = 2.dp)
                         }
                         InkButton(
-                            text = stringResource(if (isMoving) R.string.sync_move_working else R.string.sync_move_submit),
+                            text = stringResource(
+                                when {
+                                    adds && isMoving -> R.string.sync_add_server_working
+                                    adds -> R.string.sync_add_server_submit
+                                    isMoving -> R.string.sync_move_working
+                                    else -> R.string.sync_move_submit
+                                },
+                            ),
                             onClick = ::startMove,
                             enabled = canMove,
                             modifier = Modifier.testTag("moveServerSubmit"),

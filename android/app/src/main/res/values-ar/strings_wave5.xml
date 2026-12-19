@@ -56,6 +56,15 @@
     <string name="sync_move_old_deleted_title">تمت إزالة النسخة من الخادم القديم</string>
     <string name="sync_move_working">جارٍ نقل المكتبة…</string>
     <string name="sync_move_submit">النقل إلى هذا الخادم</string>
+    <!-- Without a server, the same page adds one. -->
+    <string name="sync_add_server">إضافة خادم</string>
+    <string name="sync_add_server_detail">زامِن أيضًا عبر خادم inkstead-sync الخاص بك دون فقدان الملاحظات</string>
+    <string name="sync_add_server_intro">تواصل أجهزتك المزامنة كما تفعل الآن. ويُبقيها الخادم متزامنة أيضًا حين تكون بعيدة عن بعضها، ويجعل رمز الاسترداد يعمل.</string>
+    <string name="sync_add_server_asks_lock">تتطلب الإضافة التحقق ببصمة الإصبع أو الوجه أو قفل الشاشة أولاً.</string>
+    <string name="sync_add_server_working">جارٍ إضافة الخادم…</string>
+    <string name="sync_add_server_submit">إضافة هذا الخادم</string>
+    <string name="sync_add_server_success_title">تمت إضافة الخادم</string>
+    <string name="sync_add_server_failed_title">تعذرت إضافة هذا الخادم</string>
 
     <!-- Flow 7: Device details with fingerprint (SYN-07) -->
     <string name="sync_device_details_title">تفاصيل الجهاز</string>

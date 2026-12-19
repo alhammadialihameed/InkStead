@@ -52,17 +52,19 @@ class SyncTransportsTest {
     }
 
     @Test
-    fun sameWifiAloneOffersNoRecoveryCode() {
+    fun theRecoveryCodeIsOfferedOnlyWithAServer() {
         // Same Wi-Fi only, connected or not: no server keeps a recovery copy.
         val lan = status(TransportText.LAN_ONLY_SERVER).copy(configured = listOf(Transport.Lan))
-        assertTrue(TransportText.sameWifiOnly(lan))
-        assertTrue(TransportText.sameWifiOnly(status(TransportText.LAN_ONLY_SERVER, Transport.Lan)))
-        // A server next to Same Wi-Fi has one; so does a server alone.
-        assertFalse(TransportText.sameWifiOnly(status("https://a.example", Transport.Lan, Transport.Server)))
-        assertFalse(TransportText.sameWifiOnly(status("https://a.example", Transport.Server)))
-        // A cloud next to Same Wi-Fi is not Same Wi-Fi alone; neither is sync off.
-        assertFalse(TransportText.sameWifiOnly(lan.copy(configured = listOf(Transport.Lan, Transport.Dropbox))))
-        assertFalse(TransportText.sameWifiOnly(lan.copy(state = SyncState.Off)))
+        assertFalse(TransportText.offersRecoveryCode(lan))
+        assertFalse(TransportText.offersRecoveryCode(status(TransportText.LAN_ONLY_SERVER, Transport.Lan)))
+        // Cloud folders keep none either.
+        assertFalse(TransportText.offersRecoveryCode(status(null, Transport.Dropbox)))
+        assertFalse(TransportText.offersRecoveryCode(lan.copy(configured = listOf(Transport.Lan, Transport.WebDav))))
+        // A server, alone or next to the others, does.
+        assertTrue(TransportText.offersRecoveryCode(status("https://a.example", Transport.Lan, Transport.Server)))
+        assertTrue(TransportText.offersRecoveryCode(status("https://a.example", Transport.Server, Transport.GoogleDrive)))
+        // Sync off offers nothing.
+        assertFalse(TransportText.offersRecoveryCode(status("https://a.example", Transport.Server).copy(state = SyncState.Off)))
     }
 
     @Test

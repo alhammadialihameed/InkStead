@@ -229,7 +229,10 @@ export struct SyncSettingsView {
       initialProvider: this.pickProvider,
       onTurnedOn: () => {
         this.reload();
-        this.showRecovery();
+        // Only a server keeps a copy the code can bring back.
+        if (this.view.offersRecoveryCode()) {
+          this.showRecovery();
+        }
       }
     })
 
@@ -482,9 +485,12 @@ export struct SyncSettingsView {
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
       .accessibilityGroup(true)
       Divider().color(this.c().outline)
-      this.linkRow(IconPaths.key, $r('app.string.recovery_show'), $r('app.string.recovery_show_hint'),
-        'syncShowRecovery', () => this.showRecoveryAfterUnlock())
-      Divider().color(this.c().outline)
+      // Without a server no copy is kept to recover from, so there is no recovery code to show.
+      if (this.view.offersRecoveryCode()) {
+        this.linkRow(IconPaths.key, $r('app.string.recovery_show'), $r('app.string.recovery_show_hint'),
+          'syncShowRecovery', () => this.showRecoveryAfterUnlock())
+        Divider().color(this.c().outline)
+      }
       this.linkRow(IconPaths.info, $r('app.string.diagnostics'), $r('app.string.diagnostics_hint'),
         'syncDiagnostics', () => {
           this.diagOpen = true;
@@ -740,7 +746,7 @@ export struct SyncSettingsView {
     }
     this.reload();
     this.toast($r('app.string.cloud_connected_toast', name));
-    if (turnedOn) {
+    if (turnedOn && this.view.offersRecoveryCode()) {
       this.showRecovery();
     }
   }

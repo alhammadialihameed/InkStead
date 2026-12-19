@@ -250,12 +250,18 @@ extension SyncInfo {
     /// Whether the active ways include the same Wi-Fi.
     var isDirect: Bool { transports.contains(.lan) }
 
-    /// Whether Same Wi-Fi is the only way. The recovery code (SYN-08) brings a
-    /// library back from its server; with no server there is nothing to bring
-    /// it back from, so it is not offered.
-    var isSameWiFiOnly: Bool {
-        isEnabled && ways == [.lan] && (server == nil || server?.lowercased() == "lan")
+    /// The server's address; nil without a server, also for "lan" (Same Wi-Fi
+    /// only, or only cloud folders).
+    var realServer: String? {
+        guard isEnabled, let value = server?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !value.isEmpty, value.lowercased() != "lan" else { return nil }
+        return value
     }
+
+    /// The recovery code (SYN-08) brings a library back from its server. With
+    /// no server, over Same Wi-Fi or only cloud folders, there is nothing to
+    /// bring it back from, so it is not offered; it works once a server is added.
+    var offersRecoveryCode: Bool { realServer != nil }
 
     /// "Server · Same Wi-Fi": the active ways, in a fixed order.
     var transportSummary: String? {

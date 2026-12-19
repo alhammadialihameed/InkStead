@@ -56,6 +56,15 @@
     <string name="sync_move_old_deleted_title">Kopie op oude server verwijderd</string>
     <string name="sync_move_working">Bibliotheek verplaatsen…</string>
     <string name="sync_move_submit">Naar deze server verplaatsen</string>
+    <!-- Without a server, the same page adds one. -->
+    <string name="sync_add_server">Een server toevoegen</string>
+    <string name="sync_add_server_detail">Synchroniseer ook via je eigen inkstead-sync-server, zonder notities te verliezen</string>
+    <string name="sync_add_server_intro">Je apparaten blijven synchroniseren zoals nu. Een server houdt ze ook bij elkaar als ze niet in de buurt zijn, en laat je herstelcode werken.</string>
+    <string name="sync_add_server_asks_lock">Toevoegen vraagt eerst om je vingerafdruk, gezicht of schermvergrendeling.</string>
+    <string name="sync_add_server_working">Server toevoegen…</string>
+    <string name="sync_add_server_submit">Deze server toevoegen</string>
+    <string name="sync_add_server_success_title">Server toegevoegd</string>
+    <string name="sync_add_server_failed_title">Deze server toevoegen is mislukt</string>
 
     <!-- Flow 7: Device details with fingerprint (SYN-07) -->
     <string name="sync_device_details_title">Apparaatdetails</string>

@@ -27,6 +27,8 @@ enum MoveSyncServerValidation {
 /// Settings › Sync and devices › Move to another server (SYN-27).
 /// Uploads the encrypted library to a new inkstead-sync server, reports any
 /// files not present locally, and optionally deletes the copy on the old server.
+/// A library without a server (Same Wi-Fi, cloud folders) adds one here: the
+/// same move, from no server, with nothing to delete.
 struct MoveSyncServerView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
@@ -42,7 +44,11 @@ struct MoveSyncServerView: View {
     @State private var oldServerDeleteError: String?
     @State private var oldServerDeleted = false
 
-    private var currentServer: String? { store.syncInfo.server }
+    private var currentServer: String? { store.syncInfo.realServer }
+    /// Set when the move starts: the result keeps saying "added" once the new server is the current one.
+    @State private var startedWithoutServer: Bool?
+    /// No server yet: this page adds one.
+    private var adds: Bool { startedWithoutServer ?? (currentServer == nil) }
     private var serverURL: String { MoveSyncServerValidation.normalizedURL(server) }
     private var isSameAsCurrent: Bool {
         MoveSyncServerValidation.isSameServer(server, current: currentServer)
@@ -61,7 +67,7 @@ struct MoveSyncServerView: View {
                     formSections
                 }
             }
-            .navigationTitle(Text("Move to another server"))
+            .navigationTitle(adds ? Text("Add a server") : Text("Move to another server"))
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(isMoving || isRetryingDelete)
             .toolbar {
@@ -88,10 +94,12 @@ struct MoveSyncServerView: View {
     private var formSections: some View {
         Section {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s2) {
-                Text("Switch your sync server")
+                (adds ? Text("Sync through a server too") : Text("Switch your sync server"))
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(colors.onSurface)
-                Text("Your local notes, history and encryption keys stay intact. Your other devices switch automatically once the move finishes.")
+                (adds
+                    ? Text("Your devices keep syncing as they do now. A server also keeps them in step while they are apart, and makes your recovery code work.")
+                    : Text("Your local notes, history and encryption keys stay intact. Your other devices switch automatically once the move finishes."))
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                 if let currentServer, !currentServer.isEmpty {
@@ -105,7 +113,7 @@ struct MoveSyncServerView: View {
             Section {
                 InkBanner(
                     .danger,
-                    title: "Could not move to this server",
+                    title: adds ? LocalizedStringResource("Could not add this server") : LocalizedStringResource("Could not move to this server"),
                     message: LocalizedStringResource(stringLiteral: errorMessage)
                 )
                 .listRowInsets(EdgeInsets())
@@ -145,7 +153,7 @@ struct MoveSyncServerView: View {
             Text("New server")
         }
 
-        Section {
+        if !adds { Section {
             InkToggle(isOn: $deleteFromOldServer) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Remove copy on old server after moving")
@@ -158,20 +166,22 @@ struct MoveSyncServerView: View {
             }
             .disabled(isMoving || currentServer == nil)
             .accessibilityIdentifier("sync.move.deleteOld")
-        }
+        } }
 
         Section {
             InkButton(variant: .primary, action: moveServer) {
                 HStack(spacing: Tokens.Spacing.s2) {
                     if isMoving { ProgressView() }
-                    Text(isMoving ? LocalizedStringKey("Moving library…") : LocalizedStringKey("Move to this server"))
+                    Text(isMoving
+                        ? LocalizedStringKey(adds ? "Adding the server…" : "Moving library…")
+                        : LocalizedStringKey(adds ? "Add this server" : "Move to this server"))
                 }
                 .frame(maxWidth: .infinity)
             }
             .disabled(!canMove)
             .accessibilityIdentifier("sync.move.submit")
         } footer: {
-            Text("Moving asks for Face ID or your passcode first.")
+            adds ? Text("Adding asks for Face ID or your passcode first.") : Text("Moving asks for Face ID or your passcode first.")
         }
     }
 
@@ -182,7 +192,7 @@ struct MoveSyncServerView: View {
         Section {
             InkBanner(
                 .success,
-                title: "Moved to new server",
+                title: adds ? LocalizedStringResource("Server added") : LocalizedStringResource("Moved to new server"),
                 message: LocalizedStringResource(stringLiteral: L10n.tr("Now syncing with \(outcome.newServer)."))
             )
             .listRowInsets(EdgeInsets())
@@ -259,11 +269,13 @@ struct MoveSyncServerView: View {
         let targetURL = serverURL
         let token = inviteToken.trimmingCharacters(in: .whitespacesAndNewlines)
         let shouldDeleteOld = deleteFromOldServer && currentServer != nil
+        let adding = adds
 
         Task {
-            guard await DeviceOwner.confirm(reason: L10n.tr("Move to another server")) else { return }
+            guard await DeviceOwner.confirm(reason: adds ? L10n.tr("Add a server") : L10n.tr("Move to another server")) else { return }
             guard AppLockController.shared.allowsSensitiveUI else { return }
             errorMessage = nil
+            startedWithoutServer = adding
             isMoving = true
             defer { isMoving = false }
             do {

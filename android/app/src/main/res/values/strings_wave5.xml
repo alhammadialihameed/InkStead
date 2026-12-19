@@ -56,6 +56,15 @@
     <string name="sync_move_old_deleted_title">Removed copy on old server</string>
     <string name="sync_move_working">Moving library…</string>
     <string name="sync_move_submit">Move to this server</string>
+    <!-- Without a server, the same page adds one. -->
+    <string name="sync_add_server">Add a server</string>
+    <string name="sync_add_server_detail">Also sync through your own inkstead-sync server, without losing notes</string>
+    <string name="sync_add_server_intro">Your devices keep syncing as they do now. A server also keeps them in step while they are apart, and makes your recovery code work.</string>
+    <string name="sync_add_server_asks_lock">Adding asks for your fingerprint, face or screen lock first.</string>
+    <string name="sync_add_server_working">Adding the server…</string>
+    <string name="sync_add_server_submit">Add this server</string>
+    <string name="sync_add_server_success_title">Server added</string>
+    <string name="sync_add_server_failed_title">Could not add this server</string>
 
     <!-- Flow 7: Device details with fingerprint (SYN-07) -->
     <string name="sync_device_details_title">Device details</string>
