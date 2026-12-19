@@ -186,7 +186,7 @@ final class TasksFlow9Tests: XCTestCase {
         XCTAssertEqual(DayString.reminderValue(ReminderLater.tomorrow.date(from: now, calendar: calendar)), "2026-10-26 09:00")
     }
 
-    func testMissedRemindersAreOneRowPerOpenTask() {
+    func testMissedRemindersAreOneRowPerOpenTask() throws {
         TestLanguage.pinEnglish(for: self)
         func r(_ id: String, _ task: String, _ ms: Int64) -> ReminderEntry {
             ReminderEntry(id: id, taskID: task, title: task, body: "", path: "a.md", line: 0, fireAtMs: ms)
@@ -195,6 +195,14 @@ final class TasksFlow9Tests: XCTestCase {
                                             open: ["a", "b"])
         XCTAssertEqual(grouped.map(\.id), ["2", "3"])
         XCTAssertEqual(MissedReminders.title(3), KL.tr("3 missed reminders"))
+        XCTAssertEqual(MissedReminders.offKey(phone: false), "Your tablet was off when these were due.")
+        XCTAssertEqual(MissedReminders.offKey(phone: true), "Your iPhone was off when these were due.")
+        for language in ["nl", "ar"] {
+            let bundle = try XCTUnwrap(Bundle(path: XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))))
+            let text = bundle.localizedString(forKey: MissedReminders.offKey(phone: true), value: nil, table: KL.table)
+            XCTAssertNotEqual(text, MissedReminders.offKey(phone: true), language)
+            XCTAssertFalse(text.contains("tablet") || text.contains("اللوحي"), language)
+        }
     }
 
     func testNotificationBodySaysWhereAndWhen() throws {
