@@ -90,8 +90,8 @@ object LumenSync {
 }
 
 /**
- * The words of Add a device and Join that name a device. The classic words say "tablet" for both; in Lumen this one is
- * what it is and the other one is "your other device", since that may be a phone, a tablet or a computer.
+ * The words of Add a device and Join that name a device. Both say "device" for the other one, since that may be a
+ * phone, a tablet or a computer; in Lumen the eyebrow also names this one as what it is ("Set up this phone").
  */
 object LumenSyncWords {
     private val otherDevice: Map<Int, Int> = mapOf(

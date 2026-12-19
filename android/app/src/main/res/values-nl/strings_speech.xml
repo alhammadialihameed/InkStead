@@ -189,7 +189,7 @@
     <string name="voice_mic_off_body">Inkstead heeft de microfoon nodig om spraaknotities op te nemen. Je kunt hem aanzetten in Instellingen.</string>
     <string name="voice_release_send">Loslaten om te versturen</string>
     <string name="speech_first_title">Kies een spraakmodel</string>
-    <string name="speech_first_body">Transcripten worden op deze tablet gemaakt. Download één keer een model; daarna werkt het offline. Je kunt het later wijzigen in Instellingen › Audio en AI › Spraak.</string>
+    <string name="speech_first_body">Transcripten worden op dit apparaat gemaakt. Download één keer een model; daarna werkt het offline. Je kunt het later wijzigen in Instellingen › Audio en AI › Spraak.</string>
     <string name="speech_first_body_phone">Transcripten worden op deze telefoon gemaakt. Download één keer een model; daarna werkt het offline.</string>
     <string name="speech_first_loading">Modellen zoeken…</string>
     <string name="speech_first_wifi">Alleen downloaden via wifi</string>

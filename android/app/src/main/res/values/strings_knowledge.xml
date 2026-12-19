@@ -245,7 +245,7 @@
     <string name="kb_in_1_hour">In 1 hour</string>
     <string name="kb_tomorrow_9">Tomorrow, 9:00</string>
     <string name="kb_tomorrow_9_lower">tomorrow, 9:00</string>
-    <string name="kb_missed_body">Your tablet was off when these were due.</string>
+    <string name="kb_missed_body">Your device was off when these were due.</string>
     <string name="kb_open_tasks">Open Tasks</string>
     <string name="kb_all_later_hour">All later, 1 hour</string>
     <string name="kb_reminder">Reminder</string>
