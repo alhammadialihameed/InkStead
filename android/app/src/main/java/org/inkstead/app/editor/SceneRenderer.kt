@@ -14,6 +14,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.RenderNode
 import org.inkstead.app.ink.Affine
+import org.inkstead.app.ink.EinkInk
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.InkRect
 import org.inkstead.app.ink.PenTool
@@ -63,8 +64,15 @@ class ReplayFrame(
 /** The mark under stamped ink while the player is open (AUD-02), page pt. */
 class TapMarksFrame(val lines: List<org.inkstead.app.audio.TapLines.Line>, val glow: Boolean, val accent: Int)
 
-/** A committed stroke with its outline already turned into a Path (page coordinates). */
-class RenderStroke(val view: StrokeView, val path: Path, val argb: Int, val highlighter: Boolean)
+/**
+ * A committed stroke with its outline already turned into a Path (page coordinates). [argb] is the
+ * color it is drawn in; with [eInk] that is already e-ink mode's black or gray (EinkInk), and the
+ * stroke's other colors (a shape's fill, watercolor) follow when drawn.
+ */
+class RenderStroke(val view: StrokeView, val path: Path, val argb: Int, val highlighter: Boolean, val eInk: Boolean = false) {
+    /** The same stroke along [path], such as the part written up to a moment of playback. */
+    fun along(path: Path) = RenderStroke(view, path, argb, highlighter, eInk)
+}
 
 /**
  * The page's template, art and ink recorded once (page coordinates) and drawn again for every
@@ -172,8 +180,14 @@ object SceneRenderer {
         return (alpha shl 24) or (c and 0xFFFFFF)
     }
 
-    fun renderStroke(view: StrokeView) =
-        RenderStroke(view, pathOf(view.outline), argbOf(view), view.style.tool == PenTool.Highlighter)
+    /** [view] ready to draw; in e-ink mode ([eInk]) in black or gray, its stored color untouched. */
+    fun renderStroke(view: StrokeView, eInk: Boolean = false) = RenderStroke(
+        view,
+        pathOf(view.outline),
+        argbOf(view).let { if (eInk) EinkInk.stroke(it, view.style.tool) else it },
+        view.style.tool == PenTool.Highlighter,
+        eInk,
+    )
 
     private val scratchMatrix = ThreadLocal.withInitial { Matrix() }
 
@@ -368,7 +382,7 @@ object SceneRenderer {
         if (cv == null) for (stroke in s.strokes) {
             val rp = s.replay?.items?.get(stroke.view.id)
             if (rp != null && !rp.visible) continue
-            val r = s.replay?.partial?.get(stroke.view.id)?.let { RenderStroke(stroke.view, it, stroke.argb, stroke.highlighter) } ?: stroke
+            val r = s.replay?.partial?.get(stroke.view.id)?.let(stroke::along) ?: stroke
             val paint = if (r.highlighter && layer < 0) p.highlighter else p.fill
             var color = r.argb
             if (rp != null && rp.opacity < 0.999f) color = ((((color ushr 24) * rp.opacity).toInt()) shl 24) or (color and 0xFFFFFF)

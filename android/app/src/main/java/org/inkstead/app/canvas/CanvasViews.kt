@@ -111,6 +111,7 @@ fun ZoomWindowPane(
             InkIconButton(painterResource(R.drawable.ic_close), stringResource(R.string.close), onClose)
         }
         Box(Modifier.fillMaxWidth().height(220.dp)) {
+            val einkMode = org.inkstead.app.design.LocalEink.current
             CoverableAndroidView(
                 factory = { ctx ->
                     InkSurfaceView(ctx, settings).apply {
@@ -125,6 +126,7 @@ fun ZoomWindowPane(
                 },
                 update = { v ->
                     v.setColors(colors)
+                    v.eInk = einkMode
                     v.refresh()
                 },
                 onRelease = { v ->

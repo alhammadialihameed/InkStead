@@ -45,6 +45,7 @@ import org.inkstead.app.ink.EditorController
 import org.inkstead.app.ink.PageRecognition
 import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
+import org.inkstead.app.ink.EinkInk
 import org.inkstead.app.ink.EraserMode
 import org.inkstead.app.ink.InkColor
 import org.inkstead.app.ink.InkPoint
@@ -404,13 +405,21 @@ class InkSurfaceView(
     /** Draws the dry layer again, for example when the backdrop has new tiles. */
     fun refresh() = rebuildDry(force = true)
 
-    /** E-ink mode (M9): watercolor is a flat tint there (PEN-34 T7). */
+    /**
+     * E-ink mode (M9, UI-10): ink draws black and highlights gray (EinkInk), and watercolor is a
+     * flat tint (PEN-34 T7). The strokes keep their colors; only the drawing changes.
+     */
     var eInk: Boolean = false
         set(value) {
             if (field == value) return
             field = value
+            // The cached strokes carry the color they draw in.
+            pathCache.clear()
             rebuildDry(force = true)
         }
+
+    /** [argb] of the stroke being written with [tool], as this view shows it. */
+    private fun wetArgb(argb: Int, tool: PenTool): Int = if (eInk) EinkInk.stroke(argb, tool) else argb
 
     fun setColors(colors: CanvasColors) {
         if (colors == this.colors) return
@@ -997,7 +1006,7 @@ class InkSurfaceView(
         // The watercolor paint of new strokes, from the core, before the render thread draws them (PEN-34).
         WatercolorRenderer.prefetch(ordered, c.canvasPage, c.canvas?.geometry, LaserLook.isDark(colors.page), eInk)
         val keep = HashMap<StrokeView, RenderStroke>(ordered.size * 2)
-        val strokes = ordered.map { v -> pathCache[v] ?: SceneRenderer.renderStroke(v) }.onEach { keep[it.view] = it }
+        val strokes = ordered.map { v -> pathCache[v] ?: SceneRenderer.renderStroke(v, eInk) }.onEach { keep[it.view] = it }
         pathCache.clear()
         pathCache.putAll(keep)
         val moving = mode == Mode.MoveSelection || mode == Mode.ScaleSelection || mode == Mode.RotateSelection
@@ -1037,7 +1046,7 @@ class InkSurfaceView(
         val layers = c.scene.renderItems().map { li ->
             LayerDraw(
                 opacity = li.layer?.opacity ?: 1f,
-                items = li.order.map { item -> if (item is StrokeView) pathCache[item] ?: SceneRenderer.renderStroke(item).also { pathCache[item] = it } else item as CanvasObject },
+                items = li.order.map { item -> if (item is StrokeView) pathCache[item] ?: SceneRenderer.renderStroke(item, eInk).also { pathCache[item] = it } else item as CanvasObject },
             )
         }
         val guides = (gestures?.guides() ?: Overlay.Empty) + extraGuides?.invoke()
@@ -1047,7 +1056,7 @@ class InkSurfaceView(
             art = st.art,
             events = st.events,
             guides = guides,
-            preview = st.restylePreview.map { SceneRenderer.renderStroke(it) },
+            preview = st.restylePreview.map { SceneRenderer.renderStroke(it, eInk) },
             images = images,
             whiteboard = c.state.currentPage.isWhiteboard,
         )
@@ -1081,7 +1090,7 @@ class InkSurfaceView(
                     // A tilted pencil shows the wider line the tilt will give (Pencil T4).
                     val altitude = if (hasTilt(e)) StrokeInput.altitudeAzimuth(e.getAxisValue(MotionEvent.AXIS_TILT), e.orientation).first else StrokeInput.UNKNOWN
                     val width = PencilTilt.hoverWidth(c.state.tool.pen, style.width, altitude)
-                    val dot = HoverPreview.dot(pageX(e.x, e.y), pageY(e.x, e.y), width, InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), transform.scale, density)
+                    val dot = HoverPreview.dot(pageX(e.x, e.y), pageY(e.x, e.y), width, wetArgb(InkColor.toArgb(style.color), style.tool) and 0x99FFFFFF.toInt(), transform.scale, density)
                     hover = Overlay(listOf(dot))
                     renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
                 } else if (cc?.state?.prefs?.hoverPreview == true && c.state.tool == EditorTool.Eraser && !cc.state.readMode && penPointerId == NO_POINTER) {
@@ -1985,7 +1994,7 @@ class InkSurfaceView(
                 if (fill != null && fillNow != null) {
                     // The wet fill, with a dashed ring at the pen tip that shows the brush (PEN-32).
                     val style = c.state.styles[PenTool.Highlighter] ?: c.state.penStyle
-                    val argb = InkColor.toArgb(style.color)
+                    val argb = wetArgb(InkColor.toArgb(style.color), style.tool)
                     val last = pts.last()
                     renderWet(
                         WetFrame(
@@ -2008,7 +2017,7 @@ class InkSurfaceView(
                 val style = c.state.penStyle
                 // The grain the new part reaches, made here and not on the render thread (pencil T3).
                 wetGrain?.prepare(withTail, shaped.size, style.width, from = straightFrom)
-                val argb = InkColor.toArgb(style.color)
+                val argb = wetArgb(InkColor.toArgb(style.color), style.tool)
                 val alpha = (((argb ushr 24) and 0xFF) * PenDefaults.opacity(style.tool)).toInt()
                 val cc = canvasController
                 val overlay = if (cc != null) gestures?.inkMove(pts, outline, cc.penStyle(style), SystemClock.uptimeMillis()) else null
