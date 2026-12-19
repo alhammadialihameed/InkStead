@@ -18,13 +18,15 @@ enum MarkdownEditorMode: String, CaseIterable, Identifiable {
 /// Advanced. Both are app preferences on this device, keyed by the note's library path.
 struct MarkdownEditorModeStore {
     static let defaultKey = "markdown.editorMode"
+    /// The editor a device opens notes in before anyone chooses: Advanced, as on Android (#184).
+    static let fallback = MarkdownEditorMode.advanced
     static func overrideKey(_ path: String) -> String { "markdown.editorMode." + path }
 
     var defaults: UserDefaults = .standard
 
     /// The device default from More › Editor with "Use for every note", or Settings › Markdown.
     var deviceDefault: MarkdownEditorMode {
-        get { defaults.string(forKey: Self.defaultKey).flatMap(MarkdownEditorMode.init(rawValue:)) ?? .advanced }
+        get { defaults.string(forKey: Self.defaultKey).flatMap(MarkdownEditorMode.init(rawValue:)) ?? Self.fallback }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Self.defaultKey) }
     }
 

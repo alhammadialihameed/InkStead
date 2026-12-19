@@ -25,7 +25,7 @@ struct KnowledgeSettingsSection: View {
 /// Settings › Markdown: the editor new and opened notes use on this device (#184). A note
 /// switched on its own in More › Editor keeps its choice.
 struct MarkdownEditorSettingsSection: View {
-    @AppStorage(MarkdownEditorModeStore.defaultKey) private var editorMode = MarkdownEditorMode.advanced
+    @AppStorage(MarkdownEditorModeStore.defaultKey) private var editorMode = MarkdownEditorModeStore.fallback
 
     var body: some View {
         Section {
