@@ -2,7 +2,7 @@
 
 import XCTest
 
-/// The Simple and Advanced editors (#184, owner decision 10A): a new note opens in Simple, Advanced shows the
+/// The Simple and Advanced editors (#184, owner decision 10A): Simple, pinned at launch, has no marks; Advanced (the default) shows the
 /// Markdown with its views, the choice is kept per note, and Settings › Markdown sets the editor for every note.
 final class MarkdownModesUITests: XCTestCase {
     override func setUp() {

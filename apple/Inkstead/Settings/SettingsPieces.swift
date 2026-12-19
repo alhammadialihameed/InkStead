@@ -37,7 +37,7 @@ enum SettingsRestore {
             for (key, value) in markdownDefaults {
                 if let on = value as? Bool { knowledge.set(key, on) } else if let n = value as? Int { knowledge.set(key, n) }
             }
-            // The editor for new and opened notes is Simple again (#184); notes switched on
+            // The editor for new and opened notes is Advanced again (#184); notes switched on
             // their own keep their choice.
             MarkdownEditorModeStore(defaults: defaults).restoreDefault()
         case .audio:
