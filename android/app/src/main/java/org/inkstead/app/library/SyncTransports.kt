@@ -174,6 +174,12 @@ object TransportText {
     fun offersRecoveryCode(status: SyncStatus): Boolean =
         status.isOn && serverOf(status) != null && !status.secretsUnavailable
 
+    /**
+     * Adding a device needs this device's running sync (a pairing offer). With the keys missing
+     * or not readable yet there is none, so Add device is not offered.
+     */
+    fun canAddDevice(status: SyncStatus): Boolean = status.isOn && !status.secretsMissing && !status.secretsUnavailable
+
     /** The real server address, or null for none and for "Same Wi-Fi only". */
     fun serverOf(status: SyncStatus): String? =
         status.server?.trim()?.takeIf { it.isNotEmpty() && !it.equals(LAN_ONLY_SERVER, ignoreCase = true) }

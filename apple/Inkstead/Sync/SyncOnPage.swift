@@ -136,23 +136,25 @@ struct SyncOnPage: View {
                     }
                 }
             }
-            InkTapArea(inList: true, action: onAddDevice) {
-                if LumenSync.isOn {
-                    LumenAddDeviceLabel()
-                } else {
-                    Label {
-                        Text("Add a device")
-                            .foregroundStyle(colors.accent)
-                    } icon: {
-                        Image(systemName: "plus")
-                            .foregroundStyle(colors.accent)
+            if info.canAddDevice {
+                InkTapArea(inList: true, action: onAddDevice) {
+                    if LumenSync.isOn {
+                        LumenAddDeviceLabel()
+                    } else {
+                        Label {
+                            Text("Add a device")
+                                .foregroundStyle(colors.accent)
+                        } icon: {
+                            Image(systemName: "plus")
+                                .foregroundStyle(colors.accent)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-                    .contentShape(Rectangle())
                 }
+                .accessibilityIdentifier("sync.addDevice")
             }
-            .accessibilityIdentifier("sync.addDevice")
         } header: {
             if LumenSync.isOn {
                 HStack {

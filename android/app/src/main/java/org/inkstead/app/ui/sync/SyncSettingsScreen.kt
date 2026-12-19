@@ -455,7 +455,7 @@ private fun SyncOn(
                                 }
                             }
                         }
-                        if (!lumen) {
+                        if (!lumen && TransportText.canAddDevice(status)) {
                             if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
                             NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
                         }

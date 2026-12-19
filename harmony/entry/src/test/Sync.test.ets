@@ -92,6 +92,18 @@ export default function syncTest() {
       expect(v.offersRecoveryCode()).assertFalse();
     });
 
+    it('addsADeviceOnlyWithReadableKeys', 0, () => {
+      const v = new SyncView();
+      expect(v.canAddDevice()).assertFalse();
+      v.state = 'online';
+      expect(v.canAddDevice()).assertTrue();
+      v.secretsUnavailable = true;
+      expect(v.canAddDevice()).assertFalse();
+      v.secretsUnavailable = false;
+      v.secretsMissing = true;
+      expect(v.canAddDevice()).assertFalse();
+    });
+
     it('restoresWithTheRecoveryCodeOnlyWithAServer', 0, () => {
       const v = new SyncView();
       v.state = 'error';

@@ -140,7 +140,7 @@ fun LumenSyncStatusCard(
             ) else TonalAction(
                 stringResource(R.string.lumen_sync_now), onSyncNow, Modifier.testTag("lumenSyncNow"), R.drawable.ic_syncing,
             )
-            TonalAction(
+            if (org.inkstead.app.library.TransportText.canAddDevice(status)) TonalAction(
                 stringResource(R.string.sync_add_device), onAddDevice, Modifier.testTag("lumenSyncAddDevice"), R.drawable.ic_plus,
             )
         }

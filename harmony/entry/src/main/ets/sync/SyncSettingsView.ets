@@ -423,25 +423,27 @@ export struct SyncSettingsView {
         }
         this.deviceRow(d)
       }, (d: DeviceInfo) => `${d.id}|${d.lastSeenMs}`)
-      if (this.devices.length > 0) {
+      if (this.devices.length > 0 && this.view.canAddDevice()) {
         Divider().color(this.c().outline)
       }
-      Row({ space: Spacing.s3 }) {
-        InkIcon({ path: IconPaths.plus, color: this.c().accent })
-        Text($r('app.string.add_device'))
-          .fontSize(TypeSize.body)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().accent)
-          .layoutWeight(1)
+      if (this.view.canAddDevice()) {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.plus, color: this.c().accent })
+          Text($r('app.string.add_device'))
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().accent)
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+        .onClick(() => {
+          this.pairAnswer = false;
+          this.pairOpen = true;
+        })
+        .id('syncAddDevice')
       }
-      .width('100%')
-      .constraintSize({ minHeight: Size.hitTarget })
-      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-      .onClick(() => {
-        this.pairAnswer = false;
-        this.pairOpen = true;
-      })
-      .id('syncAddDevice')
     }
     .width('100%')
     .borderRadius(Radius.l)

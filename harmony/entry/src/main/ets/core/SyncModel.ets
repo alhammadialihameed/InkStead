@@ -95,6 +95,11 @@ export class SyncView {
     return this.isOn() && server.length > 0 && server !== 'lan' && !this.secretsUnavailable;
   }
 
+  /** Adding a device needs this device's running sync; with the keys missing or not readable yet there is none. */
+  canAddDevice(): boolean {
+    return this.isOn() && !this.secretsMissing && !this.secretsUnavailable;
+  }
+
   /**
    * With this device's keys gone (secretsMissing, sync not running) the core still names the server from the
    * library's sync settings: only then can the recovery code bring it back. Without one, sync is turned off here and

@@ -264,6 +264,10 @@ extension SyncInfo {
     /// Before the first unlock the keys cannot be read, and the code with them.
     var offersRecoveryCode: Bool { realServer != nil && !secretsUnavailable }
 
+    /// Adding a device needs this device's running sync (a pairing offer).
+    /// With the keys missing or not readable yet there is none.
+    var canAddDevice: Bool { isEnabled && !secretsMissing && !secretsUnavailable }
+
     /// With this device's keys gone (`secretsMissing`, sync not running) the
     /// core still names the server from the library's sync settings: only then
     /// can a recovery code bring the library back. Without one, sync is turned

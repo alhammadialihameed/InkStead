@@ -195,6 +195,19 @@ final class TransportTests: XCTestCase {
         XCTAssertFalse(info.offersRecoveryCode)
     }
 
+    /// Adding a device needs this device's running sync: not with the keys missing or not readable yet.
+    func testAddDeviceNeedsReadableKeys() {
+        var info = SyncInfo.off
+        XCTAssertFalse(info.canAddDevice)
+        info.phase = .online
+        XCTAssertTrue(info.canAddDevice)
+        info.secretsUnavailable = true
+        XCTAssertFalse(info.canAddDevice)
+        info.secretsUnavailable = false
+        info.secretsMissing = true
+        XCTAssertFalse(info.canAddDevice)
+    }
+
     /// With this device's keys gone, the recovery code is the way back only when the library has a server (SYN-08).
     func testMissingKeysRestoreWithTheCodeOnlyWithAServer() {
         var info = SyncInfo.off

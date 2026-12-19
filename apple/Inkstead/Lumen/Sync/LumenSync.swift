@@ -178,7 +178,7 @@ struct LumenSyncStatusCard: View {
         }
         .disabled(info.phase == .offline && !info.isDirect)
         .accessibilityIdentifier("sync.syncNow")
-        if isHero {
+        if isHero && info.canAddDevice {
             InkButton(variant: .secondary, action: onAddDevice) {
                 actionLabel("Add a device", symbol: "plus")
             }
