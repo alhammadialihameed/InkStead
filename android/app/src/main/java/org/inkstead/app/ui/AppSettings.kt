@@ -664,6 +664,10 @@ class AppSettings(private val prefs: SharedPreferences?) {
             KEY_ANNOUNCE_TOOL, KEY_ANNOUNCE_REMOTE, KEY_READ_HANDWRITING,
         )
 
+        /** Every synced key [applySynced] reads. The app frame fetches exactly these, so none is read without being fetched. */
+        val READ_SYNCED_KEYS: List<String>
+            get() = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE, org.inkstead.app.display.DisplaySettings.EYE_COMFORT_KEY) + SYNCED_KEYS
+
         /** This device's settings file, for readers outside Compose such as the page's touch input. */
         fun prefs(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
