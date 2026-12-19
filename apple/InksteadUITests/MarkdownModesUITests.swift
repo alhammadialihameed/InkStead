@@ -257,7 +257,7 @@ final class MarkdownModesUITests: XCTestCase {
         XCTAssertFalse(isSimple(app), "a new note did not open in the editor from Settings")
         back(app)
 
-        // Back to Simple, the default, for the next run.
+        // Back to Simple, which the other tests here start from, for the next run.
         openMarkdownSettings(app)
         element(app, "settings.markdownEditor").buttons["Simple"].firstMatch.tap()
         XCTAssertTrue(element(app, "settings.markdownEditor").buttons["Simple"].firstMatch.isSelected, "Simple not chosen")
