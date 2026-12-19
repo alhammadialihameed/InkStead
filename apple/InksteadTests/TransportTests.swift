@@ -166,6 +166,27 @@ final class TransportTests: XCTestCase {
         XCTAssertNil(info.transportSummary)
     }
 
+    /// Same Wi-Fi alone keeps no copy on a server, so the recovery code is not offered there.
+    func testSameWiFiAloneOffersNoRecoveryCode() {
+        var info = SyncInfo.off
+        info.phase = .offline
+        info.server = "lan"
+        info.configured = [.lan]
+        XCTAssertTrue(info.isSameWiFiOnly)
+        info.server = nil
+        info.transports = [.lan]
+        XCTAssertTrue(info.isSameWiFiOnly)
+        // A server or a cloud next to it, or sync off, is not Same Wi-Fi alone.
+        var server = info
+        server.server = "https://sync.example.nl"
+        server.transports = [.server, .lan]
+        XCTAssertFalse(server.isSameWiFiOnly)
+        var cloud = info
+        cloud.configured = [.lan, .dropbox]
+        XCTAssertFalse(cloud.isSameWiFiOnly)
+        XCTAssertFalse(SyncInfo.off.isSameWiFiOnly)
+    }
+
     // MARK: Stub
 
     func testStubLanOnlyKeepsItsWayWithNoDeviceNearby() throws {

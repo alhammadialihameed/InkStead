@@ -52,6 +52,20 @@ class SyncTransportsTest {
     }
 
     @Test
+    fun sameWifiAloneOffersNoRecoveryCode() {
+        // Same Wi-Fi only, connected or not: no server keeps a recovery copy.
+        val lan = status(TransportText.LAN_ONLY_SERVER).copy(configured = listOf(Transport.Lan))
+        assertTrue(TransportText.sameWifiOnly(lan))
+        assertTrue(TransportText.sameWifiOnly(status(TransportText.LAN_ONLY_SERVER, Transport.Lan)))
+        // A server next to Same Wi-Fi has one; so does a server alone.
+        assertFalse(TransportText.sameWifiOnly(status("https://a.example", Transport.Lan, Transport.Server)))
+        assertFalse(TransportText.sameWifiOnly(status("https://a.example", Transport.Server)))
+        // A cloud next to Same Wi-Fi is not Same Wi-Fi alone; neither is sync off.
+        assertFalse(TransportText.sameWifiOnly(lan.copy(configured = listOf(Transport.Lan, Transport.Dropbox))))
+        assertFalse(TransportText.sameWifiOnly(lan.copy(state = SyncState.Off)))
+    }
+
+    @Test
     fun lanOnlyHasNoServer() {
         assertNull(TransportText.serverOf(status(TransportText.LAN_ONLY_SERVER, Transport.Lan)))
         assertNull(TransportText.serverOf(status("LAN")))

@@ -165,6 +165,12 @@ object TransportText {
     /** True when the library is set up to sync through [provider], connected or not. */
     fun usesCloud(status: SyncStatus, provider: CloudProvider): Boolean = transportOf(provider) in ways(status)
 
+    /**
+     * True when Same Wi-Fi is the only way. The recovery code (SYN-08) brings a library back from
+     * its server, and with no server there is nothing to bring it back from, so it is not offered.
+     */
+    fun sameWifiOnly(status: SyncStatus): Boolean = serverOf(status) == null && ways(status) == listOf(Transport.Lan)
+
     /** The real server address, or null for none and for "Same Wi-Fi only". */
     fun serverOf(status: SyncStatus): String? =
         status.server?.trim()?.takeIf { it.isNotEmpty() && !it.equals(LAN_ONLY_SERVER, ignoreCase = true) }

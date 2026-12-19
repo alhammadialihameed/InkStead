@@ -203,12 +203,15 @@ struct SyncOnPage: View {
     private var optionsSection: some View {
         Section {
             SyncStopToggle()
-            NavigationLink {
-                RecoveryCodeView(mode: .reveal)
-            } label: {
-                SyncOptionLine(title: "Recovery code", detail: "For when you no longer have your other devices")
+            // Same Wi-Fi alone keeps no copy on a server, so there is no recovery code to show.
+            if !info.isSameWiFiOnly {
+                NavigationLink {
+                    RecoveryCodeView(mode: .reveal)
+                } label: {
+                    SyncOptionLine(title: "Recovery code", detail: "For when you no longer have your other devices")
+                }
+                .accessibilityIdentifier("sync.recoveryCode")
             }
-            .accessibilityIdentifier("sync.recoveryCode")
             NavigationLink {
                 DiagnosticsView()
             } label: {

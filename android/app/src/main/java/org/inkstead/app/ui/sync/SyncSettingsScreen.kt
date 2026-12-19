@@ -91,6 +91,7 @@ import org.inkstead.app.library.SyncMethod
 import org.inkstead.app.library.SyncPick
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncWays
+import org.inkstead.app.library.TransportText
 import org.inkstead.app.lumen.sync.LumenSyncDeviceRow
 import org.inkstead.app.lumen.sync.LumenSyncKeyMissingCard
 import org.inkstead.app.lumen.sync.LumenSyncOffCard
@@ -463,8 +464,11 @@ private fun SyncOn(
                             )
                             HorizontalDivider(color = ink.outline)
                         }
-                        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery", LumenTileHue.Navy)
-                        HorizontalDivider(color = ink.outline)
+                        // Same Wi-Fi alone keeps no copy on a server, so there is no recovery code to show.
+                        if (!TransportText.sameWifiOnly(status)) {
+                            NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery", LumenTileHue.Navy)
+                            HorizontalDivider(color = ink.outline)
+                        }
                         NavRow(R.drawable.ic_server, stringResource(R.string.sync_move_server), stringResource(R.string.sync_move_server_detail), { moveServer = true }, "syncMoveServer", LumenTileHue.Slate)
                         HorizontalDivider(color = ink.outline)
                         NavRow(R.drawable.ic_info, stringResource(R.string.diag_title), stringResource(R.string.sync_diagnostics_detail), onDiagnostics, "syncDiagnostics", LumenTileHue.Gray)
