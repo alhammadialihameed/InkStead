@@ -1,6 +1,30 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Both screens show the same code. Tap Add on the other device." : {
+      "comment" : "Join a library on iPhone: step 3.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعرض الشاشتان الرمز نفسه. اضغط إضافة على الجهاز الآخر."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both screens show the same code. Tap Add on the other device."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beide schermen tonen dezelfde code. Tik op Toevoegen op het andere apparaat."
+          }
+        }
+      }
+    },
     "Does the other device show this code?" : {
       "comment" : "Add a device on iPhone: asked over the six digits both devices show.",
       "extractionState" : "manual",
@@ -21,6 +45,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toont het andere apparaat deze code?"
+          }
+        }
+      }
+    },
+    "Hold the devices about 30 cm apart." : {
+      "comment" : "Join a library on iPhone: step 2 with the camera.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أبقِ الجهازين على بعد 30 سم تقريبًا."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the devices about 30 cm apart."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd de apparaten ongeveer 30 cm uit elkaar."
           }
         }
       }
@@ -49,6 +97,54 @@
         }
       }
     },
+    "On your other device, open Settings › Sync and devices" : {
+      "comment" : "Join a library on iPhone: step 1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على جهازك الآخر، افتح الإعدادات › المزامنة والأجهزة"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your other device, open Settings › Sync and devices"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open op je andere apparaat Instellingen › Synchronisatie en apparaten"
+          }
+        }
+      }
+    },
+    "On your other device, tap Use six words under the code. Type them here in the same order." : {
+      "comment" : "Join a library on iPhone: over the six word fields.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على جهازك الآخر، اضغط «استخدم ست كلمات» أسفل الرمز. اكتبها هنا بالترتيب نفسه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your other device, tap Use six words under the code. Type them here in the same order."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tik op je andere apparaat op Gebruik zes woorden onder de code. Typ ze hier in dezelfde volgorde."
+          }
+        }
+      }
+    },
     "Open Inkstead on the new device" : {
       "comment" : "Add a device on iPhone: step 1. The new device can be a phone, tablet or Mac.",
       "extractionState" : "manual",
@@ -69,6 +165,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Inkstead op het nieuwe apparaat"
+          }
+        }
+      }
+    },
+    "Pair with your other device" : {
+      "comment" : "Join a library on iPhone: the title. The other device can be a phone, tablet or Mac.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اقترن بجهازك الآخر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair with your other device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koppel met je andere apparaat"
+          }
+        }
+      }
+    },
+    "Point at the code on your other device" : {
+      "comment" : "Join a library on iPhone: over the camera.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وجّه الكاميرا إلى الرمز على جهازك الآخر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point at the code on your other device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richt op de code op je andere apparaat"
           }
         }
       }
@@ -97,6 +241,30 @@
         }
       }
     },
+    "Set up this device" : {
+      "comment" : "Join a library on iPhone: the small heading over the steps.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعداد هذا الجهاز"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up this device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit apparaat instellen"
+          }
+        }
+      }
+    },
     "Sync and devices" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -116,6 +284,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synchronisatie en apparaten"
+          }
+        }
+      }
+    },
+    "Type the six words from your other device" : {
+      "comment" : "Join a library on iPhone: step 2 without the camera.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتب الكلمات الست من جهازك الآخر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type the six words from your other device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typ de zes woorden van je andere apparaat"
           }
         }
       }
@@ -210,6 +402,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Controleer de verbinding in Diagnostiek."
+          }
+        }
+      }
+    },
+    "Waiting for you to tap Add on your other device" : {
+      "comment" : "Join a library on iPhone: while the other device has not said yes yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في انتظار أن تضغط إضافة على جهازك الآخر"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for you to tap Add on your other device"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wacht tot je op Toevoegen tikt op je andere apparaat"
+          }
+        }
+      }
+    },
+    "Your other device shows this code too:" : {
+      "comment" : "Join a library on iPhone: over the six digits both devices show.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض جهازك الآخر هذا الرمز أيضًا:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your other device shows this code too:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je andere apparaat toont deze code ook:"
           }
         }
       }

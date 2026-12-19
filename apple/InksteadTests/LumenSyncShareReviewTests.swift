@@ -48,6 +48,27 @@ final class LumenSyncShareReviewTests: XCTestCase {
         XCTAssertFalse(LumenSyncWords.usesDevice(lumen: false, idiom: .phone), "the classic words stay with the flag off")
     }
 
+    func testJoinALibrarySaysDeviceOnAnIPhone() throws {
+        XCTAssertEqual(LumenSyncWords.joinWords("Set up this tablet", device: "Set up this device", usesDevice: false),
+                       LocalizedStringKey("Set up this tablet"), "an iPad keeps the tablet words")
+        XCTAssertEqual(LumenSyncWords.joinWords("Set up this tablet", device: "Set up this device", usesDevice: true),
+                       LocalizedStringKey(LumenSyncStrings.tr("Set up this device")))
+        let keys = ["Set up this device", "Pair with your other device", "On your other device, open Settings › Sync and devices",
+                    "Type the six words from your other device", "Hold the devices about 30 cm apart.",
+                    "Both screens show the same code. Tap Add on the other device.", "Your other device shows this code too:",
+                    "Waiting for you to tap Add on your other device", "Point at the code on your other device",
+                    "On your other device, tap Use six words under the code. Type them here in the same order."]
+        for language in ["en", "nl", "ar"] {
+            let bundle = try XCTUnwrap(Bundle(path: XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))))
+            for key in keys {
+                let text = bundle.localizedString(forKey: key, value: nil, table: LumenSyncStrings.table)
+                if language != "en" { XCTAssertNotEqual(text, key, "\(language): \(key)") }
+                XCTAssertFalse(text.localizedCaseInsensitiveContains("tablet"), "\(language): \(key)")
+                XCTAssertFalse(text.contains("اللوحي"), "\(language): \(key)")
+            }
+        }
+    }
+
     func testTheCountdownWaitIsALineOfItsOwn() throws {
         for language in ["en", "nl", "ar"] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
