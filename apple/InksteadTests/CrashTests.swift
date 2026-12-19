@@ -46,6 +46,13 @@ final class CrashTests: XCTestCase {
         }
     }
 
+    /// Every test run starts and stops the host, often within seconds. Counted as early crashes, two short runs put
+    /// the next one in safe mode, and the tests of what safe mode skips failed (SyncStoreTests).
+    func testTheTestHostKeepsNoLaunchHistory() {
+        XCTAssertNil(CrashCenter.shared.backend)
+        XCTAssertFalse(SafeMode.active)
+    }
+
     func testEndpointsReadBackAsTheCoreStoresThem() {
         XCTAssertEqual(CrashEndpoint.parse(nil), CrashEndpoint())
         let mail = CrashEndpoint(kind: .email, address: "me@example.org")
