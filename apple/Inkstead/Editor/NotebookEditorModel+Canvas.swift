@@ -906,7 +906,11 @@ extension NotebookEditorModel {
                 "src": src, "alt": "", "opacity": 1, "flipH": false, "flipV": false,
                 "locked": settings.lockImagesOnPlace,
             ])
-            if addObject(json) != nil { addedToast(CanvasL10n.tr("Image added")) }
+            guard addObject(json) != nil else { return }
+            // "Image added" once the page with it is written, not before (#1223).
+            saveNow { [weak self] saved in
+                if saved { self?.addedToast(CanvasL10n.tr("Image added")) }
+            }
         } catch {
             report(error)
         }
