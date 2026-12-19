@@ -1067,7 +1067,9 @@ class InkSurfaceView(
             MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
                 if (penPointerId == NO_POINTER) presence?.pointer(pageX(e.x, e.y), pageY(e.x, e.y), presenceTool(c.state.tool))
                 val cc = canvasController
-                val showTip = cc?.state?.prefs?.hoverPreview == true && c.state.tool.pen != null && !cc.state.readMode
+                // Not in e-ink mode: every hover move would be a refresh of the panel, also between strokes.
+                val preview = cc?.state?.prefs?.hoverPreview == true && !eInk
+                val showTip = preview && c.state.tool.pen != null && !cc.state.readMode
                 val g = gestures
                 if (c.state.tool == EditorTool.Laser && g != null && penPointerId == NO_POINTER) {
                     // The laser's dot follows the hovering pen (Laser T5).
@@ -1084,7 +1086,7 @@ class InkSurfaceView(
                     val dot = HoverPreview.dot(pageX(e.x, e.y), pageY(e.x, e.y), width, InkColor.toArgb(style.color) and 0x99FFFFFF.toInt(), transform.scale, density)
                     hover = Overlay(listOf(dot))
                     renderWet(WetFrame(transform, colors = colors, density = density, overlay = hover))
-                } else if (cc?.state?.prefs?.hoverPreview == true && c.state.tool == EditorTool.Eraser && !cc.state.readMode && penPointerId == NO_POINTER) {
+                } else if (preview && c.state.tool == EditorTool.Eraser && !cc.state.readMode && penPointerId == NO_POINTER) {
                     // The eraser shows its circle before it touches (Eraser T5).
                     val ring = HoverPreview.eraserRing(pageX(e.x, e.y), pageY(e.x, e.y), c.state.eraserSize, colors.accent, transform.scale, density)
                     hover = Overlay(listOf(ring))
@@ -2340,7 +2342,8 @@ class InkSurfaceView(
         val start = SystemClock.uptimeMillis()
         val step = object : Runnable {
             override fun run() {
-                val f = ((SystemClock.uptimeMillis() - start) / PAGE_TURN_MS.toFloat()).coerceIn(0f, 1f)
+                // E-ink mode: one step, as each frame of the move would be a refresh of the panel.
+                val f = if (eInk) 1f else ((SystemClock.uptimeMillis() - start) / PAGE_TURN_MS.toFloat()).coerceIn(0f, 1f)
                 val eased = 1f - (1f - f) * (1f - f) * (1f - f)
                 setTransform(from.pan(dx * eased, dy * eased))
                 if (f < 1f) {
@@ -2613,7 +2616,7 @@ class InkSurfaceView(
         val start = SystemClock.uptimeMillis()
         val step = object : Runnable {
             override fun run() {
-                val f = ((SystemClock.uptimeMillis() - start) / ZOOM_ANIMATION_MS.toFloat()).coerceIn(0f, 1f)
+                val f = if (eInk) 1f else ((SystemClock.uptimeMillis() - start) / ZOOM_ANIMATION_MS.toFloat()).coerceIn(0f, 1f)
                 val eased = 1f - (1f - f) * (1f - f) * (1f - f)
                 val scale = from.scale + (target - from.scale) * eased
                 setTransform(from.zoom(scale / from.scale, sx, sy, minOf(from.scale, target), maxOf(from.scale, target)))
