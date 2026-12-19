@@ -288,7 +288,8 @@ fun SyncSettingsScreen(
         content = body,
     )
     recovery?.let { RecoveryCodeDialog(it, onSaved = { recovery = null }) }
-    if (addDevice && status.isOn) AddDeviceDialog(repository, onDismiss = { addDevice = false })
+    // Also when a shortcut such as the library's ready card asks for it: without readable keys there is nothing to pair with.
+    if (addDevice && TransportText.canAddDevice(status)) AddDeviceDialog(repository, onDismiss = { addDevice = false })
     if (!lumen && diagnostics) DiagnosticsDialog(repository, coreVersion, onDismiss = { diagnostics = false })
 }
 
