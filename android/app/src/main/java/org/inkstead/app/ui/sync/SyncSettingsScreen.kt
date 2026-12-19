@@ -91,6 +91,7 @@ import org.inkstead.app.library.SyncMethod
 import org.inkstead.app.library.SyncPick
 import org.inkstead.app.library.SyncText
 import org.inkstead.app.library.SyncWays
+import org.inkstead.app.library.TransportText
 import org.inkstead.app.lumen.sync.LumenSyncDeviceRow
 import org.inkstead.app.lumen.sync.LumenSyncKeyMissingCard
 import org.inkstead.app.lumen.sync.LumenSyncOffCard
@@ -182,9 +183,29 @@ fun SyncSettingsScreen(
                     .padding(horizontal = if (mainPage && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 32.dp else Spacing.s4, vertical = Spacing.s4),
             ) {
                 when (page) {
-                    // ADR 0002: this device's keys are gone from the Keystore; the recovery code brings it back in.
+                    // ADR 0002: this device's keys are gone from the Keystore. With a server the recovery code brings
+                    // it back in; without one (SYN-08) there is nothing to restore from, so sync is turned off here
+                    // and set up again from another device.
                     SyncPage.Main -> if (status.secretsMissing) {
-                        if (lumen) LumenSyncKeyMissingCard(onRecover = { page = SyncPage.Recover }) else KeysMissing(onRecover = { page = SyncPage.Recover })
+                        val withCode = TransportText.serverOf(status) != null
+                        var confirmsOff by remember { mutableStateOf(false) }
+                        val wayBack: () -> Unit = if (withCode) { { page = SyncPage.Recover } } else { { confirmsOff = true } }
+                        if (lumen) LumenSyncKeyMissingCard(withCode, wayBack) else KeysMissing(withCode, wayBack)
+                        if (confirmsOff) {
+                            ConfirmDialog(
+                                title = stringResource(R.string.sync_turn_off),
+                                text = stringResource(R.string.sync_turn_off_text),
+                                confirmLabel = stringResource(R.string.sync_turn_off_confirm),
+                                onDismiss = { confirmsOff = false },
+                                onConfirm = {
+                                    confirmsOff = false
+                                    scope.launch {
+                                        runCatching { repository.io { disableSync() } }.onFailure(::failed)
+                                        repository.refreshSync()
+                                    }
+                                },
+                            )
+                        }
                     } else if (status.isOn) {
                         SyncOn(
                             repository = repository,
@@ -268,7 +289,8 @@ fun SyncSettingsScreen(
         content = body,
     )
     recovery?.let { RecoveryCodeDialog(it, onSaved = { recovery = null }) }
-    if (addDevice && status.isOn) AddDeviceDialog(repository, onDismiss = { addDevice = false })
+    // Also when a shortcut such as the library's ready card asks for it: without readable keys there is nothing to pair with.
+    if (addDevice && TransportText.canAddDevice(status)) AddDeviceDialog(repository, onDismiss = { addDevice = false })
     if (!lumen && diagnostics) DiagnosticsDialog(repository, coreVersion, onDismiss = { diagnostics = false })
 }
 
@@ -436,7 +458,7 @@ private fun SyncOn(
                                 }
                             }
                         }
-                        if (!lumen) {
+                        if (!lumen && TransportText.canAddDevice(status)) {
                             if (ordered.isNotEmpty()) HorizontalDivider(color = ink.outline)
                             NavRow(R.drawable.ic_plus, stringResource(R.string.sync_add_device), null, onAddDevice, "syncAddDeviceRow")
                         }
@@ -465,13 +487,25 @@ private fun SyncOn(
                             )
                             HorizontalDivider(color = ink.outline)
                         }
-                        NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery", LumenTileHue.Navy)
-                        HorizontalDivider(color = ink.outline)
+                        // Without a server no copy is kept to recover from, so there is no recovery code to show.
+                        if (TransportText.offersRecoveryCode(status)) {
+                            NavRow(R.drawable.ic_lock, stringResource(R.string.sync_show_recovery), stringResource(R.string.sync_show_recovery_detail), onRecovery, "syncShowRecovery", LumenTileHue.Navy)
+                            HorizontalDivider(color = ink.outline)
+                        }
                         // A device that started its own library first still joins the one on the other device; the
                         // library it has now stays on this device (InkRepository.finishJoin).
                         NavRow(R.drawable.ic_device, stringResource(R.string.sync_join_title), stringResource(R.string.sync_join_switch_detail), onJoin, "syncJoin", LumenTileHue.Blue)
                         HorizontalDivider(color = ink.outline)
-                        NavRow(R.drawable.ic_server, stringResource(R.string.sync_move_server), stringResource(R.string.sync_move_server_detail), { moveServer = true }, "syncMoveServer", LumenTileHue.Slate)
+                        // Without a server, the same dialog adds one.
+                        val addsServer = TransportText.serverOf(status) == null
+                        NavRow(
+                            R.drawable.ic_server,
+                            stringResource(if (addsServer) R.string.sync_add_server else R.string.sync_move_server),
+                            stringResource(if (addsServer) R.string.sync_add_server_detail else R.string.sync_move_server_detail),
+                            { moveServer = true },
+                            "syncMoveServer",
+                            LumenTileHue.Slate,
+                        )
                         HorizontalDivider(color = ink.outline)
                         NavRow(R.drawable.ic_info, stringResource(R.string.diag_title), stringResource(R.string.sync_diagnostics_detail), onDiagnostics, "syncDiagnostics", LumenTileHue.Gray)
                     }
@@ -890,15 +924,18 @@ private fun JoinPage(repository: InkRepository, onJoined: () -> Unit, onFailed: 
     JoinThroughWebDav(needsHttps = failure?.isInsecureTransport() == true, onSignedIn = ::joinThroughWebDav)
 }
 
-/** The sync keys are gone from the Keystore (ADR 0002): the notes stay; the recovery code syncs the library again. */
+/**
+ * The sync keys are gone from the Keystore (ADR 0002): the notes stay. [withCode] (a server): the recovery code syncs
+ * the library again. Without a server: turn sync off here and set it up again from another device.
+ */
 @Composable
-private fun KeysMissing(onRecover: () -> Unit) {
+private fun KeysMissing(withCode: Boolean, onAction: () -> Unit) {
     org.inkstead.inkdesign.InkBanner(
         title = stringResource(R.string.sync_keys_missing_title),
         kind = org.inkstead.inkdesign.InkBannerKind.Warning,
-        message = stringResource(R.string.sync_keys_missing_body),
-        actionLabel = stringResource(R.string.sync_recover_title),
-        onAction = onRecover,
+        message = stringResource(if (withCode) R.string.sync_keys_missing_body else R.string.sync_keys_missing_no_server_body),
+        actionLabel = stringResource(if (withCode) R.string.sync_recover_title else R.string.sync_turn_off),
+        onAction = onAction,
         modifier = Modifier.fillMaxWidth().testTag("syncKeysMissing"),
     )
 }

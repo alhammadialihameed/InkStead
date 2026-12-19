@@ -27,23 +27,39 @@ struct SyncSettingsView: View {
         let info = store.syncInfo
         Group {
             if info.secretsMissing {
-                // ADR 0002: this device's keys are gone from the Keychain; the recovery code brings it back in.
+                // ADR 0002: this device's keys are gone from the Keychain. With a server the recovery code brings it
+                // back in; without one (SYN-08) there is nothing to restore from, so sync is turned off here and set
+                // up again from another device.
+                let withCode = info.restoresWithRecoveryCode
                 List {
                     Section {
                         if LumenSync.isOn {
-                            LumenSyncKeyMissingCard()
+                            LumenSyncKeyMissingCard(withCode: withCode)
                         } else {
                         InkBanner(.warning, title: "This device's sync keys are missing",
-                                  message: "Your notes are here as files. To sync this library again, restore it with your recovery code.")
+                                  message: withCode
+                                      ? LocalizedStringResource("Your notes are here as files. To sync this library again, restore it with your recovery code.")
+                                      : LocalizedStringResource("Your notes are here as files. This library syncs without a server, so a recovery code cannot bring it back. Turn off sync here, then add this device again from one of your other devices."))
                             .listRowInsets(EdgeInsets())
                             .accessibilityIdentifier("sync.keysMissing")
                         }
-                        NavigationLink {
-                            RecoverLibraryView()
-                        } label: {
-                            Label("Restore with a recovery code", systemImage: "key")
+                        if withCode {
+                            NavigationLink {
+                                RecoverLibraryView()
+                            } label: {
+                                Label("Restore with a recovery code", systemImage: "key")
+                            }
+                            .accessibilityIdentifier("sync.keysMissing.recover")
+                        } else {
+                            InkTapArea(role: .destructive, inList: true, action: { confirmsTurnOff = true }) {
+                                Text("Turn off sync on this device")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(colors.danger)
+                                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityIdentifier("sync.keysMissing.turnOff")
                         }
-                        .accessibilityIdentifier("sync.keysMissing.recover")
                     }
                     .lumenSyncRow()
                 }

@@ -56,7 +56,6 @@ extension LibraryStore {
             errorMessage = CloudSignInError.notConfigured.localizedDescription
             return .failed
         }
-        let wasOff = !syncInfo.isEnabled
         let redirectURI = service.redirectURI
         do {
             let request = try backend.cloudAuthStart(service, clientID: service.clientID, redirectURI: redirectURI)
@@ -69,13 +68,14 @@ extension LibraryStore {
             }
             guard CloudSignIn.isRedirect(callback, for: redirectURI) else { throw CloudSignInError.badURL }
             let redirect = callback.absoluteString
-            let code = try await Task.detached(priority: .userInitiated) {
+            try await Task.detached(priority: .userInitiated) {
                 _ = try backend.cloudAuthFinish(redirectURL: redirect)
-                return wasOff ? (try? backend.recoveryCode()) : nil
             }.value
             await updateSyncStatus()
             AppSettings.shared.attach(backend)
-            return .done(recoveryCode: code)
+            // No recovery code: it recovers from a server, and a cloud keeps no copy to
+        // recover from (SYN-08). It is offered once a server is added.
+            return .done(recoveryCode: nil)
         } catch CloudSignInError.cancelled {
             return .cancelled
         } catch {
@@ -109,17 +109,17 @@ extension LibraryStore {
     /// with a new app password. Turns sync on when it was off.
     func connectWebDav(_ credentials: WebDavCredentials) async -> SyncSetupResult {
         guard let backend else { return .failed }
-        let wasOff = !syncInfo.isEnabled
         let box = UncheckedSendable(backend)
         webDavSetupNeedsHttps = false
         do {
-            let code = try await Task.detached(priority: .userInitiated) {
+            try await Task.detached(priority: .userInitiated) {
                 _ = try box.value.enableWebDavSync(credentials)
-                return wasOff ? (try? box.value.recoveryCode()) : nil
             }.value
             await updateSyncStatus()
             AppSettings.shared.attach(backend)
-            return .done(recoveryCode: code)
+            // No recovery code: it recovers from a server, and a cloud keeps no copy to
+        // recover from (SYN-08). It is offered once a server is added.
+            return .done(recoveryCode: nil)
         } catch {
             errorMessage = error.userMessage
             webDavSetupNeedsHttps = error.needsHttps

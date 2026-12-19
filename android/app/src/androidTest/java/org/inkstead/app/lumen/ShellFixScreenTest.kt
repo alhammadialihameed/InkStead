@@ -13,6 +13,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -44,7 +46,9 @@ class ShellFixScreenTest {
 
     @Test fun lumenInspectorOffersVersions() {
         compose.setContent { ReadingShot.Light.Theme { InfoTabs(InfoTab.Info, {}, lumen = true) } }
-        compose.onNodeWithTag("infoTab-Graph").assertDoesNotExist()
+        // Graph moved to a header button (same tag) to make room for Versions: no Graph tab in the row.
+        compose.onNode(hasTestTag("infoTab-Graph") and hasAnyAncestor(hasTestTag("infoTabs"))).assertDoesNotExist()
+        compose.onNodeWithTag("infoTab-Graph").assertExists()
         compose.onNodeWithTag("infoTab-Versions").assertExists()
     }
 
