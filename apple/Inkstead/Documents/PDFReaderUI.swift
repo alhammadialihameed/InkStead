@@ -20,6 +20,8 @@ struct PDFReaderView: View {
     @State private var showsSidebar: Bool?
     @State private var sidebarTab: DocumentSidebarTab = .contents
     @State private var askingPage = false
+    /// Why Close didn't close: answers not taken, or the form not saved.
+    @State private var closeProblem: String?
     @State private var pageEntry = ""
     @State private var showsExport = false
     @State private var sharedPageExport: SharedFile?
@@ -279,10 +281,33 @@ struct PDFReaderView: View {
             message: Text(verbatim: model.errorMessage ?? ""),
             actions: [InkAlertAction(Text("OK"), role: .cancel)]
         )
+        // Close found answers that aren't saved: stay, copy them, or close anyway (they come back when it opens again).
+        .inkAlert(
+            Text("Close this form?"),
+            isPresented: Binding(get: { closeProblem != nil }, set: { if !$0 { closeProblem = nil } }),
+            message: Text(verbatim: (closeProblem ?? "") + " " + L10n.tr("Answers that weren't taken come back when you open it again, until Inkstead quits.")),
+            actions: [
+                InkAlertAction(Text("Keep editing"), role: .cancel),
+                InkAlertAction(Text("Copy answers")) {
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": model.untakenAnswers]], options: [.localOnly: true])
+                },
+                InkAlertAction(Text("Close anyway"), role: .destructive) {
+                    model.closeNow()
+                    onClose()
+                },
+            ]
+        )
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { model.saveNow() }
+            // An answer still being typed goes to the core first, so it isn't only on screen.
+            if phase != .active {
+                model.commitFieldDrafts()
+                model.saveNow()
+            }
         }
-        .onDisappear { model.saveNow() }
+        .onDisappear {
+            model.commitFieldDrafts()
+            model.saveNow()
+        }
         .sheet(isPresented: $showsHistory) {
             if let source = DocumentVersionSource(document: model.backend) {
                 VersionHistorySheet(source: source) { _ in
@@ -664,9 +689,9 @@ struct PDFReaderView: View {
         if count != formCount { formCount = count }
     }
 
-    /// Done: the keyboard goes and the field keeps its text.
+    /// Done: typed answers go to the core; one that isn't taken stays in its field, and the reader says why.
     private func endFormEditing() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        model.commitFieldDrafts()
         countFormFields()
     }
 
@@ -1099,7 +1124,8 @@ struct PDFReaderView: View {
     }
 
     private var flattenedCopy: FlattenedPDF {
-        FlattenedPDF(backend: model.backend, fileName: L10n.tr("\(LibraryPath.stem(model.path)) (annotated)") + ".pdf")
+        FlattenedPDF(backend: model.backend, fileName: L10n.tr("\(LibraryPath.stem(model.path)) (annotated)") + ".pdf",
+                     prepare: { [model] in model.commitFieldDrafts() })
     }
 
     /// The context line (the document) over the title (where you are), as the toolbar element has them. The title
@@ -1453,7 +1479,12 @@ struct PDFReaderView: View {
         model.toast = L10n.tr("There is no page \(entry)")
     }
 
+    /// Close: only once the typed answers are taken and the form is saved. Otherwise the reader stays, and says why.
     private func close() {
+        if let problem = model.prepareClose() {
+            closeProblem = problem
+            return
+        }
         model.closeNow()
         onClose()
     }
@@ -1478,10 +1509,13 @@ extension ReaderTool {
 struct FlattenedPDF: Transferable, @unchecked Sendable {
     let backend: DocumentBackend
     let fileName: String
+    /// Sends the answers still being typed; false when one isn't taken, and then nothing is shared (#1225).
+    let prepare: @MainActor () -> Bool
 
     static var transferRepresentation: some TransferRepresentation {
         FileRepresentation(exportedContentType: .pdf) { item in
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            guard await item.prepare() else { throw FormAnswerError.notTaken }
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let url = dir.appendingPathComponent(item.fileName)
             try item.backend.exportPDF(to: url.path(percentEncoded: false), flatten: true)
