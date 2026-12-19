@@ -87,6 +87,7 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.library.CloudProvider
 import org.inkstead.app.library.DeviceInfo
 import org.inkstead.app.library.SYNC_PLATFORM
+import org.inkstead.app.library.SyncChoice
 import org.inkstead.app.library.SyncMethod
 import org.inkstead.app.library.SyncPick
 import org.inkstead.app.library.SyncText
@@ -148,6 +149,10 @@ fun SyncSettingsScreen(
     var addDevice by remember { mutableStateOf(openAddDevice) }
     var diagnostics by rememberSaveable { mutableStateOf(false) }
     val status = repository.syncStatus
+    // The first run's pick is spent once sync is on: turning sync off later on this page must not
+    // turn it on again or start a sign-in by itself.
+    var pickSpent by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(status.isOn) { if (status.isOn) pickSpent = true }
 
     fun back() {
         if (lumen && diagnostics) diagnostics = false else if (page != SyncPage.Main) page = SyncPage.Main else onBack()
@@ -205,7 +210,7 @@ fun SyncSettingsScreen(
                     } else {
                         SyncOff(
                             repository = repository,
-                            startPick = startPick,
+                            startPick = startPick.takeUnless { pickSpent },
                             onEnabled = { code -> recovery = code },
                             onJoin = { page = SyncPage.Join },
                             onRecover = { page = SyncPage.Recover },
@@ -301,7 +306,14 @@ private fun SyncOff(
     }
     SectionTitle(stringResource(R.string.sync_first_device))
     ChooseHowToSync(method, onSelect = { method = it })
-    SyncMethodPanel(method, repository, onEnabled, onFailed, signInWith = startPick?.provider)
+    SyncMethodPanel(
+        method,
+        repository,
+        onEnabled,
+        onFailed,
+        signInWith = startPick?.provider,
+        turnOnWifi = startPick != null && startPick.method == SyncMethod.Wifi && SyncChoice.startsAtOnce(startPick),
+    )
     if (method == SyncMethod.Server) Card {
         Column(Modifier.padding(Spacing.s4)) {
             Text(stringResource(R.string.sync_turn_on), style = MaterialTheme.typography.titleMedium, color = ink.onSurface)

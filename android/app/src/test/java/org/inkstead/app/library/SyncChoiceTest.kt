@@ -106,4 +106,17 @@ class SyncChoiceTest {
         assertFalse(SyncTiming.stalled(status(SyncState.Offline, pending = 3, last = 0), now))
         assertFalse(SyncTiming.stalled(SyncStatus.Off.copy(pending = 3, lastSyncedMs = 1), now))
     }
+
+    @Test
+    fun sameWifiPickedOnTheFirstRunTurnsSyncOnAtOnce() {
+        // The first run hands the pick to Sync and devices as a page code; Same Wi-Fi then needs
+        // nothing more and turns sync on. A server still needs its address.
+        val code = SyncChoice.encode(SyncPick(SyncMethod.Wifi))
+        val pick = SyncChoice.decode(code)
+        assertEquals(SyncPick(SyncMethod.Wifi), pick)
+        assertTrue(SyncChoice.startsAtOnce(pick!!))
+        assertTrue(SyncChoice.startsAtOnce(SyncPick(SyncMethod.Cloud, CloudProvider.Dropbox)))
+        assertFalse(SyncChoice.startsAtOnce(SyncPick(SyncMethod.Server)))
+        assertFalse(SyncChoice.startsAtOnce(SyncPick(SyncMethod.Inkstead)))
+    }
 }
