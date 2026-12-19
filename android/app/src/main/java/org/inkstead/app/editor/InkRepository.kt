@@ -836,15 +836,20 @@ class InkRepository(
         // Update the cloud-folder state before replacing the open library. A failed write aborts the switch.
         if (!cloud) leftCloudFolder(shared)
         withContext(Dispatchers.IO) {
-            synchronized(this@InkRepository) {
-                opened?.let { old ->
-                    runCatching { old.setObserver(null) }
-                    runCatching { old.setLanAdapter(null) }
+            val old = synchronized(this@InkRepository) {
+                opened.also { old ->
+                    old?.let {
+                        runCatching { it.setObserver(null) }
+                        runCatching { it.setLanAdapter(null) }
+                    }
+                    opened = handle
+                    libraryPath = dir.absolutePath
+                    inCloudFolder = cloud
                 }
-                opened = handle
-                libraryPath = dir.absolutePath
-                inCloudFolder = cloud
             }
+            // The library that was open stops syncing, as on iOS (LibrarySwitch): joining another library while
+            // sync is on would otherwise leave it syncing unseen until the handle is collected.
+            if (old != null && old !== handle) runCatching { old.pause() }
             if (remember) rememberLibrary(dir.absolutePath)
             if (!shared) leftSharedLibrary()
             connectingSince = clock()
