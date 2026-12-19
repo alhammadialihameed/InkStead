@@ -1019,10 +1019,15 @@ final class PDFReaderModel {
         lastReadFields[page] ?? []
     }
 
-    /// Before Close: typed answers go to the core, and the document is saved now. Nil when it may close; otherwise
-    /// why not, and the reader stays open.
+    /// Before Close: typed answers go to the core, and a form is saved now. Nil when it may close; otherwise why not,
+    /// and the reader stays open. A PDF without a form closes as before, saved on the way out.
     func prepareClose() -> String? {
-        guard commitFieldDrafts() else { return L10n.tr("Some answers in this form aren't saved yet.") }
+        guard commitFieldDrafts() else {
+            // The close alert says it; the reader's own error alert would compete with it.
+            errorMessage = nil
+            return L10n.tr("Some answers in this form aren't saved yet.")
+        }
+        guard hasForm else { return nil }
         let backend = backend
         var failure: Error?
         queue.sync {
@@ -1387,7 +1392,10 @@ final class PDFReaderModel {
             } catch {
                 // An answer the core took is in the document only once this works: say so.
                 let message = error.localizedDescription
-                DispatchQueue.main.async { self?.errorMessage = L10n.tr("This form couldn't be saved.") + " " + message }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.errorMessage = self.hasForm ? L10n.tr("This form couldn't be saved.") + " " + message : message
+                }
             }
         }
     }
@@ -1410,10 +1418,11 @@ final class PDFReaderModel {
     /// True when the document keeps versions of its annotations and ink (the core does).
     var hasHistory: Bool { backend.history != nil }
 
-    /// Like `saveNow`, and puts the reading position in `File.pdf.md`; when the reader closes.
-    func closeNow() {
+    /// Like `saveNow`, and puts the reading position in `File.pdf.md`; when the reader closes. `sendingAnswers`
+    /// false: Close anyway, after Close already sent them and one wasn't taken; it stays kept, and nothing is said.
+    func closeNow(sendingAnswers: Bool = true) {
         // An answer still being typed goes to the core first; one it doesn't take stays and is said.
-        commitFieldDrafts()
+        if sendingAnswers { commitFieldDrafts() }
         // The page on screen right now, before the close animation moves anything.
         if let page = display?.visiblePageIndex() { pageDidChange(to: page) }
         isClosing = true

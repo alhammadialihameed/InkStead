@@ -231,6 +231,46 @@ final class FormAnswersTests: XCTestCase {
 
     // MARK: Helpers
 
+    // MARK: Closing after a failed save
+
+    /// A PDF without a form closes as before, even when its save fails, and the failure doesn't speak of a form.
+    func testAPDFWithoutAFormClosesAndDoesNotTalkOfAForm() throws {
+        let (model, backend) = try stubReader()
+        backend.failsSaves = true
+        XCTAssertNil(model.prepareClose(), "a PDF without a form was held open")
+        model.flushSaves()
+        let replied = expectation(description: "main queue")
+        DispatchQueue.main.async { replied.fulfill() }
+        wait(for: [replied], timeout: 2)
+        XCTAssertNotNil(model.errorMessage, "a failed save said nothing")
+        XCTAssertFalse((model.errorMessage ?? "").contains(L10n.tr("This form couldn't be saved.")), "a form was named where there is none")
+    }
+
+    /// A form whose save fails stays open and says so, with no answers to offer for copying.
+    func testAFormThatFailsToSaveStaysOpenWithNoAnswersToCopy() throws {
+        let (model, backend) = try stubReader()
+        backend.setUpForm(fields: [0: [field("f1", name: "a", rect: box)]])
+        _ = model.readFormFields(onPage: 0)
+        backend.failsSaves = true
+        let problem = try XCTUnwrap(model.prepareClose(), "a form closed without being saved")
+        XCTAssertTrue(problem.contains(L10n.tr("This form couldn't be saved.")), problem)
+        XCTAssertTrue(model.untakenAnswers.isEmpty)
+    }
+
+    /// Close anyway after a refused answer: nothing is sent again, so no error comes up while the reader goes, and the
+    /// answer stays kept.
+    func testCloseAnywaySendsNothingAgain() throws {
+        let (model, backend) = try stubReader()
+        let name = field("f1", name: "a", rect: box)
+        backend.setUpForm(fields: [0: [name]], writeFails: true)
+        model.draftChanged("made-up answer 70", for: name)
+        XCTAssertNotNil(model.prepareClose())
+        XCTAssertNil(model.errorMessage, "the reader's error alert competes with the close alert")
+        model.closeNow(sendingAnswers: false)
+        XCTAssertNil(model.errorMessage, "an error came up while the reader closed")
+        XCTAssertTrue(model.untakenAnswers.contains("made-up answer 70"))
+    }
+
     private func stubReader(named: String? = nil) throws -> (PDFReaderModel, StubDocumentBackend) {
         let library = StubLibraryBackend()
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

@@ -381,7 +381,12 @@ final class StubDocumentBackend: DocumentBackend {
         locked { state.readingPage = page }
     }
 
-    func save() throws {}
+    /// Tests: every save of the document fails, as a full disk would.
+    var failsSaves = false
+
+    func save() throws {
+        if failsSaves { throw StubError.invalid("the document could not be written") }
+    }
 
     func close() throws {}
 }

@@ -285,17 +285,8 @@ struct PDFReaderView: View {
         .inkAlert(
             Text("Close this form?"),
             isPresented: Binding(get: { closeProblem != nil }, set: { if !$0 { closeProblem = nil } }),
-            message: Text(verbatim: (closeProblem ?? "") + " " + L10n.tr("Answers that weren't taken come back when you open it again, until Inkstead quits.")),
-            actions: [
-                InkAlertAction(Text("Keep editing"), role: .cancel),
-                InkAlertAction(Text("Copy answers")) {
-                    UIPasteboard.general.setItems([["public.utf8-plain-text": model.untakenAnswers]], options: [.localOnly: true])
-                },
-                InkAlertAction(Text("Close anyway"), role: .destructive) {
-                    model.closeNow()
-                    onClose()
-                },
-            ]
+            message: Text(verbatim: closeMessage),
+            actions: closeActions
         )
         .onChange(of: scenePhase) { _, phase in
             // An answer still being typed goes to the core first, so it isn't only on screen.
@@ -1477,6 +1468,28 @@ struct PDFReaderView: View {
             return
         }
         model.toast = L10n.tr("There is no page \(entry)")
+    }
+
+    /// Why Close stopped; with answers waiting, also that they come back. A save that failed has none to offer.
+    private var closeMessage: String {
+        let problem = closeProblem ?? ""
+        guard !model.untakenAnswers.isEmpty else { return problem }
+        return problem + " " + L10n.tr("Answers that weren't taken come back when you open it again, until Inkstead quits.")
+    }
+
+    /// Keep editing, Copy answers only when answers wait, and Close anyway, which doesn't send them again.
+    private var closeActions: [InkAlertAction] {
+        var actions = [InkAlertAction(Text("Keep editing"), role: .cancel)]
+        if !model.untakenAnswers.isEmpty {
+            actions.append(InkAlertAction(Text("Copy answers")) {
+                UIPasteboard.general.setItems([["public.utf8-plain-text": model.untakenAnswers]], options: [.localOnly: true])
+            })
+        }
+        actions.append(InkAlertAction(Text("Close anyway"), role: .destructive) {
+            model.closeNow(sendingAnswers: false)
+            onClose()
+        })
+        return actions
     }
 
     /// Close: only once the typed answers are taken and the form is saved. Otherwise the reader stays, and says why.
