@@ -74,5 +74,6 @@
     <!-- ADR 0002: the sync keys in the Keystore; gone after a reset (recovery code) or not readable before the first unlock. -->
     <string name="sync_keys_missing_title">De synchronisatiesleutels van dit apparaat ontbreken</string>
     <string name="sync_keys_missing_body">Je notities staan hier als bestanden. Herstel deze bibliotheek met je herstelcode om weer te synchroniseren.</string>
+    <string name="sync_keys_missing_no_server_body">Je notities staan hier als bestanden. Deze bibliotheek synchroniseert zonder server, dus een herstelcode kan haar niet terughalen. Zet synchronisatie hier uit en voeg dit apparaat daarna opnieuw toe vanaf een van je andere apparaten.</string>
     <string name="sync_keys_locked">De synchronisatiesleutels zijn nog niet leesbaar. Ontgrendel dit apparaat.</string>
 </resources>

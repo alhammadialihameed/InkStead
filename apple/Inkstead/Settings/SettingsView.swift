@@ -16,6 +16,9 @@ enum SettingsPage: Hashable {
     /// server address, the same Wi-Fi only, or a provider's sign-in.
     case syncServer, syncLan
     case syncCloud(CloudService)
+    /// Sync and devices › Join a library from another device: the camera for the other device's code, from the
+    /// first run's "From another device".
+    case syncJoin
     #if DEBUG
     /// Settings › Developer: the Lumen flags (Debug builds only).
     case developer
@@ -222,6 +225,7 @@ struct SettingsView: View {
         case .syncServer: TurnOnSyncView()
         case .syncLan: LanOnlySetupView()
         case .syncCloud(let service): CloudSyncSetupView(service: service)
+        case .syncJoin: JoinLibraryView()
         #if DEBUG
         case .developer:
             LumenDeveloperPage()

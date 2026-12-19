@@ -42,6 +42,15 @@ final class LumenFirstRunTests: XCTestCase {
         classic.view.layoutIfNeeded()
     }
 
+    /// #1229: "From another device" opens the camera for the other device's code, inside Sync and devices.
+    func testFromAnotherDeviceOpensTheScanner() {
+        XCTAssertEqual(LumenFirstRunView.settingsPage(after: .pair), .syncJoin)
+        XCTAssertEqual(SettingsPage.syncJoin.place.group, .sync)
+        XCTAssertEqual(SettingsPage.syncJoin.place.push, .syncJoin)
+        XCTAssertEqual(LumenFirstRunView.settingsPage(after: .iCloud), .location)
+        XCTAssertNil(LumenFirstRunView.settingsPage(after: .device))
+    }
+
     func testTheStepDotsCountTheThreeStepsAfterTheWelcome() {
         XCTAssertNil(LumenFirstRunView.dotIndex(.welcome), "the welcome has no count (QA-11-5)")
         XCTAssertEqual(LumenFirstRunView.dotIndex(.place), 0)

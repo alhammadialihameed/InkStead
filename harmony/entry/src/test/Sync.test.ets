@@ -70,6 +70,51 @@ export default function syncTest() {
       expect(applyEdits('abc', [edit(10, 2, 'd')])).assertEqual('abcd');
     });
 
+    it('offersTheRecoveryCodeOnlyWithAServer', 0, () => {
+      const v = new SyncView();
+      expect(v.offersRecoveryCode()).assertFalse();
+      v.state = 'offline';
+      v.transports = ['lan'];
+      expect(v.offersRecoveryCode()).assertFalse();
+      v.server = 'lan';
+      expect(v.offersRecoveryCode()).assertFalse();
+      v.server = '';
+      v.transports = ['dropbox'];
+      expect(v.offersRecoveryCode()).assertFalse();
+      v.server = 'https://sync.example.nl';
+      v.transports = ['server', 'lan'];
+      expect(v.offersRecoveryCode()).assertTrue();
+      // Keys not readable yet (before the first unlock): the code cannot be read either.
+      v.secretsUnavailable = true;
+      expect(v.offersRecoveryCode()).assertFalse();
+      v.secretsUnavailable = false;
+      v.state = 'off';
+      expect(v.offersRecoveryCode()).assertFalse();
+    });
+
+    it('addsADeviceOnlyWithReadableKeys', 0, () => {
+      const v = new SyncView();
+      expect(v.canAddDevice()).assertFalse();
+      v.state = 'online';
+      expect(v.canAddDevice()).assertTrue();
+      v.secretsUnavailable = true;
+      expect(v.canAddDevice()).assertFalse();
+      v.secretsUnavailable = false;
+      v.secretsMissing = true;
+      expect(v.canAddDevice()).assertFalse();
+    });
+
+    it('restoresWithTheRecoveryCodeOnlyWithAServer', 0, () => {
+      const v = new SyncView();
+      v.state = 'error';
+      v.secretsMissing = true;
+      expect(v.restoresWithRecoveryCode()).assertFalse();
+      v.server = 'lan';
+      expect(v.restoresWithRecoveryCode()).assertFalse();
+      v.server = 'https://sync.example.nl';
+      expect(v.restoresWithRecoveryCode()).assertTrue();
+    });
+
     it('mapsStatusToTheIcon', 0, () => {
       const v = new SyncView();
       expect(statusKind(v)).assertEqual('local');

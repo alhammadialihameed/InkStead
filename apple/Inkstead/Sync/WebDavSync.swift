@@ -14,7 +14,7 @@ struct WebDavSyncSection: View {
 
     var body: some View {
         Section {
-            if store.syncInfo.transports.contains(.webDav), let account = store.backend?.webDavSyncAccount() {
+            if store.syncInfo.ways.contains(.webDav), let account = store.backend?.webDavSyncAccount() {
                 HStack(spacing: Tokens.Spacing.s3) {
                     Image(systemName: SyncTransport.webDav.symbol)
                         .foregroundStyle(colors.accent)

@@ -674,16 +674,13 @@ class InkRepository(
         io { cloudAuthStart(provider, clientId, TransportText.redirectUri(provider)) }
 
     /**
-     * Finishes signing in with the redirect URL and starts syncing through that cloud. Returns
-     * the recovery code, which is new when this turned sync on.
+     * Finishes signing in with the redirect URL and starts syncing through that cloud. No
+     * recovery code: it recovers from a server, and a cloud keeps no copy to recover from
+     * (SYN-08). It is offered once a server is added.
      */
-    suspend fun cloudAuthFinish(redirectUrl: String): String? {
-        val code = io {
-            cloudAuthFinish(redirectUrl, defaultDeviceName, SYNC_PLATFORM)
-            runCatching { recoveryCode() }.getOrNull()
-        }
+    suspend fun cloudAuthFinish(redirectUrl: String) {
+        io { cloudAuthFinish(redirectUrl, defaultDeviceName, SYNC_PLATFORM) }
         refreshSync()
-        return code
     }
 
     suspend fun disableCloudSync(provider: CloudProvider) {
@@ -693,15 +690,11 @@ class InkRepository(
 
     /**
      * Folder sync over WebDAV or Nextcloud (SYN-19), or signing in again with a new app
-     * password. Returns the recovery code, which is new when this turned sync on.
+     * password. No recovery code, as for a cloud: a folder keeps no copy to recover from.
      */
-    suspend fun connectWebDav(url: String, user: String, password: String): String? {
-        val code = io {
-            enableWebDavSync(url.trim(), user.trim(), password, defaultDeviceName, SYNC_PLATFORM)
-            runCatching { recoveryCode() }.getOrNull()
-        }
+    suspend fun connectWebDav(url: String, user: String, password: String) {
+        io { enableWebDavSync(url.trim(), user.trim(), password, defaultDeviceName, SYNC_PLATFORM) }
         refreshSync()
-        return code
     }
 
     suspend fun disableWebDavSync() {

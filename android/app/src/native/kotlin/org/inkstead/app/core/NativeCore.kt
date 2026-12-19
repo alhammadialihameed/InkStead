@@ -408,7 +408,9 @@ internal class NativeLibrary(internal val lib: InkLibrary) : InkLibraryHandle, I
     }
 
     // ADR 0002: the keys gone from the Keystore (offer the recovery code) or not readable yet.
+    // configured: the chosen ways, also while none is connected (Settings lists them after a restart).
     override fun syncStatus(): SyncStatus = lib.syncStatus().toApp().copy(
+        configured = lib.configuredTransports().mapNotNull { it.toApp() },
         secretsMissing = lib.syncSecretsMissing(),
         secretsUnavailable = lib.syncSecretsUnavailable(),
     )

@@ -146,26 +146,70 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_DARK_PAGES, choice.stored)
     }
 
+    /** Where the app's language is kept; tests swap it for one that does not touch the system. */
+    internal var appLocales: AppLocales = AppLocales.System
+
     val language: LanguageChoice
-        get() = LanguageChoice.fromTag(AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag())
+        get() = LanguageChoice.fromTag(appLocales.tag())
 
     /** Applies the language; AppCompat recreates the activity so every screen picks it up. */
     fun updateLanguage(choice: LanguageChoice) {
-        syncWriter?.invoke(SyncedSettings.LANGUAGE, SyncedSettings.jsonString(choice.synced))
+        pushLanguage(choice)
         applyLanguage(choice)
     }
 
     private fun applyLanguage(choice: LanguageChoice) {
         if (choice == language) return
-        val locales = choice.tag?.let { LocaleListCompat.forLanguageTags(it) } ?: LocaleListCompat.getEmptyLocaleList()
-        AppCompatDelegate.setApplicationLocales(locales)
+        appLocales.set(choice.tag)
+    }
+
+    private fun pushLanguage(choice: LanguageChoice) {
+        val writer = syncWriter ?: return
+        // Remembered, so the value coming back is known as this device's own and not another device's choice.
+        write(KEY_LANGUAGE_SYNCED_SENT, choice.synced)
+        writer(SyncedSettings.LANGUAGE, SyncedSettings.jsonString(choice.synced))
+    }
+
+    /**
+     * Takes in the synced language. The language is mostly picked outside the app: the Settings row
+     * opens the system's per-app language page, and that page never calls [updateLanguage]. So a
+     * synced value that differs from this device's language does not by itself mean another device
+     * chose it. Only a value that changed since this device last read it is applied; when it did not
+     * change, this device's language was picked here and goes out to the other devices instead.
+     * What this device sends is remembered apart: a read from before the write lands must not undo
+     * the choice, and the value coming back is this device's own, also when the language changed
+     * again in between (Dutch, then System default, before a round read the Dutch back).
+     */
+    private fun applySyncedLanguage(json: String) {
+        val synced = SyncedSettings.parseString(json) ?: return
+        val choice = LanguageChoice.fromSynced(synced) ?: return
+        val seen = read(KEY_LANGUAGE_SYNCED_SEEN)
+        val own = read(KEY_LANGUAGE_SYNCED_SENT) == choice.synced
+        if (own || (seen != null && seen == choice.synced)) {
+            if (own) write(KEY_LANGUAGE_SYNCED_SEEN, choice.synced)
+            val local = language
+            if (local != choice) pushLanguage(local)
+            return
+        }
+        write(KEY_LANGUAGE_SYNCED_SEEN, choice.synced)
+        // Another device's choice: what this one sent before is no longer what comes back.
+        remove(KEY_LANGUAGE_SYNCED_SENT)
+        applyLanguage(choice)
     }
 
     /**
      * Takes in the synced theme and language, read through [read] (key to JSON). A setting that
-     * was never synced gets this device's value, so the first device seeds the others.
+     * was never synced gets this device's value, so the first device seeds the others. [library]
+     * names the library they belong to: what was read in one says nothing about another, so after
+     * a join the device takes the joined library's language in.
      */
-    fun applySynced(read: (String) -> String?) {
+    fun applySynced(library: String? = null, read: (String) -> String?) {
+        // [read] here is the synced settings; this device's own values are read with this.read.
+        if (library != null && this.read(KEY_LANGUAGE_SYNCED_LIBRARY) != library) {
+            remove(KEY_LANGUAGE_SYNCED_SEEN)
+            remove(KEY_LANGUAGE_SYNCED_SENT)
+            write(KEY_LANGUAGE_SYNCED_LIBRARY, library)
+        }
         val theme = read(SyncedSettings.THEME)
         if (theme == null) {
             syncWriter?.invoke(SyncedSettings.THEME, SyncedSettings.jsonString(this.theme.synced))
@@ -174,9 +218,12 @@ class AppSettings(private val prefs: SharedPreferences?) {
         }
         val language = read(SyncedSettings.LANGUAGE)
         if (language == null) {
-            syncWriter?.invoke(SyncedSettings.LANGUAGE, SyncedSettings.jsonString(this.language.synced))
+            // This device seeds the value, so it counts as read: the next round must not take it
+            // for another device's choice and undo a language picked here in between.
+            pushLanguage(this.language)
+            write(KEY_LANGUAGE_SYNCED_SEEN, this.language.synced)
         } else {
-            LanguageChoice.fromSynced(SyncedSettings.parseString(language))?.let(::applyLanguage)
+            applySyncedLanguage(language)
         }
         display.applySynced(read)
         applySyncedChoices(read)
@@ -191,7 +238,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         applySyncedChoice(read, KEY_STREAK_SYNCED, showStreak.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyShowStreak) }
         applySyncedChoice(read, KEY_ANNOUNCE_TOOL, announceToolChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceTool) }
         applySyncedChoice(read, KEY_ANNOUNCE_REMOTE, announceRemoteChanges.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyAnnounceRemote) }
-        applySyncedChoice(read, KEY_READ_HANDWRITING, readHandwritingAloud.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyReadHandwritingAloud) }
+        applySyncedChoice(read, KEY_READ_HANDWRITING_SYNCED, readHandwritingAloud.toString()) { v -> v.toBooleanStrictOrNull()?.let(::applyReadHandwritingAloud) }
         applySyncedChoice(read, KEY_REMINDER_SYNCED, StudyReminderTime.encode(studyReminder)) { v -> applyStudyReminder(StudyReminderTime.decode(v)) }
     }
 
@@ -465,7 +512,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
 
     fun updateReadHandwritingAloud(on: Boolean) {
         applyReadHandwritingAloud(on)
-        writeSynced(KEY_READ_HANDWRITING, on.toString())
+        writeSynced(KEY_READ_HANDWRITING_SYNCED, on.toString())
     }
 
     private fun applyReadHandwritingAloud(on: Boolean) {
@@ -602,6 +649,15 @@ class AppSettings(private val prefs: SharedPreferences?) {
     companion object {
         private const val PREFS = "inkstead.settings"
         private const val KEY_THEME = "theme"
+
+        /** The synced language this device last read, to tell another device's choice from a local one. */
+        private const val KEY_LANGUAGE_SYNCED_SEEN = "ui.language.syncedSeen"
+
+        /** The language this device last sent, to know it when it comes back. */
+        private const val KEY_LANGUAGE_SYNCED_SENT = "ui.language.syncedSent"
+
+        /** The library [KEY_LANGUAGE_SYNCED_SEEN] and [KEY_LANGUAGE_SYNCED_SENT] belong to. */
+        private const val KEY_LANGUAGE_SYNCED_LIBRARY = "ui.language.syncedLibrary"
         private const val KEY_DARK_PAGES = "ui.theme.darkPages"
         private const val KEY_ONBOARDING = "ui.onboarding.completed"
         private const val KEY_READY_CARD = "library.readyCard"
@@ -651,8 +707,11 @@ class AppSettings(private val prefs: SharedPreferences?) {
         /** true or false: TalkBack's "New content from …" (UI-20); the same key on this device. */
         const val KEY_ANNOUNCE_REMOTE = "a11y.announceRemoteChanges"
 
-        /** true or false: TalkBack reads recognized handwriting on ink pages (UI-20). */
+        /** true or false: TalkBack reads recognized handwriting on ink pages (UI-20). This device's own copy. */
         const val KEY_READ_HANDWRITING = "a11y.readHandwritingAloud"
+
+        /** The same choice in the library: the key the iPad and HarmonyOS apps use, so it follows between them. */
+        const val KEY_READ_HANDWRITING_SYNCED = "a11y.readHandwriting"
 
         /** "19:00", or "off" (docs/spec LRN-05: off, or a daily time). */
         const val KEY_REMINDER_SYNCED = "study.dailyReminder"
@@ -660,9 +719,13 @@ class AppSettings(private val prefs: SharedPreferences?) {
         /** The synced keys the app frame reads when they change. */
         val SYNCED_KEYS = listOf(
             KEY_STARTUP_SYNCED, KEY_RESUME_SYNCED, KEY_TWO_TAP_SYNCED, KEY_THREE_TAP_SYNCED,
-            KEY_TEXT_SCALE_SYNCED, KEY_TAP_TIMEOUT_SYNCED, KEY_REDUCE_MOTION_SYNCED, KEY_STREAK_SYNCED, KEY_REMINDER_SYNCED,
-            KEY_ANNOUNCE_TOOL, KEY_ANNOUNCE_REMOTE, KEY_READ_HANDWRITING,
+            KEY_TEXT_SCALE_SYNCED, KEY_TAP_TIMEOUT_SYNCED, KEY_REDUCE_MOTION_SYNCED, KEY_REDUCE_MOTION_OFF, KEY_STREAK_SYNCED,
+            KEY_REMINDER_SYNCED, KEY_ANNOUNCE_TOOL, KEY_ANNOUNCE_REMOTE, KEY_READ_HANDWRITING_SYNCED,
         )
+
+        /** Every synced key [applySynced] reads. The app frame fetches exactly these, so none is read without being fetched. */
+        val READ_SYNCED_KEYS: List<String>
+            get() = listOf(SyncedSettings.THEME, SyncedSettings.LANGUAGE, org.inkstead.app.display.DisplaySettings.EYE_COMFORT_KEY) + SYNCED_KEYS
 
         /** This device's settings file, for readers outside Compose such as the page's touch input. */
         fun prefs(context: Context): SharedPreferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -688,6 +751,22 @@ class AppSettings(private val prefs: SharedPreferences?) {
         /** Call before the first activity draws, so a forced theme does not flash. */
         fun applyTheme(context: Context) {
             AppCompatDelegate.setDefaultNightMode(forApp(context).theme.nightMode)
+        }
+    }
+}
+
+/** The app's per-app language: a BCP 47 tag, or null to follow the system. */
+interface AppLocales {
+    fun tag(): String?
+
+    fun set(tag: String?)
+
+    /** AppCompat's per-app language: the system's on Android 13 and later, AppCompat's own storage before. */
+    object System : AppLocales {
+        override fun tag(): String? = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+
+        override fun set(tag: String?) {
+            AppCompatDelegate.setApplicationLocales(tag?.let { LocaleListCompat.forLanguageTags(it) } ?: LocaleListCompat.getEmptyLocaleList())
         }
     }
 }
