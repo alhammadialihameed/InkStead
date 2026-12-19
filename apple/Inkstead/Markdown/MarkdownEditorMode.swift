@@ -5,25 +5,28 @@ import Foundation
 /// How the editor shows a note (#184, owner decision 10A). Both edit the same plain Markdown
 /// file; the mode is only how the editor shows it.
 enum MarkdownEditorMode: String, CaseIterable, Identifiable {
-    /// Like a notes app: no marks, a row of worded buttons. The default.
+    /// Like a notes app: no marks, a row of worded buttons.
     case simple
-    /// The full editor: Live, Source and Reading, the insert menu, the full formatting bar.
+    /// The full editor: Live, Source and Reading, the insert menu, the full formatting bar. The
+    /// default, as on Android with Lumen: Lumen's Live view is the Advanced editor.
     case advanced
 
     var id: String { rawValue }
 }
 
 /// Which editor a note opens in: its own choice if it has one, else the device default, else
-/// Simple. Both are app preferences on this device, keyed by the note's library path.
+/// Advanced. Both are app preferences on this device, keyed by the note's library path.
 struct MarkdownEditorModeStore {
     static let defaultKey = "markdown.editorMode"
+    /// The editor a device opens notes in before anyone chooses: Advanced, as on Android (#184).
+    static let fallback = MarkdownEditorMode.advanced
     static func overrideKey(_ path: String) -> String { "markdown.editorMode." + path }
 
     var defaults: UserDefaults = .standard
 
     /// The device default from More › Editor with "Use for every note", or Settings › Markdown.
     var deviceDefault: MarkdownEditorMode {
-        get { defaults.string(forKey: Self.defaultKey).flatMap(MarkdownEditorMode.init(rawValue:)) ?? .simple }
+        get { defaults.string(forKey: Self.defaultKey).flatMap(MarkdownEditorMode.init(rawValue:)) ?? Self.fallback }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Self.defaultKey) }
     }
 
@@ -48,7 +51,7 @@ struct MarkdownEditorModeStore {
         }
     }
 
-    /// Settings › Markdown › Restore defaults: Simple again; notes switched on their own keep
+    /// Settings › Markdown › Restore defaults: Advanced again; notes switched on their own keep
     /// their choice.
     func restoreDefault() {
         defaults.removeObject(forKey: Self.defaultKey)

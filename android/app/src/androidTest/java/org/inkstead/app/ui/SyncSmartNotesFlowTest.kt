@@ -77,7 +77,12 @@ class SyncSmartNotesFlowTest {
     @Test
     fun flow7TurnOnSyncThenAddADevice() {
         // The stub library and its sync, as AppFrameTest: no server is reached.
-        compose.setContent { InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } } }
+        // MainActivity provides the settings (and with them Lumen Sync); AppFrame alone does not.
+        compose.setContent {
+            CompositionLocalProvider(LocalAppSettings provides AppSettings.inMemory()) {
+                InksteadTheme { AppFrame(TestWindow.layout) { CoreBridge.Version("9.9.9", isNative = true) } }
+            }
+        }
         openSettings("Sync")
         // Settings › Sync opens the sync screen itself, or lists it as a row that does.
         compose.waitOrSay("syncServer or settingsSync") { exists("syncServer") || exists("settingsSync") }

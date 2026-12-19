@@ -237,7 +237,9 @@ class LumenSyncScreenTest {
         waitForTag("syncHero")
         assertTrue(exists("lumenSyncNow"))
         assertTrue(exists("lumenSyncAddDevice"))
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Revoke").fetchSemanticsNodes().isNotEmpty() }
+        // The device list is the Lumen one: a row opens the device, and Revoke is in its details, not on the row.
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("last seen", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(compose.onAllNodesWithText("Revoke").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("lumenSyncAddDevice").performScrollTo().performClick()
         waitForTag("addDevice")
         compose.onNodeWithText("Scan this code with your other device").assertIsDisplayed()
