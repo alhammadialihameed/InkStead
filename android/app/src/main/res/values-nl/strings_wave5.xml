@@ -63,6 +63,8 @@
     <string name="sync_add_server_asks_lock">Toevoegen vraagt eerst om je vingerafdruk, gezicht of schermvergrendeling.</string>
     <string name="sync_add_server_working">Server toevoegen…</string>
     <string name="sync_add_server_submit">Deze server toevoegen</string>
+    <string name="sync_add_server_hint">Voer het HTTPS-adres van je inkstead-sync-server in.</string>
+    <string name="sync_add_server_invite_hint">Laat leeg als de server geen uitnodiging vereist.</string>
     <string name="sync_add_server_success_title">Server toegevoegd</string>
     <string name="sync_add_server_failed_title">Deze server toevoegen is mislukt</string>
 

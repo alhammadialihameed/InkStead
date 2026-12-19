@@ -123,10 +123,12 @@ struct MoveSyncServerView: View {
 
         Section {
             InkTextField(
-                Text("New server address"),
+                adds ? Text("Server address") : Text("New server address"),
                 text: $server,
                 prompt: Text(verbatim: "https://sync.example.org"),
-                hint: isSameAsCurrent ? nil : Text("Enter the HTTPS address of the new inkstead-sync server."),
+                hint: isSameAsCurrent ? nil
+                    : adds ? Text("Enter the HTTPS address of your inkstead-sync server.")
+                    : Text("Enter the HTTPS address of the new inkstead-sync server."),
                 error: isSameAsCurrent ? Text("This is already your current sync server.") : nil,
                 leftToRight: true
             )
@@ -141,7 +143,8 @@ struct MoveSyncServerView: View {
                 Text("Invite code"),
                 text: $inviteToken,
                 prompt: Text("Optional server invite token"),
-                hint: Text("Leave empty if the new server does not require an invite."),
+                hint: adds ? Text("Leave empty if the server does not require an invite.")
+                    : Text("Leave empty if the new server does not require an invite."),
                 optional: Text("Optional"),
                 leftToRight: true
             )
@@ -150,7 +153,7 @@ struct MoveSyncServerView: View {
             .disabled(isMoving)
             .accessibilityIdentifier("sync.move.invite")
         } header: {
-            Text("New server")
+            adds ? Text("Server") : Text("New server")
         }
 
         if !adds { Section {
@@ -200,7 +203,7 @@ struct MoveSyncServerView: View {
         }
 
         Section {
-            SyncFactRow(title: L10n.tr("New server"), value: outcome.newServer)
+            SyncFactRow(title: adds ? L10n.tr("Server") : L10n.tr("New server"), value: outcome.newServer)
             if let previous = outcome.previousServer, !previous.isEmpty {
                 SyncFactRow(title: L10n.tr("Previous server"), value: previous)
             }

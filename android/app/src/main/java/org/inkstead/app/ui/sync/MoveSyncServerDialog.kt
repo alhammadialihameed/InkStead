@@ -218,9 +218,9 @@ fun MoveSyncServerDialog(
                         InkTextField(
                             value = server,
                             onValueChange = { server = it },
-                            label = stringResource(R.string.sync_move_new_server_label),
+                            label = stringResource(if (adds) R.string.sync_server_label else R.string.sync_move_new_server_label),
                             placeholder = stringResource(R.string.sync_server_placeholder),
-                            hint = if (!sameAsCurrent && !invalid) stringResource(R.string.sync_move_new_server_hint) else null,
+                            hint = if (!sameAsCurrent && !invalid) stringResource(if (adds) R.string.sync_add_server_hint else R.string.sync_move_new_server_hint) else null,
                             error = when {
                                 sameAsCurrent -> stringResource(R.string.sync_move_same_server_error)
                                 invalid -> stringResource(R.string.sync_server_invalid)
@@ -239,7 +239,7 @@ fun MoveSyncServerDialog(
                             onValueChange = { inviteToken = it },
                             label = stringResource(R.string.sync_move_invite_label),
                             placeholder = stringResource(R.string.sync_move_invite_placeholder),
-                            hint = stringResource(R.string.sync_move_invite_hint),
+                            hint = stringResource(if (adds) R.string.sync_add_server_invite_hint else R.string.sync_move_invite_hint),
                             enabled = !isMoving,
                             keyboardOptions = KeyboardOptions(
                                 imeAction = ImeAction.Done,
@@ -292,7 +292,7 @@ fun MoveSyncServerDialog(
                             message = stringResource(R.string.sync_move_success_message, outcome.newServer),
                             modifier = Modifier.testTag("moveServerSuccess"),
                         )
-                        DetailRow(stringResource(R.string.sync_move_new_server_short), outcome.newServer, ltr = true)
+                        DetailRow(stringResource(if (adds) R.string.sync_detail_server else R.string.sync_move_new_server_short), outcome.newServer, ltr = true)
                         outcome.previousServer?.takeIf { it.isNotBlank() }?.let { prev ->
                             DetailRow(stringResource(R.string.sync_move_previous_server), prev, ltr = true)
                         }

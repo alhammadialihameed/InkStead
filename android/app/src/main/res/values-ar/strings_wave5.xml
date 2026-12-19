@@ -63,6 +63,8 @@
     <string name="sync_add_server_asks_lock">تتطلب الإضافة التحقق ببصمة الإصبع أو الوجه أو قفل الشاشة أولاً.</string>
     <string name="sync_add_server_working">جارٍ إضافة الخادم…</string>
     <string name="sync_add_server_submit">إضافة هذا الخادم</string>
+    <string name="sync_add_server_hint">أدخل عنوان HTTPS لخادم inkstead-sync الخاص بك.</string>
+    <string name="sync_add_server_invite_hint">اتركه فارغًا إذا كان الخادم لا يتطلب دعوة.</string>
     <string name="sync_add_server_success_title">تمت إضافة الخادم</string>
     <string name="sync_add_server_failed_title">تعذرت إضافة هذا الخادم</string>
 

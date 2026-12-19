@@ -11612,6 +11612,29 @@
         }
       }
     },
+    "Enter the HTTPS address of your inkstead-sync server.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدخل عنوان HTTPS لخادم inkstead-sync الخاص بك."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the HTTPS address of your inkstead-sync server."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voer het HTTPS-adres van je inkstead-sync-server in."
+          }
+        }
+      }
+    },
     "Enter the app password again.": {
       "extractionState": "manual",
       "localizations": {
@@ -18560,6 +18583,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Laat leeg als de nieuwe server geen uitnodiging vereist."
+          }
+        }
+      }
+    },
+    "Leave empty if the server does not require an invite.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتركه فارغًا إذا كان الخادم لا يتطلب دعوة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave empty if the server does not require an invite."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laat leeg als de server geen uitnodiging vereist."
           }
         }
       }

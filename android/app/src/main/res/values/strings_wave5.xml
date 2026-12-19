@@ -63,6 +63,8 @@
     <string name="sync_add_server_asks_lock">Adding asks for your fingerprint, face or screen lock first.</string>
     <string name="sync_add_server_working">Adding the server…</string>
     <string name="sync_add_server_submit">Add this server</string>
+    <string name="sync_add_server_hint">Enter the HTTPS address of your inkstead-sync server.</string>
+    <string name="sync_add_server_invite_hint">Leave empty if the server does not require an invite.</string>
     <string name="sync_add_server_success_title">Server added</string>
     <string name="sync_add_server_failed_title">Could not add this server</string>
 
