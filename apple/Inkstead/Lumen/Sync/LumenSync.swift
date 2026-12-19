@@ -32,8 +32,10 @@ enum LumenSync {
         }
     }
 
+    /// The ways under "How your devices sync": the ones set up, also while none is connected, so a chosen way
+    /// doesn't drop off the list after a restart with no other device nearby.
     static func routes(_ info: SyncInfo) -> [SyncTransport] {
-        SyncTransport.allCases.filter { info.transports.contains($0) }
+        info.ways
     }
 
     /// A device's tile colour by its platform (board `devColor`): Apple devices in the accent fill, Android green,

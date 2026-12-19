@@ -154,7 +154,30 @@ final class TransportTests: XCTestCase {
         XCTAssertEqual(info.transportSummary, "\(SyncTransport.lan.label) · Dropbox")
     }
 
+    /// The cloud that is set up counts as the library's cloud before it answers after a launch: Change method shows
+    /// it with Disconnect, not "Use your iCloud" again, and the iCloud restart finds it.
+    func testCloudsAreTheSetUpOnesAlsoWhileNotConnected() {
+        var info = SyncInfo.off
+        info.phase = .connecting
+        info.configured = [.iCloud, .webDav]
+        XCTAssertEqual(info.clouds, [.iCloud])
+        XCTAssertEqual(info.ways, [.iCloud, .webDav])
+        XCTAssertFalse(info.isDirect)
+        XCTAssertNil(info.transportSummary)
+    }
+
     // MARK: Stub
+
+    func testStubLanOnlyKeepsItsWayWithNoDeviceNearby() throws {
+        let library = StubLibraryBackend()
+        _ = try library.enableLanOnlySync(deviceName: "Test iPhone", platform: "ios")
+        library.pauseSync()
+        let status = library.syncStatus()
+        XCTAssertTrue(status.isEnabled)
+        XCTAssertTrue(status.transports.isEmpty)
+        XCTAssertEqual(status.configured, [.lan])
+        XCTAssertEqual(status.ways, [.lan])
+    }
 
     func testStubLanOnlyShowsOnePeer() throws {
         let library = StubLibraryBackend()

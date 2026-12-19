@@ -67,11 +67,13 @@ extension StubLibraryBackend {
             let state = syncState
             guard state.enabled else { return .off }
             let phase: SyncPhase = state.online && !state.paused ? .online : .offline
-            return SyncInfo(
+            var info = SyncInfo(
                 phase: phase, server: state.server, pending: 0, lastSyncedMs: state.lastSyncedMs,
                 deviceCount: state.devices.count, message: nil,
                 transports: Self.stubTransports(state), lanPeers: Self.stubLanPeers(state).count
             )
+            info.configured = Self.stubConfigured(state)
+            return info
         }
     }
 
