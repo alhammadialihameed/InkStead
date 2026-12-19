@@ -11337,6 +11337,29 @@
         }
       }
     },
+    "Your iPhone was off when these were due.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your iPhone was off when these were due."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je iPhone stond uit toen deze moesten afgaan."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "كان جهاز iPhone مطفأً حين حان وقتها."
+          }
+        }
+      }
+    },
     "Your tablet was off when these were due.": {
       "extractionState": "manual",
       "localizations": {

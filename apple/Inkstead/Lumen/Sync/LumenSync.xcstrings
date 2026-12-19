@@ -49,6 +49,30 @@
         }
       }
     },
+    "For a device without a camera: type these words on the new device. They work once, for 5 minutes." : {
+      "comment" : "Add a device on iPhone: under the six words.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لجهاز بلا كاميرا: اكتب هذه الكلمات على الجهاز الجديد. تعمل مرة واحدة لمدة 5 دقائق."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For a device without a camera: type these words on the new device. They work once, for 5 minutes."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voor een apparaat zonder camera: typ deze woorden op het nieuwe apparaat. Ze werken één keer, 5 minuten lang."
+          }
+        }
+      }
+    },
     "Hold the devices about 30 cm apart." : {
       "comment" : "Join a library on iPhone: step 2 with the camera.",
       "extractionState" : "manual",
@@ -93,6 +117,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sleutel ontbreekt"
+          }
+        }
+      }
+    },
+    "Nothing is shared until you tap Add. If someone photographs the code, you will see their device here and can refuse it." : {
+      "comment" : "Add a device on iPhone: the note under the request to add a device.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تتم مشاركة أي شيء حتى تضغط إضافة. إذا صوّر أحد الرمز، فسترى جهازه هنا ويمكنك رفضه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is shared until you tap Add. If someone photographs the code, you will see their device here and can refuse it."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er wordt niets gedeeld tot je op Toevoegen tikt. Fotografeert iemand de code, dan zie je zijn apparaat hier en kun je het weigeren."
           }
         }
       }
