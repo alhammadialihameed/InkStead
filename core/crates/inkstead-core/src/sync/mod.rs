@@ -613,6 +613,8 @@ impl Library {
         cfg.save(&dir)?;
         self.cache.clear_outbox()?;
         self.cache.remove(engine::LAST_SEQ_KEY)?;
+        // A device list from earlier keys (a sync turned off by an older version) is not this one's.
+        self.cache.remove(engine::DEVICES_KEY)?;
         store::remove(&dir);
         if !no_server {
             // Without a server the mesh's baseline carries the full state.
@@ -637,6 +639,10 @@ impl Library {
         self.hub.outbox_on.store(false, Ordering::SeqCst);
         self.cache.clear_outbox()?;
         self.cache.remove(engine::LAST_SEQ_KEY)?;
+        // The server's device list belongs to the keys forgotten here: kept, it
+        // would show this device's old key as another device once sync is on
+        // again, and adding a server would try to register it.
+        self.cache.remove(engine::DEVICES_KEY)?;
         if let Some(dir) = self.data_dir() {
             SyncConfig::remove(&dir)?;
             store::remove(&dir);
