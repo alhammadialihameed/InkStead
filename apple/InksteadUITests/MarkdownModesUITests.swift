@@ -180,7 +180,13 @@ final class MarkdownModesUITests: XCTestCase {
         let views = element(app, "markdown.mode")
         let inBar = views.waitForExistence(timeout: 3)
         if UIDevice.current.userInterfaceIdiom == .pad { XCTAssertTrue(inBar, "no views in Advanced on the iPad") }
-        if inBar {
+        if inBar, views.elementType == .button {
+            // With Lumen, a compact width or a large text size the views are a View menu in the bar, not a row of buttons.
+            views.tap()
+            let source = app.buttons["Source"].firstMatch
+            XCTAssertTrue(source.waitForExistence(timeout: 5), "no Source in View")
+            source.tap()
+        } else if inBar {
             views.buttons["Source"].firstMatch.tap()
         } else {
             app.buttons["markdown.more"].firstMatch.tap()
