@@ -149,6 +149,8 @@ fun SyncMethodPanel(
     onFailed: (Throwable) -> Unit,
     /** A provider picked on the first run: its sign-in starts at once, once. */
     signInWith: CloudProvider? = null,
+    /** Same Wi-Fi picked on the first run: sync turns on at once, once, with this device's name. */
+    turnOnWifi: Boolean = false,
 ) {
     when (method) {
         SyncMethod.Server -> Unit
@@ -161,6 +163,7 @@ fun SyncMethodPanel(
             server = TransportText.LAN_ONLY_SERVER,
             onEnabled = onEnabled,
             onFailed = onFailed,
+            startAtOnce = turnOnWifi,
         )
         SyncMethod.Cloud -> CloudPanel(repository, onEnabled, onFailed, signInWith)
     }
@@ -174,11 +177,35 @@ private fun TurnOnPanel(
     server: String,
     onEnabled: (String?) -> Unit,
     onFailed: (Throwable) -> Unit,
+    startAtOnce: Boolean = false,
 ) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf(repository.defaultDeviceName) }
     var working by remember { mutableStateOf(false) }
+    fun turnOn() {
+        working = true
+        scope.launch {
+            val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
+            runCatching {
+                repository.io {
+                    enableSync(server, deviceName, SYNC_PLATFORM)
+                    runCatching { recoveryCode() }.getOrNull()
+                }
+            }.onSuccess { code ->
+                repository.refreshSync()
+                onEnabled(code)
+            }.onFailure(onFailed)
+            working = false
+        }
+    }
+    var started by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startAtOnce) {
+        if (startAtOnce && !started) {
+            started = true
+            turnOn()
+        }
+    }
     TransportCard {
         Column(Modifier.padding(Spacing.s4)) {
             Text(intro, style = MaterialTheme.typography.bodyMedium, color = ink.onSurfaceMuted)
@@ -186,22 +213,7 @@ private fun TurnOnPanel(
             InkTextField(name, { name = it }, stringResource(R.string.sync_device_name), modifier = Modifier.fillMaxWidth().testTag("syncMethodDeviceName"), hint = stringResource(R.string.sync_device_name_hint), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
             Spacer(Modifier.height(Spacing.s3))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                InkButton(stringResource(R.string.sync_turn_on), {
-                        working = true
-                        scope.launch {
-                            val deviceName = name.trim().ifEmpty { repository.defaultDeviceName }
-                            runCatching {
-                                repository.io {
-                                    enableSync(server, deviceName, SYNC_PLATFORM)
-                                    runCatching { recoveryCode() }.getOrNull()
-                                }
-                            }.onSuccess { code ->
-                                repository.refreshSync()
-                                onEnabled(code)
-                            }.onFailure(onFailed)
-                            working = false
-                        }
-                    }, enabled = !working, modifier = Modifier.testTag("syncMethodTurnOn"))
+                InkButton(stringResource(R.string.sync_turn_on), ::turnOn, enabled = !working, modifier = Modifier.testTag("syncMethodTurnOn"))
                 if (working) CircularProgressIndicator(Modifier.padding(start = Spacing.s3).size(20.dp), strokeWidth = 2.dp)
             }
         }
