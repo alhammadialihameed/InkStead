@@ -16,7 +16,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.encryption.CoverableAndroidView
+import org.inkstead.app.knowledge.knowledge
 import org.inkstead.app.design.InkTokens
 import org.inkstead.app.design.READING_FONT_CSS
 
@@ -28,17 +32,87 @@ sealed interface ReadingLink {
     data class Tag(val tag: String) : ReadingLink
 }
 
-/** Parses the app's own `inkstead://` links from the core's HTML. Null for other links. */
+/**
+ * Parses the app's own `inkstead://` links from the core's HTML. Null for other links.
+ * Uses RFC 3986 percent-decoding (leaving literal `+` intact) without `android.net.Uri`,
+ * so the exact URLs emitted by the Rust core can be verified on the JVM.
+ */
 fun parseInksteadLink(url: String): ReadingLink? {
-    val uri = Uri.parse(url)
-    if (uri.scheme != "inkstead") return null
-    return when (uri.host) {
-        "open" -> uri.getQueryParameter("path")?.let { ReadingLink.Open(it, uri.getQueryParameter("anchor")?.takeIf { a -> a.isNotEmpty() }) }
-            ?: uri.getQueryParameter("create")?.let { ReadingLink.Create(it) }
+    if (!url.startsWith("inkstead://")) return null
+    val rest = url.removePrefix("inkstead://")
+    val beforeQuery = rest.substringBefore('?')
+    val host = beforeQuery.substringBefore('/')
+    val queryPart = rest.substringAfter('?', "")
+    return when (host) {
+        "open" -> {
+            val params = parseQueryParams(queryPart)
+            params["path"]?.takeIf { it.isNotEmpty() }?.let {
+                ReadingLink.Open(it, params["anchor"]?.takeIf { a -> a.isNotEmpty() })
+            } ?: params["create"]?.takeIf { it.isNotEmpty() }?.let { ReadingLink.Create(it) }
+        }
         // inkstead://tag/a/b
-        "tag" -> uri.path?.trim('/')?.takeIf { it.isNotEmpty() }?.let { ReadingLink.Tag(it) }
+        "tag" -> {
+            val rawPath = beforeQuery.substringAfter('/', "").trim('/')
+            percentDecode(rawPath).takeIf { it.isNotEmpty() }?.let { ReadingLink.Tag(it) }
+        }
         else -> null
     }
+}
+
+private fun parseQueryParams(query: String): Map<String, String> {
+    if (query.isEmpty()) return emptyMap()
+    val out = LinkedHashMap<String, String>()
+    for (part in query.split('&')) {
+        val eq = part.indexOf('=')
+        if (eq <= 0) continue
+        val key = part.substring(0, eq)
+        val value = percentDecode(part.substring(eq + 1))
+        out.putIfAbsent(key, value)
+    }
+    return out
+}
+
+internal fun percentDecode(input: String): String {
+    if ('%' !in input) return input
+    val out = java.io.ByteArrayOutputStream(input.length)
+    var i = 0
+    while (i < input.length) {
+        if (input[i] == '%' && i + 2 < input.length) {
+            val hi = Character.digit(input[i + 1], 16)
+            val lo = Character.digit(input[i + 2], 16)
+            if (hi >= 0 && lo >= 0) {
+                out.write((hi shl 4) or lo)
+                i += 3
+                continue
+            }
+        }
+        val cp = input.codePointAt(i)
+        out.write(String(Character.toChars(cp)).toByteArray(Charsets.UTF_8))
+        i += Character.charCount(cp)
+    }
+    return out.toString(Charsets.UTF_8.name())
+}
+
+/** Result of rendering a note's reading-view HTML fragment. */
+internal data class ReadingBodyResult(val html: String, val indexFilling: Boolean)
+
+/**
+ * Renders the reading-view HTML fragment for [path] and reports whether the core's index was
+ * still filling when the render started, so the caller can wait and re-render once ready.
+ */
+internal suspend fun loadReadingBody(
+    repository: InkRepository,
+    text: String,
+    path: String,
+    dark: Boolean,
+): ReadingBodyResult {
+    val indexFilling = repository.indexFilling()
+    val html = withContext(Dispatchers.Default) {
+        runCatching { repository.knowledge.markdownHtmlThemed(text, path, if (dark) "dark" else "light") }.getOrNull()
+            ?.let(ReadingRender::uniqueDiagramIds)
+            ?: runCatching { repository.core.markdownHtml(text, path) }.getOrDefault("")
+    }
+    return ReadingBodyResult(html = html, indexFilling = indexFilling)
 }
 
 private fun Color.css(): String {

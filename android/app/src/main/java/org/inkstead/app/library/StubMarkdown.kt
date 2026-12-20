@@ -168,9 +168,71 @@ object StubMarkdown {
         return (fromBody + fromProps).filter { it.isNotEmpty() }.distinct()
     }
 
-    /** Wikilink targets in [text], without "#heading" and "|alias". */
-    fun linkTargets(text: String): List<String> =
-        wikilink.findAll(text).map { linkTarget(it.groupValues[2]) }.toList()
+    private val inlineCode = Regex("`([^`\\n]+)`")
+    private val inlineLinkOrEmbed = Regex("(!?)\\[\\[([^\\[\\]\\n]+)]]|(?<!!)\\[([^\\[\\]\\n]+)]\\(([^()\\s]+)\\)")
+
+    private data class RelativeDestination(val path: String, val anchor: String?)
+
+    /** Parses a relative Markdown link destination; null for empty, `#`-only, or schemed URLs. */
+    private fun parseRelativeDestination(rawDestination: String): RelativeDestination? {
+        val dest = rawDestination.trim()
+        if (dest.isEmpty() || dest.startsWith("#") || hasScheme(dest)) return null
+        val rawPath = dest.substringBefore('#')
+        val path = org.inkstead.app.markdown.percentDecode(rawPath).trim()
+        if (path.isEmpty()) return null
+        val anchor = dest.substringAfter('#', "")
+            .takeIf { it.isNotEmpty() }
+            ?.let { org.inkstead.app.markdown.percentDecode(it) }
+        return RelativeDestination(path, anchor)
+    }
+
+    /**
+     * Wikilink and relative Markdown link targets per 0-based line, skipping front matter,
+     * fenced code blocks, and inline code spans.
+     */
+    fun linkTargetLines(text: String): List<Pair<Int, List<String>>> {
+        val fm = frontMatterEnd(text)
+        val out = ArrayList<Pair<Int, List<String>>>()
+        var inCode = false
+        for ((index, entry) in lines(text).withIndex()) {
+            val (start, line) = entry
+            if (start + line.length <= fm) continue
+            if (fence.containsMatchIn(line)) {
+                inCode = !inCode
+                continue
+            }
+            if (inCode) continue
+            val targets = ArrayList<String>()
+            forEachNonCodeSegment(line) { segment ->
+                for (m in wikilink.findAll(segment)) {
+                    targets += linkTarget(m.groupValues[2])
+                }
+                for (m in mdLink.findAll(segment)) {
+                    parseRelativeDestination(m.groupValues[2])?.let { targets += it.path }
+                }
+            }
+            if (targets.isNotEmpty()) out += index to targets
+        }
+        return out
+    }
+
+    /** Wikilink and relative Markdown link targets in [text], without "#heading" and "|alias". */
+    fun linkTargets(text: String): List<String> = linkTargetLines(text).flatMap { it.second }
+
+    private inline fun forEachNonCodeSegment(line: String, onText: (String) -> Unit) {
+        var cursor = 0
+        for (m in inlineCode.findAll(line)) {
+            if (m.range.first > cursor) onText(line.substring(cursor, m.range.first))
+            cursor = m.range.last + 1
+        }
+        if (cursor < line.length) onText(line.substring(cursor))
+    }
+
+    private fun hasScheme(url: String): Boolean {
+        val colon = url.indexOf(':')
+        if (colon <= 1) return false
+        return url.substring(0, colon).all { it.isLetterOrDigit() || it == '+' || it == '-' || it == '.' }
+    }
 
     fun linkTarget(inner: String): String = inner.substringBefore('|').substringBefore('#').trim()
 
@@ -315,24 +377,70 @@ object StubMarkdown {
     }
 
     private fun inlineHtml(line: String, resolve: (String) -> String?): String {
-        var s = escapeHtml(line)
-        s = s.replace(Regex("`([^`]+)`")) { "<code>${it.groupValues[1]}</code>" }
-        s = s.replace(Regex("!\\[\\[([^\\[\\]]+)]]")) { m ->
-            val target = linkTarget(m.groupValues[1])
-            val path = resolve(target)
-            if (path != null) "<span class=\"embed\">${m.groupValues[1]}</span>" else m.value
-        }
-        s = s.replace(Regex("\\[\\[([^\\[\\]]+)]]")) { m ->
-            val inner = m.groupValues[1]
-            val target = linkTarget(inner)
-            val label = inner.substringAfter('|', inner)
-            val path = resolve(target)
-            if (path != null) {
-                "<a href=\"inkstead://open?path=${encode(path)}\">$label</a>"
-            } else {
-                "<a class=\"unresolved\" href=\"inkstead://open?create=${encode(target)}\">$label</a>"
+        val out = StringBuilder(line.length)
+        var cursor = 0
+        for (m in inlineCode.findAll(line)) {
+            if (m.range.first > cursor) {
+                out.append(inlineTextHtml(line.substring(cursor, m.range.first), resolve))
             }
+            out.append("<code>").append(escapeHtml(m.groupValues[1])).append("</code>")
+            cursor = m.range.last + 1
         }
+        if (cursor < line.length) {
+            out.append(inlineTextHtml(line.substring(cursor), resolve))
+        }
+        return out.toString()
+    }
+
+    /** Renders non-code inline text, resolving link targets before HTML-escaping labels and text. */
+    private fun inlineTextHtml(segment: String, resolve: (String) -> String?): String {
+        val out = StringBuilder(segment.length)
+        var cursor = 0
+        for (m in inlineLinkOrEmbed.findAll(segment)) {
+            if (m.range.first > cursor) {
+                out.append(stylePlainHtml(segment.substring(cursor, m.range.first)))
+            }
+            if (m.groupValues[2].isNotEmpty()) {
+                val embed = m.groupValues[1] == "!"
+                val inner = m.groupValues[2]
+                val target = linkTarget(inner)
+                val path = resolve(target)
+                if (embed) {
+                    out.append(if (path != null) "<span class=\"embed\">${escapeHtml(inner)}</span>" else escapeHtml(m.value))
+                } else {
+                    val label = escapeHtml(inner.substringAfter('|', inner))
+                    if (path != null) {
+                        out.append("<a href=\"inkstead://open?path=${encode(path)}\">$label</a>")
+                    } else {
+                        out.append("<a class=\"unresolved\" href=\"inkstead://open?create=${encode(target)}\">$label</a>")
+                    }
+                }
+            } else {
+                val label = m.groupValues[3]
+                val dest = parseRelativeDestination(m.groupValues[4])
+                if (dest == null) {
+                    out.append(stylePlainHtml(m.value))
+                } else {
+                    val path = resolve(dest.path)
+                    val safeLabel = escapeHtml(label)
+                    if (path != null) {
+                        val anchorPart = dest.anchor?.let { "&amp;anchor=${encode(it)}" }.orEmpty()
+                        out.append("<a href=\"inkstead://open?path=${encode(path)}$anchorPart\">$safeLabel</a>")
+                    } else {
+                        out.append("<a class=\"unresolved\" href=\"inkstead://open?create=${encode(dest.path.removeSuffix(".md"))}\">$safeLabel</a>")
+                    }
+                }
+            }
+            cursor = m.range.last + 1
+        }
+        if (cursor < segment.length) {
+            out.append(stylePlainHtml(segment.substring(cursor)))
+        }
+        return out.toString()
+    }
+
+    private fun stylePlainHtml(plain: String): String {
+        var s = escapeHtml(plain)
         s = s.replace(Regex("\\*\\*([^*]+)\\*\\*")) { "<strong>${it.groupValues[1]}</strong>" }
         s = s.replace(Regex("(?<![*\\p{L}])\\*([^*\\s][^*]*)\\*")) { "<em>${it.groupValues[1]}</em>" }
         s = s.replace(Regex("~~([^~]+)~~")) { "<del>${it.groupValues[1]}</del>" }

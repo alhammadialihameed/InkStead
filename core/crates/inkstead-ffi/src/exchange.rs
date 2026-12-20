@@ -316,4 +316,80 @@ mod tests {
         assert_eq!(report.folder, "Source");
         assert_eq!(report.notes, 1);
     }
+
+    #[test]
+    fn imported_obsidian_links_resolve_render_and_backlink_through_ffi() {
+        let tmp = tempfile::tempdir().unwrap();
+        let vault = tmp.path().join("SyntheticVault");
+        std::fs::create_dir_all(vault.join(".obsidian")).unwrap();
+        std::fs::write(vault.join(".obsidian/app.json"), "{}").unwrap();
+        std::fs::write(
+            vault.join("Source.md"),
+            "# Source\n\n[[Target]]\n\n[[Target|alias]]\n\n[Target](Target.md)\n",
+        )
+        .unwrap();
+        std::fs::write(vault.join("Target.md"), "# Target\n\nDestination.\n").unwrap();
+
+        let lib = crate::open_library(tmp.path().join("Lib").to_string_lossy().into()).unwrap();
+        lib.attach_index(tmp.path().join("Cache").to_string_lossy().into())
+            .unwrap();
+        lib.reindex().unwrap();
+
+        let report = lib
+            .import_folder(vault.to_string_lossy().into(), String::new())
+            .unwrap();
+        assert_eq!(report.source, ImportSource::Obsidian);
+        assert_eq!(report.folder, "SyntheticVault");
+        assert_eq!(report.notes, 2);
+        assert_eq!(report.unresolved_links, 0);
+
+        let src = "SyntheticVault/Source.md".to_owned();
+        let dst = "SyntheticVault/Target.md".to_owned();
+        let text = lib.open_note(src.clone()).unwrap().text();
+        let expected_href = "href=\"inkstead://open?path=SyntheticVault%2FTarget.md\"";
+
+        let themed = lib
+            .markdown_html_themed(text.clone(), src.clone(), "light".into())
+            .unwrap();
+        assert_eq!(
+            themed.matches(expected_href).count(),
+            3,
+            "themed HTML:\n{themed}"
+        );
+        let plain = lib.markdown_html(text.clone(), src.clone()).unwrap();
+        assert_eq!(
+            plain.matches(expected_href).count(),
+            3,
+            "plain HTML:\n{plain}"
+        );
+        let global = crate::library::markdown_html(text, src.clone());
+        assert_eq!(
+            global.matches(expected_href).count(),
+            3,
+            "global HTML:\n{global}"
+        );
+
+        assert_eq!(
+            lib.resolve_link("Target".into(), src.clone())
+                .unwrap()
+                .as_deref(),
+            Some(dst.as_str())
+        );
+        assert_eq!(
+            lib.resolve_link("Target|alias".into(), src.clone())
+                .unwrap()
+                .as_deref(),
+            Some(dst.as_str())
+        );
+        assert_eq!(
+            lib.resolve_link("Target.md".into(), src.clone())
+                .unwrap()
+                .as_deref(),
+            Some(dst.as_str())
+        );
+
+        let back = lib.backlinks(dst).unwrap();
+        assert_eq!(back.len(), 3, "backlinks: {back:?}");
+        assert!(back.iter().all(|r| r.source_path == src));
+    }
 }

@@ -527,26 +527,22 @@ private fun NoteEditor(
     }
     // Lumen's reading style (LumenFlags.markdown); empty while the flag is off.
     val readingCss = if (settings.lumen.markdown) org.inkstead.app.lumen.markdown.LumenMarkdownText.readingCss(ink) else ""
-    LaunchedEffect(view, value.text, dark, readingCss) {
+    LaunchedEffect(view, value.text, dark, readingCss, repository.revision, repository.indexRevision) {
         if (view != NoteView.Reading) return@LaunchedEffect
-        val text = value.text
-        // Diagrams are cached per theme: the plain call keys them by the light theme, so a dark
-        // reading view would show the light SVG (MD-14 step 4).
-        val body = withContext(Dispatchers.Default) {
-            runCatching { repository.knowledge.markdownHtmlThemed(text, path, if (dark) "dark" else "light") }.getOrNull()
-                ?.let(ReadingRender::uniqueDiagramIds)
-                ?: runCatching { repository.core.markdownHtml(text, path) }.getOrDefault("")
-        }
-        page = readingPage(body, ink, dark, readingCss)
+        // Links and embeds come from the index: render again once the core has finished filling it,
+        // and whenever library changes (import, create, rename) bump repository.revision.
+        val rendered = loadReadingBody(repository, value.text, path, dark)
+        page = readingPage(rendered.html, ink, dark, readingCss)
         // Formulas and diagrams the cache does not have yet: draw them once, then show them.
         val kb = KnowledgeSettings.forApp(context)
         val filled = runCatching {
             ReadingRender.fill(
-                context, body, runCatching { repository.knowledge }.getOrNull(), blockEnv.macros, ReadingRender.mermaidTheme(ink),
+                context, rendered.html, runCatching { repository.knowledge }.getOrNull(), blockEnv.macros, ReadingRender.mermaidTheme(ink),
                 kb.bool(KnowledgeSettings.RENDER_MATH), kb.bool(KnowledgeSettings.RENDER_DIAGRAMS),
             )
         }.getOrNull()
         if (filled != null) page = readingPage(filled, ink, dark, readingCss)
+        if (rendered.indexFilling) repository.awaitIndex()
     }
     val query = if (view != NoteView.Reading && value.selection.collapsed) {
         MarkdownEditing.wikilinkQuery(value.text, value.selection.start)
