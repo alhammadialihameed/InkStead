@@ -318,7 +318,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
     }
 
     /** Settings › Pen and handwriting › Stroke prediction (PEN-02). This device only. */
-    var strokePrediction: Boolean by mutableStateOf(read(KEY_STROKE_PREDICTION) != "false")
+    var strokePrediction: Boolean by mutableStateOf(strokePredictionEnabled(read(KEY_STROKE_PREDICTION)))
         private set
 
     fun updateStrokePrediction(enabled: Boolean) {
@@ -681,6 +681,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
         const val KEY_FINGER = "pen.fingerDrawing"
         const val KEY_PALM = "pen.palmSensitivity"
         const val KEY_STROKE_PREDICTION = "pen.strokePrediction"
+        internal fun strokePredictionEnabled(stored: String?): Boolean = stored != "false"
         const val KEY_HAND = "pen.writingHand"
         private const val KEY_FIRST_HINT = "ui.hint.firstNotebook"
         private const val KEY_INDEX_HINT = "library.indexHint"

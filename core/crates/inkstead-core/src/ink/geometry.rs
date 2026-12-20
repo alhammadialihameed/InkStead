@@ -263,13 +263,18 @@ pub(crate) fn smoothing_alpha(style: &StrokeStyle) -> f64 {
 /// to the recorded stylus samples.
 const SMOOTH_MAX_LAG_PT: f64 = 0.50;
 
+pub(crate) fn smoothing_lag_cap(style: &StrokeStyle) -> f64 {
+    // Leave room for pressure and taper to narrow the visible radius.
+    SMOOTH_MAX_LAG_PT.min(style.width.max(0.01) / 4.0)
+}
+
 /// One step of causal exponential smoothing of positions.
 ///
 /// Formula 1 (`formula <= 1`) uses a fixed per-sample alpha to preserve legacy
 /// stroke outlines bit-for-bit. Formula 2 (`formula >= 2`) applies a smooth
 /// rational lag saturation so fast turns do not shrink or lag off-path while
 /// moderate and high smoothing still damp jitter.
-pub(crate) fn smooth(cur: P, p: &Sample, alpha: f64, formula: u32) -> P {
+pub(crate) fn smooth(cur: P, p: &Sample, alpha: f64, formula: u32, lag_cap: f64) -> P {
     if alpha >= 1.0 {
         return p.at();
     }
@@ -281,7 +286,7 @@ pub(crate) fn smooth(cur: P, p: &Sample, alpha: f64, formula: u32) -> P {
         let step = dx.hypot(dy);
         let one_minus_alpha = 1.0 - alpha;
         let raw_lag = one_minus_alpha * step;
-        1.0 - one_minus_alpha / (1.0 + raw_lag / SMOOTH_MAX_LAG_PT)
+        1.0 - one_minus_alpha / (1.0 + raw_lag / lag_cap)
     };
     (cur.0 + eff * dx, cur.1 + eff * dy)
 }
@@ -429,11 +434,12 @@ pub(crate) fn nodes(style: &StrokeStyle, points: &[InkPoint]) -> Vec<Node> {
     // Exponential smoothing of positions; the raw last point is kept.
     let alpha = smoothing_alpha(style);
     let formula = style.brush.formula;
+    let lag_cap = smoothing_lag_cap(style);
     let mut smoothed: Vec<(P, usize)> = Vec::with_capacity(s.len() + 1);
     let mut cur = s[0].at();
     smoothed.push((cur, 0));
     for (i, p) in s.iter().enumerate().skip(1) {
-        cur = smooth(cur, p, alpha, formula);
+        cur = smooth(cur, p, alpha, formula, lag_cap);
         smoothed.push((cur, i));
     }
     let last = s.len() - 1;
@@ -1113,6 +1119,8 @@ mod tests {
         let mut high_smoothing = style(Tool::Ballpoint, 1.4);
         high_smoothing.brush.smoothing = 60;
         let styles = [
+            style(Tool::Ballpoint, 0.28),
+            style(Tool::Fountain, 0.8),
             style(Tool::Ballpoint, 1.4),
             style(Tool::Fountain, 1.6),
             high_smoothing,

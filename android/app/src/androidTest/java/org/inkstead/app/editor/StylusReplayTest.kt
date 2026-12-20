@@ -2,11 +2,13 @@
 
 package org.inkstead.app.editor
 
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,6 +19,7 @@ import org.inkstead.app.ink.ExecutorSaveScheduler
 import org.inkstead.app.ink.StrokeView
 import org.inkstead.app.lumen.LumenTestTheme
 import org.inkstead.app.ui.AppSettings
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -43,6 +46,41 @@ class StylusReplayTest {
     private val touches by lazy { SurfaceTouches(compose) }
 
     private data class Sample(val x: Float, val y: Float, val tMs: Long)
+
+    private data class ReplayCase(
+        val name: String,
+        val durationMs: Long,
+        val intervalMs: Long,
+        val curve: (Float) -> Pair<Float, Float>,
+    )
+
+    private var replayDirectory: File? = null
+    private var replayController: EditorController? = null
+    private var replayScheduler: ExecutorSaveScheduler? = null
+    private val showEditor = mutableStateOf(true)
+
+    @After
+    fun cleanup() {
+        try {
+            replayController?.let { controller ->
+                // Remove the lifecycle observer before shutting down its save scheduler.
+                compose.runOnIdle { showEditor.value = false }
+                compose.waitForIdle()
+                compose.runOnUiThread { controller.close() }
+            }
+        } finally {
+            replayScheduler?.shutdown()
+            TouchTestSettings.reset(InstrumentationRegistry.getInstrumentation().targetContext)
+            replayDirectory?.deleteRecursively()
+        }
+    }
+
+    private fun outlineDeltaPx(wet: FloatArray, committed: FloatArray, scale: Float): Float {
+        if (wet.size != committed.size || wet.isEmpty()) return Float.POSITIVE_INFINITY
+        return wet.indices.step(2).maxOf { index ->
+            hypot(wet[index] - committed[index], wet[index + 1] - committed[index + 1]) * scale
+        }
+    }
 
     private fun sampleCurve(durationMs: Long, dtMs: Long, curve: (Float) -> Pair<Float, Float>): List<Sample> {
         val steps = (durationMs / dtMs).toInt().coerceAtLeast(2)
@@ -132,41 +170,53 @@ class StylusReplayTest {
         AppSettings.prefs(context).edit().putString(AppSettings.KEY_STROKE_PREDICTION, "true").commit()
         assertTrue("PenPrefs must reflect stroke prediction on", penPrefs.strokePrediction)
 
-        val dir = File(context.filesDir, "stylus-replay-${System.nanoTime()}").apply { mkdirs() }
+        val dir = kotlin.io.path.createTempDirectory(context.cacheDir.toPath(), "stylus-replay-").toFile()
+        replayDirectory = dir
         val lib = core.openLibrary(dir.absolutePath, null)
         val nb = lib.openNotebook(lib.createNotebook("StylusReplay").id)
         lateinit var controller: EditorController
         compose.runOnUiThread {
-            controller = EditorController(core, lib, nb, ExecutorSaveScheduler(), { compose.activity.runOnUiThread(it) })
+            val scheduler = ExecutorSaveScheduler()
+            replayScheduler = scheduler
+            controller = EditorController(core, lib, nb, scheduler, { compose.activity.runOnUiThread(it) })
+            replayController = controller
         }
-        compose.setContent { LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) } }
+        compose.setContent {
+            if (showEditor.value) LumenTestTheme { NotebookEditorScreen(controller, onBack = {}) }
+        }
         compose.waitForIdle()
 
         val tools = listOf(EditorTool.Ballpoint, EditorTool.Fountain)
         val curves = listOf(
-            Triple("loops_fast_120hz", 200L to 8L, loopsCurve(80f, 120f)),
-            Triple("loops_fast_60hz", 200L to 16L, loopsCurve(80f, 170f)),
-            Triple("zigzag_fast_120hz", 200L to 8L, zigzagCurve(80f, 220f)),
-            Triple("word_fast_120hz", 200L to 8L, wordCurve(80f, 270f)),
+            ReplayCase("loops_fast_120hz", 200L, 8L, loopsCurve(80f, 120f)),
+            ReplayCase("loops_fast_60hz", 200L, 16L, loopsCurve(80f, 170f)),
+            ReplayCase("zigzag_fast_120hz", 200L, 8L, zigzagCurve(80f, 220f)),
+            ReplayCase("word_fast_120hz", 200L, 8L, wordCurve(80f, 270f)),
+            ReplayCase("loops_slow_120hz", 800L, 8L, loopsCurve(80f, 320f)),
         )
 
-        for (predictionOn in listOf(true, false)) {
+        val unpredictedFrames = mutableMapOf<Pair<EditorTool, String>, List<FloatArray>>()
+        val unpredictedOutlines = mutableMapOf<Pair<EditorTool, String>, FloatArray>()
+        for (predictionOn in listOf(false, true)) {
             AppSettings.prefs(context).edit().putString(AppSettings.KEY_STROKE_PREDICTION, predictionOn.toString()).commit()
             assertEquals(predictionOn, penPrefs.strokePrediction)
 
             for (tool in tools) {
                 compose.runOnUiThread { controller.selectTool(tool) }
                 compose.waitForIdle()
-                for ((name, timing, curve) in curves) {
-                    val (dur, dt) = timing
+                for ((name, dur, dt, curve) in curves) {
                     val samples = sampleCurve(dur, dt, curve)
                     var committed: StrokeView? = null
                     var totalEventNs = 0L
                     var moveEvents = 0
+                    var scale = 1f
+                    val wetFrames = mutableListOf<FloatArray>()
 
                     compose.runOnUiThread {
                         val surface = touches.surface()
                         val t = surface.currentTransform
+                        scale = t.scale
+                        surface.onWetOutline = { wetFrames.add(it) }
                         val down = SystemClock.uptimeMillis()
                         val props = arrayOf(MotionEvent.PointerProperties().apply {
                             id = 0
@@ -189,8 +239,8 @@ class StylusReplayTest {
 
                         val batchSize = if (dt <= 8L) 2 else 1
                         var idx = 1
-                        while (idx < samples.size - 1) {
-                            val end = (idx + batchSize).coerceAtMost(samples.size - 1)
+                        while (idx < samples.size) {
+                            val end = (idx + batchSize).coerceAtMost(samples.size)
                             val ev = MotionEvent.obtain(down, down + samples[idx].tMs, MotionEvent.ACTION_MOVE, 1, props, coords(samples[idx]), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_STYLUS, 0)
                             for (k in (idx + 1) until end) {
                                 ev.addBatch(down + samples[k].tMs, coords(samples[k]), 0)
@@ -210,14 +260,32 @@ class StylusReplayTest {
 
                         assertEquals("Stroke did not commit for $tool/$name", before + 1, controller.scene.size)
                         committed = controller.scene.strokes().last()
+                        surface.onWetOutline = null
                     }
                     compose.waitForIdle()
                     val stroke = committed!!
+                    val key = tool to name
+                    assertTrue("No wet frames for $tool/$name", wetFrames.size > 2)
+                    if (predictionOn) {
+                        assertTrue("Prediction changed committed ink for $tool/$name",
+                            stroke.outline.contentEquals(unpredictedOutlines.getValue(key)))
+                        val baseline = unpredictedFrames.getValue(key)
+                        assertEquals(baseline.size, wetFrames.size)
+                        if (name != "loops_slow_120hz") {
+                            assertTrue("Prediction did not change wet ink for $tool/$name",
+                                baseline.zip(wetFrames).any { (before, after) -> !before.contentEquals(after) })
+                        }
+                    } else {
+                        unpredictedFrames[key] = wetFrames
+                        unpredictedOutlines[key] = stroke.outline
+                        val deltaPx = outlineDeltaPx(wetFrames.last(), stroke.outline, scale)
+                        assertTrue("Wet outline differs from committed by $deltaPx px for $tool/$name", deltaPx <= 0.5f)
+                    }
                     val miss = maxSampleMiss(samples, stroke.outline)
                     val avgMoveMs = if (moveEvents > 0) (totalEventNs / moveEvents) / 1e6 else 0.0
                     Log.i(
                         "StylusReplay",
-                        "pred=$predictionOn tool=${tool.name} case=$name pts=${samples.size} maxMiss=${"%.2f".format(miss)}pt avgMove=${"%.2f".format(avgMoveMs)}ms",
+                        "device=${Build.MODEL} api=${Build.VERSION.SDK_INT} pred=$predictionOn tool=${tool.name} case=$name pts=${samples.size} maxMiss=${"%.2f".format(miss)}pt avgMove=${"%.2f".format(avgMoveMs)}ms",
                     )
                     assertTrue(
                         "Committed outline missed recorded samples by ${"%.2f".format(miss)}pt (pred=$predictionOn, $tool/$name)",
@@ -226,6 +294,5 @@ class StylusReplayTest {
                 }
             }
         }
-        TouchTestSettings.reset(context)
     }
 }

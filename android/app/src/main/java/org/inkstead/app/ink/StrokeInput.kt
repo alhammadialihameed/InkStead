@@ -65,12 +65,7 @@ class StrokeInput {
         while (startIndex > 0 && last.tMs - list[startIndex].tMs < LOOKBACK_WINDOW_MS) {
             val segDx = list[startIndex].x - list[startIndex - 1].x
             val segDy = list[startIndex].y - list[startIndex - 1].y
-            val segLen = hypot(segDx, segDy)
-            val cosWithLatest = if (segLen > MIN_SEGMENT_LENGTH_PT) {
-                (segDx * latestDx + segDy * latestDy) / (segLen * latestLen)
-            } else {
-                1f
-            }
+            val cosWithLatest = directionCosine(segDx, segDy, latestDx, latestDy, latestLen)
             if (cosWithLatest < LOOKBACK_MAX_TURN_COS) break
             startIndex--
         }
@@ -88,13 +83,8 @@ class StrokeInput {
         }
         val prevDx = prev.x - beforePrev.x
         val prevDy = prev.y - beforePrev.y
-        val prevLen = hypot(prevDx, prevDy)
-        val turnScale = if (prevLen > MIN_SEGMENT_LENGTH_PT) {
-            val cosTurn = ((prevDx * latestDx + prevDy * latestDy) / (prevLen * latestLen)).coerceIn(-1f, 1f)
-            if (cosTurn < 0f) SHARP_TURN_SCALE else SHARP_TURN_SCALE + (1f - SHARP_TURN_SCALE) * cosTurn
-        } else {
-            1f
-        }
+        val cosTurn = directionCosine(prevDx, prevDy, latestDx, latestDy, latestLen)
+        val turnScale = if (cosTurn < 0f) SHARP_TURN_SCALE else SHARP_TURN_SCALE + (1f - SHARP_TURN_SCALE) * cosTurn
         return (1..PREDICTION_STEPS).map { step ->
             val fraction = turnScale * step / PREDICTION_STEPS
             last.copy(
@@ -103,6 +93,12 @@ class StrokeInput {
                 tMs = last.tMs + (aheadMs * fraction).toInt(),
             )
         }
+    }
+
+    private fun directionCosine(dx: Float, dy: Float, latestDx: Float, latestDy: Float, latestLen: Float): Float {
+        val length = hypot(dx, dy)
+        if (length <= MIN_SEGMENT_LENGTH_PT) return 1f
+        return ((dx * latestDx + dy * latestDy) / (length * latestLen)).coerceIn(-1f, 1f)
     }
 
     companion object {

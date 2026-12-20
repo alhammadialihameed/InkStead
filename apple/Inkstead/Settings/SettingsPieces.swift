@@ -65,6 +65,7 @@ enum SettingsRestore {
         case .pen:
             PenInputSettings.fingerDrawing = "automatic"
             PenInputSettings.palmSize = .medium
+            UserDefaults.standard.removeObject(forKey: PenInputSettings.strokePredictionKey)
             PenPressure.set(.standard)
             let canvas = CanvasSettings.shared
             canvas.doubleTapAction = "system"

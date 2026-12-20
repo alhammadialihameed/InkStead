@@ -563,7 +563,7 @@ final class PDFPageOverlayView: UIView, UITextFieldDelegate {
         append(touch, event: event)
         switch strokeTool {
         case .pen:
-            let predicted = (event?.predictedTouches(for: touch) ?? []).map(sample)
+            let predicted = PenInputSettings.strokePrediction ? (event?.predictedTouches(for: touch) ?? []).map(sample) : []
             updateWet(predicted: predicted)
         case .eraser:
             updateTrail()
