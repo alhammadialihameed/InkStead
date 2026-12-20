@@ -14,7 +14,16 @@ object StubMarkdown {
     private val listItem = Regex("^([ \\t]*)([-*+]|\\d+[.)])[ \\t]+")
     private val task = Regex("^\\[([ xX])][ \\t]")
     private val rule = Regex("^[ \\t]*([-*_])([ \\t]*\\1){2,}[ \\t]*$")
-    private val fence = Regex("^[ \\t]*(```|~~~)")
+    private val fence = Regex("^[ \t]*(`{3,}|~{3,})(.*)$")
+
+    private fun fenceMarker(line: String, open: String?): String? {
+        val match = fence.matchEntire(line) ?: return null
+        val marker = match.groupValues[1]
+        if (open == null) return marker
+        return marker.takeIf {
+            it.first() == open.first() && it.length >= open.length && match.groupValues[2].isBlank()
+        }
+    }
     private val tagPattern = Regex("(?<![\\p{L}\\p{N}_#&/])#([\\p{L}\\p{N}_\\-/]*[\\p{L}_\\-][\\p{L}\\p{N}_\\-/]*)")
     private val wikilink = Regex("(!?)\\[\\[([^\\[\\]\\n]+)]]")
     private val mdLink = Regex("(?<!!)\\[([^\\[\\]\\n]+)]\\(([^()\\s]+)\\)")
@@ -61,23 +70,24 @@ object StubMarkdown {
         val out = ArrayList<MdSpan>()
         val fm = frontMatterEnd(text)
         if (fm > 0) out += MdSpan(0, fm, MdSpanKind.FrontMatter)
-        var inCode = false
+        var openFence: String? = null
         var codeStart = 0
         for ((start, line) in lines(text)) {
             val end = start + line.length
             if (end <= fm) continue
-            if (fence.containsMatchIn(line)) {
+            val marker = fenceMarker(line, openFence)
+            if (marker != null) {
                 out += MdSpan(start, end, MdSpanKind.Syntax)
-                if (inCode) {
+                if (openFence != null) {
                     out += MdSpan(codeStart, end, MdSpanKind.CodeBlock)
-                    inCode = false
+                    openFence = null
                 } else {
-                    inCode = true
+                    openFence = marker
                     codeStart = start
                 }
                 continue
             }
-            if (inCode) continue
+            if (openFence != null) continue
             var body = 0
             heading.find(line)?.let { m ->
                 val level = m.groupValues[1].length
@@ -109,7 +119,7 @@ object StubMarkdown {
             }
             inline(line, start, body, out)
         }
-        if (inCode) out += MdSpan(codeStart, text.length, MdSpanKind.CodeBlock)
+        if (openFence != null) out += MdSpan(codeStart, text.length, MdSpanKind.CodeBlock)
         return out.sortedWith(compareBy<MdSpan> { it.start }.thenByDescending { it.end })
     }
 
@@ -169,7 +179,7 @@ object StubMarkdown {
     }
 
     private val inlineCode = Regex("`([^`\\n]+)`")
-    private val inlineLinkOrEmbed = Regex("(!?)\\[\\[([^\\[\\]\\n]+)]]|(?<!!)\\[([^\\[\\]\\n]+)]\\(([^()\\s]+)\\)")
+    private val inlineLinkOrEmbed = Regex(wikilink.pattern + "|" + mdLink.pattern)
 
     private data class RelativeDestination(val path: String, val anchor: String?)
 
@@ -178,30 +188,33 @@ object StubMarkdown {
         val dest = rawDestination.trim()
         if (dest.isEmpty() || dest.startsWith("#") || hasScheme(dest)) return null
         val rawPath = dest.substringBefore('#')
-        val path = org.inkstead.app.markdown.percentDecode(rawPath).trim()
+        val path = percentDecode(rawPath).trim()
         if (path.isEmpty()) return null
         val anchor = dest.substringAfter('#', "")
             .takeIf { it.isNotEmpty() }
-            ?.let { org.inkstead.app.markdown.percentDecode(it) }
+            ?.let { percentDecode(it) }
         return RelativeDestination(path, anchor)
     }
+
+    data class LineTargets(val lineNumber: Int, val targets: List<String>)
 
     /**
      * Wikilink and relative Markdown link targets per 0-based line, skipping front matter,
      * fenced code blocks, and inline code spans.
      */
-    fun linkTargetLines(text: String): List<Pair<Int, List<String>>> {
+    fun linkTargetLines(text: String): List<LineTargets> {
         val fm = frontMatterEnd(text)
-        val out = ArrayList<Pair<Int, List<String>>>()
-        var inCode = false
+        val out = ArrayList<LineTargets>()
+        var openFence: String? = null
         for ((index, entry) in lines(text).withIndex()) {
             val (start, line) = entry
             if (start + line.length <= fm) continue
-            if (fence.containsMatchIn(line)) {
-                inCode = !inCode
+            val marker = fenceMarker(line, openFence)
+            if (marker != null) {
+                openFence = if (openFence == null) marker else null
                 continue
             }
-            if (inCode) continue
+            if (openFence != null) continue
             val targets = ArrayList<String>()
             forEachNonCodeSegment(line) { segment ->
                 for (m in wikilink.findAll(segment)) {
@@ -211,13 +224,13 @@ object StubMarkdown {
                     parseRelativeDestination(m.groupValues[2])?.let { targets += it.path }
                 }
             }
-            if (targets.isNotEmpty()) out += index to targets
+            if (targets.isNotEmpty()) out += LineTargets(index, targets)
         }
         return out
     }
 
     /** Wikilink and relative Markdown link targets in [text], without "#heading" and "|alias". */
-    fun linkTargets(text: String): List<String> = linkTargetLines(text).flatMap { it.second }
+    fun linkTargets(text: String): List<String> = linkTargetLines(text).flatMap { it.targets }
 
     private inline fun forEachNonCodeSegment(line: String, onText: (String) -> Unit) {
         var cursor = 0
@@ -305,7 +318,7 @@ object StubMarkdown {
      */
     fun html(text: String, resolve: (String) -> String?): String {
         val out = StringBuilder()
-        var inCode = false
+        var openFence: String? = null
         var inList = false
         val para = ArrayList<String>()
         fun flushPara() {
@@ -319,14 +332,15 @@ object StubMarkdown {
             inList = false
         }
         for ((_, line) in lines(text.substring(frontMatterEnd(text)))) {
-            if (fence.containsMatchIn(line)) {
+            val marker = fenceMarker(line, openFence)
+            if (marker != null) {
                 flushPara()
                 closeList()
-                out.append(if (inCode) "</code></pre>\n" else "<pre><code>")
-                inCode = !inCode
+                out.append(if (openFence != null) "</code></pre>\n" else "<pre><code>")
+                openFence = if (openFence == null) marker else null
                 continue
             }
-            if (inCode) {
+            if (openFence != null) {
                 out.append(escapeHtml(line)).append('\n')
                 continue
             }
@@ -372,7 +386,7 @@ object StubMarkdown {
         }
         flushPara()
         closeList()
-        if (inCode) out.append("</code></pre>\n")
+        if (openFence != null) out.append("</code></pre>\n")
         return out.toString()
     }
 

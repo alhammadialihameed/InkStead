@@ -153,10 +153,12 @@ class ReadingLinkTest {
 
             Inline `[[Target]]` and `[Target](Target.md)`.
 
-            ```markdown
+            ````markdown
+            ~~~
+            ```
             [[Target]]
             [Target](Target.md)
-            ```
+            ````
             """.trimIndent() + "\n",
         )
         note.save()

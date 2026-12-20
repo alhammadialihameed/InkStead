@@ -527,7 +527,7 @@ private fun NoteEditor(
     }
     // Lumen's reading style (LumenFlags.markdown); empty while the flag is off.
     val readingCss = if (settings.lumen.markdown) org.inkstead.app.lumen.markdown.LumenMarkdownText.readingCss(ink) else ""
-    LaunchedEffect(view, value.text, dark, readingCss, repository.revision, repository.indexRevision) {
+    LaunchedEffect(path, view, value.text, dark, readingCss, repository.revision, repository.indexRevision) {
         if (view != NoteView.Reading) return@LaunchedEffect
         // Links and embeds come from the index: render again once the core has finished filling it,
         // and whenever library changes (import, create, rename) bump repository.revision.

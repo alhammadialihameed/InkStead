@@ -28,6 +28,9 @@ import org.inkstead.app.editor.InkRepository
 import org.inkstead.app.exchange.ExchangeBridge
 import org.inkstead.app.exchange.ImportSource
 import org.inkstead.app.library.NoteView
+import org.inkstead.app.lumen.markdown.LocalNoteTabSessions
+import org.inkstead.app.lumen.markdown.NoteTabSessions
+import org.inkstead.app.lumen.markdown.rememberNoteTabSessions
 import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.junit.After
@@ -271,5 +274,86 @@ class ImportedObsidianReadingNavigationTest {
             webView.webViewClient.shouldOverrideUrlLoading(webView, linkRequest("inkstead://open?path=LateTarget.md"))
         }
         compose.waitUntil(10_000) { currentPath == lateTarget.path }
+    }
+
+    @Test
+    fun readingViewReResolvesSameTextWhenNoteMovesToAnotherFolder() {
+        assertTrue("native Rust core must be packaged and loaded", CoreBridge.core.isNative)
+        val repository = newRepository()
+        repository.library.createFolder("", "FolderA")
+        repository.library.createFolder("", "FolderB")
+        val targetA = repository.library.createNote("FolderA", "Target")
+        val targetB = repository.library.createNote("FolderB", "Target")
+        val source = repository.library.createNote("FolderA", "Source")
+        val handle = repository.library.openNote(source.path)
+        handle.setText("# Source\n\n[[Target]]\n")
+        handle.save()
+        compose.runOnUiThread { repository.changed() }
+
+        lateinit var tabSessions: NoteTabSessions
+        val settings = AppSettings.inMemory().also {
+            it.editorModes.deviceDefault = EditorMode.Advanced
+            it.setNoteView(source.path, NoteView.Reading)
+            it.setNoteView("FolderB/Source.md", NoteView.Reading)
+        }
+
+        var currentPath by mutableStateOf(source.path)
+        var openedTarget by mutableStateOf<String?>(null)
+        var rootView: View? = null
+
+        compose.setContent {
+            rootView = LocalView.current.rootView
+            tabSessions = rememberNoteTabSessions(repository, listOf(currentPath), enabled = true)
+            CompositionLocalProvider(
+                LocalAppSettings provides settings,
+                LocalNoteTabSessions provides tabSessions,
+            ) {
+                InksteadTheme {
+                    MarkdownEditorScreen(
+                        repository = repository,
+                        settings = settings,
+                        path = currentPath,
+                        line = null,
+                        dark = false,
+                        navigation = NoteNavigation(
+                            onBack = {},
+                            onOpenPath = { path, _ -> openedTarget = path },
+                            onTag = {},
+                        ),
+                    )
+                }
+            }
+        }
+
+        val hrefA = "href=\"inkstead://open?path=FolderA%2FTarget.md\""
+        val hrefB = "href=\"inkstead://open?path=FolderB%2FTarget.md\""
+        compose.waitUntil(10_000) {
+            val html = findWebView(rootView)?.tag as? String ?: return@waitUntil false
+            html.contains(hrefA)
+        }
+
+        // Relocate the same NoteSession from FolderA to FolderB without changing text or
+        // bumping repository.revision: only `path` changes, so the reading effect must key on it.
+        compose.runOnUiThread {
+            val liveSession = requireNotNull(tabSessions.acquire(source.path)).session
+            val moved = liveSession.relocate(source.path) {
+                repository.library.moveItem(source.path, "FolderB")
+            }
+            tabSessions.relocated(source.path, moved.path, liveSession)
+            currentPath = moved.path
+        }
+
+        compose.waitUntil(5_000) {
+            val html = findWebView(rootView)?.tag as? String ?: return@waitUntil false
+            html.contains(hrefB) && !html.contains(hrefA)
+        }
+
+        val webView = requireNotNull(findWebView(rootView))
+        compose.runOnUiThread {
+            webView.webViewClient.shouldOverrideUrlLoading(webView, linkRequest("inkstead://open?path=FolderB%2FTarget.md"))
+        }
+        compose.waitUntil(10_000) { openedTarget == targetB.path }
+        assertEquals(targetB.path, openedTarget)
+        assertFalse(targetA.path == openedTarget)
     }
 }
