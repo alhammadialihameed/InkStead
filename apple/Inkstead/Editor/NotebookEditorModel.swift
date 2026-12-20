@@ -95,6 +95,12 @@ enum PalmSize: String, CaseIterable, Identifiable {
 enum PenInputSettings {
     static let seenPencilKey = "pen.seenPencil"
     static let fingerDrawingKey = "pen.fingerDrawing"  // automatic, always, never
+    static let strokePredictionKey = "pen.strokePrediction"
+
+    static var strokePrediction: Bool {
+        UserDefaults.standard.object(forKey: strokePredictionKey) as? Bool ?? true
+    }
+
 
     /// Small, medium or large; on this device only. Values from before
     /// were low, normal and high.

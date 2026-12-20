@@ -317,6 +317,15 @@ class AppSettings(private val prefs: SharedPreferences?) {
         write(KEY_PALM, choice.stored)
     }
 
+    /** Settings › Pen and handwriting › Stroke prediction (PEN-02). This device only. */
+    var strokePrediction: Boolean by mutableStateOf(strokePredictionEnabled(read(KEY_STROKE_PREDICTION)))
+        private set
+
+    fun updateStrokePrediction(enabled: Boolean) {
+        strokePrediction = enabled
+        write(KEY_STROKE_PREDICTION, enabled.toString())
+    }
+
     /**
      * Settings › Pen and handwriting › Pressure (PEN-03): `light`, `default`, `firm` or a custom
      * curve as the core stores it. This device only; the canvas reads it through [PenPressure].
@@ -572,6 +581,7 @@ class AppSettings(private val prefs: SharedPreferences?) {
             SettingsGroup.Pen -> {
                 updateFingerDrawing(FingerDrawing.Automatic)
                 updatePalm(PalmSize.Medium)
+                updateStrokePrediction(true)
                 updatePressureCurve(PressureCurveChoice.Default)
                 updateWritingHand(null)
             }
@@ -670,6 +680,8 @@ class AppSettings(private val prefs: SharedPreferences?) {
         private const val KEY_RESUME = "general.resume"
         const val KEY_FINGER = "pen.fingerDrawing"
         const val KEY_PALM = "pen.palmSensitivity"
+        const val KEY_STROKE_PREDICTION = "pen.strokePrediction"
+        internal fun strokePredictionEnabled(stored: String?): Boolean = stored != "false"
         const val KEY_HAND = "pen.writingHand"
         private const val KEY_FIRST_HINT = "ui.hint.firstNotebook"
         private const val KEY_INDEX_HINT = "library.indexHint"

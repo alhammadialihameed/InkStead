@@ -32967,6 +32967,29 @@
         }
       }
     },
+    "Stroke prediction": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توقّع مسار القلم"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stroke prediction"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voorspelling van penstreken"
+          }
+        }
+      }
+    },
     "Strokes stay editable. Turn off to bring pages over as flat images.": {
       "extractionState": "manual",
       "localizations": {

@@ -25,6 +25,8 @@
     <string name="palm_small">Klein</string>
     <string name="palm_medium">Middel</string>
     <string name="palm_large">Groot</string>
+    <string name="settings_stroke_prediction">Lijnvoorspelling</string>
+    <string name="settings_stroke_prediction_detail">Teken tijdens het schrijven een kort voorspeld puntje voor minder vertraging</string>
     <string name="settings_check_pen">Je pen controleren</string>
     <string name="settings_pen_test">Testpagina en druk</string>
     <string name="settings_pen_test_detail">Schrijf op een pagina en zie meteen de druk en de hoek.</string>
@@ -86,6 +88,7 @@
     <string name="syn_resume">herstellen, opnieuw openen, verder</string>
     <string name="syn_finger">aanraking, stylus, potlood</string>
     <string name="syn_palm">hand, negeren, rusten</string>
+    <string name="syn_stroke_prediction">voorspelling, vertraging, latentie, inkt, punt</string>
     <string name="syn_pen_test">druk, hoek, test, kalibreren</string>
     <string name="syn_circle_select">lasso, lus, selecteren, vasthouden</string>
     <string name="syn_finger_tap">ongedaan maken, opnieuw, gebaar</string>
