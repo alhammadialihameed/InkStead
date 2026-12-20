@@ -168,9 +168,22 @@ object StubMarkdown {
         return (fromBody + fromProps).filter { it.isNotEmpty() }.distinct()
     }
 
-    /** Wikilink targets in [text], without "#heading" and "|alias". */
-    fun linkTargets(text: String): List<String> =
-        wikilink.findAll(text).map { linkTarget(it.groupValues[2]) }.toList()
+    /** Wikilink and relative Markdown link targets in [text], without "#heading" and "|alias". */
+    fun linkTargets(text: String): List<String> {
+        val wiki = wikilink.findAll(text).map { linkTarget(it.groupValues[2]) }
+        val md = mdLink.findAll(text).mapNotNull { m ->
+            val dest = m.groupValues[2].trim()
+            if (dest.isEmpty() || dest.startsWith("#") || hasScheme(dest)) return@mapNotNull null
+            org.inkstead.app.markdown.percentDecode(dest.substringBefore('#')).trim().takeIf { it.isNotEmpty() }
+        }
+        return (wiki + md).toList()
+    }
+
+    private fun hasScheme(url: String): Boolean {
+        val colon = url.indexOf(':')
+        if (colon <= 1) return false
+        return url.substring(0, colon).all { it.isLetterOrDigit() || it == '+' || it == '-' || it == '.' }
+    }
 
     fun linkTarget(inner: String): String = inner.substringBefore('|').substringBefore('#').trim()
 
@@ -331,6 +344,21 @@ object StubMarkdown {
                 "<a href=\"inkstead://open?path=${encode(path)}\">$label</a>"
             } else {
                 "<a class=\"unresolved\" href=\"inkstead://open?create=${encode(target)}\">$label</a>"
+            }
+        }
+        s = s.replace(mdLink) { m ->
+            val label = m.groupValues[1]
+            val dest = m.groupValues[2]
+            if (dest.isEmpty() || dest.startsWith("#") || hasScheme(dest)) return@replace m.value
+            val rawPath = dest.substringBefore('#')
+            val anchor = dest.substringAfter('#', "").takeIf { it.isNotEmpty() }?.let { org.inkstead.app.markdown.percentDecode(it) }
+            val decoded = org.inkstead.app.markdown.percentDecode(rawPath)
+            val path = resolve(decoded)
+            if (path != null) {
+                val anchorPart = anchor?.let { "&amp;anchor=${encode(it)}" }.orEmpty()
+                "<a href=\"inkstead://open?path=${encode(path)}$anchorPart\">$label</a>"
+            } else {
+                "<a class=\"unresolved\" href=\"inkstead://open?create=${encode(decoded.removeSuffix(".md"))}\">$label</a>"
             }
         }
         s = s.replace(Regex("\\*\\*([^*]+)\\*\\*")) { "<strong>${it.groupValues[1]}</strong>" }
