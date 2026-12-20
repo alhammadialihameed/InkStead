@@ -2932,6 +2932,9 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
     override val tapTimeoutMs: Long
         get() = org.inkstead.app.ui.TapTimeout.fromMs(settings.getString(org.inkstead.app.ui.AppSettings.KEY_TAP_TIMEOUT, null)?.toIntOrNull()).ms.toLong()
 
+    override val strokePrediction: Boolean
+        get() = settings.getString(org.inkstead.app.ui.AppSettings.KEY_STROKE_PREDICTION, null) != "false"
+
     private companion object {
         const val KEY_PEN_SEEN = "penSeen"
     }

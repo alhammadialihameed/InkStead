@@ -46,6 +46,7 @@ pub struct WetOutline {
     style: StrokeStyle,
     flat: bool,
     alpha: f64,
+    formula: u32,
     /// Position of the newest point, for merging points at the same spot.
     last_pos: Option<(i32, i32)>,
     // Per sample: the merged sample, its filtered speed and its smoothed
@@ -100,6 +101,7 @@ impl WetOutline {
             style: style.clone(),
             flat: geometry::flat_ends(&style.tool),
             alpha: geometry::smoothing_alpha(style),
+            formula: style.brush.formula,
             last_pos: None,
             s: Vec::new(),
             speed: Vec::new(),
@@ -139,7 +141,8 @@ impl WetOutline {
         match (self.s.last(), self.speed.last(), self.cur.last()) {
             (Some(prev), Some(&speed), Some(&cur)) => {
                 self.speed.push(geometry::speed_step(speed, prev, &s));
-                self.cur.push(geometry::smooth(cur, &s, self.alpha));
+                self.cur
+                    .push(geometry::smooth(cur, &s, self.alpha, self.formula));
             }
             _ => {
                 self.speed.push(0.0);
@@ -226,7 +229,7 @@ impl WetOutline {
                 tcur[tcur.len() - 1],
             );
             tspeed.push(geometry::speed_step(speed, &prev, &s));
-            tcur.push(geometry::smooth(cur, &s, self.alpha));
+            tcur.push(geometry::smooth(cur, &s, self.alpha, self.formula));
             ts.push(s);
         }
         if !self.known && with_pressure(&ts) {
