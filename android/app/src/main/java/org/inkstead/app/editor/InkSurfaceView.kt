@@ -101,6 +101,9 @@ class InkSurfaceView(
 
         /** How long a finger tap may take, in ms (Gestures and keyboard › Tap timeout). */
         val tapTimeoutMs: Long get() = TAP_TIMEOUT_MS
+
+        /** Whether a short predicted tail is drawn while the stylus writes (PEN-02). */
+        val strokePrediction: Boolean get() = true
     }
 
     /**
@@ -2003,7 +2006,7 @@ class InkSurfaceView(
                     return
                 }
                 val shaped = if (straightFrom >= 0) straightened(c, pts) else pts
-                val withTail = if (settings.penSeen && !penIsFinger && straightFrom < 0) shaped + input.predict() else shaped
+                val withTail = if (settings.strokePrediction && settings.penSeen && !penIsFinger && straightFrom < 0) shaped + input.predict() else shaped
                 val outline = c.liveOutline(withTail)
                 val style = c.state.penStyle
                 // The grain the new part reaches, made here and not on the render thread (pencil T3).

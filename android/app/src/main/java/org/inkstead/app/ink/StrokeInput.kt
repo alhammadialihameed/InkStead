@@ -46,14 +46,29 @@ class StrokeInput {
 
     /**
      * A short predicted tail (PEN-02): linear extrapolation from the recent velocity, at most
-     * [aheadMs] ahead and [maxLength] pt long, halved after a sharp turn. Never stored.
+     * [aheadMs] ahead and [maxLength] pt long, halved after a sharp turn and damped when curving
+     * so tight turns and reversals do not overshoot or shoot backwards. Never stored.
      */
     fun predict(aheadMs: Int = 20, maxLength: Float = PenDefaults.mm(3f)): List<InkPoint> {
         if (list.size < 3) return emptyList()
         val last = list.last()
-        // Velocity over roughly the last 16 ms of samples.
+        val prev = list[list.size - 2]
+        val beforePrev = list[list.size - 3]
+        val bx = last.x - prev.x
+        val by = last.y - prev.y
+        val lenB = hypot(bx, by)
+        if (lenB < 1e-4f) return emptyList()
+
+        // Velocity over roughly the last 16 ms, stopping before any segment that turns more than
+        // 45° away from the latest motion so a reversal never averages incoming and outgoing legs.
         var i = list.size - 2
-        while (i > 0 && last.tMs - list[i].tMs < 16) i--
+        while (i > 0 && last.tMs - list[i].tMs < 16) {
+            val sx = list[i].x - list[i - 1].x
+            val sy = list[i].y - list[i - 1].y
+            val lenS = hypot(sx, sy)
+            if (lenS > 1e-4f && (sx * bx + sy * by) / (lenS * lenB) < 0.7071f) break
+            i--
+        }
         val from = list[i]
         val dt = (last.tMs - from.tMs).toFloat()
         if (dt <= 0f) return emptyList()
@@ -62,17 +77,18 @@ class StrokeInput {
         var length = hypot(vx, vy) * aheadMs
         if (length < 0.5f) return emptyList()
         if (length > maxLength) {
-            val k = maxLength / length
-            vx *= k; vy *= k; length = maxLength
+            val scale = maxLength / length
+            vx *= scale; vy *= scale; length = maxLength
         }
-        val prev = list[list.size - 2]
-        val beforePrev = list[list.size - 3]
         val ax = prev.x - beforePrev.x
         val ay = prev.y - beforePrev.y
-        val bx = last.x - prev.x
-        val by = last.y - prev.y
-        val turn = ax * bx + ay * by < 0f
-        val k = if (turn) 0.5f else 1f
+        val lenA = hypot(ax, ay)
+        val k = if (lenA > 1e-4f) {
+            val cosTurn = ((ax * bx + ay * by) / (lenA * lenB)).coerceIn(-1f, 1f)
+            if (cosTurn < 0f) 0.5f else 0.5f + 0.5f * cosTurn
+        } else {
+            1f
+        }
         val steps = 2
         return (1..steps).map { s ->
             val f = k * s / steps

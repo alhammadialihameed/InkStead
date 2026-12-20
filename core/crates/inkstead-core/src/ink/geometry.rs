@@ -251,9 +251,26 @@ pub(crate) fn smoothing_alpha(style: &StrokeStyle) -> f64 {
     1.0 - 0.8 * f64::from(style.brush.smoothing.min(100)) / 100.0
 }
 
-/// One step of the exponential smoothing of positions.
+/// Step length (pt) at which the base smoothing factor applies verbatim.
+/// Larger steps (fast writing or lower sample rates) pull faster toward the
+/// raw sample so tight loops and corners do not lag or shrink, while small
+/// steps keep the full smoothing against digitizer jitter.
+const SMOOTH_REF_PT: f64 = 1.0;
+
+/// One step of distance-normalized exponential smoothing of positions.
 pub(crate) fn smooth(cur: P, p: &Sample, alpha: f64) -> P {
-    (cur.0 + alpha * (p.x - cur.0), cur.1 + alpha * (p.y - cur.1))
+    if alpha >= 1.0 {
+        return p.at();
+    }
+    let dx = p.x - cur.0;
+    let dy = p.y - cur.1;
+    let step = dx.hypot(dy);
+    let eff = if step > SMOOTH_REF_PT {
+        1.0 - (1.0 - alpha).powf(step / SMOOTH_REF_PT)
+    } else {
+        alpha
+    };
+    (cur.0 + eff * dx, cur.1 + eff * dy)
 }
 
 /// Adds a smoothed point `p` (of sample `i`) to the kept centerline points,
@@ -1035,5 +1052,113 @@ mod tests {
         let (t0, t1) = segment_cut((0.0, 0.0), (10.0, 0.0), (5.0, 0.0), (5.0, 0.0), 1.0).unwrap();
         assert!((t0 - 0.4).abs() < 1e-6 && (t1 - 0.6).abs() < 1e-6);
         assert!(segment_cut((0.0, 0.0), (10.0, 0.0), (5.0, 3.0), (5.0, 3.0), 1.0).is_none());
+    }
+
+    #[test]
+    fn fast_tight_turns_follow_recorded_samples() {
+        // Synthetic cursive loops, sharp zigzags, and a word-like curve written fast
+        // (200 ms at 60 Hz and 120 Hz): distance-normalized smoothing keeps every
+        // recorded sample inside the committed outline and preserves stroke height,
+        // while sub-point jitter on slow strokes is still damped.
+        let sample = |dur_ms: u32, dt_ms: u32, f: fn(f64) -> P| -> Vec<InkPoint> {
+            let steps = (dur_ms / dt_ms).max(2);
+            (0..=steps)
+                .map(|i| {
+                    let u = f64::from(i) / f64::from(steps);
+                    let (x, y) = f(u);
+                    InkPoint::new(x, y, i * dt_ms).with_pressure(0.5)
+                })
+                .collect()
+        };
+        let loops: fn(f64) -> P = |u| {
+            let theta = u * 4.0 * std::f64::consts::TAU;
+            (
+                50.0 + u * 60.0 - 5.0 * theta.sin(),
+                100.0 - 7.0 * theta.cos(),
+            )
+        };
+        let zigzag: fn(f64) -> P = |u| {
+            let s = u * 8.0;
+            let idx = (s.floor() as i32).min(7);
+            let frac = s - f64::from(idx);
+            let y = if idx % 2 == 0 {
+                100.0 + 12.0 * frac
+            } else {
+                112.0 - 12.0 * frac
+            };
+            (50.0 + u * 48.0, y)
+        };
+        let word: fn(f64) -> P = |u| {
+            let t = u * 6.0 * std::f64::consts::PI;
+            (
+                50.0 + u * 70.0 + 3.0 * (2.0 * t).sin(),
+                100.0 + 6.0 * t.sin() + 3.0 * (3.0 * t).cos(),
+            )
+        };
+
+        let mut high_smoothing = style(Tool::Ballpoint, 1.4);
+        high_smoothing.brush.smoothing = 60;
+        let styles = [
+            style(Tool::Ballpoint, 1.4),
+            style(Tool::Fountain, 1.6),
+            high_smoothing,
+        ];
+
+        for s in &styles {
+            for (name, dt, curve) in [
+                ("loops_120hz", 8, loops),
+                ("loops_60hz", 16, loops),
+                ("zigzag_120hz", 8, zigzag),
+                ("zigzag_60hz", 16, zigzag),
+                ("word_120hz", 8, word),
+            ] {
+                let pts = sample(200, dt, curve);
+                let poly = outline_local(s, &pts);
+                for p in &pts {
+                    let pt = (p.x_pt(), p.y_pt());
+                    assert_ne!(
+                        winding_number(pt, &poly),
+                        0,
+                        "{:?}/{name} missed recorded sample {pt:?}",
+                        s.tool
+                    );
+                }
+                let raw_min = pts.iter().map(|p| p.y_pt()).fold(f64::INFINITY, f64::min);
+                let raw_max = pts
+                    .iter()
+                    .map(|p| p.y_pt())
+                    .fold(f64::NEG_INFINITY, f64::max);
+                let poly_min = poly.iter().map(|q| q.1).fold(f64::INFINITY, f64::min);
+                let poly_max = poly.iter().map(|q| q.1).fold(f64::NEG_INFINITY, f64::max);
+                let raw_h = raw_max - raw_min;
+                let poly_h = (poly_max - poly_min) - s.width;
+                let shrink = (raw_h - poly_h) / raw_h;
+                assert!(
+                    shrink < 0.08,
+                    "{:?}/{name} shrank by {:.1}% (raw_h={raw_h:.2}, poly_h={poly_h:.2})",
+                    s.tool,
+                    shrink * 100.0
+                );
+            }
+        }
+
+        // Slow sub-point jitter is still smoothed when smoothing > 0.
+        let jittery: Vec<InkPoint> = (0..=40)
+            .map(|i| {
+                let y = if i % 2 == 0 { 0.3 } else { -0.3 };
+                InkPoint::new(f64::from(i) * 0.4, y, i as u32 * 8).with_pressure(0.5)
+            })
+            .collect();
+        let mut raw_style = style(Tool::Ballpoint, 1.4);
+        raw_style.brush.smoothing = 0;
+        let raw_nodes = nodes(&raw_style, &jittery);
+        let smooth_nodes = nodes(&style(Tool::Ballpoint, 1.4), &jittery);
+        let max_dev = |ns: &[Node]| {
+            ns[1..ns.len() - 1]
+                .iter()
+                .map(|n| n.c.1.abs())
+                .fold(0.0_f64, f64::max)
+        };
+        assert!(max_dev(&smooth_nodes) < max_dev(&raw_nodes));
     }
 }
