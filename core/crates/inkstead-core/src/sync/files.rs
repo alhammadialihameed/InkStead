@@ -33,6 +33,10 @@ use crate::util::{mtime_ms, write_atomic};
 const STATE_FILE: &str = "files.json";
 /// How many earlier contents a reference names.
 const LINEAGE: usize = 32;
+/// An older build takes a reference away when its file changed and makes a
+/// new one a moment later. When none came for this long (ms), this device
+/// names what it has.
+const UNNAMED_MS: i64 = 10 * 60_000;
 
 /// The content of a file this device last held.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,13 +51,15 @@ struct Held {
     mine: bool,
     /// The contents `blob` came after, newest first.
     was: Vec<String>,
+    /// Which keys `blob` was made with: a new sync space has new ones.
+    keys: String,
+    /// Since when (Unix ms) the manifest names no content for the file.
+    unnamed: i64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 struct State {
-    /// Which keys the ids were made with (a new sync space has new ones).
-    keys: String,
     files: BTreeMap<String, Held>,
 }
 
@@ -115,6 +121,20 @@ fn lineage(newest: &str, before: &[String]) -> Vec<String> {
     out
 }
 
+/// Whether the reference with the contents `was` came after `local` here,
+/// so that whoever made it had these bytes. Not when `local` is an older
+/// content put back after `base`, and the reference came after `base` too:
+/// then the two changed the file at the same time.
+fn came_after(was: &[String], local: &str, base: Option<&str>) -> bool {
+    let place = |id: &str| was.iter().position(|w| w == id);
+    let Some(at) = place(local) else {
+        return false;
+    };
+    base.filter(|b| *b != local)
+        .and_then(place)
+        .is_none_or(|b| b > at)
+}
+
 /// What to do about a file whose content here is `local`.
 #[derive(Debug, PartialEq, Eq)]
 enum Step {
@@ -122,16 +142,23 @@ enum Step {
     Remember { mine: bool, was: Vec<String> },
     /// Give it a new reference, which came after these.
     Refer { was: Vec<String> },
+    /// The manifest names nothing for it: wait for another device to.
+    Await,
     /// Nothing to remember or send.
     Leave,
 }
 
-fn step(local: &str, held: Option<&Held>, named: Option<&BlobRef>, named_was: &[String]) -> Step {
-    let after_local = named_was.iter().any(|w| w == local);
+fn step(
+    local: &str,
+    held: Option<&Held>,
+    named: Option<&BlobRef>,
+    named_was: &[String],
+    downloaded: bool,
+) -> Step {
     match (held, named) {
         // An older build took the reference away because its file changed,
         // and names its new content in a moment.
-        (Some(h), None) if h.blob == local => Step::Leave,
+        (Some(h), None) if h.blob == local => Step::Await,
         (Some(h), None) => Step::Refer {
             was: lineage(&h.blob, &h.was),
         },
@@ -140,19 +167,20 @@ fn step(local: &str, held: Option<&Held>, named: Option<&BlobRef>, named_was: &[
             mine: h.mine && h.blob == local,
             was: named_was.to_vec(),
         },
+        // Seen for the first time. What did not come from another device
+        // may be nowhere else, also when it is what the manifest names.
         (None, Some(r)) if r.id == local => Step::Remember {
-            mine: false,
+            mine: !downloaded,
             was: named_was.to_vec(),
         },
-        // Seen for the first time and not what the manifest names. Only a
-        // reference that came after it says that others have these bytes.
+        // Only a reference that came after it says that others have it.
         (None, Some(_)) => Step::Remember {
-            mine: !after_local,
+            mine: !came_after(named_was, local, None),
             was: Vec::new(),
         },
         // The new reference did not get into the manifest (the app closed).
         (Some(h), Some(r)) if h.blob == local => {
-            if h.mine && !after_local && h.was.contains(&r.id) {
+            if h.not_named_yet(r, named_was) {
                 Step::Refer { was: h.was.clone() }
             } else {
                 Step::Leave
@@ -163,10 +191,23 @@ fn step(local: &str, held: Option<&Held>, named: Option<&BlobRef>, named_was: &[
             was: lineage(&r.id, named_was),
         },
         // Changed here and on another device.
-        (Some(_), Some(_)) => Step::Remember {
-            mine: !after_local,
-            was: Vec::new(),
+        (Some(h), Some(_)) => Step::Remember {
+            mine: !came_after(named_was, local, Some(&h.blob)),
+            was: lineage(&h.blob, &h.was),
         },
+    }
+}
+
+impl Held {
+    /// Whether the reference in the manifest came after this content.
+    fn is_before(&self, named_was: &[String]) -> bool {
+        came_after(named_was, &self.blob, self.was.first().map(String::as_str))
+    }
+
+    /// Whether this device changed the file after what the manifest names,
+    /// and its reference is still to be made.
+    fn not_named_yet(&self, named: &BlobRef, named_was: &[String]) -> bool {
+        self.mine && self.was.contains(&named.id) && !self.is_before(named_was)
     }
 }
 
@@ -182,10 +223,12 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
             continue;
         }
         let (size, mtime) = (meta.len(), mtime_ms(&meta));
-        let held = known.files.get(entry.id.as_str());
-        let same = held.is_some_and(|h| h.size == size && h.mtime == mtime);
+        let held = known
+            .files
+            .get(entry.id.as_str())
+            .filter(|h| h.keys == mark);
         let id = match held {
-            Some(h) if same && known.keys == mark => h.blob.clone(),
+            Some(h) if h.size == size && h.mtime == mtime => h.blob.clone(),
             _ => {
                 // A change made outside Inkstead counts once the library has
                 // read it in (in a cloud folder, once it has settled).
@@ -213,25 +256,46 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
     let _files = lib.files_state.lock().unwrap_or_else(|e| e.into_inner());
     let mut state = load(lib);
     let before = state.clone();
-    let old = (state.keys != mark).then(|| std::mem::take(&mut state.files));
-    state.keys = mark;
     let _tree = lib.lock_tree();
     let tree = lib.tree();
+    let now = crate::util::now_ms();
     let mut refs: Vec<(ItemId, BlobRef, Vec<String>)> = Vec::new();
     for (item, local, size, mtime) in read {
         let Some(entry) = tree.entry(&item).filter(|e| e.kind == ItemKind::File) else {
             continue;
         };
+        // Another file by now (moved, changed, or put in place): what was
+        // read says nothing about it. The next pass looks again.
+        if !tree.paths.get(&item).is_some_and(|rel| {
+            fs::metadata(crate::paths::fs_path(lib.root(), rel))
+                .is_ok_and(|m| m.len() == size && mtime_ms(&m) == mtime)
+        }) {
+            continue;
+        }
+        let known = state.files.get(item.as_str());
+        let held = known.filter(|h| h.keys == mark);
         // A reference this device made in an earlier sync space says
         // nothing in this one.
-        let stale = old.as_ref().is_some_and(|o| {
-            o.get(item.as_str())
-                .is_some_and(|h| entry.blob.as_ref().is_some_and(|b| b.id == h.blob))
-        });
-        let named = entry.blob.as_ref().filter(|_| !stale);
-        let held = state.files.get(item.as_str());
-        let (mine, was) = match step(&local, held, named, &entry.blob_was) {
-            Step::Leave => continue,
+        let named = entry
+            .blob
+            .as_ref()
+            .filter(|b| !known.is_some_and(|h| h.keys != mark && h.blob == b.id));
+        let downloaded = lib.blob_file(&local).is_some();
+        let mut todo = step(&local, held, named, &entry.blob_was, downloaded);
+        if todo == Step::Await {
+            let Some(h) = state.files.get_mut(item.as_str()) else {
+                continue;
+            };
+            if h.unnamed == 0 {
+                h.unnamed = now;
+            }
+            if now - h.unnamed < UNNAMED_MS {
+                continue;
+            }
+            todo = Step::Refer { was: h.was.clone() };
+        }
+        let (mine, was) = match todo {
+            Step::Leave | Step::Await => continue,
             Step::Remember { mine, was } => (mine, was),
             Step::Refer { was } => {
                 let blob = BlobRef {
@@ -250,6 +314,8 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
                 mtime,
                 mine,
                 was,
+                keys: mark.clone(),
+                unnamed: 0,
             },
         );
     }
@@ -276,27 +342,32 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
 /// What this device holds, to ask about many files at once.
 pub(crate) struct Holding {
     state: State,
-    by_provider: bool,
+    /// `None` when files are not put in place here: without sync, or in a
+    /// cloud folder.
+    keys: Option<String>,
 }
 
 impl Holding {
     pub(crate) fn of(lib: &Library) -> Self {
         Holding {
             state: load(lib),
-            by_provider: provider_brings_files(lib),
+            keys: lib
+                .sync_engine()
+                .filter(|_| !provider_brings_files(lib))
+                .and_then(|e| super::blobs::keys(&e.config()))
+                .map(|k| keys_mark(&k)),
         }
     }
 
     /// Whether the file on disk of `entry` is older than its reference, as
     /// far as this device knows.
     pub(crate) fn behind(&self, entry: &Entry) -> bool {
-        !self.by_provider
-            && entry.trashed_at.is_none()
+        entry.trashed_at.is_none()
             && entry.blob.as_ref().is_some_and(|b| {
                 self.state
                     .files
                     .get(entry.id.as_str())
-                    .is_some_and(|h| h.blob != b.id)
+                    .is_some_and(|h| h.blob != b.id && self.keys.as_ref() == Some(&h.keys))
             })
     }
 }
@@ -313,11 +384,14 @@ pub(crate) fn place(lib: &Library, keys: &Keys) {
         }
         match place_one(lib, keys, &entry.id, &rel) {
             Ok(true) => {
-                trace::event("file_replaced", format_args!("path={rel}"));
+                trace::event("file_replaced", format_args!("item={}", entry.id));
                 lib.notify(ChangeKind::Document, Some(rel));
             }
             Ok(false) => {}
-            Err(e) => trace::event("file_not_replaced", format_args!("path={rel} error={e}")),
+            Err(e) => trace::event(
+                "file_not_replaced",
+                format_args!("item={} error={e}", entry.id),
+            ),
         }
     }
 }
@@ -344,12 +418,18 @@ impl Drop for Hidden {
 fn place_one(lib: &Library, keys: &Keys, item: &ItemId, rel: &str) -> Result<bool> {
     let _files = lib.files_state.lock().unwrap_or_else(|e| e.into_inner());
     let mut state = load(lib);
-    if state.keys != keys_mark(keys) {
-        return Ok(false);
-    }
+    let mark = keys_mark(keys);
     let abs = crate::paths::fs_path(lib.root(), rel);
     let tree = lib.tree();
-    let (Some(entry), Some(held)) = (tree.entry(item), state.files.get(item.as_str())) else {
+    let Some(entry) = tree.entry(item) else {
+        return Ok(false);
+    };
+    let Some(held) = state
+        .files
+        .get(item.as_str())
+        .filter(|h| h.keys == mark)
+        .cloned()
+    else {
         return Ok(false);
     };
     let Some(blob) = entry.blob.clone().filter(|b| valid_id(&b.id)) else {
@@ -366,37 +446,34 @@ fn place_one(lib: &Library, keys: &Keys, item: &ItemId, rel: &str) -> Result<boo
     let Some(local) = id_of_file(keys, &abs) else {
         return Ok(false);
     };
-    let after_local = entry.blob_was.contains(&local);
-    if local == held.blob && held.mine && !after_local && held.was.contains(&blob.id) {
-        // This device's reference still has to be made (see `step`).
+    let was = entry.blob_was.clone();
+    let recorded = local == held.blob;
+    if recorded && held.not_named_yet(&blob, &was) {
         return Ok(false);
     }
-    let was = entry.blob_was.clone();
     if local != blob.id {
-        let keep = !after_local && (held.mine || local != held.blob);
+        let keep = if recorded {
+            held.mine && !held.is_before(&was)
+        } else {
+            !came_after(&was, &local, Some(&held.blob))
+        };
         // Copied before the tree lock, which changes from other devices
         // wait for; under it they are only moved.
-        let Some(next) = Hidden::next_to(&abs) else {
+        let Some((next, next_hash)) = copied(keys, &from, &abs, &blob.id)? else {
             return Ok(false);
         };
-        copy_hashed(&from, &next.0).at(&next.0)?;
-        if id_of_file(keys, &next.0).as_deref() != Some(blob.id.as_str()) {
-            return Ok(false);
-        }
         let kept = if keep {
-            let Some(copy) = Hidden::next_to(&abs) else {
+            let Some(copy) = copied(keys, &abs, &abs, &local)? else {
                 return Ok(false);
             };
-            copy_hashed(&abs, &copy.0).at(&copy.0)?;
-            if id_of_file(keys, &copy.0).as_deref() != Some(local.as_str()) {
-                return Ok(false);
-            }
             Some(copy)
         } else {
             None
         };
 
         let _tree = lib.lock_tree();
+        // Looked up first: it can take a while, and the file is checked last.
+        let to = kept.as_ref().map(|_| free_conflict_name(lib, rel));
         let now = lib.tree();
         let unmoved = now.paths.get(item).is_some_and(|p| p == rel)
             && now
@@ -408,18 +485,33 @@ fn place_one(lib: &Library, keys: &Keys, item: &ItemId, rel: &str) -> Result<boo
             // The next pass looks again.
             return Ok(false);
         }
-        if let Some(copy) = &kept {
-            let to = free_conflict_name(lib, rel);
-            fs::rename(&copy.0, crate::paths::fs_path(lib.root(), &to)).at(&copy.0)?;
-            lib.register_new(&to, ItemKind::File, None)?;
+        let conflict = match (&kept, &to) {
+            (Some((copy, hash)), Some(to)) => {
+                let path = crate::paths::fs_path(lib.root(), to);
+                fs::rename(&copy.0, &path).at(&path)?;
+                Some((path, to, hash))
+            }
+            _ => None,
+        };
+        if let Err(e) = fs::rename(&next.0, &abs) {
+            // The file stays as it was, so there is nothing to keep apart:
+            // another copy at every try would never end.
+            if let Some((path, ..)) = &conflict {
+                let _ = fs::remove_file(path);
+            }
+            return Err(e).at(&abs);
         }
-        fs::rename(&next.0, &abs).at(&abs)?;
-        lib.record_files(rel, ItemKind::File);
+        record(lib, rel, &abs, next_hash);
+        if let Some((path, to, hash)) = conflict {
+            lib.register_entry(to, ItemKind::File, None)?;
+            record(lib, to, &path, *hash);
+        }
         crate::document::source_arrived(lib, rel);
     }
     let Ok(meta) = fs::metadata(&abs) else {
         return Ok(false);
     };
+    let replaced = local != blob.id;
     state.files.insert(
         item.as_str().to_owned(),
         Held {
@@ -428,10 +520,38 @@ fn place_one(lib: &Library, keys: &Keys, item: &ItemId, rel: &str) -> Result<boo
             mtime: mtime_ms(&meta),
             mine: false,
             was,
+            keys: mark,
+            unnamed: 0,
         },
     );
     save(lib, &state)?;
-    Ok(local != state.files[item.as_str()].blob)
+    Ok(replaced)
+}
+
+/// A hidden copy of `from` next to `beside`, with the hash the library's
+/// file record has; `None` when it is not the content `id`.
+fn copied(keys: &Keys, from: &Path, beside: &Path, id: &str) -> Result<Option<(Hidden, [u8; 32])>> {
+    let Some(copy) = Hidden::next_to(beside) else {
+        return Ok(None);
+    };
+    let hash = copy_hashed(from, &copy.0).at(&copy.0)?;
+    Ok((id_of_file(keys, &copy.0).as_deref() == Some(id)).then_some((copy, hash)))
+}
+
+/// Tells the library that `rel` has the content it was just given, without
+/// reading it again under the tree lock.
+fn record(lib: &Library, rel: &str, abs: &Path, hash: [u8; 32]) {
+    if let Ok(meta) = fs::metadata(abs) {
+        let _ = lib.cache.set_file(
+            rel,
+            &crate::cache::FileRecord {
+                size: meta.len(),
+                mtime: mtime_ms(&meta),
+                hash,
+                base: None,
+            },
+        );
+    }
 }
 
 /// A name for the bytes that were here, next to the file.
@@ -487,91 +607,83 @@ mod tests {
         }
     }
 
+    /// [`step`] for bytes that did not come from another device.
+    fn next(local: &str, held: Option<&Held>, name: Option<&str>, was: &[&str]) -> Step {
+        let named = name.map(named);
+        step(local, held, named.as_ref(), &list(was), false)
+    }
+
+    fn remember(mine: bool, was: &[&str]) -> Step {
+        Step::Remember {
+            mine,
+            was: list(was),
+        }
+    }
+
+    fn refer(was: &[&str]) -> Step {
+        Step::Refer { was: list(was) }
+    }
+
     #[test]
     fn a_change_here_is_referred_to_after_what_was_there() {
-        assert_eq!(
-            step(
-                "b",
-                Some(&held("a", false, &["o"])),
-                Some(&named("a")),
-                &list(&["o"])
-            ),
-            Step::Refer {
-                was: list(&["a", "o"])
-            }
-        );
+        let a = held("a", false, &["o"]);
+        assert_eq!(next("b", Some(&a), Some("a"), &["o"]), refer(&["a", "o"]));
     }
 
     #[test]
     fn a_reference_that_moved_on_is_left_to_be_put_in_place() {
-        assert_eq!(
-            step(
-                "a",
-                Some(&held("a", true, &[])),
-                Some(&named("b")),
-                &list(&["a"])
-            ),
-            Step::Leave
-        );
+        let a = held("a", true, &[]);
+        assert_eq!(next("a", Some(&a), Some("b"), &["a"]), Step::Leave);
+        assert!(a.is_before(&list(&["a"])));
     }
 
     #[test]
     fn a_change_on_both_sides_stays_this_devices_own() {
+        let a = held("a", false, &[]);
         assert_eq!(
-            step(
-                "c",
-                Some(&held("a", false, &[])),
-                Some(&named("b")),
-                &list(&["a"])
-            ),
-            Step::Remember {
-                mine: true,
-                was: vec![]
-            }
+            next("c", Some(&a), Some("b"), &["a"]),
+            remember(true, &["a"])
         );
     }
 
     #[test]
     fn a_reference_that_did_not_get_saved_is_made_again() {
-        let state = held("b", true, &["a", "o"]);
-        assert_eq!(
-            step("b", Some(&state), Some(&named("a")), &list(&["o"])),
-            Step::Refer {
-                was: list(&["a", "o"])
-            }
-        );
+        let b = held("b", true, &["a", "o"]);
+        assert_eq!(next("b", Some(&b), Some("a"), &["o"]), refer(&["a", "o"]));
         // But not when the other content came after this one.
-        assert_eq!(
-            step("b", Some(&state), Some(&named("a")), &list(&["b", "a"])),
-            Step::Leave
-        );
+        assert_eq!(next("b", Some(&b), Some("a"), &["b", "a"]), Step::Leave);
     }
 
     #[test]
-    fn a_file_seen_for_the_first_time_is_its_own_unless_the_reference_came_after_it() {
+    fn an_older_content_put_back_is_a_change_like_any_other() {
+        // Everyone had b, which came after a. This device put a back while
+        // another one made c from b, and c is what the manifest names.
+        let back = held("a", true, &["b", "a"]);
+        assert!(!back.is_before(&list(&["b", "a"])));
+        // Not recorded yet, it is the same.
+        let b = held("b", false, &["a"]);
         assert_eq!(
-            step("a", None, Some(&named("b")), &[]),
-            Step::Remember {
-                mine: true,
-                was: vec![]
-            }
+            next("a", Some(&b), Some("c"), &["b", "a"]),
+            remember(true, &["b", "a"])
         );
-        assert_eq!(
-            step("a", None, Some(&named("b")), &list(&["a"])),
-            Step::Remember {
-                mine: false,
-                was: vec![]
-            }
-        );
+        // Made from the a that was put back: that device had it.
+        assert!(back.is_before(&list(&["a", "b"])));
+    }
+
+    #[test]
+    fn a_file_seen_for_the_first_time_is_its_own_unless_others_have_it() {
+        assert_eq!(next("a", None, Some("b"), &[]), remember(true, &[]));
+        assert_eq!(next("a", None, Some("b"), &["a"]), remember(false, &[]));
+        assert_eq!(next("a", None, Some("a"), &["o"]), remember(true, &["o"]));
+        let from_another = step("a", None, Some(&named("a")), &list(&["o"]), true);
+        assert_eq!(from_another, remember(false, &["o"]));
     }
 
     #[test]
     fn an_older_build_that_took_the_reference_away_is_waited_for() {
-        assert_eq!(
-            step("a", Some(&held("a", false, &[])), None, &[]),
-            Step::Leave
-        );
-        assert_eq!(step("a", None, None, &[]), Step::Refer { was: vec![] });
+        let a = held("a", false, &[]);
+        assert_eq!(next("a", Some(&a), None, &[]), Step::Await);
+        assert_eq!(next("a", None, None, &[]), refer(&[]));
     }
 
     #[test]

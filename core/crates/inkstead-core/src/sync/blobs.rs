@@ -524,7 +524,11 @@ pub(crate) async fn arrived(lib: Arc<Library>) {
         if let Some(keys) = lib.sync_engine().and_then(|e| keys(&e.config())) {
             super::files::place(&lib, &keys);
         }
-        lib.write_tree()
+        let _ = lib.write_tree();
+        // The next pass writes down what this device holds now.
+        if let Some(engine) = lib.sync_engine() {
+            engine.run_blobs();
+        }
     })
     .await;
 }

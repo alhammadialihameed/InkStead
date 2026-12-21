@@ -722,6 +722,112 @@ fn a_file_changed_on_both_devices_keeps_both_contents() {
     assert_eq!(both(&b), expected);
 }
 
+/// A content put back on one device while the other changes the file: an
+/// older content is a change like any other, so both stay.
+#[test]
+fn an_older_content_put_back_is_kept_beside_a_change_made_meanwhile() {
+    let mut server = start_server();
+    let (a, b) = two_devices_with_a_pdf(&server);
+    save_pdf(&a, b"%PDF-1.7 second, longer");
+    wait_until("the new content on B", 20_000, || {
+        read_pdf(&b) == b"%PDF-1.7 second, longer"
+    });
+    settle(&[&a, &b]);
+    let before = a.lib.blob_ref_for_test("Notes.pdf");
+    let _ = server.child.kill();
+    let _ = server.child.wait();
+    save_pdf(&a, b"%PDF-1.7 first");
+    save_pdf(&b, b"%PDF-1.7 third, from the phone");
+    for d in [&a, &b] {
+        wait_until("the change is referred to", 10_000, || {
+            d.lib.blob_ref_for_test("Notes.pdf") != before
+        });
+    }
+    server.restart(Duration::ZERO);
+    a.lib.sync_now();
+    b.lib.sync_now();
+    let both = |d: &Device| {
+        let mut all = conflict_copies(d);
+        all.push(read_pdf(d));
+        all.sort();
+        all
+    };
+    let expected: Vec<Vec<u8>> = vec![
+        b"%PDF-1.7 first".to_vec(),
+        b"%PDF-1.7 third, from the phone".to_vec(),
+    ];
+    wait_until("both contents on both devices", 120_000, || {
+        both(&a) == expected && both(&b) == expected
+    });
+}
+
+/// A file that can't be replaced gets no copy at every try.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_replaced_gets_no_copies() {
+    use std::os::unix::fs::PermissionsExt;
+    let server = start_server();
+    let (a, b) = two_devices_with_a_pdf(&server);
+    // A change B has not read in, in a folder nothing can be written to.
+    fs::write(b.root().join("Notes.pdf"), b"%PDF-1.7 not seen yet").unwrap();
+    fs::set_permissions(b.root(), fs::Permissions::from_mode(0o555)).unwrap();
+    save_pdf(&a, b"%PDF-1.7 second, longer");
+    std::thread::sleep(Duration::from_secs(4));
+    for _ in 0..3 {
+        b.lib.sync_now();
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    let copies = conflict_copies(&b).len();
+    fs::set_permissions(b.root(), fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(copies, 0);
+    assert_eq!(read_pdf(&b), b"%PDF-1.7 not seen yet");
+    b.lib.sync_now();
+    wait_until("both contents on B", 60_000, || {
+        read_pdf(&b) == b"%PDF-1.7 second, longer"
+            && conflict_copies(&b) == [b"%PDF-1.7 not seen yet".to_vec()]
+    });
+}
+
+/// Sync turned off and on again makes new keys: files get references of the
+/// new space, also those that were in the trash meanwhile.
+#[test]
+fn files_get_new_references_in_a_new_sync_space() {
+    let server = start_server();
+    let a = first_device(&server);
+    let src = tempfile::tempdir().unwrap();
+    for name in ["Kept.pdf", "Trashed.pdf"] {
+        fs::write(src.path().join(name), b"%PDF-1.7 first").unwrap();
+        a.lib
+            .import_file(src.path().join(name).to_str().unwrap(), "")
+            .unwrap();
+    }
+    wait_until("the references", 10_000, || {
+        a.lib.blob_ref_for_test("Trashed.pdf").is_some()
+            && held_record(&a).is_some_and(|p| {
+                fs::read_to_string(p)
+                    .unwrap()
+                    .matches("\"mine\":true")
+                    .count()
+                    == 2
+            })
+    });
+    let old = a.lib.blob_ref_for_test("Kept.pdf").unwrap();
+    let trashed = a.lib.trash_item("Trashed.pdf").unwrap();
+    a.lib.disable_sync().unwrap();
+    a.lib
+        .enable_sync(&server.url, "Study iPad", "ipados")
+        .unwrap();
+    wait_until("a new reference", 20_000, || {
+        a.lib
+            .blob_ref_for_test("Kept.pdf")
+            .is_some_and(|r| r != old)
+    });
+    a.lib.restore_trash(&trashed.id).unwrap();
+    wait_until("a new reference for the restored file", 20_000, || {
+        a.lib.blob_ref_for_test("Trashed.pdf") == a.lib.blob_ref_for_test("Kept.pdf")
+    });
+}
+
 /// A change the library has not read in yet is not written over.
 #[test]
 fn a_change_not_read_in_yet_is_kept_when_a_new_content_arrives() {
