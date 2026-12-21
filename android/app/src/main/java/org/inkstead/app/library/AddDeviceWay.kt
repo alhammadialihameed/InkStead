@@ -21,7 +21,7 @@ object AddDeviceWay {
         return CLOUD_ORDER.firstOrNull { it in transports }
     }
 
-    fun cloud(status: SyncStatus): Transport? = cloud(TransportText.active(status))
+    fun cloud(status: SyncStatus): Transport? = cloud(TransportText.ways(status))
 
     /** Whether this device is the only one so far ("Only this phone so far…"); not while the list is empty. */
     fun onlyThisDevice(devices: List<DeviceInfo>): Boolean = devices.size == 1 && devices[0].thisDevice

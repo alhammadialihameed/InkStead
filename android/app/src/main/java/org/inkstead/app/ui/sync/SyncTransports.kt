@@ -164,6 +164,8 @@ fun SyncMethodPanel(
             onEnabled = onEnabled,
             onFailed = onFailed,
             startAtOnce = turnOnWifi,
+            // No server keeps a recovery copy, so the code would bring nothing back (as on iOS).
+            recovery = false,
         )
         SyncMethod.Cloud -> CloudPanel(repository, onEnabled, onFailed, signInWith)
     }
@@ -178,6 +180,8 @@ private fun TurnOnPanel(
     onEnabled: (String?) -> Unit,
     onFailed: (Throwable) -> Unit,
     startAtOnce: Boolean = false,
+    /** Whether turning sync on shows the recovery code. */
+    recovery: Boolean = true,
 ) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
@@ -190,7 +194,7 @@ private fun TurnOnPanel(
             runCatching {
                 repository.io {
                     enableSync(server, deviceName, SYNC_PLATFORM)
-                    runCatching { recoveryCode() }.getOrNull()
+                    if (recovery) runCatching { recoveryCode() }.getOrNull() else null
                 }
             }.onSuccess { code ->
                 repository.refreshSync()
@@ -409,7 +413,7 @@ class CloudSignInState internal constructor(
         working = provider
         // onDone runs before this coroutine suspends again: the screen may leave composition
         // as soon as the new status shows.
-        runCatching { repository.cloudAuthFinish(url) }.onSuccess { onDone(it) }.onFailure(onFailed)
+        runCatching { repository.cloudAuthFinish(url) }.onSuccess { onDone(null) }.onFailure(onFailed)
         working = null
     }
 }
@@ -523,7 +527,7 @@ fun TransportsSection(repository: InkRepository, onFailed: (Throwable) -> Unit) 
             }
             HorizontalDivider(color = ink.outline)
         }
-        val webDavInUse = Transport.WebDav in active || webDavLine != null
+        val webDavInUse = Transport.WebDav in TransportText.ways(status) || webDavLine != null
         if (webDavInUse || moreWays || webDavOpen) TransportRow(
             icon = R.drawable.ic_server,
             hue = LumenTileHue.Slate,

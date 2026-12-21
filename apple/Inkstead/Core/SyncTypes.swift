@@ -25,6 +25,10 @@ struct SyncInfo: Equatable {
     var message: String?
     /// The ways updates travel right now (server, same Wi-Fi, own cloud).
     var transports: [SyncTransport] = []
+    /// The ways this device is set up to sync through, connected or not (the core's `configured_transports`).
+    /// Same Wi-Fi with no other device nearby, or a cloud that hasn't answered yet after a launch, is here but not
+    /// in `transports`.
+    var configured: [SyncTransport] = []
     /// Devices of this library seen on the same network.
     var lanPeers: Int = 0
     /// The other device whose change arrived last (its `SyncDevice.id`);

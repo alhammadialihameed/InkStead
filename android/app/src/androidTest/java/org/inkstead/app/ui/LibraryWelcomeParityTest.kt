@@ -8,9 +8,6 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -155,17 +152,13 @@ class LibraryWelcomeParityTest {
                     InksteadTheme { FirstRun(folderOffered = false) {} }
                 }
             }
-            compose.onNodeWithTag("onboardingLanguage")
-                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
-                .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Text))
-                .performScrollTo()
-                .performClick()
+            // Lumen lists the languages inline as chips, each named in itself; there is no dialog to open.
+            compose.onNodeWithTag("onboardingLanguage").performScrollTo()
             compose.onNodeWithTag("onboarding-language-English").assertTextContains("English")
             compose.onNodeWithTag("onboarding-language-Dutch").assertTextContains("Nederlands")
             compose.onNodeWithTag("onboarding-language-Arabic").assertTextContains("العربية")
             compose.onNodeWithTag("onboarding-language-Dutch").performClick()
-            compose.waitForNoTag("onboarding-language-Dutch")
-            compose.runOnIdle { assertEquals("\"nl\"", written[SyncedSettings.LANGUAGE]) }
+            compose.waitUntil(5_000) { written[SyncedSettings.LANGUAGE] == "\"nl\"" }
             compose.onNodeWithTag("onboardingStart").performScrollTo().performClick()
             compose.waitForTag("onboarding-device")
         } finally {

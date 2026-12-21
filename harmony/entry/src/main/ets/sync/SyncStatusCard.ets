@@ -230,18 +230,20 @@ export struct SyncStatusCard {
         .accessibilityGroup(true)
       }, (d: DeviceInfo) => `${d.id}|${d.lastSeenMs}`)
       Row({ space: Spacing.s2 }) {
-        InkButton({
-          label: $r('app.string.sync_add_device_short'),
-          variant: InkButtonVariant.SECONDARY,
-          fill: true,
-          controlId: 'syncPopoverAddDevice',
-          onTap: () => {
-            this.popOpen = false;
-            AppStorage.setOrCreate(OPEN_PAIR_KEY, true);
-            this.onOpen();
-          }
-        })
-          .layoutWeight(1)
+        if (this.view.canAddDevice()) {
+          InkButton({
+            label: $r('app.string.sync_add_device_short'),
+            variant: InkButtonVariant.SECONDARY,
+            fill: true,
+            controlId: 'syncPopoverAddDevice',
+            onTap: () => {
+              this.popOpen = false;
+              AppStorage.setOrCreate(OPEN_PAIR_KEY, true);
+              this.onOpen();
+            }
+          })
+            .layoutWeight(1)
+        }
         InkButton({
           label: $r('app.string.sync_settings_button'),
           variant: InkButtonVariant.SECONDARY,

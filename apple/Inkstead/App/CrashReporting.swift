@@ -46,6 +46,8 @@ final class CrashCenter {
 
     /// First thing at launch, before the library opens.
     func start() {
+        // Test runs start and stop the unit tests' host within seconds: not crashes, and never safe mode.
+        guard !TestSwitches.hostsUnitTests else { return }
         let now = Self.nowMs
         #if DEBUG
         // UI tests (SafeModeUITests): start from an empty crash folder.

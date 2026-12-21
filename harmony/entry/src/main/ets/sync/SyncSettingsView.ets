@@ -168,8 +168,9 @@ export struct SyncSettingsView {
     }))
   }
 
-  // ADR 0002: the keystore was reset and this device's sync keys are gone. The notes are here; the recovery code
-  // brings the device back into the library. New keys are never made.
+  // ADR 0002: the keystore was reset and this device's sync keys are gone. The notes are here. With a server the
+  // recovery code brings the device back into the library; without one (SYN-08) there is nothing to restore from, so
+  // sync is turned off here and set up again from another device. New keys are never made.
 
   @Builder
   keysMissingContent() {
@@ -177,7 +178,8 @@ export struct SyncSettingsView {
       InkBanner({
         kind: InkBannerKind.WARNING,
         title: $r('app.string.sync_keys_missing_title'),
-        message: $r('app.string.sync_keys_missing_body'),
+        message: this.view.restoresWithRecoveryCode() ? $r('app.string.sync_keys_missing_body') :
+          $r('app.string.sync_keys_missing_no_server_body'),
         closable: false,
         controlId: 'syncKeysMissing'
       })
@@ -186,10 +188,24 @@ export struct SyncSettingsView {
     .padding({ top: Spacing.s4, bottom: Spacing.s4 })
 
     Column() {
-      this.linkRow(IconPaths.key, $r('app.string.sync_recover_entry'), $r('app.string.sync_recover_entry_body'),
-        'syncKeysMissingRecover', () => {
-          this.page = 'recover';
-        })
+      if (this.view.restoresWithRecoveryCode()) {
+        this.linkRow(IconPaths.key, $r('app.string.sync_recover_entry'), $r('app.string.sync_recover_entry_body'),
+          'syncKeysMissingRecover', () => {
+            this.page = 'recover';
+          })
+      } else {
+        Row() {
+          Text($r('app.string.turn_off_sync'))
+            .fontSize(TypeSize.body)
+            .fontColor(this.c().danger)
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+        .onClick(() => this.confirmTurnOff())
+        .id('syncKeysMissingTurnOff')
+      }
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -229,7 +245,10 @@ export struct SyncSettingsView {
       initialProvider: this.pickProvider,
       onTurnedOn: () => {
         this.reload();
-        this.showRecovery();
+        // Only a server keeps a copy the code can bring back.
+        if (this.view.offersRecoveryCode()) {
+          this.showRecovery();
+        }
       }
     })
 
@@ -404,25 +423,27 @@ export struct SyncSettingsView {
         }
         this.deviceRow(d)
       }, (d: DeviceInfo) => `${d.id}|${d.lastSeenMs}`)
-      if (this.devices.length > 0) {
+      if (this.devices.length > 0 && this.view.canAddDevice()) {
         Divider().color(this.c().outline)
       }
-      Row({ space: Spacing.s3 }) {
-        InkIcon({ path: IconPaths.plus, color: this.c().accent })
-        Text($r('app.string.add_device'))
-          .fontSize(TypeSize.body)
-          .fontWeight(FontWeights.callout)
-          .fontColor(this.c().accent)
-          .layoutWeight(1)
+      if (this.view.canAddDevice()) {
+        Row({ space: Spacing.s3 }) {
+          InkIcon({ path: IconPaths.plus, color: this.c().accent })
+          Text($r('app.string.add_device'))
+            .fontSize(TypeSize.body)
+            .fontWeight(FontWeights.callout)
+            .fontColor(this.c().accent)
+            .layoutWeight(1)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: Size.hitTarget })
+        .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
+        .onClick(() => {
+          this.pairAnswer = false;
+          this.pairOpen = true;
+        })
+        .id('syncAddDevice')
       }
-      .width('100%')
-      .constraintSize({ minHeight: Size.hitTarget })
-      .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
-      .onClick(() => {
-        this.pairAnswer = false;
-        this.pairOpen = true;
-      })
-      .id('syncAddDevice')
     }
     .width('100%')
     .borderRadius(Radius.l)
@@ -482,9 +503,12 @@ export struct SyncSettingsView {
       .padding(edges(Spacing.s4, Spacing.s4, Spacing.s3, Spacing.s3))
       .accessibilityGroup(true)
       Divider().color(this.c().outline)
-      this.linkRow(IconPaths.key, $r('app.string.recovery_show'), $r('app.string.recovery_show_hint'),
-        'syncShowRecovery', () => this.showRecoveryAfterUnlock())
-      Divider().color(this.c().outline)
+      // Without a server no copy is kept to recover from, so there is no recovery code to show.
+      if (this.view.offersRecoveryCode()) {
+        this.linkRow(IconPaths.key, $r('app.string.recovery_show'), $r('app.string.recovery_show_hint'),
+          'syncShowRecovery', () => this.showRecoveryAfterUnlock())
+        Divider().color(this.c().outline)
+      }
       this.linkRow(IconPaths.info, $r('app.string.diagnostics'), $r('app.string.diagnostics_hint'),
         'syncDiagnostics', () => {
           this.diagOpen = true;
@@ -740,7 +764,7 @@ export struct SyncSettingsView {
     }
     this.reload();
     this.toast($r('app.string.cloud_connected_toast', name));
-    if (turnedOn) {
+    if (turnedOn && this.view.offersRecoveryCode()) {
       this.showRecovery();
     }
   }

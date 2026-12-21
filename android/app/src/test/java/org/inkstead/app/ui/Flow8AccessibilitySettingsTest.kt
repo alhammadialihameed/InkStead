@@ -47,10 +47,10 @@ class Flow8AccessibilitySettingsTest {
         assertTrue(settings.readHandwritingAloud)
         settings.updateReadHandwritingAloud(false)
         assertFalse(settings.readHandwritingAloud)
-        assertEquals("false", written[AppSettings.KEY_READ_HANDWRITING])
+        assertEquals("false", written[AppSettings.KEY_READ_HANDWRITING_SYNCED])
 
         // Synced from another device.
-        settings.applySyncedChoices { k -> if (k == AppSettings.KEY_READ_HANDWRITING) "true" else null }
+        settings.applySyncedChoices { k -> if (k == AppSettings.KEY_READ_HANDWRITING_SYNCED) "true" else null }
         assertTrue(settings.readHandwritingAloud)
 
         settings.updateReadHandwritingAloud(false)

@@ -296,6 +296,17 @@ impl InkLibrary {
         self.inner.lan_peers().into_iter().map(Into::into).collect()
     }
 
+    /// The ways this device is set up to sync through, connected or not.
+    /// `SyncStatus::transports` lists only the connected ones, which is
+    /// empty with no other device on the Wi-Fi or before a cloud answers.
+    pub fn configured_transports(&self) -> Vec<Transport> {
+        self.inner
+            .configured_transports()
+            .into_iter()
+            .map(Into::into)
+            .collect()
+    }
+
     /// Starts signing in to a cloud provider for this library.
     pub fn cloud_auth_start(
         &self,
