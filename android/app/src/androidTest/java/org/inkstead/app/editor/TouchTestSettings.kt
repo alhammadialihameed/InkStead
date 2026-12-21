@@ -16,6 +16,7 @@ object TouchTestSettings {
     private val appKeys = listOf(
         AppSettings.KEY_FINGER,
         AppSettings.KEY_PALM,
+        AppSettings.KEY_STROKE_PREDICTION,
         AppSettings.KEY_HAND,
         AppSettings.KEY_TWO_TAP,
         AppSettings.KEY_THREE_TAP,

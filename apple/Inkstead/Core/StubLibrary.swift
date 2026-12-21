@@ -9,6 +9,9 @@ import UIKit
 // nothing is written to disk.
 
 final class StubLibraryBackend: LibraryBackend {
+    /// This library's id: each stub library is a library of its own, as each core library has its own id.
+    let stubLibraryID = "stub-" + UUID().uuidString
+
     fileprivate final class Node {
         var path: String
         var kind: EntryKind

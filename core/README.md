@@ -92,7 +92,7 @@ Conventions:
 - `InkPoint`: `x`, `y` in pt from the top left; `pressure` 0 to 1 (negative or NaN when the pen has none); `altitude` in radians, 0 flat to pi/2 upright (negative or NaN when unknown); `azimuth` in radians clockwise from the page's +x axis (NaN when unknown); `t_ms` since the stroke started. The core rounds to the file's units before computing anything, so live and stored strokes match.
 - `StrokeView.outline` is a closed polygon `x0, y0, x1, y1, ...` in page pt. Fill it with the nonzero winding rule in `style.color` at `opacity` (on top of the color's alpha). The pencil grain is the app's job.
 - Every edit, eraser motion and transform is one undo step and returns a `PageChange`: remove `removed`, then draw `added`. A moved stroke is in both.
-- Stroke geometry, template geometry and the SVG preview are specified in [ink-format.md](../docs/formats/ink-format.md#stroke-geometry-formula-1) and [library-format.md](../docs/formats/library-format.md#templates).
+- Stroke geometry, template geometry and the SVG preview are specified in [ink-format.md](../docs/formats/ink-format.md#stroke-geometry-formulas-1-and-2) and [library-format.md](../docs/formats/library-format.md#templates).
 
 Errors as in M0. `InkPage` methods other than `add_stroke`, `summary` and `save` do not throw; ids that are not on the page are ignored.
 

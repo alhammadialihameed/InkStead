@@ -177,7 +177,8 @@ final class BackupFolderSyncTests: XCTestCase {
         XCTAssertEqual(wrong, .failed)
         XCTAssertFalse(store.webDavSetupNeedsHttps)
         let done = await store.connectWebDav(WebDavCredentials(url: "https://cloud.example.org/dav/", user: "ali", password: "app"))
-        guard case .done = done else { return XCTFail("\(done)") }
+        // No recovery code: a folder keeps no copy to recover from (SYN-08).
+        XCTAssertEqual(done, .done(recoveryCode: nil))
         XCTAssertFalse(store.webDavSetupNeedsHttps)
     }
 

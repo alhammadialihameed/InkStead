@@ -55,9 +55,10 @@ struct JoinLibraryView: View {
                             .frame(maxWidth: 400, alignment: .leading)
                     }
                 } else {
+                    // On a phone the camera comes first, so it is in view without scrolling (#1229).
                     VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
-                        trailing
                         leading
+                        trailing
                     }
                     .frame(maxWidth: 620, alignment: .leading)
                 }
@@ -233,6 +234,7 @@ struct JoinLibraryView: View {
             .clipShape(RoundedRectangle(cornerRadius: Tokens.Radius.xl, style: .continuous))
             .overlay { finder }
             .accessibilityLabel(Text("Camera, looking for the code"))
+            .accessibilityIdentifier("sync.joinCamera")
             Label("The camera is only used to read the code", systemImage: "camera")
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)

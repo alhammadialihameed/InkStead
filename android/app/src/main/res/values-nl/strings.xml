@@ -592,7 +592,7 @@
     <string name="syn_notes">markdown, taken, sjablonen, dagnotities, todo, agenda, dia\'s, formules</string>
     <string name="syn_audio">opnemen, microfoon, geluid, stem, transcriptie, spraak, AI, model</string>
     <string name="syn_timer">studeren, focus, pomodoro, timer, pauze</string>
-    <string name="syn_sync">apparaten, koppelen, cloud, server, wifi, Google Drive, OneDrive, Dropbox, herstelcode</string>
+    <string name="syn_sync">apparaten, koppelen, deelnemen, bibliotheek, cloud, server, wifi, Google Drive, OneDrive, Dropbox, herstelcode</string>
     <string name="syn_location">map, opslag, bestanden, waar</string>
     <string name="syn_backup">webdav, nextcloud, exporteren, herstellen, kopie</string>
     <string name="syn_encryption">wachtwoord, privé, geheim, versleutelen</string>

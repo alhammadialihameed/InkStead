@@ -612,6 +612,17 @@ private fun GroupContent(
                         scope = SettingScope.ThisDevice,
                     )
                 }
+                HorizontalDivider(color = ink.outline)
+                Column(mark(SettingsTarget.StrokePrediction)) {
+                    SettingSwitchRow(
+                        stringResource(R.string.settings_stroke_prediction),
+                        settings.strokePrediction,
+                        settings::updateStrokePrediction,
+                        "settingsStrokePrediction",
+                        detail = stringResource(R.string.settings_stroke_prediction_detail),
+                        scope = SettingScope.ThisDevice,
+                    )
+                }
             }
             // M10: a held finger gives the pen a second behavior (PEN-31, flow 12 settings A1).
             // Its own page, from a row (Ali 2026-11-26, A11).

@@ -20,52 +20,53 @@ final class MarkdownEditorModeTests: XCTestCase {
         super.tearDown()
     }
 
-    func testSimpleIsTheDefault() {
-        XCTAssertEqual(store.deviceDefault, .simple)
+    /// The same default as Android with Lumen: a device without its own choice opens notes in Advanced.
+    func testAdvancedIsTheDefault() {
+        XCTAssertEqual(store.deviceDefault, .advanced)
         XCTAssertNil(store.override(for: "a.md"))
-        XCTAssertEqual(store.openMode(for: "a.md"), .simple)
+        XCTAssertEqual(store.openMode(for: "a.md"), .advanced)
     }
 
     func testForThisNoteOnlySetsAnOverride() {
-        store.choose(.advanced, for: "a.md", forEveryNote: false)
-        XCTAssertEqual(store.openMode(for: "a.md"), .advanced)
-        XCTAssertEqual(store.openMode(for: "b.md"), .simple)
-        XCTAssertEqual(store.deviceDefault, .simple)
+        store.choose(.simple, for: "a.md", forEveryNote: false)
+        XCTAssertEqual(store.openMode(for: "a.md"), .simple)
+        XCTAssertEqual(store.openMode(for: "b.md"), .advanced)
+        XCTAssertEqual(store.deviceDefault, .advanced)
     }
 
     func testForEveryNoteSetsTheDefaultAndClearsTheOverride() {
-        store.choose(.advanced, for: "a.md", forEveryNote: false)
-        store.choose(.simple, for: "b.md", forEveryNote: false)
-        store.choose(.advanced, for: "b.md", forEveryNote: true)
-        XCTAssertEqual(store.deviceDefault, .advanced)
+        store.choose(.simple, for: "a.md", forEveryNote: false)
+        store.choose(.advanced, for: "b.md", forEveryNote: false)
+        store.choose(.simple, for: "b.md", forEveryNote: true)
+        XCTAssertEqual(store.deviceDefault, .simple)
         XCTAssertNil(store.override(for: "b.md"))
-        XCTAssertEqual(store.openMode(for: "c.md"), .advanced)
-        // Another note's own choice holds.
-        store.choose(.simple, for: "c.md", forEveryNote: false)
         XCTAssertEqual(store.openMode(for: "c.md"), .simple)
-        XCTAssertEqual(store.openMode(for: "a.md"), .advanced)
+        // Another note's own choice holds.
+        store.choose(.advanced, for: "c.md", forEveryNote: false)
+        XCTAssertEqual(store.openMode(for: "c.md"), .advanced)
+        XCTAssertEqual(store.openMode(for: "a.md"), .simple)
     }
 
     func testRestoreDefaultKeepsTheNotesOwnChoice() {
-        store.choose(.advanced, for: "a.md", forEveryNote: true)
-        store.choose(.advanced, for: "b.md", forEveryNote: false)
+        store.choose(.simple, for: "a.md", forEveryNote: true)
+        store.choose(.simple, for: "b.md", forEveryNote: false)
         store.restoreDefault()
-        XCTAssertEqual(store.deviceDefault, .simple)
-        XCTAssertEqual(store.openMode(for: "a.md"), .simple)
-        XCTAssertEqual(store.openMode(for: "b.md"), .advanced)
+        XCTAssertEqual(store.deviceDefault, .advanced)
+        XCTAssertEqual(store.openMode(for: "a.md"), .advanced)
+        XCTAssertEqual(store.openMode(for: "b.md"), .simple)
     }
 
     func testTheOverrideFollowsARename() {
-        store.choose(.advanced, for: "Old.md", forEveryNote: false)
+        store.choose(.simple, for: "Old.md", forEveryNote: false)
         store.moveOverride(from: "Old.md", to: "New.md")
         XCTAssertNil(store.override(for: "Old.md"))
-        XCTAssertEqual(store.openMode(for: "New.md"), .advanced)
+        XCTAssertEqual(store.openMode(for: "New.md"), .simple)
     }
 
-    func testAnUnknownStoredValueFallsBackToSimple() {
+    func testAnUnknownStoredValueFallsBackToAdvanced() {
         defaults.set("fancy", forKey: MarkdownEditorModeStore.defaultKey)
         defaults.set("fancy", forKey: MarkdownEditorModeStore.overrideKey("a.md"))
-        XCTAssertEqual(store.openMode(for: "a.md"), .simple)
+        XCTAssertEqual(store.openMode(for: "a.md"), .advanced)
     }
 
     // MARK: Text styles (Aa)
