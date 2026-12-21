@@ -8,15 +8,18 @@
 //! the stroke style, never on the viewing device. Platforms fill the
 //! returned polygon with the nonzero winding rule.
 //!
-//! Formula 1 (`brush.formula`):
+//! Formula 1 (`brush.formula == 1`, legacy) and Formula 2 (`brush.formula == 2`):
 //!
 //! 1. Consecutive points at the same position are merged.
 //! 2. Pressure spikes are damped with a three-point median. A stroke without
 //!    pressure gets a pressure simulated from speed (slow is slightly
 //!    thicker).
-//! 3. Positions are smoothed with an exponential filter whose strength comes
-//!    from `brush.smoothing` (0 to 100). The last raw point is kept, so the
-//!    stroke always ends exactly at the pen tip.
+//! 3. Positions are smoothed with a causal exponential filter whose strength
+//!    comes from `brush.smoothing` (0 to 100). Formula 1 uses a fixed
+//!    per-sample factor; Formula 2 bounds the lag smoothly by step length so
+//!    moderate and high smoothing still damp jitter while fast tight turns
+//!    stay on the recorded samples. The last raw point is kept, so the stroke
+//!    always ends exactly at the pen tip.
 //! 4. Each point gets a radius from the pen (PEN-07): ballpoint 85 to 115 %
 //!    of the base width, fountain 40 to 160 % with up to 15 % thinning when
 //!    fast, a nib that narrows when the line runs along the pen's lean and
@@ -32,8 +35,11 @@
 
 use super::{InkPoint, StrokeStyle, Tool};
 
-/// The formula this module implements. New strokes are stored with it.
-pub const FORMULA: u32 = 1;
+/// Legacy formula preserved verbatim for existing strokes (`brush.formula <= 1`).
+pub const FORMULA_LEGACY: u32 = 1;
+
+/// The formula this module implements for new strokes.
+pub const FORMULA: u32 = 2;
 
 pub(crate) type P = (f64, f64);
 
@@ -251,9 +257,38 @@ pub(crate) fn smoothing_alpha(style: &StrokeStyle) -> f64 {
     1.0 - 0.8 * f64::from(style.brush.smoothing.min(100)) / 100.0
 }
 
-/// One step of the exponential smoothing of positions.
-pub(crate) fn smooth(cur: P, p: &Sample, alpha: f64) -> P {
-    (cur.0 + alpha * (p.x - cur.0), cur.1 + alpha * (p.y - cur.1))
+/// Asymptotic lag cap (pt) for Formula 2 smoothing. Small and moderate steps
+/// keep meaningful jitter damping across all smoothing levels, while large
+/// fast steps saturate below this lag so tight loops and corners stay faithful
+/// to the recorded stylus samples.
+const SMOOTH_MAX_LAG_PT: f64 = 0.50;
+
+pub(crate) fn smoothing_lag_cap(style: &StrokeStyle) -> f64 {
+    // Leave room for pressure and taper to narrow the visible radius.
+    SMOOTH_MAX_LAG_PT.min(style.width.max(0.01) / 4.0)
+}
+
+/// One step of causal exponential smoothing of positions.
+///
+/// Formula 1 (`formula <= 1`) uses a fixed per-sample alpha to preserve legacy
+/// stroke outlines bit-for-bit. Formula 2 (`formula >= 2`) applies a smooth
+/// rational lag saturation so fast turns do not shrink or lag off-path while
+/// moderate and high smoothing still damp jitter.
+pub(crate) fn smooth(cur: P, p: &Sample, alpha: f64, formula: u32, lag_cap: f64) -> P {
+    if alpha >= 1.0 {
+        return p.at();
+    }
+    let dx = p.x - cur.0;
+    let dy = p.y - cur.1;
+    let eff = if formula <= FORMULA_LEGACY {
+        alpha
+    } else {
+        let step = dx.hypot(dy);
+        let one_minus_alpha = 1.0 - alpha;
+        let raw_lag = one_minus_alpha * step;
+        1.0 - one_minus_alpha / (1.0 + raw_lag / lag_cap)
+    };
+    (cur.0 + eff * dx, cur.1 + eff * dy)
 }
 
 /// Adds a smoothed point `p` (of sample `i`) to the kept centerline points,
@@ -398,11 +433,13 @@ pub(crate) fn nodes(style: &StrokeStyle, points: &[InkPoint]) -> Vec<Node> {
 
     // Exponential smoothing of positions; the raw last point is kept.
     let alpha = smoothing_alpha(style);
+    let formula = style.brush.formula;
+    let lag_cap = smoothing_lag_cap(style);
     let mut smoothed: Vec<(P, usize)> = Vec::with_capacity(s.len() + 1);
     let mut cur = s[0].at();
     smoothed.push((cur, 0));
     for (i, p) in s.iter().enumerate().skip(1) {
-        cur = smooth(cur, p, alpha);
+        cur = smooth(cur, p, alpha, formula, lag_cap);
         smoothed.push((cur, i));
     }
     let last = s.len() - 1;
@@ -1035,5 +1072,256 @@ mod tests {
         let (t0, t1) = segment_cut((0.0, 0.0), (10.0, 0.0), (5.0, 0.0), (5.0, 0.0), 1.0).unwrap();
         assert!((t0 - 0.4).abs() < 1e-6 && (t1 - 0.6).abs() < 1e-6);
         assert!(segment_cut((0.0, 0.0), (10.0, 0.0), (5.0, 3.0), (5.0, 3.0), 1.0).is_none());
+    }
+
+    #[test]
+    fn fast_tight_turns_follow_recorded_samples() {
+        // Synthetic cursive loops, sharp zigzags, and a word-like curve written fast
+        // (200 ms at 60 Hz and 120 Hz): distance-normalized smoothing keeps every
+        // recorded sample inside the committed outline and preserves stroke height,
+        // while sub-point jitter on slow strokes is still damped.
+        let sample = |dur_ms: u32, dt_ms: u32, f: fn(f64) -> P| -> Vec<InkPoint> {
+            let steps = (dur_ms / dt_ms).max(2);
+            (0..=steps)
+                .map(|i| {
+                    let u = f64::from(i) / f64::from(steps);
+                    let (x, y) = f(u);
+                    InkPoint::new(x, y, i * dt_ms).with_pressure(0.5)
+                })
+                .collect()
+        };
+        let loops: fn(f64) -> P = |u| {
+            let theta = u * 4.0 * std::f64::consts::TAU;
+            (
+                50.0 + u * 60.0 - 5.0 * theta.sin(),
+                100.0 - 7.0 * theta.cos(),
+            )
+        };
+        let zigzag: fn(f64) -> P = |u| {
+            let s = u * 8.0;
+            let idx = (s.floor() as i32).min(7);
+            let frac = s - f64::from(idx);
+            let y = if idx % 2 == 0 {
+                100.0 + 12.0 * frac
+            } else {
+                112.0 - 12.0 * frac
+            };
+            (50.0 + u * 48.0, y)
+        };
+        let word: fn(f64) -> P = |u| {
+            let t = u * 6.0 * std::f64::consts::PI;
+            (
+                50.0 + u * 70.0 + 3.0 * (2.0 * t).sin(),
+                100.0 + 6.0 * t.sin() + 3.0 * (3.0 * t).cos(),
+            )
+        };
+
+        let mut high_smoothing = style(Tool::Ballpoint, 1.4);
+        high_smoothing.brush.smoothing = 60;
+        let styles = [
+            style(Tool::Ballpoint, 0.28),
+            style(Tool::Fountain, 0.8),
+            style(Tool::Ballpoint, 1.4),
+            style(Tool::Fountain, 1.6),
+            high_smoothing,
+        ];
+
+        for s in &styles {
+            for (name, dt, curve) in [
+                ("loops_120hz", 8, loops),
+                ("loops_60hz", 16, loops),
+                ("zigzag_120hz", 8, zigzag),
+                ("zigzag_60hz", 16, zigzag),
+                ("word_120hz", 8, word),
+            ] {
+                let pts = sample(200, dt, curve);
+                let poly = outline_local(s, &pts);
+                for p in &pts {
+                    let pt = (p.x_pt(), p.y_pt());
+                    assert_ne!(
+                        winding_number(pt, &poly),
+                        0,
+                        "{:?}/{name} missed recorded sample {pt:?}",
+                        s.tool
+                    );
+                }
+                let ns = nodes(s, &pts);
+                let raw_min = pts.iter().map(|p| p.y_pt()).fold(f64::INFINITY, f64::min);
+                let raw_max = pts
+                    .iter()
+                    .map(|p| p.y_pt())
+                    .fold(f64::NEG_INFINITY, f64::max);
+                let node_min = ns.iter().map(|n| n.c.1).fold(f64::INFINITY, f64::min);
+                let node_max = ns.iter().map(|n| n.c.1).fold(f64::NEG_INFINITY, f64::max);
+                let raw_h = raw_max - raw_min;
+                let node_h = node_max - node_min;
+                let shrink = (raw_h - node_h) / raw_h;
+                assert!(
+                    shrink < 0.08,
+                    "{:?}/{name} centerline shrank by {:.1}% (raw_h={raw_h:.2}, node_h={node_h:.2})",
+                    s.tool,
+                    shrink * 100.0
+                );
+            }
+        }
+
+        // Slow sub-point jitter is still smoothed when smoothing > 0.
+        let jittery: Vec<InkPoint> = (0..=40)
+            .map(|i| {
+                let y = if i % 2 == 0 { 0.3 } else { -0.3 };
+                InkPoint::new(f64::from(i) * 0.4, y, i as u32 * 8).with_pressure(0.5)
+            })
+            .collect();
+        let mut raw_style = style(Tool::Ballpoint, 1.4);
+        raw_style.brush.smoothing = 0;
+        let raw_nodes = nodes(&raw_style, &jittery);
+        let smooth_nodes = nodes(&style(Tool::Ballpoint, 1.4), &jittery);
+        let max_dev = |ns: &[Node]| {
+            ns[1..ns.len() - 1]
+                .iter()
+                .map(|n| n.c.1.abs())
+                .fold(0.0_f64, f64::max)
+        };
+        assert!(max_dev(&smooth_nodes) < max_dev(&raw_nodes));
+    }
+
+    #[test]
+    fn legacy_formula_one_is_preserved_and_formula_two_round_trips() {
+        let zigzag: Vec<InkPoint> = (0..=16)
+            .map(|i| {
+                let x = 50.0 + f64::from(i) * 4.0;
+                let y = if i % 2 == 0 { 100.0 } else { 112.0 };
+                InkPoint::new(x, y, i as u32 * 8).with_pressure(0.5)
+            })
+            .collect();
+
+        // Formula 1 (explicit or omitted in an older .inkj file) keeps the exact
+        // fixed-alpha exponential lag.
+        let mut legacy = StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.4);
+        legacy.brush.formula = FORMULA_LEGACY;
+        let legacy_json = r##"{"tool":"ballpoint","brush":{"smoothing":25,"taper":false},"color":"#000000FF","width":1.4}"##;
+        let parsed_legacy: StrokeStyle = serde_json::from_str(legacy_json).unwrap();
+        assert_eq!(parsed_legacy.brush.formula, FORMULA_LEGACY);
+        assert_eq!(
+            outline(&legacy, &zigzag, None),
+            outline(&parsed_legacy, &zigzag, None)
+        );
+
+        // Manually verify Formula 1 node positions match the legacy fixed-alpha EMA.
+        let alpha = smoothing_alpha(&legacy);
+        let legacy_nodes = nodes(&legacy, &zigzag);
+        let mut expected_cur = (zigzag[0].x_pt(), zigzag[0].y_pt());
+        for (idx, p) in zigzag.iter().enumerate().skip(1) {
+            expected_cur = (
+                expected_cur.0 + alpha * (p.x_pt() - expected_cur.0),
+                expected_cur.1 + alpha * (p.y_pt() - expected_cur.1),
+            );
+            assert!(
+                dist(legacy_nodes[idx].c, expected_cur) < 1e-9,
+                "Formula 1 node {idx} diverged from legacy EMA"
+            );
+        }
+
+        // New strokes carry Formula 2, round-trip through JSON with formula=2,
+        // and stay closer to the recorded fast turns than Formula 1.
+        let current = StrokeStyle::for_pen(Tool::Ballpoint, Color::rgba(0, 0, 0, 255), 1.4);
+        assert_eq!(current.brush.formula, FORMULA);
+        assert_eq!(FORMULA, 2);
+        let serialized = serde_json::to_string(&current).unwrap();
+        let parsed_current: StrokeStyle = serde_json::from_str(&serialized).unwrap();
+        assert_eq!(parsed_current.brush.formula, FORMULA);
+        assert_eq!(
+            outline(&current, &zigzag, None),
+            outline(&parsed_current, &zigzag, None)
+        );
+        let y_extent = |s: &StrokeStyle| {
+            let poly = outline_local(s, &zigzag);
+            let min_y = poly.iter().map(|q| q.1).fold(f64::INFINITY, f64::min);
+            let max_y = poly.iter().map(|q| q.1).fold(f64::NEG_INFINITY, f64::max);
+            max_y - min_y
+        };
+        assert!(
+            y_extent(&current) > y_extent(&legacy),
+            "Formula 2 should preserve more vertical extent on fast zigzags than Formula 1"
+        );
+    }
+
+    #[test]
+    fn formula_two_reduces_jitter_across_presets_and_speeds() {
+        // Test slow (0.4 pt/step) and moderate (2.0 pt/step) hand-tremor strokes.
+        for (label, step_x, amp_y) in [("slow", 0.4, 0.35), ("moderate", 2.0, 0.6)] {
+            let pts: Vec<InkPoint> = (0..=40)
+                .map(|i| {
+                    let y = if i % 2 == 0 { amp_y } else { -amp_y };
+                    InkPoint::new(f64::from(i) * step_x, y, i as u32 * 8).with_pressure(0.5)
+                })
+                .collect();
+            let max_dev = |smoothing: u32, tool: Tool| {
+                let mut s = StrokeStyle::for_pen(tool, Color::rgba(0, 0, 0, 255), 1.6);
+                s.brush.smoothing = smoothing;
+                let ns = nodes(&s, &pts);
+                ns[2..ns.len() - 2]
+                    .iter()
+                    .map(|n| n.c.1.abs())
+                    .fold(0.0_f64, f64::max)
+            };
+            let raw = max_dev(0, Tool::Ballpoint);
+            let sm25 = max_dev(25, Tool::Ballpoint);
+            let sm30 = max_dev(30, Tool::Fountain);
+            let sm40 = max_dev(40, Tool::Highlighter);
+            let sm60 = max_dev(60, Tool::Ballpoint);
+            assert!(
+                sm60 < sm40 && sm40 < sm30 && sm30 < sm25 && sm25 < raw,
+                "{label}: expected strict jitter reduction with smoothing: raw={raw:.3} sm25={sm25:.3} sm30={sm30:.3} sm40={sm40:.3} sm60={sm60:.3}"
+            );
+        }
+    }
+
+    #[test]
+    fn wet_and_committed_outlines_match_for_formula_one_and_two() {
+        use super::super::wet::WetOutline;
+        let pts: Vec<InkPoint> = (0..=32)
+            .map(|i| {
+                let u = f64::from(i) / 32.0;
+                let theta = u * 3.0 * std::f64::consts::TAU;
+                InkPoint::new(
+                    50.0 + u * 50.0 - 4.0 * theta.sin(),
+                    100.0 - 6.0 * theta.cos(),
+                    i as u32 * 8,
+                )
+                .with_pressure(0.5)
+            })
+            .collect();
+        for formula in [FORMULA_LEGACY, FORMULA] {
+            for tool in [Tool::Ballpoint, Tool::Fountain, Tool::Pencil] {
+                let mut s = StrokeStyle::for_pen(tool.clone(), Color::rgba(0, 0, 0, 255), 1.6);
+                s.brush.formula = formula;
+                let mut wet = WetOutline::new(&s);
+                let mut pieces = Vec::new();
+                let mut live = Vec::new();
+                for chunk in pts.chunks(2) {
+                    let u = wet.add(chunk, &[]);
+                    if u.restart {
+                        pieces.clear();
+                    }
+                    if !u.piece.is_empty() {
+                        pieces.push(u.piece);
+                    }
+                    live = u.live;
+                }
+                let committed = outline_local(&s, &pts);
+                // Every recorded sample covered by committed is covered by wet (pieces + live).
+                for p in &pts {
+                    let q = (p.x_pt(), p.y_pt());
+                    let in_committed = winding_number(q, &committed) != 0;
+                    let in_wet = pieces.iter().any(|poly| winding_number(q, poly) != 0)
+                        || winding_number(q, &live) != 0;
+                    assert_eq!(
+                        in_wet, in_committed,
+                        "formula={formula} tool={tool:?} wet/committed mismatch at {q:?}"
+                    );
+                }
+            }
+        }
     }
 }

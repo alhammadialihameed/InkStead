@@ -100,7 +100,7 @@ The engine id is whatever the adapter reports; the list above is what the apps u
 Image engines get the strokes drawn by the core, so every platform feeds the same picture to its engine:
 
 - Black strokes on white, 8-bit gray, 2 pixels per pt, with a 16 pt white margin.
-- Every stroke is filled with its outline as described in [ink-format.md](ink-format.md#stroke-geometry-formula-1), at full opacity, with its transform applied.
+- Every stroke is filled with its outline as described in [ink-format.md](ink-format.md#stroke-geometry-formulas-1-and-2), at full opacity, with its transform applied.
 - When the dominant writing direction is tilted by 3 to 30 degrees, the core rotates the strokes level first and maps the engine's boxes back to the page.
 - The image is limited to 16 megapixels; a larger selection is drawn at a smaller scale.
 

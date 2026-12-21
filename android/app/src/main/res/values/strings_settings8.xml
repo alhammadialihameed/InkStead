@@ -25,6 +25,8 @@
     <string name="palm_small">Small</string>
     <string name="palm_medium">Medium</string>
     <string name="palm_large">Large</string>
+    <string name="settings_stroke_prediction">Stroke prediction</string>
+    <string name="settings_stroke_prediction_detail">Draw a short predicted tip while writing to reduce lag</string>
     <string name="settings_check_pen">Check your pen</string>
     <string name="settings_pen_test">Test page and pressure</string>
     <string name="settings_pen_test_detail">Write on a page and see pressure and tilt as you go.</string>
@@ -86,6 +88,7 @@
     <string name="syn_resume">restore, reopen, continue</string>
     <string name="syn_finger">touch, stylus, pencil</string>
     <string name="syn_palm">hand, rejection, resting</string>
+    <string name="syn_stroke_prediction">prediction, lag, latency, wet ink, tip</string>
     <string name="syn_pen_test">pressure, tilt, test, calibrate</string>
     <string name="syn_circle_select">lasso, loop, select, hold</string>
     <string name="syn_finger_tap">undo, redo, gesture</string>

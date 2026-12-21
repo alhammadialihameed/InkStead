@@ -503,6 +503,72 @@ fn turning_sync_off_forgets_the_device_list() {
     assert!(a.wait_synced_for_test(20_000), "{:?}", a.sync_status());
 }
 
+/// A library without a server (Same Wi-Fi only) has a recovery code, but no
+/// server holds the copy it opens, so it brings nothing back. Adding a server
+/// (Move to another server, from no server) uploads that copy, and from then
+/// on the same code recovers the library. The apps offer the code only while
+/// a server is set up.
+#[test]
+fn a_recovery_code_works_once_a_server_is_added() {
+    let server = start_server();
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let a = Library::open_shared(
+        root.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    a.enable_sync("", "Study iPad", "ipados").unwrap();
+    a.create_note("", "Kept").unwrap();
+    let code = a.recovery_code().unwrap();
+    assert_eq!(a.sync_status().server, None);
+
+    // Nothing on the server yet: the code finds no library.
+    let early_root = tempfile::tempdir().unwrap();
+    let early_data = tempfile::tempdir().unwrap();
+    assert!(
+        inkstead_core::sync::recover_library(
+            &code,
+            &server.url,
+            early_root.path().to_str().unwrap(),
+            early_data.path().to_str().unwrap(),
+            "New iPad",
+            "ipados",
+        )
+        .is_err()
+    );
+
+    // Adding a server: a move from no server.
+    let moved = a.move_sync_server(&server.url, None, false).unwrap();
+    assert_eq!(moved.previous_server, None);
+    assert_eq!(a.recovery_code().unwrap(), code);
+    assert!(a.wait_synced_for_test(20_000), "{:?}", a.sync_status());
+    // Same Wi-Fi stays on next to the new server.
+    assert!(a.lan_enabled());
+    let ways = a.configured_transports();
+    assert!(ways.contains(&inkstead_core::Transport::Server), "{ways:?}");
+    assert!(ways.contains(&inkstead_core::Transport::Lan), "{ways:?}");
+
+    let new_root = tempfile::tempdir().unwrap();
+    let new_data = tempfile::tempdir().unwrap();
+    let _d = inkstead_core::sync::recover_library(
+        &code,
+        &server.url,
+        new_root.path().to_str().unwrap(),
+        new_data.path().to_str().unwrap(),
+        "New iPad",
+        "ipados",
+    )
+    .unwrap();
+    wait_until("the recovered library", 10_000, || {
+        new_root.path().join("Kept.md").is_file()
+    });
+}
+
 #[test]
 fn files_travel_as_blobs() {
     let server = start_server();

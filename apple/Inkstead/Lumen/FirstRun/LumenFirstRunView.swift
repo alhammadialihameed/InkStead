@@ -11,7 +11,7 @@ struct LumenFirstRunView: View {
     let onFinish: (SettingsPage?) -> Void
 
     enum Step: Int, CaseIterable { case welcome, place, hand, sync }
-    private enum Place: CaseIterable { case device, iCloud, folder, pair }
+    enum Place: CaseIterable { case device, iCloud, folder, pair }
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var hasDrive = false
@@ -476,13 +476,20 @@ struct LumenFirstRunView: View {
 
     private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
 
-    /// After the hand and pen: sync for a new library; the folder picker or pairing otherwise.
+    /// After the hand and pen: sync for a new library; the folder picker, or the camera for the other device's code.
     private func afterHand() {
+        if let page = Self.settingsPage(after: place) { onFinish(page) } else { go(to: .sync) }
+    }
+
+    /// The settings page the first run ends on for `place`; nil for this device, which goes on to the sync step.
+    static func settingsPage(after place: Place) -> SettingsPage? {
         switch place {
-        case .device: go(to: .sync)
+        case .device: nil
         // Library location owns the Files picker, bookmark and open confirmation for both providers.
-        case .iCloud, .folder: onFinish(.location)
-        case .pair: onFinish(.sync)
+        case .iCloud, .folder: .location
+        // "From another device": straight to the camera for the other device's code (#1229), not the Sync page,
+        // which only lists Join at its foot.
+        case .pair: .syncJoin
         }
     }
 
