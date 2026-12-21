@@ -133,9 +133,12 @@ final class LibraryStore {
     // Sync (M2b); the methods are in Sync/LibraryStore+Sync.swift.
 
     /// The sync status of the library, refreshed on every status event.
+    /// The devices of the library as last read, so Sync and devices opens with its list filled in (#1230).
+    var knownDevices: [SyncDevice] = []
     var syncInfo = SyncInfo.off {
         didSet {
             if syncInfo.health != oldValue.health { Announcer.sync(syncInfo.health) }
+            if !syncInfo.isEnabled, !knownDevices.isEmpty { knownDevices = [] }
             // Flow 7: "Tell me when sync stops" follows the waiting changes.
             if syncInfo.pending != oldValue.pending || syncInfo.lastSyncedMs != oldValue.lastSyncedMs
                 || syncInfo.isEnabled != oldValue.isEnabled {

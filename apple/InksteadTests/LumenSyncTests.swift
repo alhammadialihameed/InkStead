@@ -28,6 +28,36 @@ final class LumenSyncTests: XCTestCase {
         XCTAssertEqual(LumenArea.sync.key, "lumen.sync")
     }
 
+    /// #1230: the status changes by itself while the page is open; the rows under the card must stay where they are.
+    func testTheStatusCardIsAsTallInEveryState() {
+        var info = SyncInfo.off
+        info.server = "https://sync.example.org"
+        info.deviceCount = 3
+        info.configured = [.server]
+        info.phase = .online
+        for width in [340.0, 700.0] {
+            for size in [DynamicTypeSize.large, .accessibility3] {
+                let heights = info.statesByItself.map { state in
+                    let card = LumenSyncStatusCard(info: state, devices: [], onSyncNow: {}, onAddDevice: {})
+                        .environment(\.horizontalSizeClass, width > 500 ? .regular : .compact)
+                        .environment(\.dynamicTypeSize, size)
+                        .frame(width: width)
+                    return UIHostingController(rootView: card).sizeThatFits(in: CGSize(width: width, height: 5000)).height
+                }
+                XCTAssertGreaterThan(heights[0], 80)
+                XCTAssertLessThanOrEqual((heights.max() ?? 0) - (heights.min() ?? 0), 0.5, "\(width) \(size): \(heights)")
+            }
+        }
+    }
+
+    func testTheStatesThatChangeByThemselvesAreAllDifferent() {
+        var info = SyncInfo.off
+        info.server = "https://sync.example.org"
+        info.configured = [.server]
+        let states = info.statesByItself.map(\.health)
+        XCTAssertEqual(states, [.upToDate, .sending(1), .connecting, .offline(0), .attention(nil)])
+    }
+
     /// The Lumen files draw; they do not pair, sign in, revoke or touch keys. A word from this list in them would mean
     /// the Lumen path does something the classic path doesn't.
     func testTheLumenViewsReachNoCoreOrKeyAPI() throws {

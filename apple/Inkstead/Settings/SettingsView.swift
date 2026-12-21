@@ -157,7 +157,8 @@ struct SettingsView: View {
         // title and the row direction it had, so without this the sheet
         // stays right-to-left with the old title after Arabic → Dutch.
         // The open group and page live in this view and survive.
-        .id(settings.language)
+        // By the language itself: "System" becoming that same language elsewhere changes nothing here (#1230).
+        .id(settings.languageCode)
     }
 
     /// The open Duo (folds.md: nothing across the hinge): the list in the half before the fold, the open group in the

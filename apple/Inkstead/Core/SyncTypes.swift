@@ -61,6 +61,17 @@ struct SyncInfo: Equatable {
         }
     }
 
+    /// The states this device goes through without anyone doing something: in step, sending, connecting, out of
+    /// reach and an error.
+    var statesByItself: [SyncInfo] {
+        [(SyncPhase.online, 0), (.online, max(pending, 1)), (.connecting, 0), (.offline, 0), (.error, 0)].map { phase, pending in
+            var info = self
+            info.phase = phase
+            info.pending = pending
+            return info
+        }
+    }
+
     /// While the first connection after launch is tried, "Offline" is not
     /// news yet: it shows as Connecting (item C4). Other states stay.
     func duringFirstConnect(_ active: Bool) -> SyncInfo {
