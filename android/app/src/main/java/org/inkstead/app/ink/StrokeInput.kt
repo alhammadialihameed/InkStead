@@ -46,41 +46,75 @@ class StrokeInput {
 
     /**
      * A short predicted tail (PEN-02): linear extrapolation from the recent velocity, at most
-     * [aheadMs] ahead and [maxLength] pt long, halved after a sharp turn. Never stored.
+     * [aheadMs] ahead and [maxLength] pt long, halved after a sharp turn and damped when curving
+     * so tight turns and reversals do not overshoot or shoot backwards. Never stored.
      */
     fun predict(aheadMs: Int = 20, maxLength: Float = PenDefaults.mm(3f)): List<InkPoint> {
         if (list.size < 3) return emptyList()
         val last = list.last()
-        // Velocity over roughly the last 16 ms of samples.
-        var i = list.size - 2
-        while (i > 0 && last.tMs - list[i].tMs < 16) i--
-        val from = list[i]
+        val prev = list[list.size - 2]
+        val beforePrev = list[list.size - 3]
+        val latestDx = last.x - prev.x
+        val latestDy = last.y - prev.y
+        val latestLen = hypot(latestDx, latestDy)
+        if (latestLen < MIN_SEGMENT_LENGTH_PT) return emptyList()
+
+        // Velocity over roughly the last 16 ms, stopping before any segment that turns more than
+        // 45° away from the latest motion so a reversal never averages incoming and outgoing legs.
+        var startIndex = list.size - 2
+        while (startIndex > 0 && last.tMs - list[startIndex].tMs < LOOKBACK_WINDOW_MS) {
+            val segDx = list[startIndex].x - list[startIndex - 1].x
+            val segDy = list[startIndex].y - list[startIndex - 1].y
+            val cosWithLatest = directionCosine(segDx, segDy, latestDx, latestDy, latestLen)
+            if (cosWithLatest < LOOKBACK_MAX_TURN_COS) break
+            startIndex--
+        }
+        val from = list[startIndex]
         val dt = (last.tMs - from.tMs).toFloat()
         if (dt <= 0f) return emptyList()
         var vx = (last.x - from.x) / dt
         var vy = (last.y - from.y) / dt
-        var length = hypot(vx, vy) * aheadMs
-        if (length < 0.5f) return emptyList()
-        if (length > maxLength) {
-            val k = maxLength / length
-            vx *= k; vy *= k; length = maxLength
+        val predictedLength = hypot(vx, vy) * aheadMs
+        if (predictedLength < MIN_PREDICTION_LENGTH_PT) return emptyList()
+        if (predictedLength > maxLength) {
+            val capScale = maxLength / predictedLength
+            vx *= capScale
+            vy *= capScale
         }
-        val prev = list[list.size - 2]
-        val beforePrev = list[list.size - 3]
-        val ax = prev.x - beforePrev.x
-        val ay = prev.y - beforePrev.y
-        val bx = last.x - prev.x
-        val by = last.y - prev.y
-        val turn = ax * bx + ay * by < 0f
-        val k = if (turn) 0.5f else 1f
-        val steps = 2
-        return (1..steps).map { s ->
-            val f = k * s / steps
-            last.copy(x = last.x + vx * aheadMs * f, y = last.y + vy * aheadMs * f, tMs = last.tMs + (aheadMs * f).toInt())
+        val prevDx = prev.x - beforePrev.x
+        val prevDy = prev.y - beforePrev.y
+        val cosTurn = directionCosine(prevDx, prevDy, latestDx, latestDy, latestLen)
+        val turnScale = if (cosTurn < 0f) SHARP_TURN_SCALE else SHARP_TURN_SCALE + (1f - SHARP_TURN_SCALE) * cosTurn
+        return (1..PREDICTION_STEPS).map { step ->
+            val fraction = turnScale * step / PREDICTION_STEPS
+            last.copy(
+                x = last.x + vx * aheadMs * fraction,
+                y = last.y + vy * aheadMs * fraction,
+                tMs = last.tMs + (aheadMs * fraction).toInt(),
+            )
         }
     }
 
+    private fun directionCosine(dx: Float, dy: Float, latestDx: Float, latestDy: Float, latestLen: Float): Float {
+        val length = hypot(dx, dy)
+        if (length <= MIN_SEGMENT_LENGTH_PT) return 1f
+        return ((dx * latestDx + dy * latestDy) / (length * latestLen)).coerceIn(-1f, 1f)
+    }
+
     companion object {
+        /** Velocity lookback window (ms) for wet-ink prediction. */
+        private const val LOOKBACK_WINDOW_MS = 16
+        /** Cosine of 45°: stop the velocity lookback before segments turned further from latest motion. */
+        private const val LOOKBACK_MAX_TURN_COS = 0.70710677f
+        /** Minimum segment length (pt) used for direction vectors. */
+        private const val MIN_SEGMENT_LENGTH_PT = 1e-4f
+        /** Shortest predicted tail (pt) worth emitting. */
+        private const val MIN_PREDICTION_LENGTH_PT = 0.5f
+        /** PEN-02: halve predicted length when the last two segments turn past 90°. */
+        private const val SHARP_TURN_SCALE = 0.5f
+        /** Number of extrapolated samples emitted for the predicted tail. */
+        private const val PREDICTION_STEPS = 2
+
         /**
          * Converts Android's stylus axes to the core's angles. [tilt] is the angle from the
          * screen normal (AXIS_TILT, radians); [orientation] is the direction the pen points

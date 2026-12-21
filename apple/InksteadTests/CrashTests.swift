@@ -34,8 +34,8 @@ final class CrashTests: XCTestCase {
         XCTAssertFalse(CrashPromptRules.answer(current: .ask, send: false, alwaysTicked: true).send)
         XCTAssertEqual(CrashPromptRules.answer(current: .ask, send: true, alwaysTicked: false).setting, .ask)
         XCTAssertEqual(CrashPromptRules.answer(current: .ask, send: true, alwaysTicked: true).setting, .always)
-        // The test host has its own launch history. An unstarted center
-        // must neither ask nor change the host's current safe mode.
+        // An unstarted center must neither ask nor change the current
+        // safe mode.
         let previous = SafeMode.active
         defer { SafeMode.active = previous }
         for initial in [false, true] {
@@ -44,6 +44,13 @@ final class CrashTests: XCTestCase {
             XCTAssertFalse(center.promptDue)
             XCTAssertEqual(SafeMode.active, initial)
         }
+    }
+
+    /// Every test run starts and stops the host, often within seconds. Counted as early crashes, two short runs put
+    /// the next one in safe mode, and the tests of what safe mode skips failed (SyncStoreTests).
+    func testTheTestHostKeepsNoLaunchHistory() {
+        XCTAssertNil(CrashCenter.shared.backend)
+        XCTAssertFalse(SafeMode.active)
     }
 
     func testEndpointsReadBackAsTheCoreStoresThem() {

@@ -302,6 +302,17 @@ struct StubDeletedPage {
 }
 
 final class StubPageStore {
+    /// Tests: how many of the next saves fail, as a full disk would; and how many saves reached the page.
+    var failingSaves = 0
+    private(set) var saves = 0
+
+    func save() throws {
+        if failingSaves > 0 {
+            failingSaves -= 1
+            throw StubError.invalid("the page could not be written")
+        }
+        saves += 1
+    }
     struct Stroke {
         var id: String
         var style: InkStyle
@@ -586,7 +597,9 @@ final class StubPageBackend: PageBackend {
         InkPageChange()
     }
 
-    func save() throws {}
+    func save() throws {
+        try locked { try store.save() }
+    }
 
     /// Points along the path no further apart than `step`.
     static func densify(_ path: [InkSample], step: CGFloat) -> [CGPoint] {

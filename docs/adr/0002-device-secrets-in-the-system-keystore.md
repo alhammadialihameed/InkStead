@@ -25,8 +25,10 @@ secrets there: the Keychain on Apple, the Android Keystore, HUKS on HarmonyOS.
   only then removed from the file. A failure at any step leaves the file as it was, and the next load tries again.
   Moving twice changes nothing.
 - **Never silently regenerate.** When `sync.json` says a library syncs but neither the file nor the keystore has its
-  secrets (the keystore was reset), the core returns `SecretsMissing`. The app offers the recovery-code path; the core
-  never makes new keys there, which would orphan the library on the server and on the other devices.
+  secrets (the keystore was reset), the core returns `SecretsMissing`. The app offers the recovery-code path when the
+  library has a server (the status still names it from `sync.json`). Without a server there is no recovery bundle, so
+  it offers turning sync off here, to add the device again from another one. The core never makes new keys there,
+  which would orphan the library on the server and on the other devices.
 - **Locked is not lost.** The store answers found, not found, or unavailable. Unavailable (Apple:
   `errSecInteractionNotAllowed` before the first unlock) is `SecretsUnavailable`: the library opens without sync and
   tries again when the app comes back (`resume`), and the status says to unlock the device; nothing offers the
