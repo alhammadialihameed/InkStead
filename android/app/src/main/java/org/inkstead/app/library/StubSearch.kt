@@ -131,10 +131,10 @@ class StubSearch(private val tree: StubTree, private val notebookTitle: (String)
         val out = ArrayList<LinkRef>()
         for (note in tree.notes()) {
             if (note.path == path) continue
-            note.text.split('\n').forEachIndexed { i, line ->
-                val targets = StubMarkdown.linkTargets(line)
+            val lines = note.text.split('\n')
+            for ((i, targets) in StubMarkdown.linkTargetLines(note.text)) {
                 if (targets.any { tree.resolve(it, note.path) == path }) {
-                    out += LinkRef(note.path, title(note), i, line)
+                    out += LinkRef(note.path, title(note), i, lines.getOrElse(i) { "" })
                 }
             }
         }

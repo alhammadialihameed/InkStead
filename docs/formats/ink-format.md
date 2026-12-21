@@ -107,13 +107,13 @@ A stroke is a committed line of ink (after pen-up). Nothing is stored while the 
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `formula` | integer | no | Version of the pen geometry formula the stroke was drawn with, so a later improvement never changes old strokes. Missing reads as `1`. |
+| `formula` | integer | no | Version of the pen geometry formula the stroke was drawn with, so a later improvement never changes old strokes. Missing reads as `1` (legacy). |
 | `smoothing` | integer | no | Smoothing strength, 0 to 100. Missing reads as `0`. |
 | `taper` | boolean | no | Tapered start and end. Missing reads as `false`. |
 
 Unknown `brush` fields are kept. The calligraphy pen adds `nibAngle` (degrees, missing reads as 30) and `ratio` (thick to thin, at least 1, missing reads as 6).
 
-New strokes made by the core get `formula` 1, the pen's default `smoothing` (ballpoint 25, fountain 30, pencil 15, highlighter 40) and `taper` true for the fountain pen.
+New strokes made by the core get `formula` 2, the pen's default `smoothing` (ballpoint 25, fountain 30, pencil 15, highlighter 40) and `taper` true for the fountain pen. Strokes saved by earlier builds keep `formula` 1 (or omit `formula`, which reads as `1`) and continue to render with formula 1 unchanged. Older clients that predate formula 2 still read `formula` 2 strokes without error, preserve `formula` 2 on re-save, and fall back to formula 1 rendering; rolling back a client or core release keeps all strokes readable.
 
 ### Points
 
@@ -292,13 +292,17 @@ then     for each point, for each channel in the mask from the lowest bit up:
 
 The core writes mask `0x3F`, or `0x7F` when any point has a known roll. Channels missing from the mask read as their unknown value; `x` and `y` must be present.
 
-## Stroke geometry (formula 1)
+## Stroke geometry (formulas 1 and 2)
 
 The core turns the stored points into a filled outline; the apps and the SVG preview fill that polygon with the nonzero winding rule. Only the stored integers and the style go in, so a stroke looks the same everywhere. Implemented in `core/crates/inkstead-core/src/ink/geometry.rs`:
 
 1. Consecutive points at the same `x`, `y` are merged (the later pressure and angles win).
 2. Pressure: a three-point median removes spikes. When no point of the stroke has a pressure, it is simulated from speed `v` (pt per ms, smoothed): `0.62 − 0.24 · min(v / 0.8, 1)`.
-3. Positions are smoothed with an exponential filter, `s = s + α (p − s)` with `α = 1 − 0.8 · smoothing / 100`. The last raw point is appended, so the line ends at the pen tip. Points closer than 0.05 pt to the previous one are dropped.
+3. Positions are smoothed with a causal exponential filter, `s = s + α_eff (p − s)` where the base factor is `α = 1 − 0.8 · min(smoothing, 100) / 100`:
+   - **Formula 1 (`brush.formula <= 1`, legacy default when missing):** `α_eff = α`.
+   - **Formula 2 (`brush.formula >= 2`, current default for new strokes):** for step length `d = |p − s|` (pt) and maximum lag `L_max = min(0.50, 0.25 · max(width, 0.01))` (pt), `α_eff = 1 − (1 − α) / (1 + (1 − α) · d / L_max)`. Small and moderate steps damp jitter across smoothing settings while fast tight turns stay bounded within `L_max` of the recorded samples.
+
+   The last raw point is appended, so the line ends at the pen tip. Points closer than 0.05 pt to the previous one are dropped.
 4. Radius per point, as a factor of half the base `width` (`p` is pressure 0 to 1):
 
    | Pen | Factor |

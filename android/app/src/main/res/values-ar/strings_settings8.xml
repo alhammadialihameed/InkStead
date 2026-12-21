@@ -25,6 +25,8 @@
     <string name="palm_small">صغير</string>
     <string name="palm_medium">متوسط</string>
     <string name="palm_large">كبير</string>
+    <string name="settings_stroke_prediction">توقع الخط</string>
+    <string name="settings_stroke_prediction_detail">ارسم طرفاً متوقعاً قصيراً أثناء الكتابة لتقليل التأخير</string>
     <string name="settings_check_pen">افحص قلمك</string>
     <string name="settings_pen_test">صفحة الاختبار والضغط</string>
     <string name="settings_pen_test_detail">اكتب على صفحة وشاهد الضغط والميل أثناء الكتابة.</string>
@@ -86,6 +88,7 @@
     <string name="syn_resume">استعادة، إعادة فتح، متابعة</string>
     <string name="syn_finger">لمس، قلم، ستايلس</string>
     <string name="syn_palm">يد، تجاهل، استناد</string>
+    <string name="syn_stroke_prediction">توقع، تأخير، زمن الاستجابة، حبر، طرف</string>
     <string name="syn_pen_test">ضغط، ميل، اختبار، معايرة</string>
     <string name="syn_circle_select">لاسو، حلقة، تحديد، ضغط</string>
     <string name="syn_finger_tap">تراجع، إعادة، إيماءة</string>

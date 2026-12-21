@@ -21430,7 +21430,7 @@ SPLorg/inkstead/app/ui/AppSettings$Companion;->forApp(Landroid/content/Context;)
 SPLorg/inkstead/app/ui/AppSettings;-><clinit>()V
 SPLorg/inkstead/app/ui/AppSettings;-><init>(Landroid/content/SharedPreferences;)V
 SPLorg/inkstead/app/ui/AppSettings;->applyLanguage(Lorg/inkstead/app/ui/LanguageChoice;)V
-SPLorg/inkstead/app/ui/AppSettings;->applySynced(Lkotlin/jvm/functions/Function1;)V
+SPLorg/inkstead/app/ui/AppSettings;->applySynced(Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 SPLorg/inkstead/app/ui/AppSettings;->applyTheme(Lorg/inkstead/app/ui/ThemeChoice;)V
 SPLorg/inkstead/app/ui/AppSettings;->folderView(Ljava/lang/String;)Lorg/inkstead/app/library/FolderView;
 SPLorg/inkstead/app/ui/AppSettings;->getDarkPages()Lorg/inkstead/app/document/DarkPages;

@@ -595,7 +595,7 @@
     <string name="syn_notes">markdown, tasks, templates, daily notes, todo, calendar, slides, formulas</string>
     <string name="syn_audio">recording, microphone, sound, voice, transcription, speech, AI, model</string>
     <string name="syn_timer">study, focus, pomodoro, timer, break</string>
-    <string name="syn_sync">devices, pair, cloud, server, wifi, Google Drive, OneDrive, Dropbox, recovery code</string>
+    <string name="syn_sync">devices, pair, join, library, cloud, server, wifi, Google Drive, OneDrive, Dropbox, recovery code</string>
     <string name="syn_location">folder, storage, files, where</string>
     <string name="syn_backup">webdav, nextcloud, export, restore, copy</string>
     <string name="syn_encryption">password, private, secret, encrypt</string>

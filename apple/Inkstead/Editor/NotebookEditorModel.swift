@@ -95,6 +95,12 @@ enum PalmSize: String, CaseIterable, Identifiable {
 enum PenInputSettings {
     static let seenPencilKey = "pen.seenPencil"
     static let fingerDrawingKey = "pen.fingerDrawing"  // automatic, always, never
+    static let strokePredictionKey = "pen.strokePrediction"
+
+    static var strokePrediction: Bool {
+        UserDefaults.standard.object(forKey: strokePredictionKey) as? Bool ?? true
+    }
+
 
     /// Small, medium or large; on this device only. Values from before
     /// were low, normal and high.
@@ -1057,10 +1063,15 @@ final class NotebookEditorModel {
 
     /// Saves the open page if it has unsaved edits. Called on page changes,
     /// when the app goes to the background and when the editor closes.
-    func saveNow() {
+    /// `done` hears on the main queue whether the page is written; with nothing unsaved, at once.
+    /// A failed save leaves the page unsaved, so the next save writes it again (#1223).
+    func saveNow(then done: ((Bool) -> Void)? = nil) {
         saveWork?.cancel()
         saveWork = nil
-        guard dirty, let page else { return }
+        guard dirty, let page else {
+            done?(true)
+            return
+        }
         dirty = false
         let pageID = currentPage?.id
         savesInFlight += 1
@@ -1072,11 +1083,16 @@ final class NotebookEditorModel {
                     if let pageID { self?.thumbnails.invalidate(pageID) }
                     try? self?.reloadPages()
                     Announcer.saved()
+                    done?(true)
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self?.savesInFlight -= 1
-                    self?.report(error)
+                    guard let self else { return }
+                    self.savesInFlight -= 1
+                    // Still the same page: it holds edits that are not in the file yet.
+                    if self.page === page { self.dirty = true }
+                    self.report(error)
+                    done?(false)
                 }
             }
         }

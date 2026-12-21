@@ -2,7 +2,7 @@
 
 import XCTest
 
-/// The Simple and Advanced editors (#184, owner decision 10A): a new note opens in Simple, Advanced shows the
+/// The Simple and Advanced editors (#184, owner decision 10A): Simple, pinned at launch, has no marks; Advanced (the default) shows the
 /// Markdown with its views, the choice is kept per note, and Settings › Markdown sets the editor for every note.
 final class MarkdownModesUITests: XCTestCase {
     override func setUp() {
@@ -180,7 +180,13 @@ final class MarkdownModesUITests: XCTestCase {
         let views = element(app, "markdown.mode")
         let inBar = views.waitForExistence(timeout: 3)
         if UIDevice.current.userInterfaceIdiom == .pad { XCTAssertTrue(inBar, "no views in Advanced on the iPad") }
-        if inBar {
+        if inBar, views.elementType == .button {
+            // With Lumen, a compact width or a large text size the views are a View menu in the bar, not a row of buttons.
+            views.tap()
+            let source = app.buttons["Source"].firstMatch
+            XCTAssertTrue(source.waitForExistence(timeout: 5), "no Source in View")
+            source.tap()
+        } else if inBar {
             views.buttons["Source"].firstMatch.tap()
         } else {
             app.buttons["markdown.more"].firstMatch.tap()
@@ -257,7 +263,7 @@ final class MarkdownModesUITests: XCTestCase {
         XCTAssertFalse(isSimple(app), "a new note did not open in the editor from Settings")
         back(app)
 
-        // Back to Simple, the default, for the next run.
+        // Back to Simple, which the other tests here start from, for the next run.
         openMarkdownSettings(app)
         element(app, "settings.markdownEditor").buttons["Simple"].firstMatch.tap()
         XCTAssertTrue(element(app, "settings.markdownEditor").buttons["Simple"].firstMatch.isSelected, "Simple not chosen")

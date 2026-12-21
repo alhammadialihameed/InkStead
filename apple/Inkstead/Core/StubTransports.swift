@@ -21,9 +21,23 @@ extension StubLibraryBackend {
         var transports: [SyncTransport] = []
         if state.server != nil { transports.append(.server) }
         if !stubLanPeers(state).isEmpty { transports.append(.lan) }
+        // As the core's cloud links: connected only while sync runs and the device is online.
+        guard state.online, !state.paused else { return transports }
         transports += CloudService.allCases.filter { state.clouds.contains($0) }.map(\.transport)
         if state.webDav != nil { transports.append(.webDav) }
         return transports
+    }
+
+    /// The ways set up, connected or not, as the core's `configured_transports`: same Wi-Fi counts while it is on,
+    /// also with no other device nearby.
+    static func stubConfigured(_ state: StubSyncState) -> [SyncTransport] {
+        guard state.enabled else { return [] }
+        var configured: [SyncTransport] = []
+        if state.server != nil { configured.append(.server) }
+        if state.lanEnabled { configured.append(.lan) }
+        configured += CloudService.allCases.filter { state.clouds.contains($0) }.map(\.transport)
+        if state.webDav != nil { configured.append(.webDav) }
+        return configured
     }
 
     func isLanEnabled() -> Bool {

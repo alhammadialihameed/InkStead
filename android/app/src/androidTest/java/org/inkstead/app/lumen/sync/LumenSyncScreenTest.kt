@@ -110,7 +110,7 @@ class LumenSyncScreenTest {
     @Volatile
     private var now = System.currentTimeMillis()
 
-    private fun show(cleanInstall: Boolean, on: Boolean = true, status: SyncStatus? = null, language: String = "en", connecting: Boolean = false) {
+    private fun show(cleanInstall: Boolean, on: Boolean = true, status: SyncStatus? = null, language: String = "en", connecting: Boolean = false, openAddDevice: Boolean = false) {
         // The made-up device would ask to join while a test reads the words of the code.
         StubSync.pairingDelayMs = 10 * 60_000L
         val handler = Handler(Looper.getMainLooper())
@@ -129,7 +129,7 @@ class LumenSyncScreenTest {
                 LocalResources provides localized.resources,
                 LocalLayoutDirection provides if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr,
             ) {
-                ReviewTheme { SyncSettingsScreen(repository, "9.9.9", onBack = {}, onLibraryChanged = {}) }
+                ReviewTheme { SyncSettingsScreen(repository, "9.9.9", onBack = {}, onLibraryChanged = {}, openAddDevice = openAddDevice) }
             }
         }
     }
@@ -186,6 +186,24 @@ class LumenSyncScreenTest {
         waitForTag("recoverCode")
     }
 
+    /** SYN-08: without a server there is no recovery bundle, so the way back is turning sync off, not a code. */
+    @Test
+    fun missingKeysWithoutAServerOfferTurningOff() {
+        show(cleanInstall = true, status = SyncStatus(SyncState.Error, null, 0, 0, 1, null, secretsMissing = true))
+        waitForTag("syncKeysMissing")
+        assertFalse(exists("lumenSyncRecover"))
+        compose.onNodeWithTag("lumenSyncTurnOff").performClick()
+        compose.onNodeWithText("Turn off").assertIsDisplayed()
+    }
+
+    /** The library's ready card opens Add device through Settings; without readable keys it has nothing to pair with. */
+    @Test
+    fun theAddDeviceShortcutWaitsForReadableKeys() {
+        show(cleanInstall = true, status = SyncStatus(SyncState.Error, "https://sync.example.org", 0, 0, 1, null, secretsMissing = true), openAddDevice = true)
+        waitForTag("syncKeysMissing")
+        assertFalse(exists("addDevice"))
+    }
+
     @Test
     fun offlineSaysWhatWaitsOnAPlainCard() {
         show(cleanInstall = true, status = SyncStatus(SyncState.Offline, "https://sync.example.org", 4, 1, 2, null))
@@ -219,7 +237,9 @@ class LumenSyncScreenTest {
         waitForTag("syncHero")
         assertTrue(exists("lumenSyncNow"))
         assertTrue(exists("lumenSyncAddDevice"))
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Revoke").fetchSemanticsNodes().isNotEmpty() }
+        // The device list is the Lumen one: a row opens the device, and Revoke is in its details, not on the row.
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("last seen", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(compose.onAllNodesWithText("Revoke").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithTag("lumenSyncAddDevice").performScrollTo().performClick()
         waitForTag("addDevice")
         compose.onNodeWithText("Scan this code with your other device").assertIsDisplayed()
