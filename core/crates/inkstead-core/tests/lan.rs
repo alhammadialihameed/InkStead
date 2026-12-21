@@ -492,7 +492,14 @@ fn files_travel_over_the_lan_without_a_server() {
         fs::read(a.lib.root().join("Diagram.png")).ok().as_deref() == Some(image.as_slice())
     });
 
-    // Edited on A by another app, it reaches B with its new content.
+    // Once A knows what it holds, an edit by another app reaches B.
+    wait_until("the record on A", 20_000, || {
+        fs::read_dir(a._data.path().join("libraries"))
+            .unwrap()
+            .flatten()
+            .filter_map(|e| fs::read_to_string(e.path().join("files.json")).ok())
+            .any(|s| s.contains("\"size\":70000"))
+    });
     let edited: Vec<u8> = (0..90_000u32).map(|i| (i * 11 % 251) as u8).collect();
     std::thread::sleep(Duration::from_millis(20));
     fs::write(a.lib.root().join("Diagram.png"), &edited).unwrap();
