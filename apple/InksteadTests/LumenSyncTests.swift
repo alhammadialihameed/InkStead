@@ -76,6 +76,17 @@ final class LumenSyncTests: XCTestCase {
         XCTAssertEqual(LumenSync.routes(info), [.lan, .webDav])
     }
 
+    /// TestFlight: "Same Wi-Fi only" chosen, the app closed and opened again with no other device nearby. Nothing
+    /// is connected, but How your devices sync still lists the chosen way instead of nothing.
+    func testRoutesListTheChosenWaysAlsoWhileNoneIsConnected() {
+        var info = SyncInfo.off
+        info.phase = .offline
+        info.configured = [.iCloud, .lan]
+        XCTAssertEqual(LumenSync.routes(info), [.lan, .iCloud])
+        info.transports = [.server]
+        XCTAssertEqual(LumenSync.routes(info), [.server, .lan, .iCloud])
+    }
+
     func testDevicesTakeTheirPlatformsTile() {
         XCTAssertEqual(LumenSync.tile(platform: "ipados", colors: Tokens.light), Tokens.light.accentFill)
         XCTAssertEqual(LumenSync.tile(platform: "android", colors: Tokens.light), LumenSyncArt.android)

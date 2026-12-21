@@ -224,6 +224,7 @@ struct CanvasSettingsView: View {
     @Environment(\.pushSettingsPage) private var push
     @AppStorage(PenInputSettings.fingerDrawingKey) private var fingerDrawing = "automatic"
     @AppStorage(PenInputSettings.palmSizeKey) private var palmStored = PalmSize.medium.rawValue
+    @AppStorage(PenInputSettings.strokePredictionKey) private var strokePrediction = true
 
     /// The palm size, read also from values stored before it had its name.
     private var palm: Binding<PalmSize> {
@@ -286,6 +287,11 @@ struct CanvasSettingsView: View {
                     .accessibilityIdentifier("settings.palm")
                 }
                 .settingsRow("settings.palm")
+                InkToggle(isOn: $strokePrediction) {
+                    SettingLabel(Text(verbatim: L10n.tr("Stroke prediction")), scope: .thisDevice)
+                }
+                .accessibilityIdentifier("settings.strokePrediction")
+                .settingsRow("settings.strokePrediction")
                 // Apple Pencil and hover are an iPad's (flow 8: Apple Pencil rows on iPad only).
                 if DeviceName.isPad {
                     InkPicker(selection: $settings.doubleTapAction) {

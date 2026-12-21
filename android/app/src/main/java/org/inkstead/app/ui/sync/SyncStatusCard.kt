@@ -254,7 +254,7 @@ private fun SyncStatusDialog(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s2),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.s4, vertical = Spacing.s2),
                 ) {
-                    InkButton(stringResource(R.string.sync_add_device_short), onAddDevice, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.weight(1f).testTag("syncAddDevice"))
+                    if (TransportText.canAddDevice(status)) InkButton(stringResource(R.string.sync_add_device_short), onAddDevice, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_plus), modifier = Modifier.weight(1f).testTag("syncAddDevice"))
                     InkButton(stringResource(R.string.sync_settings_button), onOpenSyncSettings, style = InkButtonStyle.Secondary, icon = painterResource(R.drawable.ic_settings), modifier = Modifier.weight(1f).testTag("syncOpenSettings"))
                 }
             }

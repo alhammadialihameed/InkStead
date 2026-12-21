@@ -424,7 +424,7 @@ message ServerMsg { oneof m { Challenge ch = 1; Welcome welcome = 2; Entries ent
 **Milestone:** M2b
 
 **Behavior**
-1. First device. On first sync setup the user picks "Inkstead Sync" (sign in or subscribe, SYN-15), "Own server" (URL or server QR, SYN-17), or "Same Wi-Fi only" (SYN-09). The device then creates its keys, the person identity, the profile and the library keys, and shows the recovery code (SYN-08).
+1. First device. On first sync setup the user picks "Inkstead Sync" (sign in or subscribe, SYN-15), "Own server" (URL or server QR, SYN-17), or "Same Wi-Fi only" (SYN-09). The device then creates its keys, the person identity, the profile and the library keys, and shows the recovery code (SYN-08) when a server holds the recovery bundle. "Same Wi-Fi only" and a cloud have no server, so no code is shown there; it is offered once a server is added.
 2. Pairing a new device. On a paired device: Settings > Sync and devices > "Add device". It shows a QR code, valid for 5 minutes and single use.
 3. QR contents:
    ```
@@ -554,7 +554,7 @@ message ServerMsg { oneof m { Challenge ch = 1; Welcome welcome = 2; Entries ent
 4. Re-encrypting old data (optional, on by default): after the rotation, an active device uploads a snapshot per document in the new epoch, and the server then deletes the old messages. If a revoked device ever obtains server data, it can only read old states it already had.
 
 **Settings:**
-- Show or regenerate the recovery code (requires unlocking; regenerating invalidates the old code immediately).
+- Show or regenerate the recovery code (requires unlocking; regenerating invalidates the old code immediately). Only with a server: without one (Same Wi-Fi, cloud folders) no bundle exists to recover from, so the option is hidden until a server is added ("Add a server", the move of SYN-27 from no server).
 - Suggest revoking devices not seen for more than 90 days: on.
 
 **Edge cases:**

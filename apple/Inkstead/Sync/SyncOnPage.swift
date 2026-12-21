@@ -136,23 +136,25 @@ struct SyncOnPage: View {
                     }
                 }
             }
-            InkTapArea(inList: true, action: onAddDevice) {
-                if LumenSync.isOn {
-                    LumenAddDeviceLabel()
-                } else {
-                    Label {
-                        Text("Add a device")
-                            .foregroundStyle(colors.accent)
-                    } icon: {
-                        Image(systemName: "plus")
-                            .foregroundStyle(colors.accent)
+            if info.canAddDevice {
+                InkTapArea(inList: true, action: onAddDevice) {
+                    if LumenSync.isOn {
+                        LumenAddDeviceLabel()
+                    } else {
+                        Label {
+                            Text("Add a device")
+                                .foregroundStyle(colors.accent)
+                        } icon: {
+                            Image(systemName: "plus")
+                                .foregroundStyle(colors.accent)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: Tokens.Size.hitTarget, alignment: .leading)
-                    .contentShape(Rectangle())
                 }
+                .accessibilityIdentifier("sync.addDevice")
             }
-            .accessibilityIdentifier("sync.addDevice")
         } header: {
             if LumenSync.isOn {
                 HStack {
@@ -203,12 +205,25 @@ struct SyncOnPage: View {
     private var optionsSection: some View {
         Section {
             SyncStopToggle()
-            NavigationLink {
-                RecoveryCodeView(mode: .reveal)
-            } label: {
-                SyncOptionLine(title: "Recovery code", detail: "For when you no longer have your other devices")
+            // Without a server no copy is kept to recover from, so there is no recovery code to show.
+            if info.offersRecoveryCode {
+                NavigationLink {
+                    RecoveryCodeView(mode: .reveal)
+                } label: {
+                    SyncOptionLine(title: "Recovery code", detail: "For when you no longer have your other devices")
+                }
+                .accessibilityIdentifier("sync.recoveryCode")
             }
-            .accessibilityIdentifier("sync.recoveryCode")
+            // A device that started its own library first still joins the one on the other device: its notes
+            // come along in a folder (LibrarySwitch), as when sync is off.
+            NavigationLink {
+                JoinLibraryView()
+            } label: {
+                SyncOptionLine(title: "Join a library from another device",
+                               detail: "Switch to the library on your other device. Your notes here are kept.")
+            }
+            .disabled(isWorking)
+            .accessibilityIdentifier("sync.join")
             NavigationLink {
                 DiagnosticsView()
             } label: {
@@ -218,10 +233,18 @@ struct SyncOnPage: View {
             if AppLockController.shared.allowsSensitiveUI {
                 InkTapArea(inList: true, action: onMoveServer) {
                     HStack(spacing: Tokens.Spacing.s2) {
-                        SyncOptionLine(
-                            title: "Move to another server",
-                            detail: "Switch to another inkstead-sync server without losing notes"
-                        )
+                        // Without a server, the same page adds one.
+                        if info.realServer == nil {
+                            SyncOptionLine(
+                                title: "Add a server",
+                                detail: "Also sync through your own inkstead-sync server, without losing notes"
+                            )
+                        } else {
+                            SyncOptionLine(
+                                title: "Move to another server",
+                                detail: "Switch to another inkstead-sync server without losing notes"
+                            )
+                        }
                         Spacer(minLength: Tokens.Spacing.s2)
                         Image(systemName: "chevron.forward")
                             .font(.footnote.weight(.semibold))

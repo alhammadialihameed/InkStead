@@ -155,8 +155,30 @@ object TransportText {
     fun active(status: SyncStatus): List<Transport> =
         if (!status.isOn) emptyList() else status.transports.distinct().sortedBy { it.ordinal }
 
-    /** True when the library syncs through [provider] now. */
-    fun usesCloud(status: SyncStatus, provider: CloudProvider): Boolean = transportOf(provider) in active(status)
+    /**
+     * The ways this device is set up to sync through, in a fixed order: the chosen ones, also while none of them
+     * is connected. What Settings lists as the way to sync; [active] is what the status shows right now.
+     */
+    fun ways(status: SyncStatus): List<Transport> =
+        if (!status.isOn) emptyList() else (status.configured + status.transports).distinct().sortedBy { it.ordinal }
+
+    /** True when the library is set up to sync through [provider], connected or not. */
+    fun usesCloud(status: SyncStatus, provider: CloudProvider): Boolean = transportOf(provider) in ways(status)
+
+    /**
+     * The recovery code (SYN-08) brings a library back from its server. With no server, over Same
+     * Wi-Fi or only cloud folders, there is nothing to bring it back from, so it is not offered;
+     * it works once a server is added. Before the first unlock the keys cannot be read, and the
+     * code with them.
+     */
+    fun offersRecoveryCode(status: SyncStatus): Boolean =
+        status.isOn && serverOf(status) != null && !status.secretsUnavailable
+
+    /**
+     * Adding a device needs this device's running sync (a pairing offer). With the keys missing
+     * or not readable yet there is none, so Add device is not offered.
+     */
+    fun canAddDevice(status: SyncStatus): Boolean = status.isOn && !status.secretsMissing && !status.secretsUnavailable
 
     /** The real server address, or null for none and for "Same Wi-Fi only". */
     fun serverOf(status: SyncStatus): String? =
