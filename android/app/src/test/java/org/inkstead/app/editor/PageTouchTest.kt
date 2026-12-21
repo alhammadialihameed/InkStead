@@ -233,6 +233,13 @@ class PageTouchTest {
     }
 
     @Test
+    fun withoutAHandAFingerLevelWithThePenStillHolds() {
+        down(1, TouchPointer.Finger, 0.0, x = 49f, y = 320f)
+        down(2, TouchPointer.Pen, 80.0, x = 156f, y = 320f)
+        assertTrue(model.heldFinger != null)
+    }
+
+    @Test
     fun aPenGrazingTheGlassDuringAScrollNeverFreezesIt() {
         // #182: the fingers that scroll stay a scroll when the pen touches down next to them.
         model.setRules(PageTouchRules(writingHand = org.inkstead.app.ui.WritingHand.Right))

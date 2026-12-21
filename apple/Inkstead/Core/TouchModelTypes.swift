@@ -289,10 +289,11 @@ final class StubPageTouchModel: PageTouchModel {
     }
 
     /// The core's palm area (PEN-31): within 250 pt of the pen, at most 120 pt above it, on the writing hand's side
-    /// with 35 pt across the pen's x; either side with no hand set.
+    /// with 35 pt across the pen's x; with no hand set on either side, from 20 pt below the pen.
     static let palmAreaPT: CGFloat = 250
     static let palmSideSlackPT: CGFloat = 35
     static let palmAbovePT: CGFloat = 120
+    static let palmBelowPT: CGFloat = 20
 
     /// Whether `point` is in the writing hand's palm area around the pen, as the person sees the screen.
     private func inPalmArea(_ point: CGPoint, pen: CGPoint) -> Bool {
@@ -301,7 +302,7 @@ final class StubPageTouchModel: PageTouchModel {
         switch rules.writingHand {
         case .right: return dx >= -Self.palmSideSlackPT
         case .left: return dx <= Self.palmSideSlackPT
-        case nil: return true
+        case nil: return dy >= Self.palmBelowPT
         }
     }
 

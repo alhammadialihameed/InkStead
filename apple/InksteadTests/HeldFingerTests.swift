@@ -147,6 +147,16 @@ final class HeldFingerTests: XCTestCase {
         }
     }
 
+    /// No hand chosen and a finger level with the pen: that is the other hand's (on a phone it can't be far away).
+    func testWithNoHandChosenAFingerLevelWithThePenStillHolds() {
+        for model in models() {
+            model.setRules(PageTouchRules())
+            _ = model.touch(id: 1, pointer: .finger, phase: .down, at: CGPoint(x: 49, y: 320), radius: 4, timeMS: 0, onObject: false)
+            _ = model.touch(id: 2, pointer: .pen, phase: .down, at: CGPoint(x: 156, y: 320), radius: nil, timeMS: 80, onObject: false)
+            XCTAssertNotNil(model.heldFinger, "\(type(of: model))")
+        }
+    }
+
     /// #182: fingers scroll and the pen grazes the glass next to them: they stay a scroll, so the scroll goes on
     /// once the pen lifts.
     func testAPenGrazingTheGlassDuringAScrollNeverFreezesIt() {

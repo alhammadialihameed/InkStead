@@ -338,7 +338,8 @@ class StubPageTouchModel : PageTouchModel {
 
     /**
      * The core's palm area (PEN-31): within [PALM_AREA] of the pen, at most [PALM_ABOVE] above it,
-     * on the writing hand's side with [PALM_SIDE_SLACK] across the pen's x; either side with no hand.
+     * on the writing hand's side with [PALM_SIDE_SLACK] across the pen's x; with no hand on
+     * either side, from [PALM_BELOW] below the pen.
      */
     private fun inPalmArea(x: Float, y: Float, penX: Float, penY: Float): Boolean {
         val dx = x - penX
@@ -347,7 +348,7 @@ class StubPageTouchModel : PageTouchModel {
         return when (rules.writingHand) {
             org.inkstead.app.ui.WritingHand.Right -> dx >= -PALM_SIDE_SLACK
             org.inkstead.app.ui.WritingHand.Left -> dx <= PALM_SIDE_SLACK
-            null -> true
+            null -> dy >= PALM_BELOW
         }
     }
 
@@ -441,6 +442,7 @@ class StubPageTouchModel : PageTouchModel {
         const val PALM_AREA = 250f
         const val PALM_SIDE_SLACK = 35f
         const val PALM_ABOVE = 120f
+        const val PALM_BELOW = 20f
         const val GUARD_MS = 300.0
         const val MOVE_LIMIT = 10f
         /** A finger is resting while its end moves less than this (dp) (#247). */

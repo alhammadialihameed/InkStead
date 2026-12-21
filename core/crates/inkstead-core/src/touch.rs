@@ -148,6 +148,9 @@ pub const PALM_SIDE_SLACK_PT: f64 = 35.0;
 /// How far above the pen the palm area reaches (pt), for a hooked grip; below
 /// the pen it reaches the whole [`PALM_AREA_PT`].
 pub const PALM_ABOVE_PT: f64 = 120.0;
+/// With no writing hand set, the palm area starts this far below the pen (pt):
+/// a palm rests below the tip, and a finger level with it is the other hand's.
+pub const PALM_BELOW_PT: f64 = 20.0;
 
 /// The palm size setting (PEN-04), per device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -261,7 +264,7 @@ pub struct TouchModel {
     whiteboard: bool,
     /// The hand that holds the pen, when the person said: a finger in the
     /// palm area on its side of the pen is that hand's palm, never the held
-    /// finger. `None`: the palm area is on both sides of the pen.
+    /// finger. `None`: the palm area is on both sides, below the pen.
     writing_hand: Option<Hand>,
     /// The zoom a double tap left for page width, with that page width.
     previous_zoom: Option<(f64, f64)>,
@@ -468,7 +471,8 @@ impl TouchModel {
     /// Whether `at` is in the writing hand's palm area around the pen at
     /// `pen`, as the person sees the screen: within [`PALM_AREA_PT`], not more
     /// than [`PALM_ABOVE_PT`] above the pen, and on the hand's side of the pen
-    /// with [`PALM_SIDE_SLACK_PT`] across it. With no hand set, either side.
+    /// with [`PALM_SIDE_SLACK_PT`] across it. With no hand set, on either side,
+    /// from [`PALM_BELOW_PT`] below the pen.
     fn in_palm_area(&self, at: P, pen: P) -> bool {
         let (dx, dy) = (at.0 - pen.0, at.1 - pen.1);
         if dx.hypot(dy) > PALM_AREA_PT || dy < -PALM_ABOVE_PT {
@@ -477,7 +481,7 @@ impl TouchModel {
         match self.writing_hand {
             Some(Hand::Right) => dx >= -PALM_SIDE_SLACK_PT,
             Some(Hand::Left) => dx <= PALM_SIDE_SLACK_PT,
-            None => true,
+            None => dy >= PALM_BELOW_PT,
         }
     }
 
@@ -1906,6 +1910,23 @@ mod tests {
         use Meaning::{DrawingStroke as D, HeldFinger as H, Palm};
         assert_eq!(meanings, [D, Palm, Palm, H]);
         assert_eq!(model.held_finger(), Some((100.0, 600.0)));
+    }
+
+    #[test]
+    fn without_a_writing_hand_a_finger_level_with_the_pen_still_holds() {
+        // On a phone no finger can stay far from the pen. A palm rests below
+        // the tip, so a finger beside it is the other hand's.
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, FINGER, Down, 49.0, 320.0, Some(4.0), 0.0),
+                (2, PEN, Down, 156.0, 320.0, None, 80.0),
+                (1, FINGER, Move, 49.0, 320.0, Some(4.0), 90.0),
+            ],
+        );
+        use Meaning::{DrawingStroke as D, HeldFinger as H, Scroll};
+        assert_eq!(meanings, [Scroll, D, H]);
     }
 
     #[test]
