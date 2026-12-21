@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
-use crate::touch::{HoldToShape, Meaning, Phase, Pointer, Touch, TouchModel, TouchSettings};
+use crate::touch::{Hand, HoldToShape, Meaning, Phase, Pointer, Touch, TouchModel, TouchSettings};
 
 /// One reported touch: id, pointer, phase, x, y, contact radius (pt, or
 /// null), time (ms), and whether an object was under it.
@@ -57,6 +57,13 @@ pub enum MeaningName {
     LongPress,
 }
 
+/// What a touch model knows about its page next to the settings.
+#[derive(Clone, Copy, Debug)]
+pub struct RecordedPage {
+    pub whiteboard: bool,
+    pub writing_hand: Option<Hand>,
+}
+
 /// The settings a recording was made with.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -68,6 +75,17 @@ pub struct RecordedSettings {
     pub read_mode: bool,
     pub hold_to_shape: HoldName,
     pub whiteboard: bool,
+    /// The writing hand, when the recording was made with one; left out of
+    /// the file without one, so older recordings read the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub writing_hand: Option<HandName>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HandName {
+    Left,
+    Right,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +107,7 @@ impl Default for RecordedSettings {
             read_mode: s.read_mode,
             hold_to_shape: s.hold_to_shape.into(),
             whiteboard: false,
+            writing_hand: None,
         }
     }
 }
@@ -161,6 +180,7 @@ impl Recording {
         let mut model = TouchModel::new();
         model.set_settings(self.settings.into());
         model.set_whiteboard(self.settings.whiteboard);
+        model.set_writing_hand(self.settings.writing_hand.map(Into::into));
         let mut played = Played {
             meanings: Vec::with_capacity(self.touches.len()),
             times: Vec::with_capacity(self.touches.len()),
@@ -253,6 +273,7 @@ impl Recording {
         let mut model = TouchModel::new();
         model.set_settings(self.settings.into());
         model.set_whiteboard(self.settings.whiteboard);
+        model.set_writing_hand(self.settings.writing_hand.map(Into::into));
         self.touches
             .iter()
             .map(|t| {
@@ -330,12 +351,13 @@ impl Recorder {
         touch: &Touch,
         meaning: Meaning,
         settings: TouchSettings,
-        whiteboard: bool,
+        page: RecordedPage,
         all_lifted: bool,
     ) -> Option<PathBuf> {
         if self.current.touches.is_empty() {
             let mut settings: RecordedSettings = settings.into();
-            settings.whiteboard = whiteboard;
+            settings.whiteboard = page.whiteboard;
+            settings.writing_hand = page.writing_hand.map(Into::into);
             self.current.settings = settings;
             self.current.source = "recorded in the app".into();
         }
@@ -436,6 +458,24 @@ impl From<HoldToShape> for HoldName {
     }
 }
 
+impl From<HandName> for Hand {
+    fn from(h: HandName) -> Self {
+        match h {
+            HandName::Left => Hand::Left,
+            HandName::Right => Hand::Right,
+        }
+    }
+}
+
+impl From<Hand> for HandName {
+    fn from(h: Hand) -> Self {
+        match h {
+            Hand::Left => HandName::Left,
+            Hand::Right => HandName::Right,
+        }
+    }
+}
+
 impl From<TouchSettings> for RecordedSettings {
     fn from(s: TouchSettings) -> Self {
         RecordedSettings {
@@ -446,6 +486,7 @@ impl From<TouchSettings> for RecordedSettings {
             read_mode: s.read_mode,
             hold_to_shape: s.hold_to_shape.into(),
             whiteboard: false,
+            writing_hand: None,
         }
     }
 }

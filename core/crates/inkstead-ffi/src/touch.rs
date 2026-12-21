@@ -59,6 +59,17 @@ pub struct TouchRules {
     /// Hold to shape: how long a drawing stroke rests before it becomes a
     /// shape.
     pub hold_to_shape: TouchHoldToShape,
+    /// The hand that holds the pen, when the person said: a finger on its
+    /// side of the pen is that hand's palm. `None` leaves the side out.
+    #[uniffi(default = None)]
+    pub writing_hand: Option<TouchHand>,
+}
+
+/// The hand that holds the pen (UI-06).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum TouchHand {
+    Left,
+    Right,
 }
 
 /// Hold to shape (PEN-18).
@@ -174,7 +185,8 @@ impl TouchModel {
     }
 
     pub fn set_rules(&self, rules: TouchRules) {
-        lock(&self.inner).set_settings(ct::TouchSettings {
+        let mut model = lock(&self.inner);
+        model.set_settings(ct::TouchSettings {
             finger_drawing: rules.finger_drawing,
             palm_radius_pt: f64::from(rules.palm_radius_pt),
             undo_tap: rules.undo_tap,
@@ -186,6 +198,10 @@ impl TouchModel {
                 TouchHoldToShape::Long => ct::HoldToShape::Long,
             },
         });
+        model.set_writing_hand(rules.writing_hand.map(|h| match h {
+            TouchHand::Left => ct::Hand::Left,
+            TouchHand::Right => ct::Hand::Right,
+        }));
     }
 
     pub fn set_whiteboard(&self, whiteboard: bool) {
@@ -290,6 +306,18 @@ impl TouchModel {
         lock(&self.inner).reset();
     }
 
+    /// The held finger lets go at `t_ms` without lifting (a tap on its
+    /// chip): it counts as a palm until it lifts. True when there was one.
+    pub fn let_go_held_finger(&self, t_ms: f64) -> bool {
+        lock(&self.inner).let_go_held_finger(t_ms)
+    }
+
+    /// The ids of the touches that are down, to check against the touches
+    /// the app still has: cancel one whose end never came.
+    pub fn down_ids(&self) -> Vec<u64> {
+        lock(&self.inner).down_ids()
+    }
+
     /// Debug builds: saves every gesture to a JSON file in `dir`, to play it
     /// back in the core's tests (`docs/perf/touch-recordings.md`); `None`
     /// stops.
@@ -312,14 +340,15 @@ mod tests {
             redo_tap: true,
             read_mode: false,
             hold_to_shape: TouchHoldToShape::Short,
+            writing_hand: None,
         });
         let finger = |phase, t| {
             m.touch(
                 2,
                 TouchPointer::Finger,
                 phase,
-                40.0,
-                50.0,
+                400.0,
+                500.0,
                 Some(10.0),
                 t,
                 false,
@@ -342,7 +371,8 @@ mod tests {
         );
         assert!(m.scroll_blocked(21.0));
         assert_eq!(finger(TouchPhase::Down, 30.0), TouchMeaning::HeldFinger);
-        assert_eq!(m.held_finger(), vec![40.0, 50.0]);
+        // Far from the pen: next to it, it would be the writing hand's palm.
+        assert_eq!(m.held_finger(), vec![400.0, 500.0]);
         assert_eq!(m.tap(2, 1, 40.0, 40.0), TouchTapAction::Nothing);
         m.reset();
         assert!(m.held_finger().is_empty());

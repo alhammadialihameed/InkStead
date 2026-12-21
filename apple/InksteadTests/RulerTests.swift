@@ -156,6 +156,7 @@ final class RulerTests: XCTestCase {
     }
 
     /// T4: a finger moves the ruler, a palm resting on it does not.
+    @MainActor
     func testAPalmDoesNotMoveTheRuler() {
         let model = PageTouchState().model
         XCTAssertTrue(RulerDrag.fingerMoves(radius: 8) { model.isPalmSized(radius: $0) })

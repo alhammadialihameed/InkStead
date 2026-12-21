@@ -2935,6 +2935,8 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
 
     override val strokePrediction: Boolean
         get() = AppSettings.strokePredictionEnabled(settings.getString(AppSettings.KEY_STROKE_PREDICTION, null))
+    override val writingHand: org.inkstead.app.ui.WritingHand?
+        get() = org.inkstead.app.ui.WritingHand.fromStored(settings.getString(org.inkstead.app.ui.AppSettings.KEY_HAND, null))
 
     private companion object {
         const val KEY_PEN_SEEN = "penSeen"

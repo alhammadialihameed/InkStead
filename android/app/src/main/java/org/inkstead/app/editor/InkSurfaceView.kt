@@ -104,6 +104,8 @@ class InkSurfaceView(
 
         /** Whether a short predicted tail is drawn while the stylus writes (PEN-02). */
         val strokePrediction: Boolean get() = true
+        /** The writing hand (UI-06); null while not set. */
+        val writingHand: org.inkstead.app.ui.WritingHand? get() = null
     }
 
     /**
@@ -710,9 +712,27 @@ class InkSurfaceView(
     }
 
     private fun onStateChanged() {
+        // A finger held for the old tool lets go: the chip never shows the old tool's behavior (PEN-31).
+        val tool = controller?.state?.tool
+        if (tool != lastTool) {
+            lastTool = tool
+            letGoHeldFinger()
+        }
         // The selection box is part of the dry layer.
         rebuildDry(force = true)
         describe()
+    }
+
+    /** The tool the last state had, to see it change. */
+    private var lastTool: EditorTool? = null
+
+    /**
+     * The held finger lets go without lifting (another tool): the pen goes back to its normal
+     * behavior and the finger counts as a palm until it lifts (PEN-31).
+     */
+    fun letGoHeldFinger() {
+        val held = touchModel.letGoHeldFinger(android.os.SystemClock.uptimeMillis().toDouble())
+        if (held || modifierFinger != NO_POINTER) endModifier(cancelFill = true)
     }
 
     // The page for TalkBack (UI-20): its number, and the handwriting the core recognized when enabled.
@@ -1340,6 +1360,9 @@ class InkSurfaceView(
                 readMode = reading,
                 // Hold to shape (PEN-18, #196) is a canvas setting.
                 holdToShape = canvasController?.state?.prefs?.holdToShape ?: HoldToShape.Short,
+                // A finger in the palm area next to the pen is the writing hand's palm (UI-06); with no
+                // hand set the area covers both sides of the pen.
+                writingHand = settings.writingHand,
             ),
         )
         touchModel.setWhiteboard(controller?.state?.currentPage?.isWhiteboard == true)

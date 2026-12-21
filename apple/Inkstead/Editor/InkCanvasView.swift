@@ -1365,6 +1365,10 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func setUp() {
         // Multiple touches, so a resting palm never blocks the pencil (PEN-04).
         isMultipleTouchEnabled = true
+        // Touches never end here once the scene leaves (PEN-31).
+        for name in [UIScene.willDeactivateNotification, UIScene.didEnterBackgroundNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(sceneWentAway(_:)), name: name, object: nil)
+        }
         layer.shadowColor = UIColor.black.cgColor // ink-native: a UIKit layer shadow, black as every InkDesign shadow
         layer.shadowOpacity = 0.08
         layer.shadowRadius = 12
@@ -2392,10 +2396,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             undoTap: AppSettings.shared.twoFingerTap, redoTap: AppSettings.shared.threeFingerTap,
             // In read mode nothing draws and the pen scrolls (#193).
             readMode: readOnly,
-            holdToShape: CanvasSettings.shared.holdToShape
+            holdToShape: CanvasSettings.shared.holdToShape,
+            // The writing hand's palm rests next to the pen (PEN-31).
+            writingHand: Self.palmSide(for: WritingHandSetting.shared.hand)
         ))
         touchState.model.setWhiteboard(whiteboard)
     }
+
+    /// The hand the touch rules get: the one chosen in Settings, or none while it was never chosen, so the palm area
+    /// covers both sides of the pen (a left hand that never said so has its palm left of the tip).
+    static func palmSide(for setting: WritingHand?) -> WritingHand? { setting }
 
     /// A finger tap waits until it is not the first tap of a double tap.
     func waitForDoubleTap(_ doubleTap: UIGestureRecognizer) {
@@ -2448,6 +2458,8 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         updateTouchRules()
+        // Before a new touch counts (the pen landing too): forget touches whose end never came here.
+        dropLostTouches(event)
         var stroke: UITouch?
         // Two fingers: neither draws (they landed together, or the second took the first one's stroke back).
         var twoFingers = touches.filter { $0.type == .direct }.count >= 2
@@ -2545,12 +2557,55 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     private func touchesLifted(_ touches: Set<UITouch>, _ phase: PageTouchPhase) -> [UITouch] {
         let wasHeld = touchState.isHeld
         var tapped: [UITouch] = []
+        var tappedChip = false
         for touch in touches where touchState.knows(touch) {
-            if report(touch, phase) == .objectTap { tapped.append(touch) }
+            let point = touch.location(in: nil)
+            // A tap on the chip: a finger's, short and still; a scroll or a palm lifting there is not one.
+            let chipTap = phase == .up && touch.type == .direct && touchState.wasTap(touch, at: point, time: touch.timestamp)
+                && canvas?.modifierChipContains(windowPoint: point) == true
+            let meaning = report(touch, phase)
+            if meaning == .objectTap { tapped.append(touch) }
+            if chipTap, meaning != .palm { tappedChip = true }
             touchState.forget(touch)
         }
         if wasHeld, !touchState.isHeld { heldFingerLetGo() }
+        // A finger tap on the chip turns the held finger off (PEN-31).
+        if tappedChip { letGoHeldFinger() }
         return tapped
+    }
+
+    // MARK: Lost touches (PEN-31)
+
+    /// Touches the model still has down that UIKit let go of without their end reaching this page are cancelled, so
+    /// a held finger never stays: "Straight line" used to stay on after a palm rested while writing, until the
+    /// notebook closed. A held finger from another tool lets go too.
+    private func dropLostTouches(_ event: UIEvent?) {
+        let wasHeld = touchState.isHeld
+        let now = event?.timestamp ?? ProcessInfo.processInfo.systemUptime
+        touchState.dropLostTouches(alive: event?.allTouches, now: now, keep: externalPenDown ? [Self.externalPenID] : [])
+        if touchState.isHeld, let tool = touchState.heldTool, tool != delegate?.activeTool {
+            touchState.letGoHeldFinger(atMS: now * 1000)
+        }
+        if wasHeld, !touchState.isHeld { heldFingerLetGo() }
+    }
+
+    /// The held finger lets go without lifting (a tap on the chip, another tool): the pen goes back to its normal
+    /// behavior, and the finger counts as a palm until it lifts.
+    func letGoHeldFinger() {
+        touchState.letGoHeldFinger(atMS: ProcessInfo.processInfo.systemUptime * 1000)
+        heldFingerLetGo()
+    }
+
+    /// The window's scene went to the background or stopped being active: touches don't end here any more.
+    @objc private func sceneWentAway(_ note: Notification) {
+        guard let scene = note.object as? UIScene, scene === window?.windowScene else { return }
+        // A stroke under way ends through touchesCancelled; the rest is forgotten now.
+        if activeTouch == nil, !externalPenDown {
+            touchState.reset()
+        } else {
+            touchState.letGoHeldFinger(atMS: ProcessInfo.processInfo.systemUptime * 1000)
+        }
+        heldFingerLetGo()
     }
 
     /// Whether finger scrolling and zooming should wait: the pen is down or
@@ -2621,6 +2676,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             for: delegate.activeTool, fingerDrawing: delegate.fingerDraws, readMode: delegate.canvasReadOnly
         )
         touchState.behavior = behavior
+        touchState.heldTool = delegate.activeTool
         guard behavior != .nothing else { return }
         // Settings › Held finger › Show what the pen does.
         if let canvas, CanvasSettings.shared.fingerChip {
@@ -2792,23 +2848,23 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
     // MARK: Input from the zoom window
 
     /// The zoom window writes here in page points (PEN-26).
-    func externalBegin(_ sample: InkSample, pencil: Bool) {
+    func externalBegin(_ sample: InkSample, pencil: Bool, glass: CGPoint? = nil) {
         guard activeTouch == nil, gesture == .none else { return }
         samples = [sample]
         maxTravel = 0
         isPencilGesture = pencil
         begin(roll: 0)
         if pencil, gesture != .none {
-            reportExternalPen(.down, at: sample.point)
+            reportExternalPen(.down, at: sample.point, glass: glass)
             // The hold timer started before the touch model knew the pen.
             if gesture == .ink { armHoldTimer() }
         }
     }
 
-    func externalMove(_ new: [InkSample]) {
+    func externalMove(_ new: [InkSample], glass: CGPoint? = nil) {
         guard gesture != .none else { return }
         for s in new { append(s) }
-        if externalPenDown, let last = new.last { reportExternalPen(.move, at: last.point) }
+        if externalPenDown, let last = new.last { reportExternalPen(.move, at: last.point, glass: glass) }
         move(predicted: [])
     }
 
@@ -2825,14 +2881,16 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
 
     /// A pen stroke from the zoom window counts as the pen writing here.
     /// Its lift is always reported, so the pen is never left down. `point`
-    /// is a page point; the model gets it in window points like any touch.
-    private func reportExternalPen(_ phase: PageTouchPhase, at point: CGPoint? = nil) {
+    /// is a page point; the model gets window points like any touch: where
+    /// the pencil is on the glass (`glass`, in the zoom window) when known, as
+    /// the writing hand's palm rests next to it there (PEN-31).
+    private func reportExternalPen(_ phase: PageTouchPhase, at point: CGPoint? = nil, glass: CGPoint? = nil) {
         if phase != .move {
             guard (phase == .down) != externalPenDown else { return }
             externalPenDown = phase == .down
         }
         let wasHeld = touchState.isHeld
-        let window = point.map { convert(CGPoint(x: $0.x - origin.x, y: $0.y - origin.y), to: nil) } ?? .zero
+        let window = glass ?? point.map { convert(CGPoint(x: $0.x - origin.x, y: $0.y - origin.y), to: nil) } ?? .zero
         _ = touchState.model.touch(
             id: Self.externalPenID, pointer: .pen, phase: phase, at: window, radius: nil,
             timeMS: CACurrentMediaTime() * 1000, onObject: false
