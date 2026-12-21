@@ -150,7 +150,9 @@ struct NotebookEditorView: View {
 
     var body: some View {
         let _ = EditorBodies.ran(.editor)
-        liveEditor
+        // Built in stages, with `AnyView` between them: as one type the screen nests so deep that reading the type
+        // can run the main thread's stack out on a device (`ViewTypeDepthTests`).
+        AnyView(liveEditor)
         .modifier(CanvasEditorSheets(model: model))
         .modifier(LassoCardsHook(model: model, path: pane?.path ?? store?.presentedPath))
         // M7: the card panel beside the page and the occlusion editor.
@@ -216,8 +218,8 @@ struct NotebookEditorView: View {
         }
     }
 
-    private var documentSheets: some View {
-        editorLayout
+    var documentSheets: some View {
+        AnyView(editorLayout)
         // Lumen: the inspector as a large sheet (iPhone).
         .sheet(isPresented: Binding(get: { lumen && isCompact && showsInspector }, set: { showsInspector = $0 })) {
             inspector(isSheet: true)
@@ -289,8 +291,8 @@ struct NotebookEditorView: View {
         }
     }
 
-    private var notebookPanels: some View {
-        documentSheets
+    var notebookPanels: some View {
+        AnyView(documentSheets)
         .sheet(item: $aiSheet) { sheet in
             AISheetHost(sheet: sheet, onOpen: openSource)
                 // The open Duo: Ask and the other AI sheets in one half, as Settings › AI (M12h).
@@ -399,8 +401,8 @@ struct NotebookEditorView: View {
         )
     }
 
-    private var liveEditor: some View {
-        notebookPanels
+    var liveEditor: some View {
+        AnyView(notebookPanels)
         .sheet(item: $model.reviewedMathLine) { line in
             LiveMathReviewSheet(line: line)
         }
@@ -526,7 +528,7 @@ struct NotebookEditorView: View {
         )
     }
 
-    private var editorLayout: some View {
+    var editorLayout: some View {
         VStack(spacing: 0) {
             if !focused {
                 editorHeader
@@ -554,7 +556,7 @@ struct NotebookEditorView: View {
             HStack(spacing: 0) {
                 // UI-06: the panel goes to the side away from the writing hand.
                 if !panelTrails { sidePanel }
-                pageArea
+                AnyView(pageArea)
                     .environment(showsLumenTray ? lumenTray : nil)
                     .padding(.trailing, lumenInspectorRoom)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { deskWidth = $0 }
@@ -698,7 +700,7 @@ struct NotebookEditorView: View {
         return insets
     }
 
-    private var pageArea: some View {
+    var pageArea: some View {
         ZStack(alignment: .bottom) {
             InkCanvas(model: model, inspectorInset: canvasInsets, fillsPaperWidth: lumen && !model.currentPageIsWhiteboard)
                 .padding(.top, -underlap)
