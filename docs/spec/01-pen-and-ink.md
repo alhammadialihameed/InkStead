@@ -1258,7 +1258,7 @@ The core decides what each touch is (ADR 0001); words as in `GLOSSARY.md` (Touch
 
 **Edge cases:**
 - Palm: a palm never counts (PEN-04). A touch with a contact radius of at least the palm size is ignored, also as a held finger.
-- Palm area: a resting finger within 250 pt of the pen on the writing hand's side (UI-06), at most 120 pt above the pen and 35 pt across it, is that hand's palm, however small its contact. With no writing hand set, the area is on both sides and starts 20 pt below the pen.
+- Palm area: a resting finger within 250 pt of the pen on the writing hand's side (UI-06), at most 120 pt above the pen and 35 pt across it, is that hand's palm, however small its contact. With no writing hand set, the area is on both sides, starts 20 pt below the pen and reaches 180 pt.
 - Picking another tool, or tapping the chip (iPad and iPhone), lets the held finger go; until it lifts it counts as a palm.
 - Finger drawing on (Q-PEN-12): a held finger has no second behavior, because a finger can't be both the pen and the held finger.
 - Two fingers held: reserved; in 1.0 only one finger counts, and any other finger landing while the pen writes is a palm.

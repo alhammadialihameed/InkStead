@@ -151,6 +151,9 @@ pub const PALM_ABOVE_PT: f64 = 120.0;
 /// With no writing hand set, the palm area starts this far below the pen (pt):
 /// a palm rests below the tip, and a finger level with it is the other hand's.
 pub const PALM_BELOW_PT: f64 = 20.0;
+/// With no writing hand set, the palm area reaches this far (pt): it lies on
+/// both sides, and on a phone a wider one leaves no room for a held finger.
+pub const PALM_AREA_NO_HAND_PT: f64 = 180.0;
 
 /// The palm size setting (PEN-04), per device.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -472,7 +475,7 @@ impl TouchModel {
     /// `pen`, as the person sees the screen: within [`PALM_AREA_PT`], not more
     /// than [`PALM_ABOVE_PT`] above the pen, and on the hand's side of the pen
     /// with [`PALM_SIDE_SLACK_PT`] across it. With no hand set, on either side,
-    /// from [`PALM_BELOW_PT`] below the pen.
+    /// from [`PALM_BELOW_PT`] below the pen, within [`PALM_AREA_NO_HAND_PT`].
     fn in_palm_area(&self, at: P, pen: P) -> bool {
         let (dx, dy) = (at.0 - pen.0, at.1 - pen.1);
         if dx.hypot(dy) > PALM_AREA_PT || dy < -PALM_ABOVE_PT {
@@ -481,7 +484,7 @@ impl TouchModel {
         match self.writing_hand {
             Some(Hand::Right) => dx >= -PALM_SIDE_SLACK_PT,
             Some(Hand::Left) => dx <= PALM_SIDE_SLACK_PT,
-            None => dy >= PALM_BELOW_PT,
+            None => dy >= PALM_BELOW_PT && dx.hypot(dy) <= PALM_AREA_NO_HAND_PT,
         }
     }
 
@@ -1927,6 +1930,20 @@ mod tests {
         );
         use Meaning::{DrawingStroke as D, HeldFinger as H, Scroll};
         assert_eq!(meanings, [Scroll, D, H]);
+    }
+
+    #[test]
+    fn without_a_writing_hand_a_phone_has_room_for_a_held_finger() {
+        // The pen in the middle of a phone, a finger near its lower right edge.
+        let mut model = TouchModel::new();
+        let meanings = play(
+            &mut model,
+            &[
+                (1, PEN, Down, 205.0, 270.0, None, 0.0),
+                (2, FINGER, Down, 350.0, 440.0, Some(4.0), 20.0),
+            ],
+        );
+        assert_eq!(meanings, [Meaning::DrawingStroke, Meaning::HeldFinger]);
     }
 
     #[test]
