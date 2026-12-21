@@ -162,6 +162,8 @@ fun SyncMethodPanel(
             server = TransportText.LAN_ONLY_SERVER,
             onEnabled = onEnabled,
             onFailed = onFailed,
+            // No server keeps a recovery copy, so the code would bring nothing back (as on iOS).
+            recovery = false,
         )
         SyncMethod.Cloud -> CloudPanel(repository, onEnabled, onFailed, signInWith)
     }
@@ -175,6 +177,8 @@ private fun TurnOnPanel(
     server: String,
     onEnabled: (String?) -> Unit,
     onFailed: (Throwable) -> Unit,
+    /** Whether turning sync on shows the recovery code. */
+    recovery: Boolean = true,
 ) {
     val ink = LocalInkColors.current
     val scope = rememberCoroutineScope()
@@ -194,7 +198,7 @@ private fun TurnOnPanel(
                             runCatching {
                                 repository.io {
                                     enableSync(server, deviceName, SYNC_PLATFORM)
-                                    runCatching { recoveryCode() }.getOrNull()
+                                    if (recovery) runCatching { recoveryCode() }.getOrNull() else null
                                 }
                             }.onSuccess { code ->
                                 repository.refreshSync()
@@ -398,7 +402,7 @@ class CloudSignInState internal constructor(
         working = provider
         // onDone runs before this coroutine suspends again: the screen may leave composition
         // as soon as the new status shows.
-        runCatching { repository.cloudAuthFinish(url) }.onSuccess { onDone(it) }.onFailure(onFailed)
+        runCatching { repository.cloudAuthFinish(url) }.onSuccess { onDone(null) }.onFailure(onFailed)
         working = null
     }
 }

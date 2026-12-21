@@ -2503,7 +2503,7 @@ final class InkPageView: UIView, UIEditMenuInteractionDelegate {
             return
         }
         appendSamples(for: touch, event: event)
-        let predicted = gesture == .ink ? (event?.predictedTouches(for: touch) ?? []).map { self.sample($0) } : []
+        let predicted = gesture == .ink && PenInputSettings.strokePrediction ? (event?.predictedTouches(for: touch) ?? []).map { self.sample($0) } : []
         move(predicted: predicted)
         if gesture == .ink { Perf.inkChanged(touchTime: touch.timestamp) }
     }

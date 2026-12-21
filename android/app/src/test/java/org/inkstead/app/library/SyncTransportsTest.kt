@@ -52,6 +52,33 @@ class SyncTransportsTest {
     }
 
     @Test
+    fun theRecoveryCodeIsOfferedOnlyWithAServer() {
+        // Same Wi-Fi only, connected or not: no server keeps a recovery copy.
+        val lan = status(TransportText.LAN_ONLY_SERVER).copy(configured = listOf(Transport.Lan))
+        assertFalse(TransportText.offersRecoveryCode(lan))
+        assertFalse(TransportText.offersRecoveryCode(status(TransportText.LAN_ONLY_SERVER, Transport.Lan)))
+        // Cloud folders keep none either.
+        assertFalse(TransportText.offersRecoveryCode(status(null, Transport.Dropbox)))
+        assertFalse(TransportText.offersRecoveryCode(lan.copy(configured = listOf(Transport.Lan, Transport.WebDav))))
+        // A server, alone or next to the others, does.
+        assertTrue(TransportText.offersRecoveryCode(status("https://a.example", Transport.Lan, Transport.Server)))
+        assertTrue(TransportText.offersRecoveryCode(status("https://a.example", Transport.Server, Transport.GoogleDrive)))
+        // Sync off offers nothing.
+        assertFalse(TransportText.offersRecoveryCode(status("https://a.example", Transport.Server).copy(state = SyncState.Off)))
+        // Keys not readable yet (before the first unlock): the code cannot be read either.
+        assertFalse(TransportText.offersRecoveryCode(status("https://a.example", state = SyncState.Offline).copy(secretsUnavailable = true)))
+    }
+
+    @Test
+    fun addDeviceNeedsReadableKeys() {
+        assertTrue(TransportText.canAddDevice(status("https://a.example", Transport.Server)))
+        assertTrue(TransportText.canAddDevice(status(TransportText.LAN_ONLY_SERVER, Transport.Lan)))
+        assertFalse(TransportText.canAddDevice(status(null, state = SyncState.Off)))
+        assertFalse(TransportText.canAddDevice(status(null, state = SyncState.Error).copy(secretsMissing = true)))
+        assertFalse(TransportText.canAddDevice(status("https://a.example", state = SyncState.Offline).copy(secretsUnavailable = true)))
+    }
+
+    @Test
     fun lanOnlyHasNoServer() {
         assertNull(TransportText.serverOf(status(TransportText.LAN_ONLY_SERVER, Transport.Lan)))
         assertNull(TransportText.serverOf(status("LAN")))

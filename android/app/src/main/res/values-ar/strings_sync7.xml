@@ -82,7 +82,9 @@
     <!-- ADR 0002: the sync keys in the Keystore; gone after a reset (recovery code) or not readable before the first unlock. -->
     <string name="sync_keys_missing_title">مفاتيح المزامنة لهذا الجهاز مفقودة</string>
     <string name="sync_keys_missing_body">ملاحظاتك موجودة هنا كملفات. لمزامنة هذه المكتبة مجددًا، استعِدها برمز الاسترداد.</string>
+    <string name="sync_keys_missing_no_server_body">ملاحظاتك موجودة هنا كملفات. تتم مزامنة هذه المكتبة دون خادم، لذا لا يمكن لرمز الاسترداد استعادتها. أوقف المزامنة هنا، ثم أضِف هذا الجهاز مجددًا من أحد أجهزتك الأخرى.</string>
     <string name="sync_keys_locked">لا يمكن قراءة مفاتيح المزامنة بعد. افتح قفل هذا الجهاز.</string>
     <!-- The status line with Same Wi-Fi only and no other device on the network: not offline, nothing is wrong. -->
     <string name="sync_line_no_device_nearby">لا يوجد جهاز آخر على هذه الشبكة الآن</string>
+    <string name="sync_join_switch_detail">انتقل إلى مكتبة جهازك الآخر. تبقى ملاحظاتك هنا محفوظة.</string>
 </resources>

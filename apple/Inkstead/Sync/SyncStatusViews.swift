@@ -440,12 +440,14 @@ struct SyncDetailsView: View {
 
 extension SyncDetailsView {
     @ViewBuilder fileprivate var detailButtons: some View {
-        InkButton(variant: .secondary, action: onAddDevice) {
-            Label("Add device", systemImage: "plus")
-                .lineLimit(wrappingAtLargeSizes: 1)
-                .frame(maxWidth: .infinity)
+        if store.syncInfo.canAddDevice {
+            InkButton(variant: .secondary, action: onAddDevice) {
+                Label("Add device", systemImage: "plus")
+                    .lineLimit(wrappingAtLargeSizes: 1)
+                    .frame(maxWidth: .infinity)
+            }
+            .accessibilityIdentifier("sync.details.addDevice")
         }
-        .accessibilityIdentifier("sync.details.addDevice")
         InkButton(variant: .secondary, action: onSettings) {
             Label("Sync settings", systemImage: "gearshape")
                 .lineLimit(wrappingAtLargeSizes: 1)

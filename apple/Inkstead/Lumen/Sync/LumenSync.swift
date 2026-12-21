@@ -178,7 +178,7 @@ struct LumenSyncStatusCard: View {
         }
         .disabled(info.phase == .offline && !info.isDirect)
         .accessibilityIdentifier("sync.syncNow")
-        if isHero {
+        if isHero && info.canAddDevice {
             InkButton(variant: .secondary, action: onAddDevice) {
                 actionLabel("Add a device", symbol: "plus")
             }
@@ -257,9 +257,11 @@ struct LumenAddDeviceLabel: View {
 }
 
 /// This device's sync keys are gone (ADR 0002, `SyncInfo.secretsMissing`) in Lumen (board `keyCard`): the key on a
-/// warning tile, what happened and what stays, over the classic page's own way back, Restore with a recovery code
-/// (`RecoverLibraryView`). Only the state the app already knows; nothing here reads, makes or replaces a key.
+/// warning tile, what happened and what stays, over the classic page's own way back: Restore with a recovery code
+/// (`RecoverLibraryView`) when `withCode` (a server), else Turn off sync. Only the state the app already knows;
+/// nothing here reads, makes or replaces a key.
 struct LumenSyncKeyMissingCard: View {
+    var withCode = true
     @Environment(\.inkColors) private var colors
 
     var body: some View {
@@ -284,7 +286,13 @@ struct LumenSyncKeyMissingCard: View {
                     .foregroundStyle(colors.onSurface)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text("Your notes are here as files. To sync this library again, restore it with your recovery code.")
+                Group {
+                    if withCode {
+                        Text("Your notes are here as files. To sync this library again, restore it with your recovery code.")
+                    } else {
+                        Text("Your notes are here as files. This library syncs without a server, so a recovery code cannot bring it back. Turn off sync here, then add this device again from one of your other devices.")
+                    }
+                }
                     .font(.subheadline)
                     .foregroundStyle(colors.onSurfaceMuted)
                     .fixedSize(horizontal: false, vertical: true)

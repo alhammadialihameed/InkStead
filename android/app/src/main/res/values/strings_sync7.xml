@@ -74,7 +74,9 @@
     <!-- ADR 0002: the sync keys in the Keystore; gone after a reset (recovery code) or not readable before the first unlock. -->
     <string name="sync_keys_missing_title">This device\'s sync keys are missing</string>
     <string name="sync_keys_missing_body">Your notes are here as files. To sync this library again, restore it with your recovery code.</string>
+    <string name="sync_keys_missing_no_server_body">Your notes are here as files. This library syncs without a server, so a recovery code cannot bring it back. Turn off sync here, then add this device again from one of your other devices.</string>
     <string name="sync_keys_locked">Sync keys aren\'t readable yet. Unlock this device.</string>
     <!-- The status line with Same Wi-Fi only and no other device on the network: not offline, nothing is wrong. -->
     <string name="sync_line_no_device_nearby">No other device on this network right now</string>
+    <string name="sync_join_switch_detail">Switch to the library on your other device. Your notes here are kept.</string>
 </resources>

@@ -96,7 +96,7 @@ final class StubEncryptionState: @unchecked Sendable {
 extension StubLibraryBackend {
     private var state: StubEncryptionState { .shared }
 
-    var encryptionLibraryID: String { "stub" }
+    var encryptionLibraryID: String { stubLibraryID }
 
     func encryptionKey() throws -> String {
         try state.with { s in
