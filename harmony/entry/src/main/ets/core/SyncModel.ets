@@ -84,6 +84,31 @@ export class SyncView {
   isOn(): boolean {
     return this.state !== 'off' && this.state !== 'unavailable';
   }
+
+  /**
+   * The recovery code (SYN-08) brings a library back from its server. With no server, over the same Wi-Fi or only
+   * a cloud, there is nothing to bring it back from, so it is not offered. Before the first unlock the keys cannot
+   * be read, and the code with them.
+   */
+  offersRecoveryCode(): boolean {
+    const server = this.server.trim().toLowerCase();
+    return this.isOn() && server.length > 0 && server !== 'lan' && !this.secretsUnavailable;
+  }
+
+  /** Adding a device needs this device's running sync; with the keys missing or not readable yet there is none. */
+  canAddDevice(): boolean {
+    return this.isOn() && !this.secretsMissing && !this.secretsUnavailable;
+  }
+
+  /**
+   * With this device's keys gone (secretsMissing, sync not running) the core still names the server from the
+   * library's sync settings: only then can the recovery code bring it back. Without one, sync is turned off here and
+   * set up again from another device.
+   */
+  restoresWithRecoveryCode(): boolean {
+    const server = this.server.trim().toLowerCase();
+    return server.length > 0 && server !== 'lan';
+  }
 }
 
 /** The keystore's two states (ADR 0002), which the status does not carry, from the core; neither from an older one. */

@@ -39,6 +39,19 @@ class SettingsChoicesTest {
     }
 
     @Test
+    fun strokePredictionDefaultsOnAndStaysDeviceLocal() {
+        val settings = AppSettings.inMemory()
+        val synced = HashMap<String, String>()
+        settings.syncWriter = { k, v -> synced[k] = v }
+        assertTrue(settings.strokePrediction)
+        settings.updateStrokePrediction(false)
+        assertFalse(settings.strokePrediction)
+        assertTrue("PEN-02 stroke prediction must stay device-local", synced.isEmpty())
+        assertTrue(settings.restoreDefaults(SettingsGroup.Pen))
+        assertTrue(settings.strokePrediction)
+    }
+
+    @Test
     fun fingersDrawAsTheSettingSays() {
         assertTrue(FingerDrawing.Automatic.writes(penSeen = false))
         assertFalse(FingerDrawing.Automatic.writes(penSeen = true))
@@ -69,6 +82,7 @@ class SettingsChoicesTest {
         settings.updateStartup(StartupChoice.NewNote)
         settings.updateResume(false)
         settings.updateFingerDrawing(FingerDrawing.Never)
+        settings.updateStrokePrediction(false)
         settings.updateTwoFingerTap(TapAction.Nothing)
         assertEquals("false", written[AppSettings.KEY_TWO_TAP_SYNCED])
         settings.updateContrast(true)
@@ -80,11 +94,13 @@ class SettingsChoicesTest {
         assertEquals("true", written[AppSettings.KEY_RESUME_SYNCED])
         // Other groups keep their settings.
         assertEquals(FingerDrawing.Never, settings.fingerDrawing)
+        assertFalse(settings.strokePrediction)
         assertEquals(TapAction.Nothing, settings.twoFingerTap)
         assertTrue(settings.contrast)
 
         assertTrue(settings.restoreDefaults(SettingsGroup.Pen))
         assertEquals(FingerDrawing.Automatic, settings.fingerDrawing)
+        assertTrue(settings.strokePrediction)
         assertTrue(settings.restoreDefaults(SettingsGroup.Gestures))
         assertEquals(TapAction.Undo, settings.twoFingerTap)
         assertTrue(settings.restoreDefaults(SettingsGroup.Accessibility))

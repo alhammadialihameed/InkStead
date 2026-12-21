@@ -237,11 +237,45 @@ protocol SyncTransportBackend: AnyObject {
 }
 
 extension SyncInfo {
-    /// The cloud services this library syncs through right now.
-    var clouds: [CloudService] { transports.compactMap(\.cloud) }
+    /// The ways this device is set up to sync through, in a fixed order: the
+    /// chosen ones, also while none of them is connected. What Settings lists
+    /// as the way to sync; `transports` is what the status shows right now.
+    var ways: [SyncTransport] {
+        SyncTransport.allCases.filter { configured.contains($0) || transports.contains($0) }
+    }
+
+    /// The cloud services this library is set up to sync through, connected or not.
+    var clouds: [CloudService] { ways.compactMap(\.cloud) }
 
     /// Whether the active ways include the same Wi-Fi.
     var isDirect: Bool { transports.contains(.lan) }
+
+    /// The server's address; nil without a server, also for "lan" (Same Wi-Fi
+    /// only, or only cloud folders).
+    var realServer: String? {
+        guard isEnabled, let value = server?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !value.isEmpty, value.lowercased() != "lan" else { return nil }
+        return value
+    }
+
+    /// The recovery code (SYN-08) brings a library back from its server. With
+    /// no server, over Same Wi-Fi or only cloud folders, there is nothing to
+    /// bring it back from, so it is not offered; it works once a server is added.
+    /// Before the first unlock the keys cannot be read, and the code with them.
+    var offersRecoveryCode: Bool { realServer != nil && !secretsUnavailable }
+
+    /// Adding a device needs this device's running sync (a pairing offer).
+    /// With the keys missing or not readable yet there is none.
+    var canAddDevice: Bool { isEnabled && !secretsMissing && !secretsUnavailable }
+
+    /// With this device's keys gone (`secretsMissing`, sync not running) the
+    /// core still names the server from the library's sync settings: only then
+    /// can a recovery code bring the library back. Without one, sync is turned
+    /// off here and set up again from another device.
+    var restoresWithRecoveryCode: Bool {
+        guard let value = server?.trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
+        return !value.isEmpty && value.lowercased() != "lan"
+    }
 
     /// "Server · Same Wi-Fi": the active ways, in a fixed order.
     var transportSummary: String? {

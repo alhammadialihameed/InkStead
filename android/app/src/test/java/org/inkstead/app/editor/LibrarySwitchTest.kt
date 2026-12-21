@@ -3,6 +3,8 @@
 package org.inkstead.app.editor
 
 import kotlinx.coroutines.runBlocking
+import org.inkstead.app.ink.InkCore
+import org.inkstead.app.ink.InkLibraryHandle
 import org.inkstead.app.ink.PendingJoin
 import org.inkstead.app.ink.StubCore
 import org.junit.Assert.assertEquals
@@ -61,4 +63,37 @@ class LibrarySwitchTest {
         assertEquals(listOf(true), sharedVisits)
     }
 
+    @Test
+    fun joiningAnotherLibraryStopsTheOldOneSyncing() = runBlocking {
+        val original = folder.newFolder("original")
+        val joined = folder.newFolder("joined")
+        val paused = mutableListOf<String>()
+        val stub = StubCore()
+        // Records which library was told to stop syncing.
+        val core = object : InkCore by stub {
+            override fun openLibrary(path: String, deviceId: String?): InkLibraryHandle {
+                val base = stub.openLibrary(path, deviceId)
+                return object : InkLibraryHandle by base {
+                    override fun pause() {
+                        paused += path
+                    }
+                }
+            }
+        }
+        val repository = InkRepository(core, original.path, null, { null }, { it.run() })
+        repository.library
+        val handle = core.openLibrary(joined.path, null)
+        val pending = object : PendingJoin {
+            override val confirmCode = "123456"
+
+            override fun finish() = handle
+
+            override fun cancel() = Unit
+        }
+
+        repository.finishJoin(InkRepository.Joining(pending, joined))
+
+        assertEquals(joined.path, repository.libraryRoot)
+        assertEquals(listOf(original.path), paused)
+    }
 }

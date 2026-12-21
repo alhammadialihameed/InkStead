@@ -145,6 +145,7 @@ import org.inkstead.app.ink.EditorState
 import org.inkstead.app.ink.EditorTool
 import org.inkstead.app.ink.PagePaper
 import org.inkstead.app.ui.KeyNavigation
+import org.inkstead.app.ui.AppSettings
 import org.inkstead.app.ui.LocalAppSettings
 import org.inkstead.app.ui.WidthClass
 import org.inkstead.app.ui.guardActivationKeys
@@ -2931,6 +2932,9 @@ class PenPrefs(context: Context, private val firstPen: () -> Unit) : InkSurfaceV
 
     override val tapTimeoutMs: Long
         get() = org.inkstead.app.ui.TapTimeout.fromMs(settings.getString(org.inkstead.app.ui.AppSettings.KEY_TAP_TIMEOUT, null)?.toIntOrNull()).ms.toLong()
+
+    override val strokePrediction: Boolean
+        get() = AppSettings.strokePredictionEnabled(settings.getString(AppSettings.KEY_STROKE_PREDICTION, null))
 
     private companion object {
         const val KEY_PEN_SEEN = "penSeen"

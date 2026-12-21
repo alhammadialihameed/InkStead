@@ -820,7 +820,8 @@ final class InsertedInkCanvas: UIView {
         }
         append(touch, event: event)
         if case .pen = model.tool {
-            updateWet(predicted: (event?.predictedTouches(for: touch) ?? []).map(sample))
+            let predicted = PenInputSettings.strokePrediction ? (event?.predictedTouches(for: touch) ?? []).map(sample) : []
+            updateWet(predicted: predicted)
         } else {
             updateTrail()
         }

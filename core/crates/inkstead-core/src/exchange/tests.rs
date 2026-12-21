@@ -547,3 +547,121 @@ fn zip_bomb_and_broken_archives_leave_nothing() {
     let tmp = dir.path().join(".inkstead/import-tmp");
     assert_eq!(fs::read_dir(&tmp).map(|d| d.count()).unwrap_or(0), 0);
 }
+
+#[test]
+fn imported_obsidian_note_links_resolve_render_and_backlink() {
+    let vault = tempfile::tempdir().unwrap();
+    let v = vault.path().join("SyntheticVault");
+    write(&v, ".obsidian/app.json", b"{}");
+    write(
+        &v,
+        "Source.md",
+        b"# Source\n\n[[Target]]\n\n[[Target|alias]]\n\n[Target](Target.md)\n",
+    );
+    write(&v, "Target.md", b"# Target\n\nDestination content.\n");
+
+    let dir = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let lib = Library::open(dir.path()).unwrap();
+    // Attach the SQLite index and reindex just like Android/Apple do at startup.
+    lib.attach_index(cache.path()).unwrap();
+    lib.reindex().unwrap();
+    let report = lib.import_folder(&v, "").unwrap();
+    assert_eq!(report.source, ImportSource::Obsidian);
+    assert_eq!(report.folder, "SyntheticVault");
+    assert_eq!(report.notes, 2);
+    assert_eq!(report.unresolved_links, 0);
+
+    let source_path = "SyntheticVault/Source.md";
+    let target_path = "SyntheticVault/Target.md";
+    let source = lib.open_note(source_path).unwrap();
+    let text = source.text();
+
+    let html = lib.markdown_html(&text, source_path).unwrap();
+    let html_themed = lib
+        .markdown_html_themed(&text, source_path, "light")
+        .unwrap();
+
+    let expected_href = "href=\"inkstead://open?path=SyntheticVault%2FTarget.md\"";
+    assert_eq!(
+        html.matches(expected_href).count(),
+        3,
+        "expected all 3 links to resolve to Target.md in markdown_html, got:\n{html}"
+    );
+    assert_eq!(
+        html_themed.matches(expected_href).count(),
+        3,
+        "expected all 3 links to resolve to Target.md in markdown_html_themed, got:\n{html_themed}"
+    );
+    assert!(
+        !html.contains("unresolved"),
+        "unexpected unresolved link:\n{html}"
+    );
+    assert!(!html.contains("create="), "unexpected create link:\n{html}");
+
+    assert_eq!(
+        lib.resolve_link("Target", source_path).unwrap().as_deref(),
+        Some(target_path)
+    );
+    assert_eq!(
+        lib.resolve_link("Target|alias", source_path)
+            .unwrap()
+            .as_deref(),
+        Some(target_path)
+    );
+    assert_eq!(
+        lib.resolve_link("Target.md", source_path)
+            .unwrap()
+            .as_deref(),
+        Some(target_path)
+    );
+
+    let back = lib.backlinks(target_path).unwrap();
+    assert!(
+        back.iter().any(|r| r.source_path == source_path),
+        "expected Source.md in Target.md backlinks, got: {back:?}"
+    );
+    assert_eq!(
+        back.len(),
+        3,
+        "expected all 3 link lines in backlinks: {back:?}"
+    );
+
+    // Verify spaces, URL-encoding, CRLF, subfolders, and collision with an existing root note.
+    let vault2 = tempfile::tempdir().unwrap();
+    let v2 = vault2.path().join("My Vault");
+    write(&v2, ".obsidian/app.json", b"{}");
+    write(
+        &v2,
+        "Sub/Source.md",
+        b"# Source\r\n\r\n[[Target Note]]\r\n\r\n[[Target Note|alias]]\r\n\r\n[Target](Target%20Note.md)\r\n\r\n[Rel](../Target%20Note.md)\r\n",
+    );
+    write(&v2, "Target Note.md", b"# Target Note\r\n\r\nBody.\r\n");
+
+    write(dir.path(), "Target Note.md", b"# Root Target\n");
+    lib.create_folder("", "Imports").unwrap();
+    lib.reindex().unwrap();
+
+    let report2 = lib.import_folder(&v2, "Imports").unwrap();
+    assert_eq!(report2.source, ImportSource::Obsidian);
+    assert_eq!(report2.folder, "Imports/My Vault");
+    assert_eq!(report2.unresolved_links, 0);
+
+    let src2 = "Imports/My Vault/Sub/Source.md";
+    let dst2 = "Imports/My Vault/Target Note.md";
+    let text2 = lib.open_note(src2).unwrap().text();
+    let html2 = lib.markdown_html_themed(&text2, src2, "light").unwrap();
+    let expected2 = "href=\"inkstead://open?path=Imports%2FMy%20Vault%2FTarget%20Note.md\"";
+    assert_eq!(
+        html2.matches(expected2).count(),
+        4,
+        "expected all 4 links to resolve to imported Target Note.md, got:\n{html2}"
+    );
+    let back2 = lib.backlinks(dst2).unwrap();
+    assert_eq!(
+        back2.len(),
+        4,
+        "expected all 4 link lines in backlinks: {back2:?}"
+    );
+    assert!(back2.iter().all(|r| r.source_path == src2));
+}

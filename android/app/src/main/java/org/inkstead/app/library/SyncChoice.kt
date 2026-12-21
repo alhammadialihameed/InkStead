@@ -81,9 +81,9 @@ object SyncWays {
         return SyncMethod.Wifi
     }
 
-    /** The cloud this library syncs through, if any. */
+    /** The cloud this library is set up to sync through, if any, also before it answers after a launch. */
     fun cloudOf(status: SyncStatus): CloudProvider? =
-        status.transports.firstNotNullOfOrNull { TransportText.providerOf(it) }
+        TransportText.ways(status).firstNotNullOfOrNull { TransportText.providerOf(it) }
 
     /** The rows of the popover, in the design's order. Storage only when the app knows it, which it does not yet. */
     enum class Row { Sync, Connection, Waiting, Storage }

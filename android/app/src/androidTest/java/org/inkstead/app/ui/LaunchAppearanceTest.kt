@@ -42,7 +42,11 @@ class LaunchAppearanceTest {
         val appLock = org.inkstead.app.encryption.AppLockController.of(runner.targetContext)
         val lockBefore = appLock.settings
         val cold = args.getString("coldLaunch")
+        // The first run shows only until it was finished once; an earlier test in the same install may have.
+        val prefs = AppSettings.prefs(runner.targetContext)
+        val onboardingBefore = prefs.getString(ONBOARDING, null)
         try {
+            prefs.edit().remove(ONBOARDING).commit()
             // Reset process-wide state that earlier tests in the same shard can leave behind.
             LumenFlags.allForThisRun = false
             LumenFlags.onForThisRun = emptySet()
@@ -96,7 +100,13 @@ class LaunchAppearanceTest {
             if (lockBefore.on) {
                 runner.runOnMainSync { appLock.save(lockBefore) }
             }
+            prefs.edit().apply { onboardingBefore?.let { putString(ONBOARDING, it) } ?: remove(ONBOARDING) }.commit()
         }
+    }
+
+    private companion object {
+        /** AppSettings' key for a finished first run. */
+        const val ONBOARDING = "ui.onboarding.completed"
     }
 
     /** Only requested on a clean emulator install. Keep review data out of the default library. */

@@ -636,7 +636,7 @@
     <string name="syn_notes">ماركداون، المهام، القوالب، الملاحظات اليومية، todo، التقويم، الشرائح، الصيغ</string>
     <string name="syn_audio">التسجيل، الميكروفون، الصوت، النسخ، الكلام، الذكاء الاصطناعي، النموذج</string>
     <string name="syn_timer">الدراسة، التركيز، بومودورو، المؤقت، استراحة</string>
-    <string name="syn_sync">الأجهزة، الإقران، السحابة، الخادم، واي فاي، Google Drive، OneDrive، Dropbox، رمز الاسترداد</string>
+    <string name="syn_sync">الأجهزة، الإقران، الانضمام، المكتبة، السحابة، الخادم، واي فاي، Google Drive، OneDrive، Dropbox، رمز الاسترداد</string>
     <string name="syn_location">المجلد، التخزين، الملفات، المكان</string>
     <string name="syn_backup">webdav، nextcloud، تصدير، استعادة، نسخة</string>
     <string name="syn_encryption">كلمة المرور، خاص، سري، تشفير</string>
