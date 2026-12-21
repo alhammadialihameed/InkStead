@@ -509,7 +509,7 @@ The `manifest` document (SYN-01) holds the folder tree. Every folder, notebook, 
 | `moved` | hybrid logical clock time of the last change of `parent`: 13-digit Unix ms, `-`, 4-digit hex counter, `-`, device id, so it sorts as text |
 | `notebook` | for notebooks: the `book.json` id |
 | `trashedAt`, `trashedBy`, `originalParent`, `trashedSv` | set while the item is in the trash; `trashedSv` is JSON `{docId: base64 state vector}` of the item's documents when it was trashed |
-| `blob` | for files synced as blobs: map `id` (keyed BLAKE3 of the content, hex) and `size`, set from the file by the device that has it ([sync-client.md](sync-client.md#files-syn-18)) |
+| `blob` | for files synced as blobs: map `id` (keyed BLAKE3 of the content, hex), `size` and, for a file that changed, `was` (the ids it came after), set from the file by the device that has it ([sync-client.md](sync-client.md#files-syn-18)) |
 | `color`, `symbol`, `cover`, `pinned` | M9, optional strings: a folder's color and symbol, a notebook's cover, the time an item was pinned; see [Folder colors, covers and pins](#folder-colors-covers-and-pins-m9) |
 
 Each property is its own key, so a rename on one device and a move on another both apply, and two renames of the same item end with one name everywhere. When the tree is written to disk:

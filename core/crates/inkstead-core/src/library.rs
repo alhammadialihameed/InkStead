@@ -298,6 +298,9 @@ pub struct Library {
     pub(crate) staged: Mutex<HashMap<PathBuf, crate::materialize::Staged>>,
     /// One `write_tree` at a time, so two never copy the same file.
     pub(crate) writing_tree: Mutex<()>,
+    /// Held while the contents this device has of library files are looked
+    /// at and changed (`sync::files`). Taken before the tree lock.
+    pub(crate) files_state: Mutex<()>,
     /// This device's recording (M5, AUD-01).
     pub(crate) recorder: crate::audio::Recorder,
     /// Voice notes, transcription jobs and model downloads (M5, AUD-07 to
@@ -403,6 +406,7 @@ impl Library {
             sync: crate::sync::SyncSlot::default(),
             staged: Mutex::default(),
             writing_tree: Mutex::default(),
+            files_state: Mutex::default(),
             recorder: crate::audio::Recorder::default(),
             speech: crate::speech::Speech::default(),
             history,

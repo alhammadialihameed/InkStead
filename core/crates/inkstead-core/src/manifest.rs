@@ -73,6 +73,8 @@ pub struct Entry {
     pub trashed_by: Option<String>,
     pub original_parent: Option<ItemId>,
     pub blob: Option<BlobRef>,
+    /// The ids of the contents `blob` came after, newest first.
+    pub blob_was: Vec<String>,
     /// M9: folder color, folder symbol, notebook cover and pin.
     pub looks: Looks,
 }
@@ -118,6 +120,7 @@ impl Entry {
             trashed_by: None,
             original_parent: None,
             blob: None,
+            blob_was: Vec::new(),
             looks: Looks::default(),
         }
     }
@@ -144,6 +147,19 @@ fn read_entry<T: ReadTxn>(txn: &T, key: &str, value: Out) -> Option<Entry> {
         }
         _ => None,
     };
+    let blob_was = match get_any(&m, txn, "blob") {
+        Some(Any::Map(map)) => match map.get("was") {
+            Some(Any::Array(ids)) => ids
+                .iter()
+                .filter_map(|v| match v {
+                    Any::String(s) => Some(s.to_string()),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    };
     Some(Entry {
         id,
         kind,
@@ -160,6 +176,7 @@ fn read_entry<T: ReadTxn>(txn: &T, key: &str, value: Out) -> Option<Entry> {
             .filter(|p| !p.is_empty())
             .and_then(|p| ItemId::parse(&p).ok()),
         blob,
+        blob_was,
         looks: Looks {
             color: get_str(&m, txn, "color").filter(|v| !v.is_empty()),
             symbol: get_str(&m, txn, "symbol").filter(|v| !v.is_empty()),
@@ -177,6 +194,18 @@ fn blob_any(blob: &BlobRef) -> Any {
     let mut map = HashMap::new();
     map.insert("id".to_owned(), any_string(&blob.id));
     map.insert("size".to_owned(), Any::from(blob.size as f64));
+    Any::Map(Arc::new(map))
+}
+
+/// A file item's blob reference, with the contents it came after.
+fn file_blob_any(blob: &BlobRef, was: &[String]) -> Any {
+    let mut map = HashMap::new();
+    map.insert("id".to_owned(), any_string(&blob.id));
+    map.insert("size".to_owned(), Any::from(blob.size as f64));
+    if !was.is_empty() {
+        let was: Vec<Any> = was.iter().map(|w| any_string(w)).collect();
+        map.insert("was".to_owned(), Any::Array(was.into()));
+    }
     Any::Map(Arc::new(map))
 }
 
@@ -265,7 +294,7 @@ impl Manifest {
                 fields.push(("originalParent", opt_id(&e.original_parent)));
             }
             if let Some(blob) = &e.blob {
-                fields.push(("blob", blob_any(blob)));
+                fields.push(("blob", file_blob_any(blob, &e.blob_was)));
             }
             let looks = &e.looks;
             for (key, value) in LOOK_KEYS.into_iter().zip([
@@ -433,6 +462,19 @@ impl Manifest {
             if get_str(m, txn, "notebook").as_deref() != Some(notebook) {
                 m.insert(txn, "notebook", any_string(notebook));
             }
+        })
+    }
+
+    /// Sets the blob of a file item, which came after the contents `was`.
+    pub(crate) fn set_file_blob(
+        &self,
+        id: &ItemId,
+        blob: &BlobRef,
+        was: &[String],
+        origin_name: &str,
+    ) -> bool {
+        self.update(id, origin_name, |m, txn| {
+            m.insert(txn, "blob", file_blob_any(blob, was));
         })
     }
 

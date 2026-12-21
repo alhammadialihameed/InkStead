@@ -21,6 +21,7 @@ pub(crate) mod config;
 pub(crate) mod crypto;
 pub(crate) mod derived;
 pub(crate) mod engine;
+pub(crate) mod files;
 pub(crate) mod follow;
 pub(crate) mod http;
 pub(crate) mod lan;
@@ -1063,29 +1064,6 @@ impl Library {
         self.manifest
             .set_blob(id, Some(blob), crate::crdt::origin::LOCAL_UI);
         self.commit_manifest()
-    }
-
-    /// Sets the blobs of file items (their content's ids), in one change.
-    pub(crate) fn set_blobs(
-        &self,
-        refs: &[(crate::ids::ItemId, crate::manifest::BlobRef)],
-    ) -> Result<()> {
-        let _guard = self.lock_tree();
-        let tree = self.tree();
-        let mut changed = false;
-        for (id, blob) in refs {
-            // Skip items that got one meanwhile or are gone.
-            if tree.entry(id).is_none_or(|e| e.blob.is_some()) {
-                continue;
-            }
-            changed |= self
-                .manifest
-                .set_blob(id, Some(blob), crate::crdt::origin::LOCAL_UI);
-        }
-        if changed {
-            self.commit_manifest()?;
-        }
-        Ok(())
     }
 
     /// Every notebook that is not in the trash, with its folder and the
