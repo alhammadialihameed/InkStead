@@ -181,6 +181,7 @@ struct NotebookEditorView: View {
             model.reloadRecordings()
             model.refreshAudioMarks()
             model.playPendingLink()
+            if !isWarmUp { model.addWaitingPhotos() }
             if LumenVoice.isOn, let store, let target = store.lumenRecording,
                target.owner == model.notebookPath, target.access == LumenAccess(store) {
                 store.lumenRecording = nil

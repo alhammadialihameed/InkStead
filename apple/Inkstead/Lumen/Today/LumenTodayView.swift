@@ -131,6 +131,12 @@ struct LumenTodayView: View {
             await model.load(store.backend, handoff: store.handoff, access: LumenAccess(store))
             shown = true
         }
+        .task {
+            // A photo taken here that never got into its notebook (#1223).
+            guard let library = store.backend, !PhotoCapture.addWaiting(library: library).isEmpty else { return }
+            store.changed()
+            store.show(CanvasL10n.tr("Image added"))
+        }
     }
 
     @ViewBuilder
