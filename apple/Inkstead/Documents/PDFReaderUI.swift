@@ -163,9 +163,17 @@ struct PDFReaderView: View {
         }
     }
 
+    // SwiftUI nests every modifier into the type of the view, and the Swift runtime reads that type
+    // recursively, on the main thread's stack. As one chain this screen ran the stack out on an iPad when a
+    // document opened. So it is built in stages, and `AnyView` ends the type between them.
     var body: some View {
+        lifecycle(AnyView(dialogs(AnyView(sheets(AnyView(navigation))))))
+    }
+
+    /// The document with its bars and the search panel.
+    var navigation: some View {
         NavigationStack {
-            readerBody
+            AnyView(readerBody)
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationBarBackButtonHidden(true)
                 .toolbar { if !lumen { titleBarItems } }
@@ -185,191 +193,206 @@ struct PDFReaderView: View {
                 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .sheet(isPresented: Binding(get: { sidebarVisible && isNarrow }, set: { showsSidebar = $0 })) {
-            NavigationStack {
-                DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
-                    .navigationTitle(Text(verbatim: model.title))
-                    .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The sheets over the document.
+    func sheets(_ content: AnyView) -> some View {
+        content
+            .sheet(isPresented: Binding(get: { sidebarVisible && isNarrow }, set: { showsSidebar = $0 })) {
+                NavigationStack {
+                    DocumentSidebar(model: model, tab: $sidebarTab, onOpenNotesFile: openNotesFile)
+                        .navigationTitle(Text(verbatim: model.title))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                InkBarButton("Done") { showsSidebar = false }
+                            }
+                        }
+                }
+                .presentationDetents([.medium, .large])
+                .inkThemed()
+            }
+            // An excerpt from a selection (Clip to note) asks in a sheet; one the
+            // pen looped gets the menu by its loop.
+            .sheet(item: Binding(get: { model.excerptArea?.fromPen == false ? model.excerptArea : nil },
+                                 set: { if $0 == nil, model.excerptArea?.fromPen == false { model.excerptArea = nil } })) { area in
+                ExcerptSheet(model: model, area: area)
+                    .inkThemed()
+            }
+            .sheet(item: $excerptPick) { pick in
+                NavigationStack {
+                    NotePicker(library: model.library, title: pick.openBeside ? "Note side by side" : "Send to…",
+                               newNoteFolder: LibraryPath.parent(model.path),
+                               openBeside: pick.openBeside || isNarrow ? nil : $sendBeside) { path in
+                        excerptPick = nil
+                        sendExcerpt(pick.area, to: path, openBeside: pick.openBeside || sendBeside)
+                    }
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            InkBarButton("Done") { showsSidebar = false }
+                        ToolbarItem(placement: .cancellationAction) {
+                            InkBarButton("Cancel") { excerptPick = nil }
                         }
                     }
-            }
-            .presentationDetents([.medium, .large])
-            .inkThemed()
-        }
-        // An excerpt from a selection (Clip to note) asks in a sheet; one the
-        // pen looped gets the menu by its loop.
-        .sheet(item: Binding(get: { model.excerptArea?.fromPen == false ? model.excerptArea : nil },
-                             set: { if $0 == nil, model.excerptArea?.fromPen == false { model.excerptArea = nil } })) { area in
-            ExcerptSheet(model: model, area: area)
-                .inkThemed()
-        }
-        .sheet(item: $excerptPick) { pick in
-            NavigationStack {
-                NotePicker(library: model.library, title: pick.openBeside ? "Note side by side" : "Send to…",
-                           newNoteFolder: LibraryPath.parent(model.path),
-                           openBeside: pick.openBeside || isNarrow ? nil : $sendBeside) { path in
-                    excerptPick = nil
-                    sendExcerpt(pick.area, to: path, openBeside: pick.openBeside || sendBeside)
                 }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        InkBarButton("Cancel") { excerptPick = nil }
+                .inkThemed()
+            }
+            .sheet(isPresented: $showsExport) {
+                PDFExportSheet(model: model)
+                    .inkThemed()
+            }
+            .modifier(PDFWorkspaceSyncModifier(
+                model: model,
+                workspacePane: workspacePane,
+                sharedPageExport: $sharedPageExport
+            ))
+            .sheet(isPresented: $showsInfo) {
+                PDFInfoSheet(model: model)
+                    .inkThemed()
+            }
+            .sheet(isPresented: $pickingNote) {
+                NavigationStack {
+                    NotePicker(library: model.library, title: "Note side by side") { path in
+                        pickingNote = false
+                        openBeside(path)
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            InkBarButton("Cancel") { pickingNote = false }
+                        }
                     }
                 }
+                .inkThemed()
             }
-            .inkThemed()
-        }
-        .sheet(isPresented: $showsExport) {
-            PDFExportSheet(model: model)
-                .inkThemed()
-        }
-        .modifier(PDFWorkspaceSyncModifier(
-            model: model,
-            workspacePane: workspacePane,
-            sharedPageExport: $sharedPageExport
-        ))
-        .sheet(isPresented: $showsInfo) {
-            PDFInfoSheet(model: model)
-                .inkThemed()
-        }
-        .sheet(isPresented: $pickingNote) {
-            NavigationStack {
-                NotePicker(library: model.library, title: "Note side by side") { path in
-                    pickingNote = false
-                    openBeside(path)
+            .sheet(item: $flashcard) { draft in
+                FlashcardSheet(draft: draft, source: L10n.tr("\(model.title), p. \(draft.page + 1)")) { front, back in
+                    model.addFlashcard(front: front, back: back, page: draft.page)
                 }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        InkBarButton("Cancel") { pickingNote = false }
+                .inkThemed()
+            }
+            .sheet(isPresented: $showsHistory) {
+                if let source = DocumentVersionSource(document: model.backend) {
+                    VersionHistorySheet(source: source) { _ in
+                        model.pullRemoteChanges()
                     }
+                    .inkThemed()
                 }
             }
-            .inkThemed()
-        }
-        .sheet(item: $flashcard) { draft in
-            FlashcardSheet(draft: draft, source: L10n.tr("\(model.title), p. \(draft.page + 1)")) { front, back in
-                model.addFlashcard(front: front, back: back, page: draft.page)
+    }
+
+    /// The questions and messages over the document.
+    func dialogs(_ content: AnyView) -> some View {
+        content
+            // The Dialog element with its Text field.
+            .inkAlert(
+                Text("Go to page"),
+                isPresented: $askingPage,
+                message: Text("Page \(model.currentPage + 1) of \(model.pageCount)"),
+                actions: [
+                    InkAlertAction(Text("Cancel"), role: .cancel),
+                    InkAlertAction(Text("Go")) { goToEnteredPage() },
+                ],
+                field: AnyView(InkTextField(Text("Page number or label"), text: $pageEntry).keyboardType(.numbersAndPunctuation))
+            )
+            .inkAlert(
+                Text("Recognize text in \(max(ocr.total - ocr.done, 1)) pages?"),
+                isPresented: $askingRecognize,
+                message: Text("Inkstead can read the text on this device and add it under the pages. The pages look the same."),
+                actions: [
+                    InkAlertAction(Text("Not now"), role: .cancel),
+                    InkAlertAction(Text("Recognize")) { withInkAnimation(Tokens.Motion.bar) { ocr.start() } },
+                ]
+            )
+            .inkAlert(
+                Text("Something went wrong"),
+                isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+                message: Text(verbatim: model.errorMessage ?? ""),
+                actions: [InkAlertAction(Text("OK"), role: .cancel)]
+            )
+            // Close found answers that aren't saved: stay, copy them, or close anyway (they come back when it opens again).
+            .inkAlert(
+                Text("Close this form?"),
+                isPresented: Binding(get: { closeProblem != nil }, set: { if !$0 { closeProblem = nil } }),
+                message: Text(verbatim: closeMessage),
+                actions: closeActions
+            )
+    }
+
+    /// What the screen does when it opens, changes and closes.
+    func lifecycle(_ content: AnyView) -> some View {
+        content
+            .onChange(of: scenePhase) { _, phase in
+                // An answer still being typed goes to the core first, so it isn't only on screen.
+                if phase != .active {
+                    model.commitFieldDrafts()
+                    model.saveNow()
+                }
             }
-            .inkThemed()
-        }
-        // The Dialog element with its Text field.
-        .inkAlert(
-            Text("Go to page"),
-            isPresented: $askingPage,
-            message: Text("Page \(model.currentPage + 1) of \(model.pageCount)"),
-            actions: [
-                InkAlertAction(Text("Cancel"), role: .cancel),
-                InkAlertAction(Text("Go")) { goToEnteredPage() },
-            ],
-            field: AnyView(InkTextField(Text("Page number or label"), text: $pageEntry).keyboardType(.numbersAndPunctuation))
-        )
-        .inkAlert(
-            Text("Recognize text in \(max(ocr.total - ocr.done, 1)) pages?"),
-            isPresented: $askingRecognize,
-            message: Text("Inkstead can read the text on this device and add it under the pages. The pages look the same."),
-            actions: [
-                InkAlertAction(Text("Not now"), role: .cancel),
-                InkAlertAction(Text("Recognize")) { withInkAnimation(Tokens.Motion.bar) { ocr.start() } },
-            ]
-        )
-        .inkAlert(
-            Text("Something went wrong"),
-            isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
-            message: Text(verbatim: model.errorMessage ?? ""),
-            actions: [InkAlertAction(Text("OK"), role: .cancel)]
-        )
-        // Close found answers that aren't saved: stay, copy them, or close anyway (they come back when it opens again).
-        .inkAlert(
-            Text("Close this form?"),
-            isPresented: Binding(get: { closeProblem != nil }, set: { if !$0 { closeProblem = nil } }),
-            message: Text(verbatim: closeMessage),
-            actions: closeActions
-        )
-        .onChange(of: scenePhase) { _, phase in
-            // An answer still being typed goes to the core first, so it isn't only on screen.
-            if phase != .active {
+            .onDisappear {
                 model.commitFieldDrafts()
                 model.saveNow()
             }
-        }
-        .onDisappear {
-            model.commitFieldDrafts()
-            model.saveNow()
-        }
-        .sheet(isPresented: $showsHistory) {
-            if let source = DocumentVersionSource(document: model.backend) {
-                VersionHistorySheet(source: source) { _ in
+            .onChange(of: model.currentPage, initial: true) { _, page in
+                store?.notePosition(pageID: String(page))
+            }
+            .onChange(of: store?.remoteDocument) { _, change in
+                guard let change else { return }
+                let path = model.path
+                if change.concerns(path) || change.concerns(path + ".md") || change.concerns(path + ".ink") {
                     model.pullRemoteChanges()
                 }
-                .inkThemed()
             }
-        }
-        .onChange(of: model.currentPage, initial: true) { _, page in
-            store?.notePosition(pageID: String(page))
-        }
-        .onChange(of: store?.remoteDocument) { _, change in
-            guard let change else { return }
-            let path = model.path
-            if change.concerns(path) || change.concerns(path + ".md") || change.concerns(path + ".ink") {
-                model.pullRemoteChanges()
+            // Annotating, or a selection, brings the bars back.
+            .onChange(of: model.tool) { _, _ in
+                if barsHidden { withInkAnimation(Tokens.Motion.bar) { barsHidden = false } }
             }
-        }
-        // Annotating, or a selection, brings the bars back.
-        .onChange(of: model.tool) { _, _ in
-            if barsHidden { withInkAnimation(Tokens.Motion.bar) { barsHidden = false } }
-        }
-        .inkAnimation(Tokens.Motion.bar, value: ocr.phase)
-        .onAppear {
-            ocr.attach(model)
-            if !readerHintShown {
-                readerHintShown = true
-                showsReaderHint = true
+            .inkAnimation(Tokens.Motion.bar, value: ocr.phase)
+            .onAppear {
+                ocr.attach(model)
+                if !readerHintShown {
+                    readerHintShown = true
+                    showsReaderHint = true
+                }
             }
-        }
-        .task(id: model.path) {
-            let key = Self.splitKey(model.path)
-            guard splitNote == nil, let saved = UserDefaults.standard.string(forKey: key) else { return }
-            let library = UncheckedSendable(model.library)
-            let exists = await Task.detached(priority: .userInitiated) {
-                (try? library.value.item(saved)) != nil
-            }.value
-            guard exists, !Task.isCancelled, splitNote == nil, UserDefaults.standard.string(forKey: key) == saved else { return }
-            splitNote = saved
-            splitIsCollection = UserDefaults.standard.bool(forKey: key + ".collection")
-        }
-        .task(id: fileRequest) {
-            guard let request = fileRequest else { readerFiles = nil; return }
-            let result = await LumenReaderFiles.read(request, in: model.library)
-            guard !Task.isCancelled, request == fileRequest else { return }
-            readerFiles = result
-        }
-        .task(id: showsReaderHint) {
-            guard showsReaderHint else { return }
-            try? await Task.sleep(for: .seconds(4))
-            withInkExit(Tokens.Motion.toast) { showsReaderHint = false }
-        }
-        .task(id: model.hasForm) {
-            // The count follows the fields as they are filled in, with the keyboard or a tap on a box.
-            while model.hasForm, !Task.isCancelled {
-                countFormFields()
-                try? await Task.sleep(for: .seconds(1))
+            .task(id: model.path) {
+                let key = Self.splitKey(model.path)
+                guard splitNote == nil, let saved = UserDefaults.standard.string(forKey: key) else { return }
+                let library = UncheckedSendable(model.library)
+                let exists = await Task.detached(priority: .userInitiated) {
+                    (try? library.value.item(saved)) != nil
+                }.value
+                guard exists, !Task.isCancelled, splitNote == nil, UserDefaults.standard.string(forKey: key) == saved else { return }
+                splitNote = saved
+                splitIsCollection = UserDefaults.standard.bool(forKey: key + ".collection")
             }
-        }
-        .task(id: model.toast) {
-            guard model.toast != nil else { model.toastShowsCollection = false; return }
-            if let seconds = model.toastSeconds { try? await Task.sleep(for: .seconds(seconds)) } else { await InkMotion.toastHold() }
-            // A newer toast cancels this wait; it must not clear that one (as the scan review, r12).
-            guard !Task.isCancelled else { return }
-            withInkExit(Tokens.Motion.toast) { model.toast = nil }
-        }
-        // Search the book (Look up, the selection's More) opens the search panel with the words.
-        .onChange(of: model.searchRequest) { withInkAnimation(Tokens.Motion.panel) { showsSearch = true } }
+            .task(id: fileRequest) {
+                guard let request = fileRequest else { readerFiles = nil; return }
+                let result = await LumenReaderFiles.read(request, in: model.library)
+                guard !Task.isCancelled, request == fileRequest else { return }
+                readerFiles = result
+            }
+            .task(id: showsReaderHint) {
+                guard showsReaderHint else { return }
+                try? await Task.sleep(for: .seconds(4))
+                withInkExit(Tokens.Motion.toast) { showsReaderHint = false }
+            }
+            .task(id: model.hasForm) {
+                // The count follows the fields as they are filled in, with the keyboard or a tap on a box.
+                while model.hasForm, !Task.isCancelled {
+                    countFormFields()
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
+            .task(id: model.toast) {
+                guard model.toast != nil else { model.toastShowsCollection = false; return }
+                if let seconds = model.toastSeconds { try? await Task.sleep(for: .seconds(seconds)) } else { await InkMotion.toastHold() }
+                // A newer toast cancels this wait; it must not clear that one (as the scan review, r12).
+                guard !Task.isCancelled else { return }
+                withInkExit(Tokens.Motion.toast) { model.toast = nil }
+            }
+            // Search the book (Look up, the selection's More) opens the search panel with the words.
+            .onChange(of: model.searchRequest) { withInkAnimation(Tokens.Motion.panel) { showsSearch = true } }
     }
 
-    private var readerBody: some View {
+    var readerBody: some View {
         VStack(spacing: 0) {
             if lumen, !barsHidden { lumenHeader }
             DocumentOCRBar(ocr: ocr)
@@ -385,7 +408,7 @@ struct PDFReaderView: View {
                     notePane(splitNote)
                     Rectangle().fill(colors.outline).frame(width: 1)
                 }
-                pages
+                AnyView(pages)
                     .padding(.horizontal, lumen && !barsHidden ? (isNarrow ? 10 : 16) : 0)
                     .padding(.top, lumen && !barsHidden ? 4 : 0)
                 if let splitNote, !noteLeading, !isNarrow {
@@ -448,7 +471,7 @@ struct PDFReaderView: View {
         lumen && showsInspector && !isNarrow && inspectorRoom == 0
     }
 
-    private var pages: some View {
+    var pages: some View {
         ZStack(alignment: .bottom) {
             PDFReaderRepresentable(model: model, startPage: startPage, pageTurn: pageTurn, twoFingerTap: twoFingerTap,
                                    inspectorInset: LumenTrayLayout.inspectorScrollRoom(
@@ -508,7 +531,7 @@ struct PDFReaderView: View {
                 }
                 .transition(.inkFade)
             }
-            bottomBars
+            AnyView(bottomBars)
             // Lumen: the annotation tray over the pages, docked or floating; only its grip moves it.
             if lumen, penOut, model.textSelection == nil, let lumenTray {
                 LumenPDFTrayLayer(model: model, tray: lumenTray, isCompact: isNarrow,
@@ -565,7 +588,7 @@ struct PDFReaderView: View {
 
     /// The bars over the bottom of the pages: Back to page, the toast, the hints, the form bar, the pen tray and,
     /// on iPhone, the page pill. On the open Duo they keep to the half after the hinge.
-    private var bottomBars: some View {
+    var bottomBars: some View {
         VStack(spacing: Tokens.Spacing.s3) {
             if let prompt = model.externalAnnotationPrompt, model.textSelection == nil {
                 PDFExternalTakeoverBanner(
