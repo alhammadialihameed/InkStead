@@ -471,6 +471,38 @@ fn revoke_and_recover() {
     });
 }
 
+/// Turning sync off forgets the server's device list with the keys. Before,
+/// the list stayed: once sync was on again without a server, this device's
+/// old key showed as another device, and adding the same server failed with
+/// "device already registered".
+#[test]
+fn turning_sync_off_forgets_the_device_list() {
+    let server = start_server();
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let a = Library::open_shared(
+        root.path(),
+        OpenOptions {
+            device_id: None,
+            app_data_dir: Some(data.path().to_owned()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    a.enable_sync("", "Study iPad", "ipados").unwrap();
+    a.move_sync_server(&server.url, None, false).unwrap();
+    assert!(a.wait_synced_for_test(20_000), "{:?}", a.sync_status());
+
+    a.disable_sync().unwrap();
+    a.enable_sync("", "Study iPad", "ipados").unwrap();
+    let devices = a.devices();
+    assert_eq!(devices.len(), 1, "{devices:?}");
+    assert!(devices[0].this_device);
+    let again = a.move_sync_server(&server.url, None, false);
+    assert!(again.is_ok(), "{again:?}");
+    assert!(a.wait_synced_for_test(20_000), "{:?}", a.sync_status());
+}
+
 /// A library without a server (Same Wi-Fi only) has a recovery code, but no
 /// server holds the copy it opens, so it brings nothing back. Adding a server
 /// (Move to another server, from no server) uploads that copy, and from then
