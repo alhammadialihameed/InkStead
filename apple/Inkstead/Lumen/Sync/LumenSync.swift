@@ -71,7 +71,38 @@ enum LumenSyncArt {
 /// The status card in Lumen (board `okHero` and `stCard`). Up to date: the hero, with the state over the headline,
 /// when it last synced with "end-to-end encrypted", Sync now and Add a device, and on a wide page the check in its
 /// soft ring. Any other state: its symbol on a tinted tile, the state and what it means, and Sync now.
+///
+/// The state changes by itself while the page is open. The card is as tall as its tallest state then, so the rows under
+/// it don't move under the person's finger (#1230).
 struct LumenSyncStatusCard: View {
+    let info: SyncInfo
+    let devices: [SyncDevice]
+    let onSyncNow: () -> Void
+    let onAddDevice: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(info.statesByItself.enumerated()), id: \.offset) { _, state in
+                LumenSyncStatusCardState(info: state, devices: devices, onSyncNow: {}, onAddDevice: {})
+                    .hidden()
+            }
+            LumenSyncStatusCardState(info: info, devices: devices, onSyncNow: onSyncNow, onAddDevice: onAddDevice)
+        }
+    }
+
+    static func overline(deviceCount: Int) -> String {
+        let others = max(0, deviceCount - 1)
+        let count = L10n.number(others)
+        switch AppSettings.shared.languageCode {
+        case "nl": return "Synchronisatie · " + count + (others == 1 ? " ander apparaat" : " andere apparaten")
+        case "ar": return "المزامنة · أجهزة أخرى: " + count
+        default: return "Sync · " + count + (others == 1 ? " other device" : " other devices")
+        }
+    }
+}
+
+/// The card in one state.
+private struct LumenSyncStatusCardState: View {
     let info: SyncInfo
     let devices: [SyncDevice]
     let onSyncNow: () -> Void
@@ -82,15 +113,6 @@ struct LumenSyncStatusCard: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     private var wide: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
-    static func overline(deviceCount: Int) -> String {
-        let others = max(0, deviceCount - 1)
-        let count = L10n.number(others)
-        switch AppSettings.shared.languageCode {
-        case "nl": return "Synchronisatie · " + count + (others == 1 ? " ander apparaat" : " andere apparaten")
-        case "ar": return "المزامنة · أجهزة أخرى: " + count
-        default: return "Sync · " + count + (others == 1 ? " other device" : " other devices")
-        }
-    }
 
     private var isHero: Bool { info.health == .upToDate }
 
@@ -109,7 +131,7 @@ struct LumenSyncStatusCard: View {
             }
             VStack(alignment: .leading, spacing: Tokens.Spacing.s1) {
                 Label {
-                    Text(verbatim: isHero ? Self.overline(deviceCount: max(info.deviceCount, devices.count)) : info.health.title)
+                    Text(verbatim: isHero ? LumenSyncStatusCard.overline(deviceCount: max(info.deviceCount, devices.count)) : info.health.title)
                 } icon: {
                     Image(systemName: info.health.systemImage(transports: info.transports))
                 }

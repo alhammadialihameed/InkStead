@@ -13,7 +13,6 @@ struct SyncSettingsView: View {
     @Environment(LibraryStore.self) private var store
     @Environment(\.inkColors) private var colors
 
-    @State private var devices: [SyncDevice] = []
     @State private var showsAddDevice = false
     @State private var showsMoveServer = false
     @State private var selectedDevice: SyncDevice?
@@ -66,7 +65,7 @@ struct SyncSettingsView: View {
                 .lumenSyncCanvas()
             } else if info.isEnabled {
                 SyncOnPage(
-                    info: info, devices: devices, isWorking: isWorking,
+                    info: info, devices: store.knownDevices, isWorking: isWorking,
                     onAddDevice: { showsAddDevice = true },
                     onRevoke: { revoking = $0 },
                     onTurnOff: { confirmsTurnOff = true },
@@ -85,8 +84,9 @@ struct SyncSettingsView: View {
         .navigationTitle(Text("Sync and devices"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { DispatchQueue.main.async { Perf.end("open sync settings") } }
-        .task(id: info) {
-            // Also every 30 s, for "last seen" over the same Wi-Fi (item 3).
+        // Read again when a device can have come or gone, and every 30 s for "last seen" over the same Wi-Fi (item 3):
+        // not for every status, which changes with each change sent (#1230).
+        .task(id: [info.isEnabled ? 1 : 0, info.deviceCount, info.lanPeers]) {
             while !Task.isCancelled {
                 await loadDevices()
                 try? await Task.sleep(for: .seconds(30))
@@ -195,11 +195,15 @@ struct SyncSettingsView: View {
 
     private func loadDevices() async {
         guard let backend = store.backend, store.syncInfo.isEnabled else {
-            devices = []
+            store.knownDevices = []
             return
         }
         let list = await Task.detached(priority: .utility) { Perf.measure("devices") { (try? backend.devices()) ?? [] } }.value
-        devices = SyncDevice.ordered(list)
+        let ordered = SyncDevice.ordered(list)
+        // Sync was turned off, or a newer read started, while this one ran.
+        guard !Task.isCancelled, store.syncInfo.isEnabled else { return }
+        // A read that failed keeps the last list.
+        if !ordered.isEmpty, ordered != store.knownDevices { store.knownDevices = ordered }
     }
 
     private func revoke(_ device: SyncDevice) {

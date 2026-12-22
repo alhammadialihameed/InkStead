@@ -64,6 +64,11 @@ final class SyncDevicesUITests: XCTestCase {
         XCTAssertTrue(waiting.waitForNonExistence(timeout: 10), "the device still waits after Not mine")
         XCTAssertTrue(listed.exists, "\(thisDevice) left Devices")
 
+        // With sync on, this device can still join the library of another one (#1229).
+        let join = app.descendants(matching: .any)["sync.join"].firstMatch
+        scrollTo(join, in: app)
+        XCTAssertTrue(join.waitForExistence(timeout: 5) && join.isHittable, "no Join a library row with sync on")
+
         // Off again, so the next test starts with sync off.
         let turnOff = app.descendants(matching: .any)["sync.turnOff"].firstMatch
         scrollTo(turnOff, in: app)
