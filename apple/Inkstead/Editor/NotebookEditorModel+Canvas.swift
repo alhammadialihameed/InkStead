@@ -897,7 +897,9 @@ extension NotebookEditorModel {
 
     /// Adds the camera photos that never got onto a saved page of this notebook, on the page in view.
     func addWaitingPhotos(root: URL? = nil) {
-        guard notebookCanvas != nil, !readMode else { return }
+        // Each try counts, so none is spent on a page or layer that takes nothing.
+        guard notebookCanvas != nil, !isReadOnly,
+              layers.first(where: { $0.id == activeLayerID })?.locked != true else { return }
         for draft in PhotoDraft.waiting(for: .notebook(notebookID), library: library, root: root) {
             guard let photo = draft.takeUp() else { continue }
             insertImage(data: photo.data, ext: photo.ext, draft: draft, isRetry: true)

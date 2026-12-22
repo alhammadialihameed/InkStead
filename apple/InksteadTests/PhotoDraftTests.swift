@@ -84,6 +84,22 @@ final class PhotoDraftTests: XCTestCase {
         XCTAssertEqual(waiting(model), [])
     }
 
+    func testALockedPageUsesUpNoTries() throws {
+        let model = try editor()
+        PhotoDraft.keep(photo, ext: "png", for: .notebook(model.notebookID), library: library, root: root)
+        model.togglePageLock()
+        XCTAssertTrue(model.isReadOnly)
+        for _ in 0...PhotoDraft.maxTries { model.addWaitingPhotos(root: root) }
+        XCTAssertEqual(try images(model), 0)
+
+        model.togglePageLock()
+        model.addWaitingPhotos(root: root)
+        settle(model)
+
+        XCTAssertEqual(try images(model), 1)
+        XCTAssertEqual(waiting(model), [])
+    }
+
     func testAPhotoThatIsOnAPageAlreadyIsNotAddedAgain() throws {
         let model = try editor()
         model.insertImage(data: photo, ext: "png")
