@@ -623,6 +623,7 @@ impl Library {
         self.cache.clear_outbox()?;
         self.cache.remove(engine::LAST_SEQ_KEY)?;
         store::remove(&dir);
+        blobs::forget_refs(self)?;
         if !no_server {
             // Without a server the mesh's baseline carries the full state.
             enqueue_everything(self)?;
@@ -1089,23 +1090,28 @@ impl Library {
         out
     }
 
-    /// Sets the blob references of a notebook's assets, in one change.
+    /// Sets the blob references of a notebook's assets, in one change, unless
+    /// sync `stopped`. True when the manifest changed.
     pub(crate) fn set_asset_refs(
         &self,
         id: &crate::ids::ItemId,
         refs: &[(String, crate::manifest::BlobRef)],
-    ) -> Result<()> {
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<bool> {
         if refs.is_empty() {
-            return Ok(());
+            return Ok(false);
         }
         let _guard = self.lock_tree();
-        if self
+        if stopped() {
+            return Ok(false);
+        }
+        let changed = self
             .manifest
-            .set_assets(id, refs, crate::crdt::origin::LOCAL_UI)
-        {
+            .set_assets(id, refs, crate::crdt::origin::LOCAL_UI);
+        if changed {
             self.commit_manifest()?;
         }
-        Ok(())
+        Ok(changed)
     }
 
     /// Writes the tree again (after blobs arrived). The arrived files are

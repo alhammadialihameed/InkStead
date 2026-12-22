@@ -828,6 +828,46 @@ fn files_get_new_references_in_a_new_sync_space() {
     });
 }
 
+/// The same without the record, as after an update from an older version
+/// while sync was off, and for the pictures in a notebook: a device that
+/// joins the new space gets them.
+#[test]
+fn a_new_sync_space_sends_files_and_pictures_without_a_record() {
+    let server = start_server();
+    let a = first_device(&server);
+    fs::write(a.root().join("Notes.pdf"), b"%PDF-1.7 first").unwrap();
+    a.lib.rescan().unwrap();
+    let summary = a.lib.create_notebook("Lab").unwrap();
+    let photo = vec![7u8; 5_000];
+    let src = a
+        .lib
+        .open_notebook(&inkstead_core::NotebookId::parse(&summary.id).unwrap())
+        .unwrap()
+        .add_asset(&photo, "png")
+        .unwrap();
+    a.lib.sync_now();
+    wait_until("the record", 20_000, || held_record(&a).is_some());
+    wait_until("the uploads", 20_000, || a.lib.sync_status().pending == 0);
+    a.lib.disable_sync().unwrap();
+    fs::remove_file(held_record(&a).unwrap()).unwrap();
+    a.lib
+        .enable_sync(&server.url, "Study iPad", "ipados")
+        .unwrap();
+    wait_until("the new space", 20_000, || a.lib.pairing_offer().is_ok());
+    let b = join(
+        &a,
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Phone",
+    );
+    wait_until("the file on B", 30_000, || {
+        read_pdf(&b) == b"%PDF-1.7 first"
+    });
+    wait_until("the picture on B", 30_000, || {
+        fs::read(b.root().join("Lab.ink").join(&src)).is_ok_and(|p| p == photo)
+    });
+}
+
 /// A change the library has not read in yet is not written over.
 #[test]
 fn a_change_not_read_in_yet_is_kept_when_a_new_content_arrives() {

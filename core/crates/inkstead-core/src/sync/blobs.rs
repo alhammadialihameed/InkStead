@@ -360,11 +360,33 @@ pub(crate) fn source(lib: &Library, keys: &Keys, id: &str) -> Option<Vec<u8>> {
     super::derived::source(lib, keys, id)
 }
 
+/// Takes the references of the files on this device away when a new sync
+/// space starts: its keys make other ids, so no device could ever send what
+/// the old ones name. The first pass gives the files new ones.
+pub(crate) fn forget_refs(lib: &Library) -> Result<()> {
+    let _tree = lib.lock_tree();
+    let mut changed = super::files::forget_refs(lib);
+    for book in lib.notebook_assets() {
+        for src in book.refs.keys() {
+            if crate::vault::files::file_exists(&book.dir.join(src)) {
+                changed |= lib
+                    .manifest
+                    .clear_asset(&book.item, src, crate::crdt::origin::LOCAL_UI);
+            }
+        }
+    }
+    if changed {
+        lib.commit_manifest()?;
+    }
+    Ok(())
+}
+
 /// Gives every file whose content has no blob reference one: file items
 /// (new or changed, `files.rs`), notebook assets and derived files. True
-/// when the manifest changed.
-pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
-    let mut changed = super::files::assign_refs(lib, keys)?;
+/// when the manifest changed. Nothing once sync `stopped` (asked under the
+/// tree lock): a pass that still runs then has the keys of the old space.
+pub(crate) fn assign_refs(lib: &Library, keys: &Keys, stopped: &dyn Fn() -> bool) -> Result<bool> {
+    let mut changed = super::files::assign_refs(lib, keys, stopped)?;
     // Notebook assets (images, sticker art, recordings) on disk without a
     // reference.
     for book in lib.notebook_assets() {
@@ -407,11 +429,10 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
             }
         }
         if !new_refs.is_empty() {
-            lib.set_asset_refs(&book.item, &new_refs)?;
-            changed = true;
+            changed |= lib.set_asset_refs(&book.item, &new_refs, stopped)?;
         }
     }
-    changed |= super::derived::assign_refs(lib, keys)?;
+    changed |= super::derived::assign_refs(lib, keys, stopped)?;
     Ok(changed)
 }
 
@@ -637,8 +658,8 @@ pub(crate) async fn pass(engine: &Arc<Engine>) -> Result<()> {
     let Some(keys) = keys(&cfg) else {
         return Ok(());
     };
-    let (l, k) = (Arc::clone(&lib), keys.clone());
-    let assigned = tokio::task::spawn_blocking(move || assign_refs(&l, &k))
+    let (l, k, e) = (Arc::clone(&lib), keys.clone(), Arc::clone(engine));
+    let assigned = tokio::task::spawn_blocking(move || assign_refs(&l, &k, &|| e.is_stopped()))
         .await
         .map_err(|_| Error::Sync("saving a file reference failed".into()))??;
     let blobs = &engine.mesh.blobs;

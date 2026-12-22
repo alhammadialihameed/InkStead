@@ -37,6 +37,10 @@ const LINEAGE: usize = 32;
 /// new one a moment later. When none came for this long (ms), this device
 /// names what it has.
 const UNNAMED_MS: i64 = 10 * 60_000;
+/// When the content a reference names did not come for this long (ms), no
+/// device can send it (a device that is gone, a reference from an earlier
+/// sync space), and this device names its own change.
+const UNSENT_MS: i64 = 3 * 24 * 60 * 60_000;
 
 /// The content of a file this device last held.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,6 +59,9 @@ struct Held {
     keys: String,
     /// Since when (Unix ms) the manifest names no content for the file.
     unnamed: i64,
+    /// The content the manifest names that this device waits for, while it
+    /// has a change of its own, and since when (Unix ms).
+    unsent: Option<(String, i64)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -136,7 +143,7 @@ fn came_after(was: &[String], local: &str, base: Option<&str>) -> bool {
 }
 
 /// What to do about a file whose content here is `local`.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Step {
     /// Remember it as this.
     Remember { mine: bool, was: Vec<String> },
@@ -211,9 +218,51 @@ impl Held {
     }
 }
 
+/// Takes the references of the files on this device away. What it remembers
+/// of them stays: it tells the references of files in the trash apart (see
+/// [`assign_refs`]). True when the manifest changed.
+pub(super) fn forget_refs(lib: &Library) -> bool {
+    let mut changed = false;
+    for (entry, ..) in on_disk(lib) {
+        if entry.blob.is_some() {
+            changed |= lib
+                .manifest
+                .set_blob(&entry.id, None, crate::crdt::origin::LOCAL_UI);
+        }
+    }
+    changed
+}
+
+/// Waits for the content `named` that did not come yet, while the file has
+/// a change of this device that it does not come after. The change gets a
+/// reference once that took [`UNSENT_MS`]. The other content is not in it: a
+/// device that has it after all keeps it in a conflict copy.
+fn unsent(
+    todo: Step,
+    held: Option<&Held>,
+    named: &BlobRef,
+    named_was: &[String],
+    now: i64,
+) -> (Step, Option<(String, i64)>) {
+    let was = match (&todo, held) {
+        (Step::Remember { mine: true, was }, _) => was.clone(),
+        (Step::Leave, Some(h)) if h.mine && !h.is_before(named_was) => h.was.clone(),
+        _ => return (todo, None),
+    };
+    let since = held
+        .and_then(|h| h.unsent.as_ref())
+        .filter(|(id, _)| *id == named.id)
+        .map_or(now, |(_, since)| *since);
+    if now - since < UNSENT_MS {
+        return (todo, Some((named.id.clone(), since)));
+    }
+    let was = was.into_iter().filter(|id| *id != named.id).collect();
+    (Step::Refer { was }, None)
+}
+
 /// Gives file items that are new or changed here a reference to their
 /// content. True when the manifest changed.
-pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
+pub(crate) fn assign_refs(lib: &Library, keys: &Keys, stopped: &dyn Fn() -> bool) -> Result<bool> {
     let mark = keys_mark(keys);
     // Reading the files takes a while: before the locks.
     let known = load(lib);
@@ -257,6 +306,9 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
     let mut state = load(lib);
     let before = state.clone();
     let _tree = lib.lock_tree();
+    if stopped() {
+        return Ok(false);
+    }
     let tree = lib.tree();
     let now = crate::util::now_ms();
     let mut refs: Vec<(ItemId, BlobRef, Vec<String>)> = Vec::new();
@@ -272,7 +324,8 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
         }) {
             continue;
         }
-        let known = state.files.get(item.as_str());
+        let known = state.files.get(item.as_str()).cloned();
+        let known = known.as_ref();
         let held = known.filter(|h| h.keys == mark);
         // A reference this device made in an earlier sync space says
         // nothing in this one.
@@ -293,6 +346,16 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
                 continue;
             }
             todo = Step::Refer { was: h.was.clone() };
+        }
+        let mut waits = None;
+        if let Some(r) = named.filter(|r| r.id != local && lib.blob_file(&r.id).is_none()) {
+            (todo, waits) = unsent(todo, held, r, &entry.blob_was, now);
+        }
+        if todo == Step::Leave
+            && let Some(h) = state.files.get_mut(item.as_str())
+        {
+            h.unsent = waits;
+            continue;
         }
         let (mine, was) = match todo {
             Step::Leave | Step::Await => continue,
@@ -316,6 +379,7 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
                 was,
                 keys: mark.clone(),
                 unnamed: 0,
+                unsent: waits,
             },
         );
     }
@@ -522,6 +586,7 @@ fn place_one(lib: &Library, keys: &Keys, item: &ItemId, rel: &str) -> Result<boo
             was,
             keys: mark,
             unnamed: 0,
+            unsent: None,
         },
     );
     save(lib, &state)?;
@@ -611,6 +676,47 @@ mod tests {
     fn next(local: &str, held: Option<&Held>, name: Option<&str>, was: &[&str]) -> Step {
         let named = name.map(named);
         step(local, held, named.as_ref(), &list(was), false)
+    }
+
+    #[test]
+    fn a_content_nobody_sends_gives_way_to_the_change_here() {
+        // Changed here while the manifest names "x", which never comes.
+        let h = held("b", true, &["a"]);
+        let (step, waits) = unsent(Step::Leave, Some(&h), &named("x"), &[], 1_000);
+        assert_eq!(
+            (step, waits.clone()),
+            (Step::Leave, Some(("x".into(), 1_000)))
+        );
+        let h = Held { unsent: waits, ..h };
+        let late = 1_000 + UNSENT_MS;
+        let (step, waits) = unsent(Step::Leave, Some(&h), &named("x"), &[], late - 1);
+        assert_eq!((step, waits), (Step::Leave, h.unsent.clone()));
+        // "x" is not among the contents it came after: it was never here.
+        let refer = |ids: &[&str]| (Step::Refer { was: list(ids) }, None);
+        assert_eq!(
+            unsent(Step::Leave, Some(&h), &named("x"), &[], late),
+            refer(&["a"])
+        );
+        // Changed once more: the wait goes on. Another reference: anew.
+        let again = remember(true, &["b", "a"]);
+        assert_eq!(
+            unsent(again.clone(), Some(&h), &named("x"), &[], late),
+            refer(&["b", "a"])
+        );
+        assert_eq!(
+            unsent(again.clone(), Some(&h), &named("y"), &[], late),
+            (again, Some(("y".into(), late)))
+        );
+        // An older content than the one named never takes its place.
+        assert_eq!(
+            unsent(Step::Leave, Some(&h), &named("x"), &list(&["b", "a"]), late),
+            (Step::Leave, None)
+        );
+        let theirs = held("a", false, &[]);
+        assert_eq!(
+            unsent(Step::Leave, Some(&theirs), &named("x"), &[], late),
+            (Step::Leave, None)
+        );
     }
 
     fn remember(mine: bool, was: &[&str]) -> Step {
