@@ -200,6 +200,8 @@ struct SyncSettingsView: View {
         }
         let list = await Task.detached(priority: .utility) { Perf.measure("devices") { (try? backend.devices()) ?? [] } }.value
         let ordered = SyncDevice.ordered(list)
+        // Sync was turned off, or a newer read started, while this one ran.
+        guard !Task.isCancelled, store.syncInfo.isEnabled else { return }
         // A read that failed keeps the last list.
         if !ordered.isEmpty, ordered != store.knownDevices { store.knownDevices = ordered }
     }
