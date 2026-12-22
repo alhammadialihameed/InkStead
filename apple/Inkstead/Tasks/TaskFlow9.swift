@@ -257,6 +257,11 @@ enum MissedReminders {
         return latest.values.sorted { ($0.fireAtMs, $0.id) < ($1.fireAtMs, $1.id) }
     }
 
+    /// Why they were missed, in the Knowledge table: an iPhone says iPhone, not tablet.
+    static func offKey(phone: Bool) -> String {
+        phone ? "Your iPhone was off when these were due." : "Your tablet was off when these were due."
+    }
+
     /// "3 missed reminders", or "1 missed reminder".
     static func title(_ count: Int) -> String {
         count == 1 ? KL.tr("1 missed reminder") : KL.tr("\(count) missed reminders")

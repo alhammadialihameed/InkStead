@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import SwiftUI
+import UIKit
 
 // Flow 9, a reminder that arrives: opening it lands on the task (Notify A4,
 // the note scrolled to the line and the line flashed, with the bar "Reminder,
@@ -146,7 +147,7 @@ struct MissedRemindersSheet: View {
                     Text(verbatim: allLater ? KL.tr("Later, in 1 hour") : left == 0 ? KL.tr("All handled") : MissedReminders.title(left))
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
-                    Text(k: allLater ? "They ring again in an hour." : left == 0 ? "Checked off in their files." : "Your tablet was off when these were due.")
+                    Text(k: allLater ? "They ring again in an hour." : left == 0 ? "Checked off in their files." : LocalizedStringKey(MissedReminders.offKey(phone: UIDevice.current.userInterfaceIdiom == .phone)))
                         .font(.footnote)
                         .foregroundStyle(colors.onSurfaceMuted)
                 }

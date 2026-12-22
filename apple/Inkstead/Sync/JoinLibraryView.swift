@@ -123,10 +123,10 @@ struct JoinLibraryView: View {
 
     private var trailing: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-            Text(waitingCode == nil ? LocalizedStringKey("Set up this tablet") : LocalizedStringKey("Almost done"))
+            Text(waitingCode == nil ? LumenSyncWords.deviceWords("Set up this tablet", device: "Set up this device") : LocalizedStringKey("Almost done"))
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(colors.onSurfaceMuted)
-            Text("Pair with your other tablet")
+            Text(LumenSyncWords.deviceWords("Pair with your other tablet", device: "Pair with your other device"))
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(colors.onSurface)
                 .accessibilityAddTraits(.isHeader)
@@ -134,13 +134,17 @@ struct JoinLibraryView: View {
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
             VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-                PairingStep(number: 1, title: "On your other tablet, open Settings › Sync and devices",
+                PairingStep(number: 1, title: LumenSyncWords.deviceWords("On your other tablet, open Settings › Sync and devices",
+                                                                        device: "On your other device, open Settings › Sync and devices"),
                             detail: "Tap Add a device. A code appears there.", isDone: true)
-                PairingStep(number: 2, title: typing ? "Type the six words from your other tablet" : "Point this camera at the code",
-                            detail: typing ? "With the server address shown under them." : "Hold the tablets about 30 cm apart.",
+                PairingStep(number: 2, title: typing ? LumenSyncWords.deviceWords("Type the six words from your other tablet", device: "Type the six words from your other device")
+                                : "Point this camera at the code",
+                            detail: typing ? "With the server address shown under them."
+                                : LumenSyncWords.deviceWords("Hold the tablets about 30 cm apart.", device: "Hold the devices about 30 cm apart."),
                             isDone: waitingCode != nil, isCurrent: waitingCode == nil)
                 PairingStep(number: 3, title: "Check the six digits",
-                            detail: "Both screens show the same code. Tap Add on the other tablet.",
+                            detail: LumenSyncWords.deviceWords("Both screens show the same code. Tap Add on the other tablet.",
+                                                    device: "Both screens show the same code. Tap Add on the other device."),
                             isCurrent: waitingCode != nil)
             }
             .padding(.vertical, Tokens.Spacing.s2)
@@ -156,7 +160,7 @@ struct JoinLibraryView: View {
     /// The code is read: the digits the other device shows too, and a way out.
     private func waiting(_ code: String) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
-            Text("Your other tablet shows this code too:")
+            Text(LumenSyncWords.deviceWords("Your other tablet shows this code too:", device: "Your other device shows this code too:"))
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
             ConfirmDigits(code: code)
@@ -164,7 +168,7 @@ struct JoinLibraryView: View {
             HStack(spacing: Tokens.Spacing.s2) {
                 ProgressView()
                     .controlSize(.small)
-                Text("Waiting for you to tap Add on your other tablet")
+                Text(LumenSyncWords.deviceWords("Waiting for you to tap Add on your other tablet", device: "Waiting for you to tap Add on your other device"))
                     .font(.footnote)
                     .foregroundStyle(colors.onSurfaceMuted)
             }
@@ -248,7 +252,7 @@ struct JoinLibraryView: View {
             Spacer()
             Text(read ? LocalizedStringKey("Code read")
                  : trimmedName.isEmpty ? LocalizedStringKey("Enter a name for this device first")
-                 : LocalizedStringKey("Point at the code on your other tablet"))
+                 : LumenSyncWords.deviceWords("Point at the code on your other tablet", device: "Point at the code on your other device"))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.5), radius: 3)
@@ -261,7 +265,8 @@ struct JoinLibraryView: View {
     /// device shows them, then the server address.
     private var typedForm: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s4) {
-            Text("On your other tablet, tap Use six words under the code. Type them here in the same order.")
+            Text(LumenSyncWords.deviceWords("On your other tablet, tap Use six words under the code. Type them here in the same order.",
+                      device: "On your other device, tap Use six words under the code. Type them here in the same order."))
                 .font(.subheadline)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .fixedSize(horizontal: false, vertical: true)

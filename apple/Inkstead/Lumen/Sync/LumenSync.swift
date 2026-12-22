@@ -385,6 +385,14 @@ enum LumenSyncWords {
             : "Open Inkstead on the new tablet"
     }
 
+    /// A line of Join a library or Add a device that names a device: `device`, from the Lumen sync table, on an
+    /// iPhone; the classic `tablet` words otherwise. An iPhone never says "Set up this tablet".
+    static func deviceWords(
+        _ tablet: LocalizedStringKey, device: String.LocalizationValue, usesDevice: Bool? = nil
+    ) -> LocalizedStringKey {
+        (usesDevice ?? Self.usesDevice()) ? LocalizedStringKey(LumenSyncStrings.tr(device)) : tablet
+    }
+
     static var confirmQuestion: Text {
         usesDevice() ? Text(verbatim: LumenSyncStrings.tr("Does the other device show this code?"))
             : Text("Does the other tablet show this code?")

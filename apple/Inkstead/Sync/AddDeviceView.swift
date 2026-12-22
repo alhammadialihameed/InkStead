@@ -257,7 +257,9 @@ struct AddDeviceView: View {
     /// new device types with them (the words do not carry it).
     private var wordsNote: some View {
         VStack(spacing: Tokens.Spacing.s2) {
-            Text("For a tablet without a camera: type these words on the new device. They work once, for 5 minutes.")
+            Text(LumenSyncWords.deviceWords(
+                "For a tablet without a camera: type these words on the new device. They work once, for 5 minutes.",
+                device: "For a device without a camera: type these words on the new device. They work once, for 5 minutes."))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurface)
                 .multilineTextAlignment(.center)
@@ -384,7 +386,9 @@ struct AddDeviceView: View {
             .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
             .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.accent, lineWidth: 1.5))
 
-            Text("Nothing is shared until you tap Add. If someone photographs the code, you will see their tablet here and can refuse it.")
+            Text(LumenSyncWords.deviceWords(
+                "Nothing is shared until you tap Add. If someone photographs the code, you will see their tablet here and can refuse it.",
+                device: "Nothing is shared until you tap Add. If someone photographs the code, you will see their device here and can refuse it."))
                 .font(.footnote)
                 .foregroundStyle(colors.onSurfaceMuted)
                 .padding(Tokens.Spacing.s3)
