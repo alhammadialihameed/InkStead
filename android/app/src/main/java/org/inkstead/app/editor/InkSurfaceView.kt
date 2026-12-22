@@ -356,6 +356,7 @@ class InkSurfaceView(
         lastTap = null
         flowKey = null
         modifierFinger = NO_POINTER
+        lastTool = controller?.state?.tool
         fittedFor = null
         pathCache.clear()
         builtVersion = -1
