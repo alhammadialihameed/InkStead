@@ -10,6 +10,7 @@
 #   scripts/archive-release.sh <build number> [--upload]
 #
 # Build and link the core first: ../core/scripts/build-apple.sh && scripts/link-core.sh
+# Fetch PDFium too: scripts/fetch-pdfium.sh
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -25,6 +26,8 @@ set +a
 team="${INKSTEAD_DEVELOPMENT_TEAM:?set in $env_file}"
 
 [ -d Frameworks/InksteadFFI.xcframework ] || { echo "core not linked (scripts/link-core.sh)" >&2; exit 1; }
+# generate.sh only warns when PDFium is missing; in a release no PDF would open.
+[ -d Frameworks/PDFium.xcframework ] || { echo "PDFium missing (scripts/fetch-pdfium.sh)" >&2; exit 1; }
 scripts/generate.sh
 
 out=build/release
