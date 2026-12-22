@@ -172,10 +172,20 @@ fun LumenSyncStatusCard(
             Column(Modifier.padding(20.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s4)) {
                     val problem = line == SyncText.Line.Attention
+                    // Same Wi-Fi with no other device nearby is no warning: nothing is wrong, nothing can be sent yet.
+                    val calm = line == SyncText.Line.NoDeviceNearby
                     LumenSyncStateTile(
                         syncIcon(status),
-                        tint = if (problem) ink.danger else ink.warning,
-                        fill = if (problem) ink.dangerContainer else ink.warningContainer,
+                        tint = when {
+                            problem -> ink.danger
+                            calm -> ink.onSurfaceMuted
+                            else -> ink.warning
+                        },
+                        fill = when {
+                            problem -> ink.dangerContainer
+                            calm -> ink.surfaceSunken
+                            else -> ink.warningContainer
+                        },
                     )
                     Column(Modifier.weight(1f), content = words)
                 }

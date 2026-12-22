@@ -171,6 +171,19 @@ class SyncTypesTest {
     }
 
     @Test
+    fun sameWifiAloneIsNoDeviceNearbyNotOffline() {
+        // Same Wi-Fi only, no other device on the network: the core says offline, or connecting right after a launch.
+        val alone = SyncStatus(SyncState.Offline, TransportText.LAN_ONLY_SERVER, 10, 0, 1, null, configured = listOf(Transport.Lan))
+        assertEquals(SyncText.Line.NoDeviceNearby, SyncText.line(alone))
+        assertEquals(SyncText.Line.NoDeviceNearby, SyncText.line(alone.copy(state = SyncState.Connecting)))
+        // A device shows up, a cloud has not answered yet, or the keys wait for the unlock: the usual lines.
+        assertEquals(SyncText.Line.OfflineWaiting, SyncText.line(alone.copy(lanPeers = 1)))
+        assertEquals(SyncText.Line.OfflineWaiting, SyncText.line(alone.copy(configured = listOf(Transport.Lan, Transport.Dropbox))))
+        assertEquals(SyncText.Line.OfflineWaiting, SyncText.line(alone.copy(secretsUnavailable = true)))
+        assertEquals(SyncText.Line.Attention, SyncText.line(alone.copy(state = SyncState.Error)))
+    }
+
+    @Test
     fun firstConnectionSaysConnectingNotOffline() {
         val offline = SyncStatus.Off.copy(state = SyncState.Offline)
         // Just started: the core has not reached the server yet.

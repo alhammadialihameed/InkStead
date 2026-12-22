@@ -20,6 +20,7 @@ extension SyncHealth {
         case .sending: return iCloudOnly ? "arrow.triangle.2.circlepath.icloud" : "arrow.triangle.2.circlepath"
         case .connecting: return iCloudOnly ? "icloud" : "ellipsis.circle"
         case .offline: return iCloudOnly ? "icloud.slash" : "wifi.slash"
+        case .noDeviceNearby: return "wifi"
         case .attention: return iCloudOnly ? "exclamationmark.icloud" : "exclamationmark.arrow.triangle.2.circlepath"
         }
     }
@@ -32,6 +33,7 @@ extension SyncHealth {
         case .sending: L10n.tr("Syncing")
         case .connecting: L10n.tr("Connecting…")
         case .offline: L10n.tr("Offline")
+        case .noDeviceNearby: L10n.tr("Same Wi-Fi")
         case .attention: L10n.tr("Needs attention")
         }
     }
@@ -45,13 +47,14 @@ extension SyncHealth {
         case .sending(let count): L10n.tr("Sending \(count) changes")
         case .connecting: L10n.tr("Reaching your server")
         case .offline(let count): count > 0 ? L10n.tr("\(count) changes waiting") : L10n.tr("Changes sync when you are back online")
+        case .noDeviceNearby: L10n.tr("No other device on this network right now")
         case .attention(let message): message ?? L10n.tr("Open sync settings to see what is wrong")
         }
     }
 
     func tint(_ colors: Tokens.Color) -> Color {
         switch self {
-        case .off, .upToDate, .sending, .connecting: colors.onAccentContainer
+        case .off, .upToDate, .sending, .connecting, .noDeviceNearby: colors.onAccentContainer
         case .offline: colors.warning
         case .attention: colors.danger
         }
@@ -59,7 +62,7 @@ extension SyncHealth {
 
     func background(_ colors: Tokens.Color) -> Color {
         switch self {
-        case .off, .upToDate, .sending, .connecting: colors.accentContainer
+        case .off, .upToDate, .sending, .connecting, .noDeviceNearby: colors.accentContainer
         case .offline: colors.warningContainer
         case .attention: colors.dangerContainer
         }

@@ -50,9 +50,17 @@ struct SyncInfo: Equatable {
         lastSyncedMs > 0 ? Date(timeIntervalSince1970: Double(lastSyncedMs) / 1000) : nil
     }
 
+    /// Same Wi-Fi is the only way set up and no other device is on this network. The core calls that offline (and,
+    /// in the first seconds after a launch, connecting), but nothing is wrong and nothing can be sent yet: the
+    /// changes go as soon as another device of the library shows up.
+    var isAloneOnWiFi: Bool {
+        (phase == .offline || phase == .connecting) && !secretsUnavailable && ways == [.lan] && lanPeers == 0
+    }
+
     /// What the status icon shows (SYN-12 table).
     var health: SyncHealth {
-        switch phase {
+        if isAloneOnWiFi { return .noDeviceNearby }
+        return switch phase {
         case .off: .off
         case .connecting: pending > 0 ? .sending(pending) : .connecting
         case .online: pending > 0 ? .sending(pending) : .upToDate
@@ -96,6 +104,8 @@ enum SyncHealth: Equatable {
     case sending(Int)
     case connecting
     case offline(Int)
+    /// Same Wi-Fi only, and no other device on this network right now (`SyncInfo.isAloneOnWiFi`).
+    case noDeviceNearby
     case attention(String?)
 }
 
