@@ -39,7 +39,6 @@ use super::crypto::{decrypt, encrypt_with_nonce, library_subkey, subkey};
 use super::engine::Engine;
 use super::trace;
 use crate::error::{Error, IoContext, Result};
-use crate::ids::ItemId;
 use crate::library::Library;
 use crate::manifest::BlobRef;
 use crate::tree::ItemKind;
@@ -190,6 +189,11 @@ pub(crate) fn blob_id(keys: &Keys, bytes: &[u8]) -> String {
     hex(blake3::keyed_hash(&keys.bid, bytes).as_bytes())
 }
 
+/// The blob id of a file's content, hex; `None` when it can't be read.
+pub(crate) fn id_of_file(keys: &Keys, path: &std::path::Path) -> Option<String> {
+    super::files::hash_file(blake3::Hasher::new_keyed(&keys.bid), path)
+}
+
 fn nonce(blob_key: &[u8; 32], bid: &[u8]) -> [u8; 24] {
     let mut input = NONCE_LABEL.to_vec();
     input.extend_from_slice(bid);
@@ -230,10 +234,11 @@ fn blobs_dir(lib: &Library) -> Option<PathBuf> {
     lib.data_dir().map(|d| d.join("blobs"))
 }
 
-/// Blobs the manifest names whose file is neither in the library nor in
-/// the blobs folder, one per id.
+/// Blobs the manifest names whose file is neither in the library (or older
+/// there) nor in the blobs folder, one per id.
 pub(crate) fn wanted(lib: &Library) -> Vec<BlobRef> {
     let tree = lib.tree();
+    let holding = super::files::Holding::of(lib);
     let mut out: BTreeMap<String, BlobRef> = BTreeMap::new();
     for (id, path) in &tree.paths {
         let Some(entry) = tree.entry(id) else {
@@ -246,7 +251,8 @@ pub(crate) fn wanted(lib: &Library) -> Vec<BlobRef> {
         if blob.size > MAX_BLOB || !valid_id(&blob.id) || out.contains_key(&blob.id) {
             continue;
         }
-        if crate::paths::fs_path(lib.root(), path).is_file() || lib.blob_file(&blob.id).is_some() {
+        let here = crate::paths::fs_path(lib.root(), path).is_file() && !holding.behind(entry);
+        if here || lib.blob_file(&blob.id).is_some() {
             continue;
         }
         out.insert(blob.id.clone(), blob.clone());
@@ -284,6 +290,7 @@ fn asset_ref_ok(src: &str, blob: &BlobRef) -> bool {
 /// file is in the library or the blobs folder (checked when read).
 pub(crate) fn local_refs(lib: &Library) -> Vec<BlobRef> {
     let tree = lib.tree();
+    let holding = super::files::Holding::of(lib);
     let mut out: BTreeMap<String, BlobRef> = BTreeMap::new();
     for (id, path) in &tree.paths {
         let Some(entry) = tree.entry(id) else {
@@ -296,7 +303,8 @@ pub(crate) fn local_refs(lib: &Library) -> Vec<BlobRef> {
         if blob.size > MAX_BLOB || !valid_id(&blob.id) {
             continue;
         }
-        if crate::paths::fs_path(lib.root(), path).is_file() || lib.blob_file(&blob.id).is_some() {
+        let here = crate::paths::fs_path(lib.root(), path).is_file() && !holding.behind(entry);
+        if here || lib.blob_file(&blob.id).is_some() {
             out.insert(blob.id.clone(), blob.clone());
         }
     }
@@ -352,39 +360,33 @@ pub(crate) fn source(lib: &Library, keys: &Keys, id: &str) -> Option<Vec<u8>> {
     super::derived::source(lib, keys, id)
 }
 
-/// Gives every file item without a blob reference one, from its content.
-/// True when the manifest changed.
-pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
-    let tree = lib.tree();
-    let mut refs: Vec<(ItemId, BlobRef)> = Vec::new();
-    for (id, path) in &tree.paths {
-        let Some(entry) = tree.entry(id) else {
-            continue;
-        };
-        if entry.kind != ItemKind::File || entry.blob.is_some() {
-            continue;
+/// Takes the references of the files on this device away when a new sync
+/// space starts: its keys make other ids, so no device could ever send what
+/// the old ones name. The first pass gives the files new ones.
+pub(crate) fn forget_refs(lib: &Library) -> Result<()> {
+    let _tree = lib.lock_tree();
+    let mut changed = super::files::forget_refs(lib);
+    for book in lib.notebook_assets() {
+        for src in book.refs.keys() {
+            if crate::vault::files::file_exists(&book.dir.join(src)) {
+                changed |= lib
+                    .manifest
+                    .clear_asset(&book.item, src, crate::crdt::origin::LOCAL_UI);
+            }
         }
-        let abs = crate::paths::fs_path(lib.root(), path);
-        let Ok(meta) = fs::metadata(&abs) else {
-            continue;
-        };
-        if !meta.is_file() || meta.len() > MAX_BLOB {
-            continue;
-        }
-        let Ok(bytes) = fs::read(&abs) else { continue };
-        refs.push((
-            id.clone(),
-            BlobRef {
-                id: blob_id(keys, &bytes),
-                size: bytes.len() as u64,
-            },
-        ));
     }
-    let mut changed = false;
-    if !refs.is_empty() {
-        lib.set_blobs(&refs)?;
-        changed = true;
+    if changed {
+        lib.commit_manifest()?;
     }
+    Ok(())
+}
+
+/// Gives every file whose content has no blob reference one: file items
+/// (new or changed, `files.rs`), notebook assets and derived files. True
+/// when the manifest changed. Nothing once sync `stopped` (asked under the
+/// tree lock): a pass that still runs then has the keys of the old space.
+pub(crate) fn assign_refs(lib: &Library, keys: &Keys, stopped: &dyn Fn() -> bool) -> Result<bool> {
+    let mut changed = super::files::assign_refs(lib, keys, stopped)?;
     // Notebook assets (images, sticker art, recordings) on disk without a
     // reference.
     for book in lib.notebook_assets() {
@@ -427,11 +429,10 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
             }
         }
         if !new_refs.is_empty() {
-            lib.set_asset_refs(&book.item, &new_refs)?;
-            changed = true;
+            changed |= lib.set_asset_refs(&book.item, &new_refs, stopped)?;
         }
     }
-    changed |= super::derived::assign_refs(lib, keys)?;
+    changed |= super::derived::assign_refs(lib, keys, stopped)?;
     Ok(changed)
 }
 
@@ -541,7 +542,14 @@ pub(crate) async fn arrived(lib: Arc<Library>) {
     let _ = tokio::task::spawn_blocking(move || {
         place_assets(&lib);
         super::derived::place(&lib);
-        lib.write_tree()
+        if let Some(keys) = lib.sync_engine().and_then(|e| keys(&e.config())) {
+            super::files::place(&lib, &keys);
+        }
+        let _ = lib.write_tree();
+        // The next pass writes down what this device holds now.
+        if let Some(engine) = lib.sync_engine() {
+            engine.run_blobs();
+        }
     })
     .await;
 }
@@ -650,8 +658,8 @@ pub(crate) async fn pass(engine: &Arc<Engine>) -> Result<()> {
     let Some(keys) = keys(&cfg) else {
         return Ok(());
     };
-    let (l, k) = (Arc::clone(&lib), keys.clone());
-    let assigned = tokio::task::spawn_blocking(move || assign_refs(&l, &k))
+    let (l, k, e) = (Arc::clone(&lib), keys.clone(), Arc::clone(engine));
+    let assigned = tokio::task::spawn_blocking(move || assign_refs(&l, &k, &|| e.is_stopped()))
         .await
         .map_err(|_| Error::Sync("saving a file reference failed".into()))??;
     let blobs = &engine.mesh.blobs;
@@ -665,8 +673,13 @@ pub(crate) async fn pass(engine: &Arc<Engine>) -> Result<()> {
     // A notebook can arrive after the blob of its image, when the same
     // bytes came for another notebook: nothing is fetched, but the image
     // still has to be copied in.
+    // The same goes for the new content of a changed file.
     let l = Arc::clone(&lib);
-    let _ = tokio::task::spawn_blocking(move || place(&l, is_image)).await;
+    let _ = tokio::task::spawn_blocking(move || {
+        place(&l, is_image);
+        super::files::place(&l, &keys);
+    })
+    .await;
     blobs.bump();
     Ok(())
 }

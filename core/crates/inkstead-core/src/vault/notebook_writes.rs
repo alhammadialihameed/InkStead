@@ -452,7 +452,9 @@ fn synced_notebook_blob_waits_for_settings_after_a_mark() {
         size: bytes.len() as u64,
     };
     crate::sync::blobs::keep(&d.lib, &blob.id, bytes).unwrap();
-    d.lib.set_asset_refs(&item, &[(name, blob)]).unwrap();
+    d.lib
+        .set_asset_refs(&item, &[(name, blob)], &|| false)
+        .unwrap();
     mark_before_settings(&d, &book);
 
     crate::sync::blobs::place_assets(&d.lib);

@@ -190,7 +190,7 @@ fn plain_hash(bytes: &[u8]) -> String {
 
 /// Gives derived files that are new or changed here a new reference.
 /// True when the manifest changed.
-pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
+pub(crate) fn assign_refs(lib: &Library, keys: &Keys, stopped: &dyn Fn() -> bool) -> Result<bool> {
     let mut state = load(lib);
     let mut changed = false;
     for set in sets(lib) {
@@ -230,6 +230,9 @@ pub(crate) fn assign_refs(lib: &Library, keys: &Keys) -> Result<bool> {
         }
         if !new_refs.is_empty() {
             let _guard = lib.lock_tree();
+            if stopped() {
+                return Ok(changed);
+            }
             if lib
                 .manifest
                 .set_derived(&set.item, &new_refs, crate::crdt::origin::LOCAL_UI)

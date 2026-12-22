@@ -600,6 +600,346 @@ fn files_travel_as_blobs() {
     settle(&[&a, &b]);
 }
 
+/// A and B with the same `Notes.pdf`, over a server.
+fn two_devices_with_a_pdf(server: &Server) -> (Device, Device) {
+    let a = first_device(server);
+    let src = tempfile::tempdir().unwrap();
+    fs::write(src.path().join("Notes.pdf"), b"%PDF-1.7 first").unwrap();
+    a.lib
+        .import_file(src.path().join("Notes.pdf").to_str().unwrap(), "")
+        .unwrap();
+    let b = join(
+        &a,
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Phone",
+    );
+    wait_until("the file on B", 15_000, || {
+        read_pdf(&b) == b"%PDF-1.7 first"
+    });
+    // The next pass writes down that B has it.
+    b.lib.sync_now();
+    wait_until("B's record of the file", 10_000, || {
+        held_record(&b).is_some_and(|p| fs::read_to_string(p).unwrap().contains("\"size\":14"))
+    });
+    settle(&[&a, &b]);
+    (a, b)
+}
+
+/// The record of the file contents a device has, in its app data.
+fn held_record(d: &Device) -> Option<PathBuf> {
+    fs::read_dir(d._data.path().join("libraries"))
+        .ok()?
+        .flatten()
+        .map(|e| e.path().join("files.json"))
+        .find(|p| p.is_file())
+}
+
+fn read_pdf(d: &Device) -> Vec<u8> {
+    fs::read(d.root().join("Notes.pdf")).unwrap_or_default()
+}
+
+/// Another app saves `Notes.pdf` again.
+fn save_pdf(d: &Device, bytes: &[u8]) {
+    std::thread::sleep(Duration::from_millis(20));
+    fs::write(d.root().join("Notes.pdf"), bytes).unwrap();
+    d.lib.rescan().unwrap();
+}
+
+/// The contents of the conflict copies of `Notes.pdf`, sorted.
+fn conflict_copies(d: &Device) -> Vec<Vec<u8>> {
+    let mut out: Vec<Vec<u8>> = fs::read_dir(d.root())
+        .unwrap()
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            name.starts_with("Notes (conflict") && name.ends_with(".pdf")
+        })
+        .map(|e| fs::read(e.path()).unwrap())
+        .collect();
+    out.sort();
+    out
+}
+
+/// A file that changes on one device (a PDF saved again, a picture edited)
+/// reaches the other with its new content, and back again.
+#[test]
+fn a_changed_file_reaches_the_other_device() {
+    let server = start_server();
+    let (a, b) = two_devices_with_a_pdf(&server);
+
+    save_pdf(&a, b"%PDF-1.7 second, longer");
+    wait_until("the new content on B", 20_000, || {
+        read_pdf(&b) == b"%PDF-1.7 second, longer"
+    });
+    assert_eq!(read_pdf(&a), b"%PDF-1.7 second, longer");
+
+    save_pdf(&b, b"%PDF-1.7 third, from the phone");
+    wait_until("the third content on A", 20_000, || {
+        read_pdf(&a) == b"%PDF-1.7 third, from the phone"
+    });
+
+    // Back to what it was: also a change.
+    save_pdf(&a, b"%PDF-1.7 first");
+    wait_until("the first content on B again", 20_000, || {
+        read_pdf(&b) == b"%PDF-1.7 first"
+    });
+    settle(&[&a, &b]);
+    assert_eq!(read_pdf(&a), b"%PDF-1.7 first");
+    assert!(conflict_copies(&a).is_empty() && conflict_copies(&b).is_empty());
+}
+
+/// A file that changed several times while the other device was away: it
+/// gets the last content, without a conflict copy.
+#[test]
+fn a_device_that_was_away_gets_the_last_content() {
+    let server = start_server();
+    let (a, b) = two_devices_with_a_pdf(&server);
+    b.lib.pause().unwrap();
+    for n in 0..4 {
+        let bytes = format!("%PDF-1.7 version {n}");
+        let before = a.lib.blob_ref_for_test("Notes.pdf");
+        save_pdf(&a, bytes.as_bytes());
+        wait_until("the new reference", 10_000, || {
+            a.lib.blob_ref_for_test("Notes.pdf") != before
+        });
+    }
+    settle(&[&a]);
+    b.lib.resume().unwrap();
+    wait_until("the last content on B", 20_000, || {
+        read_pdf(&b) == b"%PDF-1.7 version 3"
+    });
+    assert!(conflict_copies(&b).is_empty());
+}
+
+/// Changed on both devices while they could not reach each other: one
+/// content stays the file, the other is a conflict copy, on both devices.
+#[test]
+fn a_file_changed_on_both_devices_keeps_both_contents() {
+    let mut server = start_server();
+    let (a, b) = two_devices_with_a_pdf(&server);
+    let before = a.lib.blob_ref_for_test("Notes.pdf");
+    let _ = server.child.kill();
+    let _ = server.child.wait();
+    save_pdf(&a, b"%PDF-1.7 from the iPad");
+    save_pdf(&b, b"%PDF-1.7 from the phone");
+    for d in [&a, &b] {
+        wait_until("the change is referred to", 10_000, || {
+            d.lib.blob_ref_for_test("Notes.pdf") != before
+        });
+    }
+    server.restart(Duration::ZERO);
+    a.lib.sync_now();
+    b.lib.sync_now();
+
+    let both = |d: &Device| {
+        let mut all = conflict_copies(d);
+        all.push(read_pdf(d));
+        all.sort();
+        all
+    };
+    let expected: Vec<Vec<u8>> = vec![
+        b"%PDF-1.7 from the iPad".to_vec(),
+        b"%PDF-1.7 from the phone".to_vec(),
+    ];
+    // An upload that failed is tried again after half a minute, and a file
+    // the server does not have yet is asked for less and less often.
+    wait_until("both contents on both devices", 120_000, || {
+        both(&a) == expected && both(&b) == expected
+    });
+    assert_eq!(read_pdf(&a), read_pdf(&b));
+    // And it stays that way: no copies of copies.
+    std::thread::sleep(Duration::from_secs(3));
+    assert_eq!(both(&a), expected);
+    assert_eq!(both(&b), expected);
+}
+
+/// A content put back on one device while the other changes the file: an
+/// older content is a change like any other, so both stay.
+#[test]
+fn an_older_content_put_back_is_kept_beside_a_change_made_meanwhile() {
+    let mut server = start_server();
+    let (a, b) = two_devices_with_a_pdf(&server);
+    save_pdf(&a, b"%PDF-1.7 second, longer");
+    wait_until("the new content on B", 20_000, || {
+        read_pdf(&b) == b"%PDF-1.7 second, longer"
+    });
+    settle(&[&a, &b]);
+    let before = a.lib.blob_ref_for_test("Notes.pdf");
+    let _ = server.child.kill();
+    let _ = server.child.wait();
+    save_pdf(&a, b"%PDF-1.7 first");
+    save_pdf(&b, b"%PDF-1.7 third, from the phone");
+    for d in [&a, &b] {
+        wait_until("the change is referred to", 10_000, || {
+            d.lib.blob_ref_for_test("Notes.pdf") != before
+        });
+    }
+    server.restart(Duration::ZERO);
+    a.lib.sync_now();
+    b.lib.sync_now();
+    let both = |d: &Device| {
+        let mut all = conflict_copies(d);
+        all.push(read_pdf(d));
+        all.sort();
+        all
+    };
+    let expected: Vec<Vec<u8>> = vec![
+        b"%PDF-1.7 first".to_vec(),
+        b"%PDF-1.7 third, from the phone".to_vec(),
+    ];
+    wait_until("both contents on both devices", 120_000, || {
+        both(&a) == expected && both(&b) == expected
+    });
+}
+
+/// A file that can't be replaced gets no copy at every try.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_replaced_gets_no_copies() {
+    use std::os::unix::fs::PermissionsExt;
+    let server = start_server();
+    let (a, b) = two_devices_with_a_pdf(&server);
+    // A change B has not read in, in a folder nothing can be written to.
+    fs::write(b.root().join("Notes.pdf"), b"%PDF-1.7 not seen yet").unwrap();
+    fs::set_permissions(b.root(), fs::Permissions::from_mode(0o555)).unwrap();
+    save_pdf(&a, b"%PDF-1.7 second, longer");
+    std::thread::sleep(Duration::from_secs(4));
+    for _ in 0..3 {
+        b.lib.sync_now();
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    let copies = conflict_copies(&b).len();
+    fs::set_permissions(b.root(), fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(copies, 0);
+    assert_eq!(read_pdf(&b), b"%PDF-1.7 not seen yet");
+    b.lib.sync_now();
+    wait_until("both contents on B", 60_000, || {
+        read_pdf(&b) == b"%PDF-1.7 second, longer"
+            && conflict_copies(&b) == [b"%PDF-1.7 not seen yet".to_vec()]
+    });
+}
+
+/// Sync turned off and on again makes new keys: files get references of the
+/// new space, also those that were in the trash meanwhile.
+#[test]
+fn files_get_new_references_in_a_new_sync_space() {
+    let server = start_server();
+    let a = first_device(&server);
+    let src = tempfile::tempdir().unwrap();
+    for name in ["Kept.pdf", "Trashed.pdf"] {
+        fs::write(src.path().join(name), b"%PDF-1.7 first").unwrap();
+        a.lib
+            .import_file(src.path().join(name).to_str().unwrap(), "")
+            .unwrap();
+    }
+    wait_until("the references", 10_000, || {
+        a.lib.blob_ref_for_test("Trashed.pdf").is_some()
+            && held_record(&a).is_some_and(|p| {
+                fs::read_to_string(p)
+                    .unwrap()
+                    .matches("\"mine\":true")
+                    .count()
+                    == 2
+            })
+    });
+    let old = a.lib.blob_ref_for_test("Kept.pdf").unwrap();
+    let trashed = a.lib.trash_item("Trashed.pdf").unwrap();
+    a.lib.disable_sync().unwrap();
+    a.lib
+        .enable_sync(&server.url, "Study iPad", "ipados")
+        .unwrap();
+    wait_until("a new reference", 20_000, || {
+        a.lib
+            .blob_ref_for_test("Kept.pdf")
+            .is_some_and(|r| r != old)
+    });
+    a.lib.restore_trash(&trashed.id).unwrap();
+    wait_until("a new reference for the restored file", 20_000, || {
+        a.lib.blob_ref_for_test("Trashed.pdf") == a.lib.blob_ref_for_test("Kept.pdf")
+    });
+}
+
+/// The same without the record, as after an update from an older version
+/// while sync was off, and for the pictures in a notebook: a device that
+/// joins the new space gets them.
+#[test]
+fn a_new_sync_space_sends_files_and_pictures_without_a_record() {
+    let server = start_server();
+    let a = first_device(&server);
+    fs::write(a.root().join("Notes.pdf"), b"%PDF-1.7 first").unwrap();
+    a.lib.rescan().unwrap();
+    let summary = a.lib.create_notebook("Lab").unwrap();
+    let photo = vec![7u8; 5_000];
+    let src = a
+        .lib
+        .open_notebook(&inkstead_core::NotebookId::parse(&summary.id).unwrap())
+        .unwrap()
+        .add_asset(&photo, "png")
+        .unwrap();
+    a.lib.sync_now();
+    wait_until("the record", 20_000, || held_record(&a).is_some());
+    wait_until("the uploads", 20_000, || a.lib.sync_status().pending == 0);
+    a.lib.disable_sync().unwrap();
+    fs::remove_file(held_record(&a).unwrap()).unwrap();
+    a.lib
+        .enable_sync(&server.url, "Study iPad", "ipados")
+        .unwrap();
+    wait_until("the new space", 20_000, || a.lib.pairing_offer().is_ok());
+    let b = join(
+        &a,
+        &a.lib.pairing_offer().unwrap().qr_payload,
+        None,
+        "Phone",
+    );
+    wait_until("the file on B", 30_000, || {
+        read_pdf(&b) == b"%PDF-1.7 first"
+    });
+    wait_until("the picture on B", 30_000, || {
+        fs::read(b.root().join("Lab.ink").join(&src)).is_ok_and(|p| p == photo)
+    });
+}
+
+/// A change the library has not read in yet is not written over.
+#[test]
+fn a_change_not_read_in_yet_is_kept_when_a_new_content_arrives() {
+    let server = start_server();
+    let (a, b) = two_devices_with_a_pdf(&server);
+    fs::write(b.root().join("Notes.pdf"), b"%PDF-1.7 not seen yet").unwrap();
+    save_pdf(&a, b"%PDF-1.7 second, longer");
+    wait_until("the new content on B", 20_000, || {
+        read_pdf(&b) == b"%PDF-1.7 second, longer" || read_pdf(&a) == b"%PDF-1.7 not seen yet"
+    });
+    wait_until("both contents on B", 20_000, || {
+        let mut all = conflict_copies(&b);
+        all.push(read_pdf(&b));
+        all.contains(&b"%PDF-1.7 not seen yet".to_vec())
+            && all.contains(&b"%PDF-1.7 second, longer".to_vec())
+    });
+}
+
+/// A device without a record of what it held (just updated): the reference
+/// says it came after the bytes here, so they are written over without a
+/// conflict copy.
+#[test]
+fn a_device_without_a_record_follows_a_newer_reference() {
+    let server = start_server();
+    let (a, b) = two_devices_with_a_pdf(&server);
+    b.lib.pause().unwrap();
+    let before = a.lib.blob_ref_for_test("Notes.pdf");
+    save_pdf(&a, b"%PDF-1.7 second, longer");
+    wait_until("the new reference", 10_000, || {
+        a.lib.blob_ref_for_test("Notes.pdf") != before
+    });
+    settle(&[&a]);
+    fs::remove_file(held_record(&b).unwrap()).unwrap();
+    b.lib.resume().unwrap();
+    wait_until("the new content on B", 20_000, || {
+        read_pdf(&b) == b"%PDF-1.7 second, longer"
+    });
+    assert!(conflict_copies(&b).is_empty());
+}
+
 /// Pictures and sticker art in a notebook (`Name.ink/assets/`) travel as
 /// blobs too, and one picture in two notebooks is fetched once.
 #[test]

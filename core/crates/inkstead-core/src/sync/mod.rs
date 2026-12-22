@@ -21,6 +21,7 @@ pub(crate) mod config;
 pub(crate) mod crypto;
 pub(crate) mod derived;
 pub(crate) mod engine;
+pub(crate) mod files;
 pub(crate) mod follow;
 pub(crate) mod http;
 pub(crate) mod lan;
@@ -624,6 +625,7 @@ impl Library {
         // A device list from earlier keys (a sync turned off by an older version) is not this one's.
         self.cache.remove(engine::DEVICES_KEY)?;
         store::remove(&dir);
+        blobs::forget_refs(self)?;
         if !no_server {
             // Without a server the mesh's baseline carries the full state.
             enqueue_everything(self)?;
@@ -1071,29 +1073,6 @@ impl Library {
         self.commit_manifest()
     }
 
-    /// Sets the blobs of file items (their content's ids), in one change.
-    pub(crate) fn set_blobs(
-        &self,
-        refs: &[(crate::ids::ItemId, crate::manifest::BlobRef)],
-    ) -> Result<()> {
-        let _guard = self.lock_tree();
-        let tree = self.tree();
-        let mut changed = false;
-        for (id, blob) in refs {
-            // Skip items that got one meanwhile or are gone.
-            if tree.entry(id).is_none_or(|e| e.blob.is_some()) {
-                continue;
-            }
-            changed |= self
-                .manifest
-                .set_blob(id, Some(blob), crate::crdt::origin::LOCAL_UI);
-        }
-        if changed {
-            self.commit_manifest()?;
-        }
-        Ok(())
-    }
-
     /// Every notebook that is not in the trash, with its folder and the
     /// blob references of its assets (SYN-18 for PAG-17 and PAG-18).
     pub(crate) fn notebook_assets(&self) -> Vec<NotebookAssets> {
@@ -1117,23 +1096,28 @@ impl Library {
         out
     }
 
-    /// Sets the blob references of a notebook's assets, in one change.
+    /// Sets the blob references of a notebook's assets, in one change, unless
+    /// sync `stopped`. True when the manifest changed.
     pub(crate) fn set_asset_refs(
         &self,
         id: &crate::ids::ItemId,
         refs: &[(String, crate::manifest::BlobRef)],
-    ) -> Result<()> {
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<bool> {
         if refs.is_empty() {
-            return Ok(());
+            return Ok(false);
         }
         let _guard = self.lock_tree();
-        if self
+        if stopped() {
+            return Ok(false);
+        }
+        let changed = self
             .manifest
-            .set_assets(id, refs, crate::crdt::origin::LOCAL_UI)
-        {
+            .set_assets(id, refs, crate::crdt::origin::LOCAL_UI);
+        if changed {
             self.commit_manifest()?;
         }
-        Ok(())
+        Ok(changed)
     }
 
     /// Writes the tree again (after blobs arrived). The arrived files are

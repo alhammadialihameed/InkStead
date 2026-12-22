@@ -178,7 +178,7 @@ impl Library {
     }
 
     /// Records what is on disk at `rel` now as written by the core.
-    fn record_files(&self, rel: &str, kind: ItemKind) {
+    pub(crate) fn record_files(&self, rel: &str, kind: ItemKind) {
         let abs = paths::fs_path(self.root(), rel);
         let mut files = Vec::new();
         match kind {
@@ -669,9 +669,16 @@ impl Library {
             }
             ItemKind::File => {
                 if self.changed_file(rel, &abs).is_some() {
-                    self.manifest.set_blob(id, None, origin::IMPORT);
-                    self.commit_manifest()?;
                     self.record_files(rel, kind);
+                    match self.sync_engine() {
+                        // The pass gives the new content its reference.
+                        Some(engine) => engine.run_blobs(),
+                        // Without sync there are no keys to make one with.
+                        None => {
+                            self.manifest.set_blob(id, None, origin::IMPORT);
+                            self.commit_manifest()?;
+                        }
+                    }
                     report.documents.push(rel.to_owned());
                 }
             }
