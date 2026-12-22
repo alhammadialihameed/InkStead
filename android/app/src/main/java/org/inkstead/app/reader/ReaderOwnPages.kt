@@ -180,11 +180,13 @@ internal fun InsertedPageView(
                 .testTag("insertedInk"),
         ) {
             if (controller != null) {
+                val einkMode = org.inkstead.app.design.LocalEink.current
                 androidx.compose.ui.viewinterop.AndroidView(
                     factory = { ctx -> org.inkstead.app.editor.InkSurfaceView(ctx, penSettings).apply { bind(controller) } },
                     update = { v ->
                         v.bind(controller)
                         v.setColors(canvasColors)
+                        v.eInk = einkMode
                     },
                     onRelease = { v -> v.bind(null) },
                     modifier = Modifier.fillMaxSize(),

@@ -80,6 +80,8 @@ class PaperTest {
         assertEquals("#FBF6EAFF", controller.paperOf(id).color)
         assertEquals(0xFFFBF6EA.toInt(), base.onPaper(controller.paperOf(id).color).page)
         assertEquals(base.templateLine, base.onPaper("cream").templateLine)
+        // E-ink mode draws every ink black, so dark paper has to be white there (UI-10).
+        assertSame(base, base.onPaper("dark", eInk = true))
         val dark = base.onPaper("dark")
         assertEquals(0xFF1E2526.toInt(), dark.page)
         assertEquals(PaperColors.lineArgb(), dark.templateLine)

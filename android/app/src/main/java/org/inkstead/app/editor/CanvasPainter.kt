@@ -311,7 +311,7 @@ object CanvasPainter {
             if (rp != null && rp.highlight > 0f && replay != null) drawGlow(canvas, item, rp.highlight, replay.accent, scale)
             when (item) {
                 is RenderStroke -> {
-                    val shown = replay?.partial?.get(id)?.let { RenderStroke(item.view, it, item.argb, item.highlighter) } ?: item
+                    val shown = replay?.partial?.get(id)?.let(item::along) ?: item
                     drawStroke(canvas, shown, c, id in hidden, highlighter, eraseLayer, scale, k)
                     if (rp != null && rp.highlight > 0f && replay != null) drawHighlight(canvas, shown, rp, replay.accent, scale)
                 }
@@ -379,7 +379,7 @@ object CanvasPainter {
         if (opacity < 0.999f) color = alpha(color, opacity)
         // A closed shape's fill sits under its outline (PEN-19).
         if (v.fillOutline.size >= 6 && v.fillColor != null) {
-            val fill = InkColor.toArgb(v.fillColor!!)
+            val fill = InkColor.toArgb(v.fillColor!!).let { if (r.eInk) org.inkstead.app.ink.EinkInk.tint(it) else it }
             p.fill.color = alpha(fill, (if (faded) 0.25f else 1f) * opacity)
             canvas.drawPath(SceneRenderer.pathOf(v.fillOutline), p.fill)
         }

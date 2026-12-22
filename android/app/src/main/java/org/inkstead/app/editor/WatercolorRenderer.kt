@@ -106,7 +106,8 @@ object WatercolorRenderer {
     fun draw(canvas: Canvas, r: RenderStroke, w: WatercolorPaint, scale: Float, alpha: Float) {
         val p = paints.get()!!
         val v = r.view
-        val rgb = InkColor.toArgb(w.color) and 0xFFFFFF
+        // E-ink mode: the core's flat tint (PEN-34 T7), in black like the other ink (UI-10).
+        val rgb = if (r.eInk) org.inkstead.app.ink.EinkInk.INK_RGB else InkColor.toArgb(w.color) and 0xFFFFFF
         val colorAlpha = (InkColor.toArgb(w.color) ushr 24) / 255f
         fun argb(a: Float) = ((a * colorAlpha).coerceIn(0f, 1f) * 255f + 0.5f).toInt() shl 24 or rgb
         // The bleed reaches three of its (reference) σ past the outline: the core's three box blurs of radius r.

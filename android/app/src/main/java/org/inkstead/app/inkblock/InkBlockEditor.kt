@@ -117,6 +117,7 @@ fun InkBlockEditor(
                     .height(heightDp)
                     .clip(RoundedCornerShape(8.dp)),
             ) {
+                val einkMode = org.inkstead.app.design.LocalEink.current
                 CoverableAndroidView(
                     factory = { ctx ->
                         InkSurfaceView(ctx, penSettings).apply {
@@ -130,6 +131,7 @@ fun InkBlockEditor(
                     },
                     update = { v ->
                         v.setColors(colors)
+                        v.eInk = einkMode
                         v.refresh()
                     },
                     onRelease = { v ->

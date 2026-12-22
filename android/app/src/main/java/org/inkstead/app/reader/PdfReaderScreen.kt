@@ -934,6 +934,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                     onEditHighlight = { h -> session.freshHighlight(h) { editing = it } },
                                 ),
                         ) {
+                            val einkMode = org.inkstead.app.design.LocalEink.current
                             AndroidView(
                                 factory = { ctx ->
                                     InkSurfaceView(ctx, penSettings).apply {
@@ -991,6 +992,7 @@ private fun PdfReader(session: PdfSession, item: LibraryItem, onBack: () -> Unit
                                 update = { v ->
                                     v.bind(controller)
                                     v.setColors(canvasColors)
+                                    v.eInk = einkMode
                                     v.swipePageVertical = docSettings.pageTurn == PdfPageTurn.Scroll
                                 },
                                 onRelease = { v ->
