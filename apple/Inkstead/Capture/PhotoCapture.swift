@@ -20,14 +20,31 @@ enum PhotoCapture {
     /// The margin around the photo on the page, in points.
     static let margin: CGFloat = 48
 
-    static func notebook(with data: Data, ext: String, library: LibraryBackend) throws -> LibraryEntry {
+    /// The photo waits as a draft until the notebook with it is saved (#1223).
+    static func notebook(with data: Data, ext: String, library: LibraryBackend, root: URL? = nil) throws -> LibraryEntry {
+        try notebook(with: data, ext: ext, library: library,
+                     draft: PhotoDraft.keep(data, ext: ext, for: .today, library: library, root: root))
+    }
+
+    /// Adds the photos that never got into their notebook (the app closed, or saving failed). Returns the notebooks.
+    static func addWaiting(library: LibraryBackend, root: URL? = nil) -> [LibraryEntry] {
+        PhotoDraft.waiting(for: .today, library: library, root: root).compactMap { draft in
+            guard let photo = draft.takeUp() else { return nil }
+            return try? notebook(with: photo.data, ext: photo.ext, library: library, draft: draft)
+        }
+    }
+
+    private static func notebook(with data: Data, ext: String, library: LibraryBackend, draft: PhotoDraft?) throws -> LibraryEntry {
         let settings = CanvasSettings.shared
         guard let prepared = ImageImport.prepare(data, ext: ext, original: settings.imageOriginal, stripLocation: settings.stripLocation) else {
+            draft?.remove()
             throw Failure.unreadable
         }
         guard let knowledge = library.knowledge else { throw Failure.noCanvas }
-        let entry = try knowledge.quickCapture(kind: "notebook", via: "app")
+        let made = draft?.notebook(in: library)
+        let entry = try made ?? knowledge.quickCapture(kind: "notebook", via: "app")
         guard let notebookID = entry.notebookID else { throw Failure.noCanvas }
+        draft?.setNotebook(entry)
         let notebook = try library.openNotebook(id: notebookID)
         guard let canvasNotebook = notebook as? CanvasNotebookBackend, let first = try notebook.pages().first else {
             throw Failure.noCanvas
@@ -35,6 +52,11 @@ enum PhotoCapture {
         let page = try notebook.openPage(id: first.id)
         guard let canvasPage = page as? CanvasPageBackend else { throw Failure.noCanvas }
         let src = try canvasNotebook.addAsset(prepared.data, ext: prepared.ext)
+        // The page was saved but the draft was still there: the same picture has the same name.
+        if made != nil, try canvasPage.objects().contains(where: { $0.string("src") == src }) {
+            draft?.remove()
+            return entry
+        }
         // Fit inside the page with a margin, never larger than the photo itself.
         let room = CGSize(width: first.width - 2 * margin, height: first.height - 2 * margin)
         let scale = min(1, room.width / max(prepared.size.width, 1), room.height / max(prepared.size.height, 1))
@@ -46,6 +68,7 @@ enum PhotoCapture {
         ])
         _ = try canvasPage.addObject(json: json)
         try page.save()
+        draft?.remove()
         return entry
     }
 }

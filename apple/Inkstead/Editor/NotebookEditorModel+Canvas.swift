@@ -889,15 +889,47 @@ extension NotebookEditorModel {
 
     // MARK: Images (PAG-17)
 
-    func insertImage(data: Data, ext: String, at point: CGPoint? = nil) {
+    /// A photo from the camera: it exists nowhere else, so it waits as a draft until the page with it is saved.
+    func insertCameraPhoto(data: Data, ext: String, root: URL? = nil) {
+        let draft = PhotoDraft.keep(data, ext: ext, for: .notebook(notebookID), library: library, root: root)
+        insertImage(data: data, ext: ext, draft: draft)
+    }
+
+    /// Adds the camera photos that never got onto a saved page of this notebook, on the page in view.
+    func addWaitingPhotos(root: URL? = nil) {
+        // Each try counts, so none is spent on a page or layer that takes nothing.
+        guard notebookCanvas != nil, !isReadOnly,
+              layers.first(where: { $0.id == activeLayerID })?.locked != true else { return }
+        for draft in PhotoDraft.waiting(for: .notebook(notebookID), library: library, root: root) {
+            guard let photo = draft.takeUp() else { continue }
+            insertImage(data: photo.data, ext: photo.ext, draft: draft, isRetry: true)
+        }
+    }
+
+    /// Whether a page of the notebook shows the picture `src`.
+    private func hasImage(_ src: String) -> Bool {
+        pages.contains { info in
+            let page = info.id == currentPage?.id ? self.page : try? notebook.openPage(id: info.id)
+            let objects = (try? (page as? CanvasPageBackend)?.objects()) ?? []
+            return objects.contains { $0.string("src") == src }
+        }
+    }
+
+    func insertImage(data: Data, ext: String, at point: CGPoint? = nil, draft: PhotoDraft? = nil, isRetry: Bool = false) {
         guard let notebookCanvas else { return }
         let settings = CanvasSettings.shared
         guard let prepared = ImageImport.prepare(data, ext: ext, original: settings.imageOriginal, stripLocation: settings.stripLocation) else {
+            draft?.remove()
             toast = EditorToast(message: CanvasL10n.tr("This image can't be read"))
             return
         }
         do {
             let src = try notebookCanvas.addAsset(prepared.data, ext: prepared.ext)
+            if isRetry, hasImage(src) {
+                // Its page was saved after all; the same picture has the same name.
+                draft?.remove()
+                return
+            }
             let pageWidth = (currentPage?.isWhiteboard ?? false) ? 600 : (currentPage?.width ?? Units.a4.width) - 140
             let scale = min(1, pageWidth / max(prepared.size.width, 1))
             let size = CGSize(width: prepared.size.width * scale, height: prepared.size.height * scale)
@@ -909,7 +941,9 @@ extension NotebookEditorModel {
             guard addObject(json) != nil else { return }
             // "Image added" once the page with it is written, not before (#1223).
             saveNow { [weak self] saved in
-                if saved { self?.addedToast(CanvasL10n.tr("Image added")) }
+                guard saved else { return }
+                draft?.remove()
+                self?.addedToast(CanvasL10n.tr("Image added"))
             }
         } catch {
             report(error)
