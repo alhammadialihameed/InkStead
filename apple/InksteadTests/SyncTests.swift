@@ -80,6 +80,32 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(info.health, .attention("Quota full"))
     }
 
+    func testSameWiFiAloneIsNoDeviceNearbyNotOffline() {
+        // Same Wi-Fi only, no other device on the network: the core says offline, or connecting right after a launch.
+        var info = SyncInfo(phase: .offline, server: nil, pending: 10, lastSyncedMs: 0, deviceCount: 1, message: nil)
+        info.configured = [.lan]
+        XCTAssertEqual(info.health, .noDeviceNearby)
+        XCTAssertEqual(info.duringFirstConnect(true).health, .noDeviceNearby, "not \"Sending 10 changes\" while nothing is sent")
+        XCTAssertEqual(info.health.systemImage(transports: info.transports), "wifi")
+        XCTAssertNil(AnnouncementPolicy.sync(lastSpoken: nil, now: info.health), "nothing is wrong")
+        // A device shows up on the network: the usual states again.
+        var near = info
+        near.lanPeers = 1
+        XCTAssertEqual(near.health, .offline(10))
+        // A cloud that has not answered yet is still offline, as is a device that waits for its first unlock.
+        var cloud = info
+        cloud.configured = [.lan, .dropbox]
+        XCTAssertEqual(cloud.health, .offline(10))
+        var locked = info
+        locked.secretsUnavailable = true
+        XCTAssertEqual(locked.health, .offline(10))
+        // Errors stay errors.
+        var failed = info
+        failed.phase = .error
+        failed.message = "Key missing"
+        XCTAssertEqual(failed.health, .attention("Key missing"))
+    }
+
     func testServerHost() {
         var info = SyncInfo.off
         info.server = "https://sync.example.nl:8443"

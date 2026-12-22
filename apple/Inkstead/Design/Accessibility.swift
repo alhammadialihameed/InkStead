@@ -132,7 +132,7 @@ enum AnnouncementPolicy {
     static func sync(lastSpoken: SyncHealth?, now health: SyncHealth) -> String? {
         let troubled = lastSpoken.map(isTrouble) ?? false
         switch health {
-        case .off, .sending, .connecting:
+        case .off, .sending, .connecting, .noDeviceNearby:
             return nil
         case .upToDate:
             return troubled ? AL.tr("Sync: up to date") : nil

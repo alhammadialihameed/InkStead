@@ -59,6 +59,7 @@ class AccessibilityTest {
         // Going offline is, once, with or without changes waiting.
         assertEquals(AnnouncementPolicy.SyncNews.Offline, AnnouncementPolicy.sync(null, Line.Offline))
         assertNull(AnnouncementPolicy.sync(Line.Offline, Line.OfflineWaiting))
+        assertNull(AnnouncementPolicy.sync(null, Line.NoDeviceNearby))
         // Back up to date after trouble is.
         assertEquals(AnnouncementPolicy.SyncNews.UpToDate, AnnouncementPolicy.sync(Line.OfflineWaiting, Line.UpToDate))
         assertEquals(AnnouncementPolicy.SyncNews.UpToDate, AnnouncementPolicy.sync(Line.Attention, Line.UpToDate))

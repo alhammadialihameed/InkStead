@@ -81,7 +81,9 @@ fun SyncStatusCard(repository: InkRepository, onOpenSyncSettings: () -> Unit, on
     var open by remember { mutableStateOf(false) }
     val title = syncTitle(status)
     val compact = org.inkstead.app.lumen.shell.LocalLumenShell.current
-    val detail = if (compact && status.isOn) {
+    // Alone on Same Wi-Fi the line already says no other device is here: "1 device" next to it
+    // reads as a contradiction, so the count stays out.
+    val detail = if (compact && status.isOn && !SyncText.aloneOnWifi(status)) {
         val devices = pluralStringResource(R.plurals.shell_devices, status.deviceCount, status.deviceCount)
         val activity = if (SyncText.line(status) == SyncText.Line.UpToDate) relativeTime(status.lastSyncedMs, now) else syncDetail(status, now)
         "$devices · $activity"
