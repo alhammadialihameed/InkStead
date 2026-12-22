@@ -705,6 +705,7 @@ Settings live in a release env file outside the repository, `release.env` next t
 
 ```sh
 ../core/scripts/build-apple.sh && scripts/link-core.sh
+scripts/fetch-pdfium.sh                 # without it the archive stops: no PDF would open
 scripts/archive-release.sh 2            # build number; exports to build/release/export
 scripts/archive-release.sh 2 --upload   # uploads to App Store Connect for TestFlight
 ```
