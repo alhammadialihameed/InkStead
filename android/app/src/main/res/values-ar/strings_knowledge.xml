@@ -249,7 +249,7 @@
     <string name="kb_in_1_hour">بعد ساعة</string>
     <string name="kb_tomorrow_9">غدًا، 9:00</string>
     <string name="kb_tomorrow_9_lower">غدًا، 9:00</string>
-    <string name="kb_missed_body">كان جهازك اللوحي مطفأً حين حان وقتها.</string>
+    <string name="kb_missed_body">كان جهازك مطفأً حين حان وقتها.</string>
     <string name="kb_open_tasks">فتح المهام</string>
     <string name="kb_all_later_hour">كلها لاحقًا، ساعة</string>
     <string name="kb_reminder">تذكير</string>

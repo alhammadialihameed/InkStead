@@ -27,14 +27,14 @@
     </plurals>
     <string name="scan_back">Back</string>
     <string name="scan_hint">Fit the whole page in view, or capture and crop by hand.</string>
-    <string name="scan_own_camera">This tablet has no system scanner, so Inkstead uses its own.</string>
+    <string name="scan_own_camera">This device has no system scanner, so Inkstead uses its own.</string>
     <string name="scan_no_camera">This device has no document camera. Import a photo or PDF of the pages instead.</string>
     <string name="scan_capture_failed">The photo could not be taken. Try again.</string>
 
     <!-- Camera access is off (Result A4) -->
     <string name="scan_denied_title">Camera access is off</string>
     <string name="scan_denied_body">To scan pages, Inkstead needs the camera. Turn it on in Settings › Apps › Inkstead › Permissions, then come back.</string>
-    <string name="scan_denied_note">The camera is only on while you scan. Pages stay on this tablet until you sync them.</string>
+    <string name="scan_denied_note">The camera is only on while you scan. Pages stay on this device until you sync them.</string>
     <string name="scan_open_settings">Open Settings</string>
     <string name="scan_import_instead">Import a photo or PDF instead</string>
     <string name="scan_not_now">Not now</string>
@@ -115,7 +115,7 @@
     <string name="scan_insert_hint">Pages %1$d to %2$d</string>
     <string name="scan_new_notebook_hint">A new notebook, with the scan as the paper</string>
     <string name="scan_recognize">Recognize text</string>
-    <string name="scan_recognize_sub">Search and select the words. Runs on this tablet.</string>
+    <string name="scan_recognize_sub">Search and select the words. Runs on this device.</string>
     <string name="scan_languages">Languages</string>
     <string name="scan_about_seconds">About %1$d s</string>
     <string name="scan_save_pdf">Save PDF</string>
@@ -176,8 +176,8 @@
     <string name="scan_lang_automatic">Automatic (%1$s)</string>
     <string name="scan_start_title">Scan pages with the camera</string>
     <string name="scan_start_point1">Take each page, then fix its crop by hand</string>
-    <string name="scan_start_point2">Text is recognized on this tablet, so search finds it</string>
-    <string name="scan_start_point3">Pages stay on this tablet until you sync them</string>
+    <string name="scan_start_point2">Text is recognized on this device, so search finds it</string>
+    <string name="scan_start_point3">Pages stay on this device until you sync them</string>
     <string name="scan_start_continue">Continue</string>
     <string name="scan_start_body">Inkstead asks for the camera next. It is on only while you scan.</string>
     <string name="scan_start_point2_phone">Text is recognized on this phone, so search finds it</string>

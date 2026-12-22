@@ -241,7 +241,7 @@ class AppFrameTest {
         StubSync.pairingDelayMs = 500L
         compose.onNodeWithTag("lumenSyncAddDevice").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("pairRequest").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Does the other tablet show this code?").assertIsDisplayed()
+        compose.onNodeWithText("Does the other device show this code?").assertIsDisplayed()
         compose.onNodeWithText("Waiting for you to confirm").assertIsDisplayed()
         compose.onNodeWithTag("pairingQr").assertIsDisplayed()
         compose.onNodeWithTag("pairDecline").assertTextContains("Not mine")

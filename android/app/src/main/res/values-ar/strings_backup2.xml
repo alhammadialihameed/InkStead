@@ -11,7 +11,7 @@
     <string name="wd_failed">تعذّر تسجيل الدخول: %1$s</string>
     <string name="wd_browser_failed">لم يُفتح المتصفح</string>
     <string name="backup_folder_title">نسخ احتياطي إلى مجلد</string>
-    <string name="backup_folder_body">مجلد على هذا الجهاز اللوحي، أو وحدة USB، أو مجلد يقدّمه تطبيق سحابي. توضع النسخ الاحتياطية فيه مباشرة.</string>
+    <string name="backup_folder_body">مجلد على هذا الجهاز، أو وحدة USB، أو مجلد يقدّمه تطبيق سحابي. توضع النسخ الاحتياطية فيه مباشرة.</string>
     <string name="backup_folder_choose">اختر مجلدًا</string>
     <string name="backup_folder_change">اختر مجلدًا آخر</string>
     <string name="backup_location">مكان النسخ الاحتياطي</string>

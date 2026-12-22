@@ -51,7 +51,7 @@
     <string name="enc_value_locked">Vergrendeld</string>
     <string name="enc_value_unlocked">Ontgrendeld</string>
     <string name="enc_on">Aan</string>
-    <string name="enc_settings_intro">Versleutel notities, notitieboeken of mappen met een wachtwoord. Ze blijven onleesbaar op deze tablet, in reservekopieën en in cloudmappen tot je ze ontgrendelt. Pdf\'s en andere bestanden kunnen nog niet versleuteld worden.</string>
+    <string name="enc_settings_intro">Versleutel notities, notitieboeken of mappen met een wachtwoord. Ze blijven onleesbaar op dit apparaat, in reservekopieën en in cloudmappen tot je ze ontgrendelt. Pdf\'s en andere bestanden kunnen nog niet versleuteld worden.</string>
     <string name="enc_status_section">Status</string>
     <string name="enc_lock_now">Nu vergrendelen</string>
     <string name="enc_lock_after">Vergrendelen na</string>

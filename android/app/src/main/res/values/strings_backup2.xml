@@ -11,7 +11,7 @@
     <string name="wd_failed">Could not sign in: %1$s</string>
     <string name="wd_browser_failed">the browser did not open</string>
     <string name="backup_folder_title">Back up to a folder</string>
-    <string name="backup_folder_body">A folder on this tablet, a USB drive, or a folder a cloud app offers. Backups go right into it.</string>
+    <string name="backup_folder_body">A folder on this device, a USB drive, or a folder a cloud app offers. Backups go right into it.</string>
     <string name="backup_folder_choose">Choose a folder</string>
     <string name="backup_folder_change">Choose another folder</string>
     <string name="backup_location">Backup location</string>

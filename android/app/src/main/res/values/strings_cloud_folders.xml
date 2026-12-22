@@ -8,7 +8,7 @@
     <string name="location_new_folder">New library in a folder…</string>
     <string name="location_name_label">Name</string>
     <string name="location_confirm_title">Open this library?</string>
-    <string name="location_confirm_text">The library on this tablet stays as it is. You can switch back here.</string>
+    <string name="location_confirm_text">The library on this device stays as it is. You can switch back here.</string>
     <string name="location_open">Open</string>
     <string name="location_opening">Opening…</string>
     <string name="location_open_failed">Inkstead couldn\'t open a library in this folder.</string>
@@ -25,11 +25,11 @@
         <item quantity="other">Checking %d changes</item>
     </plurals>
     <string name="location_check_now">Check now</string>
-    <string name="location_use_device">Use the library on this tablet</string>
+    <string name="location_use_device">Use the library on this device</string>
     <string name="location_unreachable">Inkstead can\'t reach this folder any more.</string>
     <string name="location_pick_again">Pick it again</string>
     <string name="location_footer">Other devices open the same folder to share this library. Edits from each device are merged; when a file was changed in two places, both versions are kept.</string>
-    <string name="location_footer_android">Android keeps a working copy on this tablet and copies changes both ways every minute. Google Drive and OneDrive don\'t offer folders to other apps on Android; use sync through them instead.</string>
+    <string name="location_footer_android">Android keeps a working copy on this device and copies changes both ways every minute. Google Drive and OneDrive don\'t offer folders to other apps on Android; use sync through them instead.</string>
     <!-- Leaving a cloud folder whose changes may not be copied yet, and kept copies. Provisional until approved. -->
     <string name="location_leave_title">Some changes may not be in the cloud folder yet</string>
     <string name="location_leave_text">If you leave, the copy on this device is kept and nothing is deleted. You\'ll find it under Kept copies on this screen, and Inkstead keeps access to its folder.</string>

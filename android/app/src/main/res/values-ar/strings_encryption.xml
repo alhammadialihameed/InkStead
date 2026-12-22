@@ -51,7 +51,7 @@
     <string name="enc_value_locked">مقفلة</string>
     <string name="enc_value_unlocked">مفتوحة</string>
     <string name="enc_on">مفعّل</string>
-    <string name="enc_settings_intro">شفّر ملاحظات أو دفاتر ملاحظات أو مجلدات بكلمة مرور. تبقى غير مقروءة على هذا الجهاز اللوحي وفي النسخ الاحتياطية ومجلدات السحابة حتى تفتح قفلها. لا يمكن تشفير ملفات PDF والملفات الأخرى بعد.</string>
+    <string name="enc_settings_intro">شفّر ملاحظات أو دفاتر ملاحظات أو مجلدات بكلمة مرور. تبقى غير مقروءة على هذا الجهاز وفي النسخ الاحتياطية ومجلدات السحابة حتى تفتح قفلها. لا يمكن تشفير ملفات PDF والملفات الأخرى بعد.</string>
     <string name="enc_status_section">الحالة</string>
     <string name="enc_lock_now">القفل الآن</string>
     <string name="enc_lock_after">القفل بعد</string>

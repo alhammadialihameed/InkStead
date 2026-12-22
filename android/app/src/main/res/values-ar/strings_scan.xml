@@ -28,13 +28,13 @@
     </plurals>
     <string name="scan_back">رجوع</string>
     <string name="scan_hint">اجعل الصفحة كلها في الإطار، أو التقطها واقصصها بيدك.</string>
-    <string name="scan_own_camera">لا يوجد في هذا الجهاز اللوحي ماسح للنظام، لذا يستخدم Inkstead ماسحه الخاص.</string>
+    <string name="scan_own_camera">لا يوجد في هذا الجهاز ماسح للنظام، لذا يستخدم Inkstead ماسحه الخاص.</string>
     <string name="scan_no_camera">لا يحتوي هذا الجهاز على كاميرا للمستندات. استورد صورة أو ملف PDF للصفحات بدلًا من ذلك.</string>
     <string name="scan_capture_failed">تعذّر التقاط الصورة. حاول مرة أخرى.</string>
 
     <string name="scan_denied_title">الوصول إلى الكاميرا متوقف</string>
     <string name="scan_denied_body">لمسح الصفحات يحتاج Inkstead إلى الكاميرا. شغّلها من الإعدادات › التطبيقات › Inkstead › الأذونات، ثم عُد.</string>
-    <string name="scan_denied_note">لا تعمل الكاميرا إلا أثناء المسح. تبقى الصفحات على هذا الجهاز اللوحي حتى تزامنها.</string>
+    <string name="scan_denied_note">لا تعمل الكاميرا إلا أثناء المسح. تبقى الصفحات على هذا الجهاز حتى تزامنها.</string>
     <string name="scan_open_settings">فتح الإعدادات</string>
     <string name="scan_import_instead">استيراد صورة أو ملف PDF بدلًا من ذلك</string>
     <string name="scan_not_now">ليس الآن</string>
@@ -125,7 +125,7 @@
     <string name="scan_insert_hint">الصفحات %1$d إلى %2$d</string>
     <string name="scan_new_notebook_hint">دفتر جديد، والمسح هو الورق</string>
     <string name="scan_recognize">التعرّف على النص</string>
-    <string name="scan_recognize_sub">ابحث في الكلمات وحدّدها. يعمل على هذا الجهاز اللوحي.</string>
+    <string name="scan_recognize_sub">ابحث في الكلمات وحدّدها. يعمل على هذا الجهاز.</string>
     <string name="scan_languages">اللغات</string>
     <string name="scan_about_seconds">نحو %1$d ث</string>
     <string name="scan_save_pdf">حفظ PDF</string>
@@ -208,8 +208,8 @@
     <string name="scan_lang_automatic">تلقائي (%1$s)</string>
     <string name="scan_start_title">امسح الصفحات بالكاميرا</string>
     <string name="scan_start_point1">التقط كل صفحة، ثم اضبط قصّها بيدك</string>
-    <string name="scan_start_point2">يُتعرَّف على النص على هذا الجهاز اللوحي فيجده البحث</string>
-    <string name="scan_start_point3">تبقى الصفحات على هذا الجهاز اللوحي حتى تزامنها</string>
+    <string name="scan_start_point2">يُتعرَّف على النص على هذا الجهاز فيجده البحث</string>
+    <string name="scan_start_point3">تبقى الصفحات على هذا الجهاز حتى تزامنها</string>
     <string name="scan_start_continue">متابعة</string>
     <string name="scan_start_body">سيطلب Inkstead الكاميرا الآن. تعمل الكاميرا أثناء المسح فقط.</string>
     <string name="scan_start_point2_phone">يُتعرَّف على النص على هذا الهاتف فيجده البحث</string>
