@@ -2235,7 +2235,7 @@ class InkSurfaceView(
             if (page.id == live) return@mapNotNull null
             val slot = f.slots[k]
             val st = controller?.state
-            val look = colors.onPaper(st?.papers?.get(page.id)?.color.orEmpty())
+            val look = colors.onPaper(st?.papers?.get(page.id)?.color.orEmpty(), eInk)
             val picture = source.get(page, st?.savedVersions?.get(page.id) ?: 0, look.page, look.templateLine, st?.direction == "rtl")
             FlowPicture(InkRect(slot.x - liveSlot.x, slot.y - liveSlot.y, slot.width, slot.height), picture, look.page)
         }

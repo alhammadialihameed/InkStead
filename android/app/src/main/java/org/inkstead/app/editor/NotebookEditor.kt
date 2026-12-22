@@ -890,7 +890,7 @@ fun NotebookEditorScreen(
         accent = ink.accent.toArgb(),
         handleFill = ink.surfaceRaised.toArgb(),
         rtl = state.direction == "rtl",
-    ).onPaper(paperColor)
+    ).onPaper(paperColor, org.inkstead.app.design.LocalEink.current)
 
     val pageActions = PageActions(
         onOpen = { i -> guarded { controller.goToPage(i) } },

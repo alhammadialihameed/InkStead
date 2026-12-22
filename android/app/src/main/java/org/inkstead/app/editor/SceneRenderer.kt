@@ -37,9 +37,10 @@ data class CanvasColors(
     /**
      * These colors on a page of [paperColor] (`#RRGGBBAA`, empty for white): light paper colors
      * show on light pages, dark paper is dark with light lines in every theme (flow 2, Templates A1).
+     * In e-ink mode ([eInk]) every paper is the theme's white, as its ink is black (UI-10).
      */
-    fun onPaper(paperColor: String): CanvasColors {
-        if (paperColor.isEmpty()) return this
+    fun onPaper(paperColor: String, eInk: Boolean = false): CanvasColors {
+        if (paperColor.isEmpty() || eInk) return this
         if (org.inkstead.app.ink.PaperColors.isDark(paperColor)) {
             return copy(page = org.inkstead.app.ink.PaperColors.argb(paperColor), templateLine = org.inkstead.app.ink.PaperColors.lineArgb())
         }
