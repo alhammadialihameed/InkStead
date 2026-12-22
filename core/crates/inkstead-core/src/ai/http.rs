@@ -184,6 +184,39 @@ impl HttpModel {
         Value::Object(body)
     }
 
+    /// The chat body changed to what the server's error asks for, when the
+    /// error is about the token limit or the temperature field: the limit
+    /// goes in `max_completion_tokens`, an unsupported temperature is left
+    /// out. None when the error is about something else.
+    pub(crate) fn without_refused(&self, body: &Value, message: &str) -> Option<Value> {
+        const COMPLETION: &str = "max_completion_tokens";
+        let c = &self.spec.chat;
+        let said = message.to_ascii_lowercase();
+        let names = |field: &str| said.contains(&field.to_ascii_lowercase());
+        let refused = said.contains("unsupported")
+            || said.contains("not supported")
+            || said.contains("only the default");
+        let mut out = body.as_object()?.clone();
+        if let Some(field) = &c.max_tokens_field
+            && field != COMPLETION
+            && names(field)
+            && said.contains(COMPLETION)
+            && !out.contains_key(COMPLETION)
+            && let Some(limit) = out.remove(field)
+        {
+            out.insert(COMPLETION.into(), limit);
+            return Some(Value::Object(out));
+        }
+        if let Some(field) = &c.temperature_field
+            && refused
+            && names(field)
+            && out.remove(field).is_some()
+        {
+            return Some(Value::Object(out));
+        }
+        None
+    }
+
     fn url(&self, path: &str) -> String {
         format!("{}{path}", self.base)
     }
@@ -241,24 +274,40 @@ impl HttpModel {
         on_text: &mut dyn FnMut(&str),
         cancel: &Cancel,
     ) -> Result<ChatReply, AiError> {
-        let body = self.chat_body(request, true);
-        let Some(resp) = self
-            .post(&self.spec.chat.path, &self.spec.chat.headers, &body, cancel)
-            .await?
-        else {
-            return Ok(stopped(String::new(), None));
-        };
-        let status = resp.status().as_u16();
-        let is_stream = resp
-            .headers()
-            .get("content-type")
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|v| v.contains("text/event-stream"));
-        let mut resp = resp;
-        if !(200..300).contains(&status) {
+        let mut body = self.chat_body(request, true);
+        // A model can refuse a field the protocol has always had (newer
+        // OpenAI models want `max_completion_tokens` and only their own
+        // temperature). The request is sent again without what it refused.
+        let mut retries = 2;
+        let (status, is_stream, mut resp) = loop {
+            let Some(mut resp) = self
+                .post(&self.spec.chat.path, &self.spec.chat.headers, &body, cancel)
+                .await?
+            else {
+                return Ok(stopped(String::new(), None));
+            };
+            let status = resp.status().as_u16();
+            let is_stream = resp
+                .headers()
+                .get("content-type")
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|v| v.contains("text/event-stream"));
+            if (200..300).contains(&status) {
+                break (status, is_stream, resp);
+            }
             let bytes = read_all(&mut resp, cancel).await.unwrap_or_default();
-            return Err(self.error_of(status, &bytes));
-        }
+            let error = self.error_of(status, &bytes);
+            if let AiError::Http { message, .. } = &error
+                && retries > 0
+                && matches!(status, 400 | 422)
+                && let Some(adjusted) = self.without_refused(&body, message)
+            {
+                retries -= 1;
+                body = adjusted;
+                continue;
+            }
+            return Err(error);
+        };
         if !is_stream {
             let bytes = read_all(&mut resp, cancel)
                 .await
