@@ -56,6 +56,17 @@ object SyncChoice {
         SyncMethod.Wifi -> Action.UseWifi
     }
 
+    /**
+     * Whether the way picked on the first run gets going as soon as Sync and devices opens: Same
+     * Wi-Fi needs nothing more and turns sync on, and the own cloud starts its sign-in (the
+     * sign-in page is the next step). A server needs its address and the hosted service
+     * starts a trial, so those open ready to finish and wait for their button.
+     */
+    fun startsAtOnce(pick: SyncPick): Boolean = when (pick.method) {
+        SyncMethod.Wifi, SyncMethod.Cloud -> true
+        SyncMethod.Server, SyncMethod.Inkstead -> false
+    }
+
     private const val PREFIX = "way:"
 
     /** The page code that opens Sync and devices with [pick] chosen ("way:Cloud:GoogleDrive"). */
