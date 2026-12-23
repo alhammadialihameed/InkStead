@@ -69,6 +69,9 @@ struct PageTouchRules: Equatable {
     /// Read mode: nothing draws, the pen scrolls like a finger.
     var readMode = false
     var holdToShape = HoldToShape.short
+    /// The hand that holds the pen: a finger in the palm area on its side of the pen is that hand's palm, never
+    /// the held finger (PEN-31). nil: the palm area is on both sides of the pen.
+    var writingHand: WritingHand?
 }
 
 /// The touch model of one page. Positions and radius in pt, time in ms on
@@ -106,6 +109,11 @@ protocol PageTouchModel: AnyObject {
     func wouldDraw(pointer: PageTouchPointer, radius: CGFloat?, atMS now: Double) -> Bool
     /// The zoom a double tap goes to from `current`.
     func switchZoom(current: CGFloat, pageWidth: CGFloat) -> CGFloat
+    /// The held finger lets go without lifting (a tap on its chip, a new tool): until it lifts it counts as a palm.
+    /// True when there was one.
+    func letGoHeldFinger(atMS now: Double) -> Bool
+    /// The ids of the touches that are down, to check against the touches the page still has.
+    var downIDs: [UInt64] { get }
     func reset()
 }
 
@@ -155,7 +163,7 @@ final class StubPageTouchModel: PageTouchModel {
     private let pageWidthTolerance: CGFloat = 0.02
     private var down: [(id: UInt64, pointer: PageTouchPointer, meaning: PageTouchMeaning, start: CGPoint, startMS: Double,
                         travelled: Bool, farthest: CGFloat, onObject: Bool, crowded: Bool, restAt: CGPoint, restMS: Double,
-                        stillAt: CGPoint, stillMS: Double)] = []
+                        stillAt: CGPoint, stillMS: Double, at: CGPoint)] = []
     private var pen: UInt64?
     private var penUpMS: Double?
     private let guardMS: Double = 300
@@ -185,7 +193,7 @@ final class StubPageTouchModel: PageTouchModel {
         var meaning: PageTouchMeaning
         switch phase {
         case .down:
-            meaning = landed(pointer: pointer, radius: radius, timeMS: timeMS, id: id)
+            meaning = landed(pointer: pointer, radius: radius, timeMS: timeMS, id: id, at: point)
             // Two fingers at once are a gesture, not a tap on an object.
             var crowded = false
             if pointer == .finger, meaning != .palm {
@@ -194,10 +202,11 @@ final class StubPageTouchModel: PageTouchModel {
                     crowded = true
                 }
             }
-            down.append((id, pointer, meaning, point, timeMS, false, 0, onObject, crowded, point, timeMS, point, timeMS))
+            down.append((id, pointer, meaning, point, timeMS, false, 0, onObject, crowded, point, timeMS, point, timeMS, point))
         case .move:
             guard let index else { return .palm }
             let distance = hypot(point.x - down[index].start.x, point.y - down[index].start.y)
+            down[index].at = point
             down[index].farthest = max(down[index].farthest, distance)
             if hypot(point.x - down[index].restAt.x, point.y - down[index].restAt.y) > 3 {
                 down[index].restAt = point
@@ -237,7 +246,7 @@ final class StubPageTouchModel: PageTouchModel {
         return meaning
     }
 
-    private func landed(pointer: PageTouchPointer, radius: CGFloat?, timeMS: Double, id: UInt64) -> PageTouchMeaning {
+    private func landed(pointer: PageTouchPointer, radius: CGFloat?, timeMS: Double, id: UInt64, at point: CGPoint) -> PageTouchMeaning {
         if rules.readMode {
             // Nothing draws: the pen and the mouse scroll like a finger.
             if pointer == .finger, let radius, radius >= rules.palmRadius { return .palm }
@@ -246,6 +255,12 @@ final class StubPageTouchModel: PageTouchModel {
         switch pointer {
         case .pen:
             pen = id
+            // A finger resting in the palm area next to the pen is the writing hand's palm (PEN-31); one that
+            // scrolls stays a scroll (#182).
+            for k in down.indices where down[k].pointer == .finger && down[k].meaning == .scroll && !down[k].travelled
+                && resting(down[k].startMS, down[k].stillMS, timeMS) && inPalmArea(down[k].at, pen: point) {
+                down[k].meaning = .palm
+            }
             // A finger resting still when the pen lands is the held finger now; one on its way
             // stays a scroll (#247).
             if heldFinger == nil, let k = down.firstIndex(where: { $0.meaning == .scroll && !$0.travelled && resting($0.startMS, $0.stillMS, timeMS) }) {
@@ -256,6 +271,8 @@ final class StubPageTouchModel: PageTouchModel {
             return .drawingStroke
         case .finger:
             if let radius, radius >= rules.palmRadius { return .palm }
+            // The writing hand's palm comes down next to the pen (PEN-31).
+            if let penAt, inPalmArea(point, pen: penAt) { return .palm }
             if pen != nil { return heldFinger == nil ? .heldFinger : .palm }
             if justLifted(timeMS) { return .palm }
             if rules.fingerDrawing, !down.contains(where: { $0.meaning == .drawingStroke && $0.id != pen }) {
@@ -264,6 +281,41 @@ final class StubPageTouchModel: PageTouchModel {
             return .scroll
         }
     }
+
+    /// Where the pen is while it writes.
+    private var penAt: CGPoint? {
+        guard let pen else { return nil }
+        return down.first { $0.id == pen }?.at
+    }
+
+    /// The core's palm area (PEN-31): within 250 pt of the pen, at most 120 pt above it, on the writing hand's side
+    /// with 35 pt across the pen's x; with no hand set within 180 pt on either
+    /// side, from 20 pt below the pen.
+    static let palmAreaPT: CGFloat = 250
+    static let palmSideSlackPT: CGFloat = 35
+    static let palmAbovePT: CGFloat = 120
+    static let palmBelowPT: CGFloat = 20
+    static let palmAreaNoHandPT: CGFloat = 180
+
+    /// Whether `point` is in the writing hand's palm area around the pen, as the person sees the screen.
+    private func inPalmArea(_ point: CGPoint, pen: CGPoint) -> Bool {
+        let dx = point.x - pen.x, dy = point.y - pen.y
+        guard hypot(dx, dy) <= Self.palmAreaPT, dy >= -Self.palmAbovePT else { return false }
+        switch rules.writingHand {
+        case .right: return dx >= -Self.palmSideSlackPT
+        case .left: return dx <= Self.palmSideSlackPT
+        case nil: return dy >= Self.palmBelowPT && hypot(dx, dy) <= Self.palmAreaNoHandPT
+        }
+    }
+
+    func letGoHeldFinger(atMS now: Double) -> Bool {
+        guard let k = down.firstIndex(where: { $0.meaning == .heldFinger }) else { return false }
+        down[k].meaning = .palm
+        palmMS = now
+        return true
+    }
+
+    var downIDs: [UInt64] { down.map(\.id) }
 
     /// Not on its way: it hasn't moved more than `stillSlop` since it landed, or not lately.
     private func resting(_ startMS: Double, _ stillMSAt: Double, _ now: Double) -> Bool {
