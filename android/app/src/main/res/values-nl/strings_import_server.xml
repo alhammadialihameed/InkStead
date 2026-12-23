@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Importing a Goodnotes backup from a WebDAV server. -->
+<resources>
+    <string name="imp_choose_server">Kiezen op een WebDAV-server</string>
+    <string name="imp_server_password">Maak in Nextcloud een app-wachtwoord aan onder Instellingen › Beveiliging. Inkstead gebruikt het alleen voor deze import en bewaart het niet.</string>
+    <string name="imp_server_use">Deze map gebruiken</string>
+    <string name="imp_server_hint">Goodnotes-bestanden in deze map en de mappen daarin komen mee. Op de server verandert niets.</string>
+    <string name="imp_server_none">Geen .goodnotes-bestanden in deze map of de mappen daarin. De back-up in Goodnotes moet het Goodnotes-formaat gebruiken, niet pdf.</string>
+    <string name="imp_server_searching">Notitieboeken zoeken…</string>
+    <string name="imp_server_downloading">%1$d van %2$d downloaden</string>
+    <string name="imp_server_missing">Niet gekopieerd: %1$d van %2$d notitieboeken. Gebruik deze map opnieuw om ze nog eens te proberen.</string>
+    <string name="imp_server_rest">Doorgaan zonder deze</string>
+    <string name="imp_server_empty">Deze map is leeg.</string>
+    <string name="imp_server_up">Eén map omhoog</string>
+</resources>

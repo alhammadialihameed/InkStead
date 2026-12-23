@@ -111,6 +111,22 @@ extension CoreSync {
         try InksteadCore.checkFolderBackupPassword(folder: folder, name: name, backupPassword: backupPassword)
     }
 
+    static let serverFiles = ServerFiles(
+        check: { try InksteadCore.webdavCheck(url: $0.url, user: $0.user, password: $0.password) },
+        folder: { account, path in
+            try InksteadCore.webdavFolder(url: account.url, user: account.user, password: account.password, path: path)
+                .map { ServerItem(name: $0.name, isFolder: $0.isFolder) }
+        },
+        find: { account, path, extensions in
+            try InksteadCore.findWebdavFiles(url: account.url, user: account.user, password: account.password, path: path,
+                                             extensions: extensions).map(\.path)
+        },
+        fetch: { account, path, file, target in
+            try InksteadCore.downloadWebdavFile(url: account.url, user: account.user, password: account.password, folder: path,
+                                                path: file, targetDir: target.path(percentEncoded: false))
+        }
+    )
+
     /// Nextcloud Login Flow v2: the page to open and what to poll. Waits for the network.
     static func nextcloudLoginStart(server: String) throws -> NextcloudSignInStep {
         let login = try InksteadCore.nextcloudLoginStart(server: server)

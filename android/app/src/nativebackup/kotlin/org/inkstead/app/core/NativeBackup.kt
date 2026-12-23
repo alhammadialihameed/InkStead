@@ -2,6 +2,7 @@
 
 package org.inkstead.app.core
 
+import java.io.File
 import org.inkstead.app.backup.BackupEntry
 import org.inkstead.app.backup.BackupMade
 import org.inkstead.app.backup.BackupSchedule
@@ -13,15 +14,22 @@ import org.inkstead.app.backup.WebDavCredentials
 import org.inkstead.app.encryption.EncryptionException
 import org.inkstead.app.encryption.EncryptionFailure
 import org.inkstead.app.ink.InkLibraryHandle
+import org.inkstead.app.library.ServerFile
+import org.inkstead.app.library.ServerFiles
+import org.inkstead.app.library.ServerItem
 import org.inkstead.core.InkLibrary
 import org.inkstead.core.InksteadException
 import org.inkstead.core.checkFolderBackupPassword as ffiCheckFolderBackupPassword
 import org.inkstead.core.checkWebdavBackupPassword as ffiCheckWebdavBackupPassword
+import org.inkstead.core.downloadWebdavFile as ffiDownloadWebdavFile
+import org.inkstead.core.findWebdavFiles as ffiFindWebdavFiles
 import org.inkstead.core.nextcloudLoginPoll as ffiNextcloudLoginPoll
 import org.inkstead.core.nextcloudLoginStart as ffiNextcloudLoginStart
 import org.inkstead.core.restoreFolderBackup as ffiRestoreFolderBackup
 import org.inkstead.core.restoreWebdavBackup as ffiRestoreWebdavBackup
 import org.inkstead.core.restoreWebdavBackupWithPassword as ffiRestoreWebdavBackupWithPassword
+import org.inkstead.core.webdavCheck as ffiWebdavCheck
+import org.inkstead.core.webdavFolder as ffiWebdavFolder
 import org.inkstead.core.BackupEntry as FfiBackupEntry
 import org.inkstead.core.BackupSchedule as FfiBackupSchedule
 import org.inkstead.core.BackupSettings as FfiBackupSettings
@@ -33,6 +41,21 @@ import org.inkstead.core.BackupSettings as FfiBackupSettings
 object NativeBackup : BackupSupport {
     override fun service(library: InkLibraryHandle): BackupService? =
         (library as? NativeLibrary)?.lib?.let { NativeBackupService(it) }
+
+    override val serverFiles: ServerFiles = object : ServerFiles {
+        override fun check(account: WebDavCredentials): String =
+            mapped { ffiWebdavCheck(account.url, account.user, account.password) }
+
+        override fun folder(account: WebDavCredentials, path: String): List<ServerItem> =
+            mapped { ffiWebdavFolder(account.url, account.user, account.password, path) }.map { ServerItem(it.name, it.isFolder) }
+
+        override fun find(account: WebDavCredentials, path: String, extensions: List<String>): List<ServerFile> =
+            mapped { ffiFindWebdavFiles(account.url, account.user, account.password, path, extensions) }
+                .map { ServerFile(it.path, it.size.coerceAtMost(Long.MAX_VALUE.toULong()).toLong()) }
+
+        override fun fetch(account: WebDavCredentials, path: String, file: String, target: File) =
+            mapped { ffiDownloadWebdavFile(account.url, account.user, account.password, path, file, target.absolutePath) }
+    }
 
     override fun restore(url: String, user: String, password: String, name: String, backupPassword: String?, targetDir: String): String =
         mapped {

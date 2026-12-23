@@ -844,7 +844,7 @@ CREATE TABLE links (src INTEGER, dst_name TEXT, dst INTEGER);  -- also used for 
 **Milestone:** M8
 
 **Behavior**
-1. "Import > From Goodnotes or Notability" accepts native `.goodnotes` and Notability `.note` files, a .zip of either, or PDF exports. Files can also come in through the share sheet or Files.
+1. "Import > From Goodnotes or Notability" accepts native `.goodnotes` and Notability `.note` files, a .zip of either, or PDF exports. Files can also come in through the share sheet or Files. A Goodnotes backup on a WebDAV server or Nextcloud can be read from there: sign in, choose the folder, and its `.goodnotes` files are copied to the device and imported once. Later changes on the server are not followed, and the sign-in is not kept.
 2. Native files (best effort): both formats are zip archives with protobuf or plist records. The core reads pages, page sizes, backgrounds, images, typed text and handwriting. Strokes become Inkstead strokes as vectors, keeping points, pressure where stored, width and color. Each notebook becomes an `.ink/` notebook.
 3. Anything the core can't read (unknown record types, a newer format version, a corrupt page) falls back to PDF: that page keeps its background or embedded PDF where the file has one, otherwise the app asks the user to export that notebook as PDF. The import report lists every page that fell back.
 4. PDF exports: the core detects the origin from PDF metadata (`Producer`/`Creator` contains "GoodNotes" or "Notability"). The user picks:

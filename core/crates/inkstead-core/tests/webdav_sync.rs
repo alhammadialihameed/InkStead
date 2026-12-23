@@ -743,3 +743,125 @@ fn background_backup_without_opening() {
     let s = fs::read_to_string(lock.with_file_name("backup.json")).unwrap();
     assert!(s.contains("\"recipient\""), "{s}");
 }
+
+/// Notes of another app in a folder on the server: browsing to it, finding the files below it and bringing them
+/// to the device with their folders. Nothing on the server changes.
+#[test]
+fn note_files_come_from_a_webdav_folder() {
+    for base in [NC, PLAIN] {
+        let (srv, host) = start();
+        let put = |path: &str, folder: bool, bytes: &[u8]| {
+            let version = srv.tick();
+            srv.items.lock().unwrap().insert(
+                format!("{base}{path}"),
+                Item {
+                    bytes: bytes.to_vec(),
+                    folder,
+                    version,
+                },
+            );
+        };
+        put("Goodnotes/", true, b"");
+        put("Goodnotes/Loose.goodnotes", false, b"loose");
+        put("Goodnotes/backup.log", false, b"log");
+        put("Goodnotes/Year 2/", true, b"");
+        put("Goodnotes/Year 2/Biology/", true, b"");
+        put("Goodnotes/Year 2/Biology/Cells.GOODNOTES", false, b"cells!");
+        put("Other/", true, b"");
+        put("Other/Elsewhere.goodnotes", false, b"no");
+        let before = srv.files(base);
+        let url = format!("{host}/{base}");
+        let types = vec!["goodnotes".to_owned()];
+
+        let top = inkstead_core::import::webdav_folder(&url, USER, PASSWORD, "").unwrap();
+        let names: Vec<_> = top.iter().map(|e| (e.name.as_str(), e.is_folder)).collect();
+        assert_eq!(names, [("Goodnotes", true), ("Other", true)]);
+        // Folders first, then files, each by name.
+        let inside =
+            inkstead_core::import::webdav_folder(&url, USER, PASSWORD, "Goodnotes").unwrap();
+        let names: Vec<_> = inside
+            .iter()
+            .map(|e| (e.name.as_str(), e.is_folder, e.size))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("Year 2", true, 0),
+                ("backup.log", false, 3),
+                ("Loose.goodnotes", false, 5)
+            ]
+        );
+
+        let found =
+            inkstead_core::import::find_webdav_files(&url, USER, PASSWORD, "Goodnotes", &types)
+                .unwrap();
+        let paths: Vec<_> = found.iter().map(|f| (f.path.as_str(), f.size)).collect();
+        assert_eq!(
+            paths,
+            [
+                ("Loose.goodnotes", 5),
+                ("Year 2/Biology/Cells.GOODNOTES", 6)
+            ]
+        );
+
+        let to = tempfile::tempdir().unwrap();
+        let dir = to.path().to_str().unwrap();
+        for file in &found {
+            inkstead_core::import::download_webdav_file(
+                &url,
+                USER,
+                PASSWORD,
+                "Goodnotes",
+                &file.path,
+                dir,
+            )
+            .unwrap();
+        }
+        assert_eq!(
+            fs::read(to.path().join("Loose.goodnotes")).unwrap(),
+            b"loose"
+        );
+        assert_eq!(
+            fs::read(to.path().join("Year 2/Biology/Cells.GOODNOTES")).unwrap(),
+            b"cells!"
+        );
+        assert_eq!(srv.files(base), before);
+
+        // A folder or file that has gone, and a wrong password, say so and leave nothing behind.
+        assert!(inkstead_core::import::webdav_folder(&url, USER, PASSWORD, "Gone").is_err());
+        assert!(
+            inkstead_core::import::find_webdav_files(&url, USER, PASSWORD, "Gone", &types).is_err()
+        );
+        let refused = inkstead_core::import::webdav_folder(&url, USER, "wrong", "").unwrap_err();
+        assert!(refused.to_string().contains("app password"), "{refused}");
+        // Below the top a refusal is about the folder.
+        let refused =
+            inkstead_core::import::webdav_folder(&url, USER, "wrong", "Goodnotes").unwrap_err();
+        assert!(
+            refused.to_string().contains("does not let this account"),
+            "{refused}"
+        );
+        let empty = tempfile::tempdir().unwrap();
+        let dir = empty.path().to_str().unwrap();
+        for path in [
+            "Gone.goodnotes",
+            "../Other/Elsewhere.goodnotes",
+            "/etc/x",
+            "",
+        ] {
+            assert!(
+                inkstead_core::import::download_webdav_file(
+                    &url,
+                    USER,
+                    PASSWORD,
+                    "Goodnotes",
+                    path,
+                    dir
+                )
+                .is_err(),
+                "{path}"
+            );
+        }
+        assert_eq!(fs::read_dir(empty.path()).unwrap().count(), 0);
+    }
+}

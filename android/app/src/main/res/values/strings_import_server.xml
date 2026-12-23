@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Importing a Goodnotes backup from a WebDAV server. -->
+<resources>
+    <string name="imp_choose_server">Choose on a WebDAV server</string>
+    <string name="imp_server_password">On Nextcloud, make an app password under Settings › Security. Inkstead uses it only for this import and does not keep it.</string>
+    <string name="imp_server_use">Use this folder</string>
+    <string name="imp_server_hint">Goodnotes files in this folder and the folders inside it come along. Nothing on the server changes.</string>
+    <string name="imp_server_none">No .goodnotes files in this folder or the folders inside it. The backup in Goodnotes has to use the Goodnotes format, not PDF.</string>
+    <string name="imp_server_searching">Looking for notebooks…</string>
+    <string name="imp_server_downloading">Downloading %1$d of %2$d</string>
+    <string name="imp_server_missing">Not copied: %1$d of %2$d notebooks. Use this folder again to retry them.</string>
+    <string name="imp_server_rest">Continue without them</string>
+    <string name="imp_server_empty">This folder is empty.</string>
+    <string name="imp_server_up">Up one folder</string>
+</resources>

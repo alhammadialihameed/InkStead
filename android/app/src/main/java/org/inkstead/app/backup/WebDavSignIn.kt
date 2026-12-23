@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -57,6 +58,56 @@ import org.inkstead.inkdesign.InkPasswordField
 import org.inkstead.inkdesign.InkSegmented
 import org.inkstead.inkdesign.InkTextField
 
+/** A Nextcloud login under way: the flow and what waits for it. */
+class NextcloudLogin internal constructor(internal val flow: NextcloudSignIn, private val scope: CoroutineScope) {
+    private var job: Job? = null
+
+    internal fun start(server: String, onSignedIn: (WebDavCredentials) -> Unit) {
+        job?.cancel()
+        job = scope.launch {
+            flow.start(server)
+            flow.waitForAccess()
+            flow.take()?.let(onSignedIn)
+        }
+    }
+
+    internal fun cancel() {
+        job?.cancel()
+        flow.cancel()
+    }
+}
+
+/** The login of a [WebDavSignIn]; it ends with the place that remembers it. */
+@Composable
+fun rememberNextcloudLogin(): NextcloudLogin {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val login = remember {
+        val support = BackupBridge.support
+        NextcloudLogin(
+            NextcloudSignIn(
+                begin = { s ->
+                    withContext(Dispatchers.IO) {
+                        support?.nextcloudStart(s) ?: throw IllegalStateException("sync: The Nextcloud sign-in is not in this build.")
+                    }
+                },
+                poll = { step -> withContext(Dispatchers.IO) { support?.nextcloudPoll(step) } },
+                open = { link ->
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        true
+                    } catch (e: ActivityNotFoundException) {
+                        false
+                    }
+                },
+            ),
+            scope,
+        )
+    }
+    DisposableEffect(login) { onDispose(login::cancel) }
+    return login
+}
+
 /**
  * Signing in to a WebDAV server (SYN-19), for backups and for folder sync: Nextcloud through
  * Login Flow v2 (its own page in the browser hands Inkstead an app password), or any other
@@ -66,6 +117,9 @@ import org.inkstead.inkdesign.InkTextField
  * When the core refused a plain http:// address outside the person's own network ([needsHttps],
  * #877), the form says to use https and offers "Edit address": the address and user name of the
  * attempt, or [prefill] (the running sync's), in the Other WebDAV fields with the address focused.
+ *
+ * [passwordNote] says what happens to the app password; a caller that does not keep it passes its own.
+ * A caller in a dialog keeps [nextcloud] outside it: a dialog goes while the app is locked.
  */
 @Composable
 fun WebDavSignIn(
@@ -75,11 +129,11 @@ fun WebDavSignIn(
     tagPrefix: String,
     needsHttps: Boolean = false,
     prefill: Pair<String, String>? = null,
+    passwordNote: String = stringResource(R.string.backup_password_footer),
+    nextcloud: NextcloudLogin = rememberNextcloudLogin(),
     onSignedIn: (WebDavCredentials) -> Unit,
 ) {
     val ink = LocalInkColors.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var nextcloudMode by rememberSaveable { mutableStateOf(prefill == null) }
     var server by rememberSaveable { mutableStateOf("") }
     var url by rememberSaveable { mutableStateOf(prefill?.first.orEmpty()) }
@@ -92,44 +146,14 @@ fun WebDavSignIn(
     LaunchedEffect(Unit) { if (prefill != null) runCatching { urlFocus.requestFocus() } }
     // Kept in memory only, never in saved state.
     var password by remember { mutableStateOf("") }
-    var job by remember { mutableStateOf<Job?>(null) }
-    val flow = remember {
-        val support = BackupBridge.support
-        NextcloudSignIn(
-            begin = { s ->
-                withContext(Dispatchers.IO) {
-                    support?.nextcloudStart(s) ?: throw IllegalStateException("sync: The Nextcloud sign-in is not in this build.")
-                }
-            },
-            poll = { step -> withContext(Dispatchers.IO) { support?.nextcloudPoll(step) } },
-            open = { link ->
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    true
-                } catch (e: ActivityNotFoundException) {
-                    false
-                }
-            },
-        )
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            job?.cancel()
-            flow.cancel()
-        }
-    }
+    val flow = nextcloud.flow
     val waiting = flow.phase == NextcloudSignIn.Phase.Browser
     val starting = flow.phase == NextcloudSignIn.Phase.Starting
 
     fun startNextcloud() {
         if (!NextcloudSignIn.canStart(server) || busy) return
         attempt = null
-        job?.cancel()
-        job = scope.launch {
-            flow.start(server)
-            flow.waitForAccess()
-            flow.take()?.let(onSignedIn)
-        }
+        nextcloud.start(server, onSignedIn)
     }
 
     fun confirm() {
@@ -161,7 +185,7 @@ fun WebDavSignIn(
                         modifier = Modifier.padding(start = Spacing.s2).weight(1f).testTag("$tagPrefix-waiting"),
                     )
                 }
-                InkButton(stringResource(R.string.cancel), { job?.cancel(); flow.cancel() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("$tagPrefix-cancel"))
+                InkButton(stringResource(R.string.cancel), nextcloud::cancel, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("$tagPrefix-cancel"))
             } else {
                 InkTextField(server, { server = it }, stringResource(R.string.wd_nextcloud_server), modifier = Modifier.fillMaxWidth().focusRequester(serverFocus).testTag("$tagPrefix-server"), placeholder = stringResource(R.string.backup_server_placeholder), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false), keyboardActions = KeyboardActions(onGo = { startNextcloud() }))
                 Spacer(Modifier.height(Spacing.s3))
@@ -181,7 +205,7 @@ fun WebDavSignIn(
                 fieldModifier = Modifier.testTag("$tagPrefix-password"),
             )
             Spacer(Modifier.height(Spacing.s2))
-            Text(stringResource(R.string.backup_password_footer), style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
+            Text(passwordNote, style = MaterialTheme.typography.bodySmall, color = ink.onSurfaceMuted)
             Spacer(Modifier.height(Spacing.s3))
             InkButton(confirmLabel, ::confirm, enabled = BackupText.canConnect(url, user, password) && !busy, modifier = Modifier.testTag("$tagPrefix-connect"))
         }
