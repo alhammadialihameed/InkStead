@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import org.inkstead.app.backup.BackupBridge
 import org.inkstead.app.lumen.extras.LumenPage
 import org.inkstead.app.lumen.extras.TonalAction
 import org.inkstead.app.lumen.importer.featuredSources
@@ -176,6 +177,8 @@ import org.inkstead.app.library.NotebookImportReport
 import org.inkstead.app.library.OneNoteConfig
 import org.inkstead.app.library.OneNoteNotebook
 import org.inkstead.app.library.OneNoteSession
+import org.inkstead.app.library.ServerFiles
+import org.inkstead.app.library.ServerImport
 import org.inkstead.app.library.SortOrder
 import org.inkstead.app.library.ZipEncryptionDetector
 import org.inkstead.app.library.options
@@ -204,7 +207,15 @@ import org.inkstead.inkdesign.InkSwitch
 enum class ImportStep { Pick, Source, Importing, Report }
 
 /** The file, files or folder picked in step 2. */
-data class PickedExport(val uris: List<Uri>, val tree: Boolean, val label: String, val meta: String, val partial: Boolean = false)
+data class PickedExport(
+    val uris: List<Uri>,
+    val tree: Boolean,
+    val label: String,
+    val meta: String,
+    val partial: Boolean = false,
+    /** The app's own copy of a folder on a WebDAV server; removed after the import. */
+    val serverCopy: File? = null,
+)
 
 /** Password prompt shown while importing an encrypted `.zip.age` archive. */
 data class ArchivePasswordPrompt(val fileName: String, val error: String? = null)
@@ -293,6 +304,43 @@ class ImportFlow internal constructor(
     internal var folder by mutableStateOf("")
     internal suspend fun folders(path: String) = withContext(Dispatchers.IO) {
         repository.library.listFolder(path, SortOrder.Default).filter { it.kind == ItemKind.Folder }
+    }
+
+    /** Choosing a backup on a WebDAV server, while its dialog is open. */
+    internal var server by mutableStateOf<ServerImport?>(null)
+        private set
+
+    private val serverFiles: ServerFiles? get() = BackupBridge.support?.serverFiles
+
+    /** Copies from a server, each in a folder of its own. */
+    private val serverRoot = File(context.cacheDir, "import-server")
+
+    /** Goodnotes can back up to a WebDAV server, so its backup can be read from there. */
+    fun offersServer(app: ImportApp): Boolean =
+        app == ImportApp.Goodnotes && serverFiles != null && ImportOptionsBridge.support != null
+
+    internal fun chooseServer(files: ServerFiles? = serverFiles) {
+        if (files == null || running) return
+        closeServer()
+        server = ServerImport(files, File(serverRoot, "${System.nanoTime()}"), scope, listOf("goodnotes")) { copy ->
+            closeServer()
+            selectionJob?.cancel()
+            dropPicked()
+            val count = context.resources.getQuantityString(R.plurals.imp_picked_files, copy.files, copy.files)
+            val size = if (copy.bytes > 0) ", " + formatSize(context, copy.bytes) else ""
+            picked = PickedExport(listOf(Uri.fromFile(copy.dir)), true, copy.dir.name, count + size, serverCopy = copy.dir)
+        }
+    }
+
+    internal fun closeServer() {
+        server?.close()
+        server = null
+    }
+
+    /** Forgets what was picked; a copy from a server goes with it. */
+    private fun dropPicked() {
+        picked?.serverCopy?.parentFile?.let { copy -> scope.launch(Dispatchers.IO) { copy.deleteRecursively() } }
+        picked = null
     }
 
     private var lumenRun = false
@@ -612,7 +660,10 @@ class ImportFlow internal constructor(
         query = ""
         allSources = false
         app = null
-        picked = null
+        dropPicked()
+        // What a stopped app left behind.
+        val stale = serverRoot.listFiles().orEmpty()
+        scope.launch(Dispatchers.IO) { stale.forEach { it.deleteRecursively() } }
         outcome = null
         stopping = false
         step = ImportStep.Pick
@@ -635,7 +686,7 @@ class ImportFlow internal constructor(
     fun choose(app: ImportApp) {
         selectionJob?.cancel()
         this.app = app
-        picked = null
+        dropPicked()
         choices = ImportChoices()
         oneNoteFile = false
         step = ImportStep.Source
@@ -643,7 +694,7 @@ class ImportFlow internal constructor(
 
     fun back() {
         selectionJob?.cancel()
-        picked = null
+        dropPicked()
         step = ImportStep.Pick
     }
 
@@ -666,7 +717,7 @@ class ImportFlow internal constructor(
         val single = app?.pick == ImportPick.Archive
         val chosen = if (single) uris.take(1) else uris
         selectionJob?.cancel()
-        picked = null
+        dropPicked()
         selectionJob = scope.launch {
             try {
                 picked = withContext(Dispatchers.IO) { describe(context, chosen, tree, inspectProvider) }
@@ -687,6 +738,8 @@ class ImportFlow internal constructor(
         open = false
         syncBanner()
         if (step == ImportStep.Importing) return
+        closeServer()
+        dropPicked()
         val done = outcome
         if (step == ImportStep.Report && done != null) toast(done)
     }
@@ -743,7 +796,7 @@ class ImportFlow internal constructor(
                 when {
                     // A backup folder of a handwriting app: the core keeps its folders.
                     picked.tree && app.takesBackup && options != null -> importCore(app, picked.uris, parent) { _, dir, uri ->
-                        val source = copyTree(context, uri, dir)
+                        val source = picked.serverCopy ?: copyTree(context, uri, dir)
                         options.importBackup(repository.library, source.absolutePath, parent, choices)
                     }
                     app.pick == ImportPick.AppExport && options != null -> importCore(app, picked.uris, parent) { _, dir, uri ->
@@ -780,6 +833,7 @@ class ImportFlow internal constructor(
                         return@onFailure
                     }
                     android.util.Log.w("Inkstead", "Import failed", it)
+                    dropPicked()
                     open = false
                     step = ImportStep.Pick
                     snackbar.showSnackbar(context.getString(R.string.ex_import_failed))
@@ -793,6 +847,7 @@ class ImportFlow internal constructor(
             org.inkstead.app.search.HandwritingQueue.libraryChanged()
             org.inkstead.app.search.HandwritingQueue.setOpen(done.items.filter { it.kind == ItemKind.Notebook }.map { it.path })
         }
+        dropPicked()
         outcome = done
         step = ImportStep.Report
         // Closed while it ran: the toast says it is done and offers the report.
@@ -1448,6 +1503,7 @@ fun ImportSheet(flow: ImportFlow, onExportLibrary: (() -> Unit)?) {
             }
         }
     }
+    flow.server?.let { ServerImportDialog(it, flow::closeServer) }
     flow.archivePasswordPrompt?.let { prompt ->
         ArchivePasswordDialog(
             prompt = prompt,
@@ -1919,6 +1975,9 @@ private fun SourceStep(flow: ImportFlow, lumen: Boolean) {
                 if (app.takesBackup) {
                     InkButton(stringResource(R.string.imp_choose_folder), { flow.chooseBackupFolder() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_folder), modifier = Modifier.testTag("importChooseFolder"))
                 }
+                if (flow.offersServer(app)) {
+                    InkButton(stringResource(R.string.imp_choose_server), { flow.chooseServer() }, style = InkButtonStyle.Quiet, icon = painterResource(R.drawable.ic_cloud), modifier = Modifier.testTag("importChooseServer"))
+                }
             } else {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1939,7 +1998,7 @@ private fun SourceStep(flow: ImportFlow, lumen: Boolean) {
                         Text(if (lumen && picked.uris.size > 1) importCounts(picked.label) else picked.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = ink.onAccentContainer, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
                         if (picked.meta.isNotEmpty()) Text(if (lumen && !picked.tree) importLtr(picked.meta) else picked.meta, style = MaterialTheme.typography.bodySmall, color = ink.onAccentContainer)
                     }
-                    InkButton(stringResource(R.string.imp_change), { flow.chooseExport() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importChange"))
+                    InkButton(stringResource(R.string.imp_change), { if (picked.serverCopy != null) flow.chooseServer() else flow.chooseExport() }, style = InkButtonStyle.Quiet, modifier = Modifier.testTag("importChange"))
                 }
             }
         }

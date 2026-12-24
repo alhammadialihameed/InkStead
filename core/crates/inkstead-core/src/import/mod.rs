@@ -19,6 +19,8 @@ mod pdfink;
 pub use pdf_pages::pdf_has_recoverable_ink;
 pub(crate) mod pdflite;
 mod proto;
+mod server;
+pub use server::{WebDavFile, WebDavItem, download_webdav_file, find_webdav_files, webdav_folder};
 mod write;
 
 use std::path::Path;

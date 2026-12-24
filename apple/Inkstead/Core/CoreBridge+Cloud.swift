@@ -95,6 +95,16 @@ extension CoreBridge {
         #endif
     }
 
+    /// Reading another app's backup from a WebDAV server; nil without the
+    /// core, so the import sheet does not offer it.
+    static var serverFiles: ServerFiles? {
+        #if canImport(InksteadCore)
+        return CoreSync.serverFiles
+        #else
+        return nil
+        #endif
+    }
+
     /// Starts Nextcloud Login Flow v2 on `server`. The stub answers with a
     /// page whose poll succeeds on the second try. Waits for the network.
     static func nextcloudLoginStart(server: String) throws -> NextcloudSignInStep {

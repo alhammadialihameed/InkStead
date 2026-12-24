@@ -17,6 +17,9 @@ struct WebDavSignInForm: View {
     var needsHttps = false
     /// The address and user name to start from (the running sync's).
     var prefill: (url: String, user: String)? = nil
+    /// Replaces the sentence that the app password stays in the Keychain, for
+    /// a caller that does not keep it.
+    var passwordNote: String? = nil
     let onSignedIn: (WebDavCredentials) -> Void
 
     @Environment(\.inkColors) private var colors
@@ -70,12 +73,12 @@ struct WebDavSignInForm: View {
                 }
                 if mode == .nextcloud {
                     Text("Sign in on your Nextcloud's own page. Inkstead gets an app password just for this, which you can revoke in Nextcloud's security settings.")
+                } else if let passwordNote {
+                    Text(verbatim: passwordNote)
+                } else if DeviceName.isPad {
+                    Text("On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPad.")
                 } else {
-                    if DeviceName.isPad {
-                        Text("On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPad.")
-                    } else {
-                        Text("On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPhone.")
-                    }
+                    Text("On Nextcloud, make an app password under Settings › Security. It stays in the Keychain on this iPhone.")
                 }
             }
         }

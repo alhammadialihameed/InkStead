@@ -37,6 +37,10 @@ struct ImportSheet: View {
     @State private var fileChoice = ImportFileChoice.export
     @State private var picked: [URL] = []
     @State private var pickedMeta = ""
+    /// Choosing a backup on a WebDAV server, while its sheet is open.
+    @State private var server: ServerImport?
+    /// The copy from the server among `picked`; removed once it is not needed.
+    @State private var serverCopy: URL?
     @State private var choices = ImportChoices()
     @State private var showHowTo = false
     // OneNote through a Microsoft account.
@@ -155,6 +159,8 @@ struct ImportSheet: View {
         .onChange(of: store.encryption.isUnlocked) { leavePDFImport() }
         .onChange(of: store.backend.map(ObjectIdentifier.init)) { leavePDFImport() }
         .onDisappear {
+            closeServer()
+            dropServerCopy()
             // Moving between presenters is not a dismissal, even at a foreground PDF prompt.
             if LumenImport.isOn, store.importSheet?.id == request.id, store.importRun != nil { return }
             leavePDFImport(dismissing: true)
@@ -163,6 +169,18 @@ struct ImportSheet: View {
             if let run = store.importRun, run.isFinished { store.importRun = nil }
             // An account that was not used for an import is signed out.
             if store.importRun == nil { oneNote?.signOut() }
+        }
+        // Anything else picked, or nothing: the copy from the server goes.
+        .onChange(of: picked) { _, now in
+            if let copy = serverCopy, !now.contains(copy) { dropServerCopy() }
+        }
+        .sheet(isPresented: Binding(get: { server != nil }, set: { if !$0 { closeServer() } })) {
+            if let server {
+                ServerImportView(server: server, onCancel: closeServer)
+                    .inkThemed()
+                    .presentationSizing(.form)
+                    .interactiveDismissDisabled(server.work != nil || server.partial != nil)
+            }
         }
         .sheet(isPresented: $showHowTo) {
             HowToExportView(onPDFOnly: {
@@ -542,6 +560,13 @@ struct ImportSheet: View {
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("import.choose")
+                        // Goodnotes can back up to a WebDAV server.
+                        if app == .goodnotes, CoreBridge.serverFiles != nil {
+                            InkButton(variant: .quiet, action: chooseServer) {
+                                Text(verbatim: ServerImportStrings.tr("Choose on a WebDAV server"))
+                            }
+                            .accessibilityIdentifier("import.chooseServer")
+                        }
                     } else {
                         pickedRow
                     }
@@ -593,7 +618,7 @@ struct ImportSheet: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            InkTapArea { pickFiles() } label: {
+            InkTapArea { if serverCopy != nil { chooseServer() } else { pickFiles() } } label: {
                 Text("Change")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 10)
@@ -616,6 +641,30 @@ struct ImportSheet: View {
             .tracking(0.4)
             .foregroundStyle(colors.onSurfaceMuted)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    private func chooseServer() {
+        guard let files = CoreBridge.serverFiles else { return }
+        closeServer()
+        let generation = selectionGeneration
+        server = ServerImport(files: files, extensions: ["goodnotes"]) { copy in
+            closeServer()
+            guard generation == selectionGeneration, run == nil else { return ServerImport.remove(copy) }
+            dropServerCopy()
+            picked = [copy]
+            serverCopy = copy
+            pickedMeta = Self.meta(for: picked)
+        }
+    }
+
+    private func dropServerCopy() {
+        if let copy = serverCopy { ServerImport.remove(copy) }
+        serverCopy = nil
+    }
+
+    private func closeServer() {
+        server?.close()
+        server = nil
     }
 
     private func pickFiles(_ choice: ImportFileChoice = .export) {
@@ -661,6 +710,11 @@ struct ImportSheet: View {
             let ids = oneNoteBooks.map(\.id).filter { chosenBooks.contains($0) }
             run.startOneNote(oneNote, notebooks: ids, store: store, onFinish: done)
         } else {
+            if files == nil, let copy = serverCopy {
+                // The run removes it when it is done; it may outlive this sheet.
+                run.serverCopy = copy
+                serverCopy = nil
+            }
             run.start(files ?? picked, store: store, lumenPDF: LumenImport.isOn, onFinish: done)
         }
     }

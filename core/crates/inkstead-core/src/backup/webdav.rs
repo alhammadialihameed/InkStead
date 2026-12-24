@@ -193,8 +193,7 @@ fn dec(text: &str) -> String {
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%'
-            && i + 2 < b.len()
-            && let Ok(v) = u8::from_str_radix(&text[i + 1..i + 3], 16)
+            && let Some(Ok(v)) = text.get(i + 1..i + 3).map(|h| u8::from_str_radix(h, 16))
         {
             out.push(v);
             i += 3;
@@ -719,6 +718,13 @@ mod tests {
                 .nextcloud_uploads(),
             None
         );
+    }
+
+    /// A `%` right before a character of more than one byte is kept as it is.
+    #[test]
+    fn a_loose_percent_sign_in_a_name() {
+        assert_eq!(dec("100%é%20b%2"), "100%é b%2");
+        assert_eq!(dec("%4é"), "%4é");
     }
 
     #[test]

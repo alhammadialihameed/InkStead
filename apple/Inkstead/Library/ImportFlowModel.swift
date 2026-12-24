@@ -515,6 +515,9 @@ final class ImportRun {
     let choices: ImportChoices
     /// Signed in to a Microsoft account: the run reads OneNote from there.
     private(set) var readsAccount = false
+    /// The app's own copy of a folder on a WebDAV server; removed when the
+    /// run is done.
+    @ObservationIgnored var serverCopy: URL?
     /// Several files or notebooks: the run can stop after the one it is on.
     private(set) var canStop = false
     /// Stop was asked: what came over so far stays, the rest is left out.
@@ -789,7 +792,10 @@ final class ImportRun {
         }
         Task { @MainActor in
             let scoped = urls.map { $0.startAccessingSecurityScopedResource() }
-            defer { for (url, on) in zip(urls, scoped) where on { url.stopAccessingSecurityScopedResource() } }
+            defer {
+                for (url, on) in zip(urls, scoped) where on { url.stopAccessingSecurityScopedResource() }
+                if let serverCopy { ServerImport.remove(serverCopy) }
+            }
             let box = UncheckedSendable(backend)
             let work = await Task.detached(priority: .userInitiated) { Self.work(for: urls, app: app) }.value
             requiresForeground = lumenPDF && work.contains { $0.url.pathExtension.lowercased() == "pdf" }

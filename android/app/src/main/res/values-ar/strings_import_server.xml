@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Importing a Goodnotes backup from a WebDAV server. -->
+<resources>
+    <string name="imp_choose_server">اختر من خادم WebDAV</string>
+    <string name="imp_server_password">في Nextcloud، أنشئ كلمة مرور للتطبيق من الإعدادات › الأمان. يستخدمها Inkstead لهذا الاستيراد فقط ولا يحتفظ بها.</string>
+    <string name="imp_server_use">استخدم هذا المجلد</string>
+    <string name="imp_server_hint">تُنقل ملفات Goodnotes الموجودة في هذا المجلد والمجلدات التي بداخله. لا يتغير شيء على الخادم.</string>
+    <string name="imp_server_none">لا توجد ملفات ‎.goodnotes في هذا المجلد أو المجلدات التي بداخله. يجب أن يستخدم النسخ الاحتياطي في Goodnotes تنسيق Goodnotes وليس PDF.</string>
+    <string name="imp_server_searching">جارٍ البحث عن الدفاتر…</string>
+    <string name="imp_server_downloading">جارٍ تنزيل %1$d من %2$d</string>
+    <string name="imp_server_missing">لم يُنسخ %1$d من %2$d من الدفاتر. استخدم هذا المجلد مرة أخرى لإعادة المحاولة.</string>
+    <string name="imp_server_rest">المتابعة بدونها</string>
+    <string name="imp_server_empty">هذا المجلد فارغ.</string>
+    <string name="imp_server_up">المجلد الأعلى</string>
+</resources>

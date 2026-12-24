@@ -115,6 +115,9 @@ interface BackupSupport {
     /** The calls for [library], or null when it is not a library of this core. */
     fun service(library: InkLibraryHandle): BackupService?
 
+    /** Reading another app's backup from a WebDAV server; null when the core cannot. */
+    val serverFiles: org.inkstead.app.library.ServerFiles? get() = null
+
     /**
      * Unpacks the backup [name] into the empty folder [targetDir] as a new library (new id, no
      * sync). Returns its name. An encrypted backup needs [backupPassword]: the password for

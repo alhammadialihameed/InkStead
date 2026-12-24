@@ -77,6 +77,81 @@ impl InkLibrary {
     }
 }
 
+/// A folder or file on a WebDAV server.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct WebDavItem {
+    pub name: String,
+    pub is_folder: bool,
+    pub size: u64,
+}
+
+/// A note file below the chosen folder; `path` starts there.
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct WebDavFile {
+    pub path: String,
+    pub size: u64,
+}
+
+/// What is in the folder `path` on the server (empty for the top), folders
+/// first. `url` is what `webdav_check` returned. Blocks.
+#[uniffi::export]
+pub fn webdav_folder(
+    url: String,
+    user: String,
+    password: String,
+    path: String,
+) -> Result<Vec<WebDavItem>, InksteadError> {
+    Ok(imp::webdav_folder(&url, &user, &password, &path)?
+        .into_iter()
+        .map(|i| WebDavItem {
+            name: i.name,
+            is_folder: i.is_folder,
+            size: i.size,
+        })
+        .collect())
+}
+
+/// Every file with one of `extensions` below the folder `path`. Blocks.
+#[uniffi::export]
+pub fn find_webdav_files(
+    url: String,
+    user: String,
+    password: String,
+    path: String,
+    extensions: Vec<String>,
+) -> Result<Vec<WebDavFile>, InksteadError> {
+    Ok(
+        imp::find_webdav_files(&url, &user, &password, &path, &extensions)?
+            .into_iter()
+            .map(|f| WebDavFile {
+                path: f.path,
+                size: f.size,
+            })
+            .collect(),
+    )
+}
+
+/// Copies the file `path` of `find_webdav_files` into `target_dir`, in the
+/// same folders. Blocks.
+#[uniffi::export]
+pub fn download_webdav_file(
+    url: String,
+    user: String,
+    password: String,
+    folder: String,
+    path: String,
+    target_dir: String,
+) -> Result<(), InksteadError> {
+    Ok(imp::download_webdav_file(
+        &url,
+        &user,
+        &password,
+        &folder,
+        &path,
+        &target_dir,
+    )?)
+}
+
 use core::import_runs as runs;
 
 #[derive(Clone, Debug, uniffi::Record)]

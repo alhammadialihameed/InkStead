@@ -1,0 +1,259 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Choose on a WebDAV server": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر من خادم WebDAV"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose on a WebDAV server"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiezen op een WebDAV-server"
+          }
+        }
+      }
+    },
+    "Continue without them": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المتابعة بدونها"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue without them"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doorgaan zonder deze"
+          }
+        }
+      }
+    },
+    "Downloading %lld of %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تنزيل %1$lld من %2$lld"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading %1$lld of %2$lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld van %2$lld downloaden"
+          }
+        }
+      }
+    },
+    "Goodnotes files in this folder and the folders inside it come along. Nothing on the server changes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُنقل ملفات Goodnotes الموجودة في هذا المجلد والمجلدات التي بداخله. لا يتغير شيء على الخادم."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goodnotes files in this folder and the folders inside it come along. Nothing on the server changes."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goodnotes-bestanden in deze map en de mappen daarin komen mee. Op de server verandert niets."
+          }
+        }
+      }
+    },
+    "Looking for notebooks…": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ البحث عن الدفاتر…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for notebooks…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notitieboeken zoeken…"
+          }
+        }
+      }
+    },
+    "No .goodnotes files in this folder or the folders inside it. The backup in Goodnotes has to use the Goodnotes format, not PDF.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد ملفات ‎.goodnotes في هذا المجلد أو المجلدات التي بداخله. يجب أن يستخدم النسخ الاحتياطي في Goodnotes تنسيق Goodnotes وليس PDF."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No .goodnotes files in this folder or the folders inside it. The backup in Goodnotes has to use the Goodnotes format, not PDF."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen .goodnotes-bestanden in deze map of de mappen daarin. De back-up in Goodnotes moet het Goodnotes-formaat gebruiken, niet pdf."
+          }
+        }
+      }
+    },
+    "Not copied: %lld of %lld notebooks. Use this folder again to retry them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُنسخ %1$lld من %2$lld من الدفاتر. استخدم هذا المجلد مرة أخرى لإعادة المحاولة."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not copied: %1$lld of %2$lld notebooks. Use this folder again to retry them."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet gekopieerd: %1$lld van %2$lld notitieboeken. Gebruik deze map opnieuw om ze nog eens te proberen."
+          }
+        }
+      }
+    },
+    "On Nextcloud, make an app password under Settings › Security. Inkstead uses it only for this import and does not keep it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في Nextcloud، أنشئ كلمة مرور للتطبيق من الإعدادات › الأمان. يستخدمها Inkstead لهذا الاستيراد فقط ولا يحتفظ بها."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On Nextcloud, make an app password under Settings › Security. Inkstead uses it only for this import and does not keep it."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maak in Nextcloud een app-wachtwoord aan onder Instellingen › Beveiliging. Inkstead gebruikt het alleen voor deze import en bewaart het niet."
+          }
+        }
+      }
+    },
+    "This folder is empty.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا المجلد فارغ."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This folder is empty."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze map is leeg."
+          }
+        }
+      }
+    },
+    "Up one folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المجلد الأعلى"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up one folder"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eén map omhoog"
+          }
+        }
+      }
+    },
+    "Use this folder": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استخدم هذا المجلد"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this folder"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze map gebruiken"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
