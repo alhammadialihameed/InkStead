@@ -21,7 +21,7 @@ struct SyncChoice: Equatable {
     private(set) var way: SyncWay
     private(set) var cloud: CloudService
     /// The providers this build can connect (`CloudService.isConfigured`).
-    let configured: Set<CloudService>
+    private(set) var configured: Set<CloudService>
 
     /// Starts on the own cloud, as the prototype does, when a provider can
     /// be connected; else on the same Wi-Fi, which needs nothing.
@@ -36,6 +36,17 @@ struct SyncChoice: Equatable {
     @MainActor
     static var current: SyncChoice {
         SyncChoice(configured: Set(CloudService.allCases.filter(\.isConfigured)))
+    }
+
+    /// The providers changed (iCloud was turned on or off in the Settings app). What was picked stays, unless it
+    /// is the provider that went.
+    mutating func update(configured: Set<CloudService>) {
+        guard configured != self.configured else { return }
+        self.configured = configured
+        guard !configured.contains(cloud) else { return }
+        let fresh = SyncChoice(configured: configured)
+        cloud = fresh.cloud
+        if way == .cloud { way = fresh.way }
     }
 
     func isAvailable(_ way: SyncWay) -> Bool {

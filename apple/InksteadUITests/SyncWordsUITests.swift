@@ -66,11 +66,11 @@ final class SyncWordsUITests: XCTestCase {
         XCTAssertTrue(pair.isEnabled, "Pair stays off with six words and an address")
     }
 
-    /// Flow 7, sync off (`sync-off-dim`): Inkstead Sync says why it can't be
-    /// picked, each way says what it covers, and the ways in for a device
-    /// that joins say when to use them.
+    /// Flow 7, sync off: each way says what it covers, and the ways in for a
+    /// device that joins say when to use them. Inkstead Sync is not listed
+    /// while the hosted service isn't running (LumenSyncUITests).
     @MainActor
-    func testSyncOffSaysWhyAndWhenForEachWay() throws {
+    func testSyncOffSaysWhatAndWhenForEachWay() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "the settings sheet is checked on iPad")
         let app = XCUIApplication()
         app.launchArguments += UITestLaunch.fresh()
@@ -86,9 +86,9 @@ final class SyncWordsUITests: XCTestCase {
         XCTAssertTrue(syncGroup.waitForExistence(timeout: 5))
         syncGroup.tap()
 
-        let inkstead = app.descendants(matching: .any)["sync.choose.inkstead"].firstMatch
-        XCTAssertTrue(inkstead.waitForExistence(timeout: 5), "Choose how to sync missing: is sync off?")
-        XCTAssertTrue(inkstead.label.contains("Not available yet: the hosted service isn't running."), inkstead.label)
+        let lan = app.buttons["sync.choose.lan"].firstMatch
+        XCTAssertTrue(lan.waitForExistence(timeout: 5), "Choose how to sync missing: is sync off?")
+        XCTAssertTrue(lan.label.contains("No server, no account"), lan.label)
         XCTAssertTrue(app.descendants(matching: .any)["sync.choose.server"].firstMatch.label.contains("inkstead-sync, WebDAV or Nextcloud"))
         let join = app.buttons["sync.join"].firstMatch
         XCTAssertTrue(join.label.contains("Scan the code that Add a device shows there, or type six words"), join.label)

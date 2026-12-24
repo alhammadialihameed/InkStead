@@ -85,8 +85,9 @@ is readable without the library key, and `Sync` is not under `Documents`, so it 
 - Files iCloud has not downloaded yet appear as `.name.icloud`. The core skips them, and the app downloads
   everything under `Sync` with an `NSMetadataQuery` (scope `NSMetadataQueryUbiquitousDataScope`).
 - Status: the same sync card and transport rows as the other backends, with the label "iCloud". When the
-  person is not signed in to iCloud (`ubiquityIdentityToken` is nil) the choice shows "Sign in to iCloud in
-  Settings"; when the build has no iCloud container it shows "Not configured in this build".
+  device gives no iCloud (`ubiquityIdentityToken` is nil: no iCloud account, iCloud Drive off, or iCloud off for
+  Inkstead) the choice shows "iCloud is off on this device or for Inkstead", and a tap says what to check in the
+  Settings app; when the build has no iCloud container it shows "Not configured in this build".
 
 Only Apple devices can join such a library, which is why it is offered only on iPad and iPhone. The other
 platforms reach the same library through a server, the LAN, Google Drive, Dropbox or OneDrive at the same

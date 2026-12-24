@@ -379,10 +379,11 @@ Design and the owner's steps: [docs/cloud-folders.md](../docs/cloud-folders.md).
 - **iCloud sync**: a choice under "Your own cloud" next to Google Drive, OneDrive and Dropbox. It needs the iCloud
   container from the build: `INKSTEAD_ICLOUD_CONTAINER=iCloud.org.inkstead.app scripts/generate.sh` merges
   `project.icloud.yml` (entitlements) and fills `InksteadICloudContainer` in Info.plist. Without it the option shows
-  "Not configured in this build"; without an iCloud account "Sign in to iCloud in Settings".
+  "Not configured in this build"; while the device gives no iCloud "iCloud is off on this device or for Inkstead",
+  and a tap says what to check.
   `Sync/ICloudDownloader.swift` keeps the container's `Sync` folder downloaded.
 - To try iCloud sync in the simulator without an account, Debug builds take `-icloud.testFolder <path>`: a plain
-  folder stands in for the container.
+  folder stands in for the container. While that folder doesn't exist, iCloud counts as off.
 
 ## Tabs, side by side and floating (M9)
 

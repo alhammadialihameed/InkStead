@@ -15276,6 +15276,52 @@
         }
       }
     },
+    "iCloud is off": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud متوقف"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud is off"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud staat uit"
+          }
+        }
+      }
+    },
+    "iCloud is off on this device or for Inkstead": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud متوقف على هذا الجهاز أو لتطبيق Inkstead"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud is off on this device or for Inkstead"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud staat uit op dit apparaat of voor Inkstead"
+          }
+        }
+      }
+    },
     "If something is written down wrong, the code won't work when you need it.": {
       "extractionState": "manual",
       "localizations": {
@@ -16311,6 +16357,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "In een gesynchroniseerde map"
+          }
+        }
+      }
+    },
+    "In the Settings app, check that you are signed in to iCloud. Then tap your name, then iCloud, and check that iCloud Drive is on and that Inkstead may use iCloud.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في تطبيق الإعدادات، تحقّق من أنك سجّلت الدخول إلى iCloud. ثم اضغط على اسمك ثم على iCloud، وتحقّق من أن iCloud Drive قيد التشغيل وأنه مسموح لتطبيق Inkstead باستخدام iCloud."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In the Settings app, check that you are signed in to iCloud. Then tap your name, then iCloud, and check that iCloud Drive is on and that Inkstead may use iCloud."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controleer in de app Instellingen of je bent ingelogd bij iCloud. Tik daarna op je naam en dan op iCloud, en controleer of iCloud Drive aanstaat en of Inkstead iCloud mag gebruiken."
           }
         }
       }
@@ -31738,29 +31807,6 @@
         }
       }
     },
-    "Sign in to iCloud in Settings": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سجّل الدخول إلى iCloud من الإعدادات"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to iCloud in Settings"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log in bij iCloud in Instellingen"
-          }
-        }
-      }
-    },
     "Sign in to the same server your other device syncs through. The library comes over once that device approves.": {
       "extractionState": "manual",
       "localizations": {
@@ -42502,25 +42548,25 @@
         }
       }
     },
-    "iCloud isn't available. Check that you're signed in to iCloud in Settings.": {
+    "iCloud isn't available.": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud غير متاح. تأكّد من تسجيل دخولك إلى iCloud في الإعدادات."
+            "value": "iCloud غير متاح."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud isn't available. Check that you're signed in to iCloud in Settings."
+            "value": "iCloud isn't available."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud is niet beschikbaar. Kijk of je bent ingelogd bij iCloud in Instellingen."
+            "value": "iCloud is niet beschikbaar."
           }
         }
       }

@@ -131,10 +131,11 @@ enum ICloudContainer {
 
     static var isConfigured: Bool { !identifier.isEmpty }
 
-    /// An iCloud account is signed in on this device.
-    static var isSignedIn: Bool {
+    /// iCloud works for Inkstead on this device. False without an iCloud account, but also while iCloud Drive is
+    /// off, or off for Inkstead: the system gives no token in any of these.
+    static var isAvailable: Bool {
         #if DEBUG
-        if testFolder != nil { return true }
+        if let testFolder { return FileManager.default.fileExists(atPath: testFolder.path) }
         #endif
         return FileManager.default.ubiquityIdentityToken != nil
     }
@@ -157,7 +158,7 @@ enum ICloudContainer {
     #if DEBUG
     /// Test builds can stand in a plain folder for the container
     /// (`-icloud.testFolder <path>`), so the screens can be tried in the
-    /// simulator without an iCloud account.
+    /// simulator without an iCloud account. While the folder doesn't exist, iCloud counts as off.
     static var testFolder: URL? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-icloud.testFolder"), i + 1 < args.count else { return nil }

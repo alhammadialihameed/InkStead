@@ -11,7 +11,7 @@ enum BackupFolder {
 
     /// iCloud Drive › Inkstead › Backups; nil without iCloud on this device.
     static var iCloudDrive: URL? {
-        guard ICloudContainer.isSignedIn else { return nil }
+        guard ICloudContainer.isAvailable else { return nil }
         return ICloudContainer.containerURL()?
             .appendingPathComponent("Documents", isDirectory: true)
             .appendingPathComponent("Backups", isDirectory: true)

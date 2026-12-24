@@ -49,6 +49,47 @@ final class LumenSyncUITests: XCTestCase {
         XCTAssertTrue(app.buttons["sync.join"].firstMatch.exists, "no way to join")
     }
 
+    /// iCloud off on the device (#1259): the row says so, a tap says what to check, and once iCloud is on the
+    /// explanation is gone and the row opens its page. A folder that isn't there yet stands in for iCloud that is off.
+    @MainActor
+    func testICloudThatIsOffSaysWhatToCheck() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("icloud-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let app = LumenSyncSteps.launch(extra: ["-icloud.testFolder", folder.path])
+
+        let cloud = app.buttons["sync.choose.cloud"].firstMatch
+        XCTAssertTrue(cloud.waitForExistence(timeout: 10), "no own cloud")
+        // By its words: the group gives its own identifier to every row in it.
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "iCloud")).firstMatch
+        for _ in 0..<4 where !cloud.isHittable { app.swipeUp(velocity: .slow) }
+        cloud.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no iCloud")
+        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(row.label.contains("iCloud is off on this device or for Inkstead"), row.label)
+
+        row.tap()
+        let help = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "iCloud Drive is on")).firstMatch
+        XCTAssertTrue(help.waitForExistence(timeout: 5), "a tap does not say what to check")
+        try shoot(app, "icloud-off-help")
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        app.activate()
+        XCTAssertTrue(help.waitForNonExistence(timeout: 10), "the explanation stays while iCloud is on")
+        XCTAssertFalse(row.label.contains("iCloud is off"), row.label)
+        try shoot(app, "icloud-on-again")
+        row.tap()
+        XCTAssertTrue(app.buttons["sync.cloud.signIn"].firstMatch.waitForExistence(timeout: 5), "the row does not open its page")
+    }
+
+    /// A picture for review, only with SCREENSHOT_DIR.
+    @MainActor
+    private func shoot(_ app: XCUIApplication, _ name: String) throws {
+        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] else { return }
+        try app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
     /// Sync on in Lumen (design review 2): the page on the grouped canvas, Add a device with the wait on its own line,
     /// and on an iPhone the other device called a device, not a tablet. Sync goes off again at the end.
     @MainActor
