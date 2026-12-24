@@ -14,8 +14,12 @@ struct JoinFromCloudView: View {
     @State private var flow = LibrarySwitchFlow()
     @State private var signIn = CloudSignIn()
     @State private var signingIn: CloudService?
+    @State private var showsICloudHelp = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
+        // Read here, so the iCloud choice is right when the person comes back from the Settings app.
+        let _ = scenePhase
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Spacing.s6) {
                 if flow.isDone {
@@ -43,6 +47,7 @@ struct JoinFromCloudView: View {
             }
         }
         .libraryReplaceConfirmation(flow: $flow, store: store)
+        .iCloudHelp(isPresented: $showsICloudHelp)
         .inkAlert(
             Text("Joining did not work"),
             isPresented: Binding(get: { flow.failure != nil }, set: { if !$0 { flow.failure = nil } }),
@@ -84,7 +89,7 @@ struct JoinFromCloudView: View {
                     .background(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).fill(colors.surfaceRaised))
                     .overlay(RoundedRectangle(cornerRadius: Tokens.Radius.l, style: .continuous).strokeBorder(colors.outline, lineWidth: 1))
                 }
-                .disabled(!service.isConfigured || signingIn != nil || flow.isRunning)
+                .disabled(!service.isOffered || signingIn != nil || flow.isRunning)
                 .accessibilityIdentifier("sync.joinCloud.\(service.rawValue)")
             }
             NavigationLink {
@@ -115,6 +120,10 @@ struct JoinFromCloudView: View {
     }
 
     private func start(_ service: CloudService) {
+        if service.isICloudOff {
+            showsICloudHelp = true
+            return
+        }
         if service.isFolder {
             flow.request(.folder(service: service), store: store)
             return

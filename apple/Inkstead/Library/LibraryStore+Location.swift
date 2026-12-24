@@ -154,6 +154,6 @@ enum ICloudError: LocalizedError {
     case unavailable
 
     var errorDescription: String? {
-        L10n.tr("iCloud isn't available. Check that you're signed in to iCloud in Settings.")
+        L10n.tr("iCloud isn't available.") + " " + CloudService.iCloudHelp
     }
 }

@@ -62,7 +62,7 @@ struct LumenFirstRunView: View {
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             let available = await Task.detached {
-                ICloudContainer.isConfigured && ICloudContainer.isSignedIn && ICloudContainer.containerURL() != nil
+                ICloudContainer.isConfigured && ICloudContainer.isAvailable && ICloudContainer.containerURL() != nil
             }.value
             guard !Task.isCancelled else { return }
             hasDrive = available

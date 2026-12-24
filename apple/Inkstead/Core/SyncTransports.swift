@@ -100,21 +100,30 @@ enum CloudService: String, Hashable, CaseIterable, Identifiable {
     var redirectURI: String { CloudConfig.redirectURI(for: self) }
 
     /// False when the build carries no client id (for iCloud: no container,
-    /// or no iCloud account on the device): the option is shown, but disabled.
+    /// or iCloud is off on the device): the option is shown, but can't be picked.
     var isConfigured: Bool {
-        if isFolder { return ICloudContainer.isConfigured && ICloudContainer.isSignedIn }
+        if isFolder { return ICloudContainer.isConfigured && ICloudContainer.isAvailable }
         return !clientID.isEmpty && URL(string: redirectURI)?.scheme != nil
     }
 
     /// iCloud is a folder on the device; the others are reached by signing in.
     var isFolder: Bool { self == .iCloud }
 
-    /// Why the option is disabled, when it is.
+    /// The build has iCloud, but the device doesn't give it: the person can turn it on, so a tap on the option
+    /// says where (`iCloudHelp`).
+    var isICloudOff: Bool { isFolder && ICloudContainer.isConfigured && !ICloudContainer.isAvailable }
+
+    /// The build has this provider: a tap opens it, or says how to turn iCloud on.
+    var isOffered: Bool { isConfigured || isICloudOff }
+
+    /// Why the option can't be picked, when it can't.
     var unavailableText: String {
-        if isFolder && ICloudContainer.isConfigured && !ICloudContainer.isSignedIn {
-            return L10n.tr("Sign in to iCloud in Settings")
-        }
-        return L10n.tr("Not configured in this build")
+        isICloudOff ? L10n.tr("iCloud is off on this device or for Inkstead") : L10n.tr("Not configured in this build")
+    }
+
+    /// What to check while iCloud is off. The system doesn't tell which of the three it is.
+    static var iCloudHelp: String {
+        L10n.tr("In the Settings app, check that you are signed in to iCloud. Then tap your name, then iCloud, and check that iCloud Drive is on and that Inkstead may use iCloud.")
     }
 }
 

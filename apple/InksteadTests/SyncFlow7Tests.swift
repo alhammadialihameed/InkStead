@@ -44,6 +44,29 @@ final class SyncFlow7Tests: XCTestCase {
         XCTAssertNil(choice.reason(.server))
     }
 
+    func testICloudTurnedOnCanBePickedAndThePickStays() {
+        var choice = SyncChoice(configured: [.googleDrive, .dropbox])
+        choice.pick(.dropbox)
+        choice.update(configured: [.googleDrive, .dropbox, .iCloud])
+        XCTAssertEqual(choice.cloud, .dropbox, "what was picked stays")
+        choice.pick(.iCloud)
+        XCTAssertEqual(choice.buttonTitle, "Continue with iCloud")
+    }
+
+    func testICloudTurnedOffLeavesAPickThatWorks() {
+        var choice = SyncChoice(configured: [.googleDrive, .iCloud])
+        choice.pick(.iCloud)
+        choice.pick(.lan)
+        choice.update(configured: [.googleDrive])
+        XCTAssertEqual(choice.way, .lan, "another way that was picked stays")
+        choice.pick(.cloud)
+        XCTAssertEqual(choice.buttonTitle, "Continue with Google Drive")
+
+        var alone = SyncChoice(configured: [.iCloud])
+        alone.update(configured: [])
+        XCTAssertEqual(alone.way, .lan, "no provider is left, so the same Wi-Fi")
+    }
+
     func testTheButtonNamesTheChoice() {
         var choice = SyncChoice(configured: [.googleDrive])
         XCTAssertEqual(choice.buttonTitle, "Continue with Google Drive")

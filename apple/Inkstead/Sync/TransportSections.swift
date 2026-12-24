@@ -152,23 +152,7 @@ struct CloudSyncSection: View {
                         ]
                     )
                 } else {
-                    NavigationLink {
-                        CloudSyncSetupView(service: service)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Label {
-                                Text(verbatim: L10n.tr("Use your \(service.name)"))
-                            } icon: {
-                                Image(systemName: service.transport.symbol)
-                            }
-                            if !service.isConfigured {
-                                Text(verbatim: service.unavailableText)
-                                    .font(.caption)
-                                    .foregroundStyle(colors.onSurfaceMuted)
-                            }
-                        }
-                    }
-                    .disabled(!service.isConfigured)
+                    CloudServiceRow(service: service) { addLabel(service) }
                     .accessibilityIdentifier("sync.cloud.\(service.rawValue)")
                 }
             }
@@ -176,6 +160,21 @@ struct CloudSyncSection: View {
             Text("Your own cloud")
         } footer: {
             Text("Free sync through storage you already have. Changes arrive within a few seconds. Only encrypted pieces are stored there.")
+        }
+    }
+
+    private func addLabel(_ service: CloudService) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label {
+                Text(verbatim: L10n.tr("Use your \(service.name)"))
+            } icon: {
+                Image(systemName: service.transport.symbol)
+            }
+            if !service.isConfigured {
+                Text(verbatim: service.unavailableText)
+                    .font(.caption)
+                    .foregroundStyle(colors.onSurfaceMuted)
+            }
         }
     }
 }

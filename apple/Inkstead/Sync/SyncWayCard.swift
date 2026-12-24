@@ -96,7 +96,9 @@ struct SyncWayCard: View {
 struct SyncCloudChips: View {
     @Binding var choice: SyncChoice
 
+    @State private var showsICloudHelp = false
     @Environment(\.inkColors) private var colors
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Spacing.s3) {
@@ -110,12 +112,21 @@ struct SyncCloudChips: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .transition(.inkFade)
+        .iCloudHelp(isPresented: $showsICloudHelp)
+        // iCloud can be turned on or off in the Settings app meanwhile.
+        .task(id: scenePhase) {
+            if scenePhase == .active { choice.update(configured: SyncChoice.current.configured) }
+        }
     }
 
     private var chipList: some View {
         ForEach(SyncChoice.cloudChips) { service in
             CloudChip(service: service, isSelected: choice.cloud == service, isAvailable: choice.isAvailable(service)) {
-                withInkAnimation(Tokens.Motion.crossfade) { choice.pick(service) }
+                if choice.isAvailable(service) {
+                    withInkAnimation(Tokens.Motion.crossfade) { choice.pick(service) }
+                } else {
+                    showsICloudHelp = true
+                }
             }
         }
     }
@@ -160,7 +171,7 @@ private struct CloudChip: View {
             )
             .contentShape(Rectangle())
         }
-        .disabled(!isAvailable)
+        .disabled(!isAvailable && !service.isICloudOff)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("onboarding.cloud.\(service.rawValue)")

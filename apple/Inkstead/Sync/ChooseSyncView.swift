@@ -16,9 +16,9 @@ struct SyncMethodSections: View {
         Section {
             if LumenSync.isOn {
                 // Lumen (board sync.js `methodRow`): only the routes this build has, Same Wi-Fi first. The hosted
-                // service is not offered while it isn't running, and the own cloud only when a provider is configured.
+                // service is not offered while it isn't running, and the own cloud only when the build has a provider.
                 lanRow
-                if CloudService.allCases.contains(where: \.isConfigured) { cloudRow }
+                if CloudService.allCases.contains(where: \.isOffered) { cloudRow }
                 serverRow
             } else {
                 // Dimmed while the hosted service isn't running, with the reason at full contrast (sync-off-dim).
@@ -47,25 +47,10 @@ struct SyncMethodSections: View {
     private var cloudRow: some View {
         DisclosureGroup(isExpanded: $cloudOpen) {
             ForEach(CloudService.allCases) { service in
-                NavigationLink {
-                    CloudSyncSetupView(service: service)
-                } label: {
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: service.name)
-                                .foregroundStyle(colors.onSurface)
-                            if !service.isConfigured {
-                                Text(verbatim: service.unavailableText)
-                                    .font(.footnote)
-                                    .foregroundStyle(colors.onSurfaceMuted)
-                            }
-                        }
-                    } icon: {
-                        Image(systemName: service.transport.symbol)
-                    }
-                    .opacity(service.isConfigured ? 1 : 0.5)
+                CloudServiceRow(service: service) {
+                    cloudLabel(service)
+                        .opacity(service.isOffered ? 1 : 0.5)
                 }
-                .disabled(!service.isConfigured)
                 .accessibilityIdentifier("sync.choose.\(service.rawValue)")
             }
             Text("Only Inkstead's own folder is used. It holds encrypted pieces, never readable notes.")
@@ -75,6 +60,22 @@ struct SyncMethodSections: View {
             SyncOptionRow(way: .cloud, title: "Your own cloud", detail: "A few seconds · Free", note: "Google Drive, OneDrive, Dropbox")
         }
         .accessibilityIdentifier("sync.choose.cloud")
+    }
+
+    private func cloudLabel(_ service: CloudService) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: service.name)
+                    .foregroundStyle(colors.onSurface)
+                if !service.isConfigured {
+                    Text(verbatim: service.unavailableText)
+                        .font(.footnote)
+                        .foregroundStyle(colors.onSurfaceMuted)
+                }
+            }
+        } icon: {
+            Image(systemName: service.transport.symbol)
+        }
     }
 
     private var serverRow: some View {
@@ -93,6 +94,55 @@ struct SyncMethodSections: View {
             SyncOptionRow(way: .lan, title: "Same Wi-Fi only", detail: "Instant at home · Free", note: "No server, no account")
         }
         .accessibilityIdentifier("sync.choose.lan")
+    }
+}
+
+/// A provider of the own cloud as a row of Settings that opens its setup page. While iCloud is off for Inkstead, a tap
+/// on its row says what to check instead.
+struct CloudServiceRow<Label: View>: View {
+    let service: CloudService
+    /// Made with the row, as its words change with iCloud too.
+    @ViewBuilder let label: () -> Label
+
+    @State private var showsICloudHelp = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        // Read here, so the row is right when the person comes back from the Settings app.
+        let _ = scenePhase
+        Group {
+            if service.isICloudOff {
+                InkTapArea(inList: true) { showsICloudHelp = true } label: {
+                    label()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+            } else {
+                NavigationLink {
+                    CloudSyncSetupView(service: service)
+                } label: {
+                    label()
+                }
+                .disabled(!service.isConfigured)
+            }
+        }
+        .iCloudHelp(isPresented: $showsICloudHelp)
+    }
+}
+
+extension View {
+    /// What to check while iCloud is off for Inkstead: where a tap on an iCloud choice leads then. It closes when
+    /// iCloud is on again.
+    func iCloudHelp(isPresented: Binding<Bool>) -> some View {
+        inkAlert(
+            Text("iCloud is off"),
+            isPresented: isPresented,
+            message: Text(verbatim: CloudService.iCloudHelp),
+            actions: [InkAlertAction(Text("OK"), role: .cancel)]
+        )
+        .onChange(of: CloudService.iCloud.isICloudOff) { _, isOff in
+            if !isOff { isPresented.wrappedValue = false }
+        }
     }
 }
 
