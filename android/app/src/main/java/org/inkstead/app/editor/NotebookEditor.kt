@@ -2221,7 +2221,9 @@ fun NotebookEditorScreen(
                         }
                         // Over the pen tray, so the long-press menu near the bottom stays readable.
                         if (audio != null && !reading) {
-                            FollowPage({ cv?.transform }) { t ->
+                            // Only that menu needs to know where the page is. While it is closed a scroll leaves the
+                            // overlay alone: composing it lays out and draws the whole window again (#1263).
+                            FollowPage({ if (audio.menu != null) cv?.transform else null }) { t ->
                                 AudioOverlays(
                                     audio, surface, t, compact, state.selection,
                                     findHits = if (findOpen) find.spokenShown else emptyList(),
