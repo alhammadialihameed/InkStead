@@ -165,6 +165,7 @@ private fun Context.activity(): Activity? {
 fun BoxScope.AudioOverlays(
     audio: NotebookAudio,
     view: InkSurfaceView?,
+    /** Where the page is, for the long-press menu; null while that menu is closed. */
     transform: ViewTransform?,
     compact: Boolean,
     /** The editor's selection, read from its state so the bar follows the lasso. */
