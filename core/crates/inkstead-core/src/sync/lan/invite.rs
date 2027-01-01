@@ -20,8 +20,8 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-use super::lan_err;
 use super::wire::{self, Channel, PAIR_PATTERN, spawn_reader};
+use super::{join_addresses, lan_err, unreachable};
 use crate::error::{Error, Result};
 use crate::sync::collab;
 use crate::sync::engine::Engine;
@@ -154,11 +154,10 @@ pub(crate) async fn start(
     }
     let psk = channel_key(secret);
     let p = prologue(invite_id);
-    let mut last_error = Error::Sync(
-        "No device answered for this invite. Is the person who invited you on this network, with Inkstead open? The invite may also have expired or been used."
-            .into(),
+    let mut last_error = unreachable(
+        "Ask the person who invited you to keep Inkstead open. The invite may have expired or been used.",
     );
-    for address in addresses {
+    for address in join_addresses(addresses) {
         let connect = tokio::time::timeout(Duration::from_secs(3), TcpStream::connect(address));
         let Ok(Ok(mut stream)) = connect.await else {
             continue;
@@ -180,7 +179,7 @@ pub(crate) async fn start(
             chan: Channel::new(hs.into_transport_mode().map_err(lan_err)?, writer),
             frames: spawn_reader(reader),
             pending: VecDeque::new(),
-            address: address.clone(),
+            address: address.to_string(),
         };
         join.chan.send(request.to_string().as_bytes()).await?;
         match tokio::time::timeout(Duration::from_secs(15), join.next()).await {

@@ -111,6 +111,32 @@ fn wait_until(what: &str, timeout_ms: u64, mut f: impl FnMut() -> bool) -> Durat
 }
 
 #[test]
+fn unreachable_lan_pairing_explains_how_to_reconnect() {
+    let a = first_device(&Arc::new(Net::default()), "");
+    let offer = a.lib.pairing_offer().unwrap();
+    let (prefix, _) = offer.qr_payload.split_once("&a=").unwrap();
+    // Port zero cannot accept connections, even on a busy test host.
+    let qr = format!("{prefix}&a=127.0.0.1%3A0");
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let err = inkstead_core::sync::start_join(
+        &qr,
+        None,
+        root.path().to_str().unwrap(),
+        data.path().to_str().unwrap(),
+        "Phone",
+        "ios",
+    )
+    .err()
+    .expect("no device can answer");
+    let message = err.to_string();
+    for hint in ["same Wi-Fi", "Local Network", "Add a device"] {
+        assert!(message.contains(hint), "{message}");
+    }
+    assert!(!message.contains("os error"), "{message}");
+}
+
+#[test]
 fn two_and_three_devices_sync_over_the_lan_without_a_server() {
     let net = Arc::new(Net::default());
     let a = first_device(&net, "");

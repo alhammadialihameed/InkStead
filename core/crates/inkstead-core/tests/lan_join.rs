@@ -137,6 +137,35 @@ fn type_at_end(lib: &Library, rel: &str, text: &str) {
 }
 
 #[test]
+fn unreachable_lan_invite_skips_a_working_loopback_address() {
+    let admin = owner(&Arc::new(Net::default()), "Ali");
+    let invite = admin
+        .lib
+        .create_invite(MemberRole::Editor, true, 24, 1)
+        .unwrap();
+    let link = reqwest::Url::parse(&invite.link).unwrap();
+    let addresses = link.query_pairs().find(|(k, _)| k == "a").unwrap().1;
+    let port = addresses
+        .split(',')
+        .next()
+        .unwrap()
+        .parse::<std::net::SocketAddr>()
+        .unwrap()
+        .port();
+    // Older links included the local listener even when the real address failed.
+    let (prefix, _) = invite.link.split_once("&a=").unwrap();
+    let old_link = format!("{prefix}&a=192.0.2.1:0,127.0.0.1:{port}");
+    let err = start_join(&old_link, "Sara")
+        .err()
+        .expect("must not join via loopback");
+    let message = err.to_string();
+    for hint in ["same Wi-Fi", "Local Network", "Inkstead open"] {
+        assert!(message.contains(hint), "{message}");
+    }
+    assert!(admin.lib.join_requests().is_empty());
+}
+
+#[test]
 fn two_people_join_and_write_together_over_the_lan_alone() {
     let net = Arc::new(Net::default());
     let ali = owner(&net, "Ali");

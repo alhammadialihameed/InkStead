@@ -16,6 +16,7 @@
 //!   lacks, `CaughtUp`, and from then on every new envelope. See
 //!   docs/formats/lan-sync.md.
 
+mod addresses;
 mod files;
 pub(crate) mod invite;
 pub(crate) mod pair;
@@ -34,6 +35,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
+pub(crate) use self::addresses::local_addresses;
 use self::wire::{Channel, KIND_PAIR, KIND_SYNC, SYNC_PATTERN, spawn_reader};
 use super::crypto::{library_subkey, random};
 use super::engine::Engine;
@@ -65,6 +67,27 @@ pub(crate) const HINTS_KEY: &str = "lan_hints";
 
 fn lan_err(what: impl std::fmt::Display) -> Error {
     Error::Sync(format!("LAN: {what}"))
+}
+
+fn unreachable(action: &str) -> Error {
+    Error::Sync(format!(
+        "Could not reach the other device. Check that both devices are on the same Wi-Fi network \
+         and Inkstead has Local Network permission. {action}"
+    ))
+}
+
+/// Older offers included loopback alongside the other device's addresses.
+/// Only a loopback-only offer can mean a connection on this device.
+fn join_addresses(addresses: &[String]) -> Vec<SocketAddr> {
+    let mut targets: Vec<_> = addresses
+        .iter()
+        .filter_map(|s| s.parse::<SocketAddr>().ok())
+        .map(|addr| SocketAddr::new(addr.ip().to_canonical(), addr.port()))
+        .collect();
+    if targets.iter().any(|a| !a.ip().is_loopback()) {
+        targets.retain(|a| !a.ip().is_loopback());
+    }
+    targets
 }
 
 /// The discovery key of a library.
@@ -942,28 +965,6 @@ pub(crate) fn parse_envelopes(mut body: &[u8]) -> Vec<pb::Envelope> {
     out
 }
 
-/// This device's addresses on its networks, best first, as `ip:port`.
-/// Nothing is sent: connecting a UDP socket only picks a route.
-pub(crate) fn local_addresses(port: u16) -> Vec<String> {
-    let mut out = Vec::new();
-    if let Ok(s) = std::net::UdpSocket::bind(("0.0.0.0", 0))
-        && s.connect(("192.0.2.1", 9)).is_ok()
-        && let Ok(a) = s.local_addr()
-        && !a.ip().is_unspecified()
-    {
-        out.push(SocketAddr::new(a.ip(), port).to_string());
-    }
-    if let Ok(s) = std::net::UdpSocket::bind(("::", 0))
-        && s.connect(("2001:db8::1", 9)).is_ok()
-        && let Ok(a) = s.local_addr()
-        && !a.ip().is_unspecified()
-    {
-        out.push(SocketAddr::new(a.ip(), port).to_string());
-    }
-    out.push(SocketAddr::new([127, 0, 0, 1].into(), port).to_string());
-    out
-}
-
 impl crate::library::Library {
     /// The app's LAN discovery, if it set one.
     pub(crate) fn lan_adapter(&self) -> Option<Arc<dyn LanAdapter>> {
@@ -1071,6 +1072,18 @@ mod tests {
         body.extend_from_slice(&bytes);
         body.extend_from_slice(&body.clone());
         assert_eq!(parse_envelopes(&body).len(), 2);
-        assert!(local_addresses(9).last().unwrap().starts_with("127.0.0.1"));
+    }
+
+    #[test]
+    fn lan_offers_only_use_loopback_as_a_sole_address() {
+        let addresses = local_addresses(5000);
+        assert!(!addresses.is_empty());
+        if addresses != ["127.0.0.1:5000"] {
+            for address in addresses {
+                let addr = address.parse::<SocketAddr>().unwrap();
+                assert_eq!(addr.port(), 5000);
+                assert!(!addr.ip().is_loopback());
+            }
+        }
     }
 }
