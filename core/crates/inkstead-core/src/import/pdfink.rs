@@ -16,6 +16,8 @@
 //! - a small filled round piece is a dot;
 //! - `/Ink` annotations become strokes from their ink lists.
 //!
+//! Outlines with inconsistent widths, compound fills with overlapping
+//! bounds and strongly stretched pens stay in the PDF.
 //! Straight lines along the page (ruled paper, grids), rectangles, text,
 //! pictures and anything inside a form that holds text (a page of an
 //! imported document) stay in the PDF. Translucent ink and ink drawn with
@@ -305,8 +307,15 @@ fn apply(m: M, x: f64, y: f64) -> (f64, f64) {
     (m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
 }
 
-fn scale_of(m: M) -> f64 {
-    (m[0] * m[3] - m[1] * m[2]).abs().sqrt()
+fn pen_scale([a, b, c, d, _, _]: M) -> Option<f64> {
+    let area_scale = (a * d - b * c).abs();
+    // A round pen cannot represent a strongly stretched or sheared nib.
+    // Dividing the sum of squares by the area scale gives r + 1/r,
+    // where r is the ratio of the major to minor axis. Allow up to 2:1.
+    if a * a + b * b + c * c + d * d > 2.5 * area_scale {
+        return None;
+    }
+    Some(area_scale.sqrt())
 }
 
 fn dist(a: (f64, f64), b: (f64, f64)) -> f64 {
@@ -861,7 +870,7 @@ fn stroked(subs: &[Sub], gs: &State) -> Option<Vec<Line>> {
     let width = if gs.width <= 0.0 {
         0.5
     } else {
-        gs.width * scale_of(gs.ctm)
+        gs.width * pen_scale(gs.ctm)?
     };
     if !(MIN_WIDTH..=MAX_STROKE_WIDTH).contains(&width) {
         return None;
@@ -892,12 +901,26 @@ fn stroked(subs: &[Sub], gs: &State) -> Option<Vec<Line>> {
 /// Strokes for a filled path whose every piece is a stroke's outline or
 /// a dot, or `None`.
 fn filled(subs: &[Sub], gs: &State) -> Option<Vec<Line>> {
+    let mut bounds = rstar::RTree::new();
     let mut lines = Vec::new();
     for sub in subs {
         if sub.rect {
             return None;
         }
         let line = outline_to_line(&sub.pts)?;
+        // The fill rule acts on all contours together. Where their bounds
+        // overlap, a would-be dot or stroke could instead be a hole.
+        if subs.len() > 1 {
+            let area = rstar::AABB::from_points(&sub.pts);
+            if bounds
+                .locate_in_envelope_intersecting(area)
+                .next()
+                .is_some()
+            {
+                return None;
+            }
+            bounds.insert(rstar::primitives::Rectangle::from_aabb(area));
+        }
         lines.push(Line {
             tool: tool_for(gs.fill_alpha, gs.multiply),
             rgba: rgba(gs.fill, gs.fill_alpha),
@@ -1013,7 +1036,13 @@ fn outline_to_line(pts: &[(f64, f64)]) -> Option<Line> {
     let mut widths: Vec<f64> = mids.iter().map(|m| m.1).collect();
     widths.sort_by(f64::total_cmp);
     let median = widths[widths.len() / 2];
-    if !(MIN_WIDTH..=MAX_OUTLINE_WIDTH).contains(&median) {
+    // A bad cap can pair points across a loop instead of across the ink.
+    // Allow taper and some drift around bends, but reject both a swollen
+    // median and a local jump that the rest of a long stroke can hide.
+    if !(MIN_WIDTH..=MAX_OUTLINE_WIDTH).contains(&median)
+        || median > 1.5 * avg_width
+        || *widths.last()? > 3.0 * avg_width
+    {
         return None;
     }
     // The caps narrow to a point; the stroke ends where they begin.
@@ -1326,6 +1355,7 @@ mod tests {
     }
 
     const INK: &str = "1 0 0 RG 2 w 1 J 100 100 m 120 140 140 140 160 100 c S";
+    const DOT: &str = "105 100 m 104 103 l 100 105 l 96 103 l 95 100 l 96 97 l 100 95 l 104 97 l h";
 
     /// Forms count towards the budget of all decoded content: each page placing its own big form
     /// decoded it and kept it, uncounted (#542 review).
@@ -1399,6 +1429,94 @@ mod tests {
     fn a_page_without_ink_gives_nothing() {
         let content = "0 0 1 RG 1 w 50 50 m 550 50 l S 10 10 100 100 re f";
         assert!(recover(pdf(content, None), "Plain").is_none());
+    }
+
+    fn ribbon(steps: i32, edge: impl Fn(f64, f64) -> (f64, f64)) -> String {
+        // Walk one edge of a 1.5 pt pen stroke, then the other in reverse.
+        let mut path = String::new();
+        for offset in [0.75, -0.75] {
+            for i in 0..=steps {
+                let k = if offset > 0.0 { i } else { steps - i };
+                let angle = std::f64::consts::TAU * f64::from(k) / f64::from(steps);
+                let (x, y) = edge(angle, offset);
+                let op = if path.is_empty() { "m" } else { "l" };
+                path.push_str(&format!("{:.3} {:.3} {op} ", x + 200.0, y + 400.0));
+            }
+        }
+        path.push_str("h f");
+        path
+    }
+
+    fn check_figure_eight(start: f64) {
+        let path = ribbon(64, |t, offset| {
+            // Offset the figure eight along its unit normal.
+            let t = t + start;
+            let dx = 12.0 * t.cos();
+            let dy = 30.0 * (2.0 * t).cos();
+            let r = offset / dx.hypot(dy);
+            (12.0 * t.sin() - dy * r, 15.0 * (2.0 * t).sin() + dx * r)
+        });
+        let r = recover(pdf(&format!("{path} {INK}"), None), "Loop").unwrap();
+        let strokes = &r.book.pages[0].strokes;
+        assert_eq!(strokes.len(), 1, "first width {}", strokes[0].width);
+        assert!(page_content(&r.book.pdfs[PDF_KEY], 0).contains(&path));
+    }
+
+    #[test]
+    fn a_figure_eight_is_not_replaced_by_a_wide_stroke() {
+        check_figure_eight(0.0);
+        // A smaller but persistent error can inflate the median without a large peak.
+        check_figure_eight(3.0 * std::f64::consts::FRAC_PI_8);
+    }
+
+    #[test]
+    fn a_local_mismatch_can_hide_behind_a_plausible_median() {
+        // Starting at a bend instead of the crossing moves the guessed caps.
+        check_figure_eight(std::f64::consts::FRAC_PI_4);
+    }
+
+    #[test]
+    fn a_stretched_pen_stays_in_the_pdf() {
+        // The horizontal line is 1 pt thick, even though its length scales by 100.
+        let path = "100 0 0 1 0 0 cm 1 w 1 J 1 30 m 2 30 3 30 4 30 c S";
+        assert!(recover(pdf(path, None), "Stretch").is_none());
+    }
+
+    #[test]
+    fn a_dot_and_a_tapered_stroke_can_share_a_fill() {
+        let taper =
+            "150 100 m 151 99 l 201 98 l 251 97 l 254 100 l 251 103 l 201 102 l 151 101 l h";
+        let r = recover(pdf(&format!("{DOT} {taper} f"), None), "Pen").unwrap();
+        let strokes = &r.book.pages[0].strokes;
+        assert_eq!(strokes.len(), 2);
+        assert!((strokes[0].width - 10.0).abs() < 1.0);
+        assert!((strokes[1].width - 4.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn a_recoverable_loop_keeps_its_thin_ribbon_and_open_center() {
+        let path = ribbon(48, |t, offset| {
+            let radius = 12.0 + offset;
+            (radius * t.cos(), radius * t.sin())
+        });
+        let r = recover(pdf(&path, None), "Loop").unwrap();
+        let line = &r.book.pages[0].strokes[0];
+        assert!((line.width - 1.5).abs() < 0.3, "width {}", line.width);
+        for p in &line.points {
+            assert!(((p.x - 200.0).hypot(p.y - 400.0) - 12.0).abs() < 1.0);
+        }
+    }
+
+    #[test]
+    fn a_compound_fill_keeps_its_hole() {
+        // Both contours are small enough to be mistaken for dots.
+        let inner = "103 100 m 102 98 l 100 97 l 98 98 l 97 100 l 98 102 l 100 103 l 102 102 l h";
+        for fill in ["f", "f*"] {
+            let path = format!("{DOT} {inner} {fill}");
+            let r = recover(pdf(&format!("{path} {INK}"), None), "Hole").unwrap();
+            assert_eq!(r.book.pages[0].strokes.len(), 1);
+            assert!(page_content(&r.book.pdfs[PDF_KEY], 0).contains(&path));
+        }
     }
 
     #[test]

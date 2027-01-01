@@ -253,6 +253,8 @@ Neither app documents a file format of its own for exchange. Noteful's help page
 | A small round filled piece (radius up to 6 pt) | A dot |
 | An `/Ink` annotation (not hidden) | A stroke per ink list, with its border width, color and opacity |
 
+When the two sides span a loop instead of the ink, the importer can mistake the width of a letter for the width of the pen. It keeps the original fill in the PDF if the median distance exceeds 1.5 times the average width or any sampled distance exceeds three times that width. It also keeps a compound fill when the bounding boxes of its pieces overlap, since one piece may cut a hole in another. A stroked path stays in the PDF if the transform stretches the pen beyond a 2:1 axis ratio. These paths remain visible but are not editable.
+
 Straight lines along the page (ruled and squared paper), rectangles, text, pictures, clipping paths and fills that are not ink stay in the PDF. A form XObject drawn more than once (a template or a stamp) or one that shows text (a page of an imported document) is left alone. Translucent ink, or ink with the Multiply or Darken blend mode, becomes highlighter.
 
 The recovered paths and annotations are taken out of the PDF with an incremental update (new versions of the page dictionary, the page's content stream and the changed forms after the end of the file, with a cross-reference table or stream like the file's own); the rest of the file stays byte for byte. The copy is read back to check it still has every page, and it is written as a PDF item with the strokes on its pages, as if they had been written in Inkstead. A PDF that is encrypted, cannot be read, has damaged cross-references or holds no ink comes in unchanged.
