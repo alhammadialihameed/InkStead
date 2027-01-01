@@ -23,7 +23,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 
 use super::wire::{self, Channel, KIND_PAIR, PAIR_PATTERN, spawn_reader};
-use super::{lan_err, local_addresses};
+use super::{join_addresses, lan_err, local_addresses, unreachable};
 use crate::error::{Error, Result};
 use crate::sync::PairingOffer;
 use crate::sync::asking::{Asked, NewDevice};
@@ -277,16 +277,10 @@ pub(crate) async fn start(
     }
     let psk = pair_channel_key(&secret);
     let p = pair_prologue(&pair_id);
-    let mut last_error = lan_err("no address answered");
-    for address in addresses {
-        let connect = tokio::time::timeout(Duration::from_secs(3), TcpStream::connect(&address));
-        let mut stream = match connect.await {
-            Ok(Ok(s)) => s,
-            Ok(Err(e)) => {
-                last_error = lan_err(e);
-                continue;
-            }
-            Err(_) => continue,
+    for address in join_addresses(&addresses) {
+        let connect = tokio::time::timeout(Duration::from_secs(3), TcpStream::connect(address));
+        let Ok(Ok(mut stream)) = connect.await else {
+            continue;
         };
         if stream.write_all(&[KIND_PAIR]).await.is_err() {
             continue;
@@ -298,17 +292,11 @@ pub(crate) async fn start(
             .map_err(lan_err)?
             .build_initiator()
             .map_err(lan_err)?;
-        let hs =
-            match tokio::time::timeout(Duration::from_secs(10), wire::handshake(&mut stream, hs))
-                .await
-            {
-                Ok(Ok(hs)) => hs,
-                Ok(Err(e)) => {
-                    last_error = e;
-                    continue;
-                }
-                Err(_) => continue,
-            };
+        let Ok(Ok(hs)) =
+            tokio::time::timeout(Duration::from_secs(10), wire::handshake(&mut stream, hs)).await
+        else {
+            continue;
+        };
         let (reader, writer) = stream.into_split();
         let mut chan = Channel::new(hs.into_transport_mode().map_err(lan_err)?, writer);
         let frames = spawn_reader(reader);
@@ -323,11 +311,13 @@ pub(crate) async fn start(
             chan,
             frames,
             pending: VecDeque::new(),
-            address,
+            address: address.to_string(),
             confirm_code: confirm_code(&secret, &request),
         });
     }
-    Err(last_error)
+    Err(unreachable(
+        "Keep \"Add a device\" open on the other device and scan the code again.",
+    ))
 }
 
 impl LanJoin {
@@ -374,15 +364,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn addresses_in_the_qr_code() {
-        let list = "192.168.1.4:5000,[fe80::1]:5000,127.0.0.1:5000";
+    fn old_lan_qr_codes_never_fall_back_to_the_joining_device() {
+        let list =
+            "192.168.1.4:5000,[fd00::1]:5000,127.0.0.1:5000,[::1]:5000,[::ffff:127.0.0.1]:5000";
         let qr = format!(
             "inkstead://pair?v=1&s=lan&p=x&k=y&a={}",
             percent_encode(list)
         );
         assert_eq!(
-            offer_addresses(&qr),
-            vec!["192.168.1.4:5000", "[fe80::1]:5000", "127.0.0.1:5000"]
+            join_addresses(&offer_addresses(&qr)),
+            ["192.168.1.4:5000", "[fd00::1]:5000"].map(|s| s.parse().unwrap())
+        );
+        assert_eq!(
+            join_addresses(&["127.0.0.1:9".into()]),
+            ["127.0.0.1:9".parse().unwrap()]
         );
         assert!(offer_addresses("inkstead://pair?v=1&s=lan").is_empty());
     }
